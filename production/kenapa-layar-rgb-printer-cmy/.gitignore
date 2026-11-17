@@ -1,0 +1,17 @@
+# Hasil render & audio (regenerable lewat run.py)
+02-blender/*
+!02-blender/.gitkeep
+
+03-plate/*
+!03-plate/.gitkeep
+
+04-audio/*
+!04-audio/.gitkeep
+!04-audio/words.json
+
+05-overlay/.hyperframes/
+05-overlay/assets/plate.mp4
+05-overlay/assets/loop-frame.png
+
+06-output/*
+!06-output/.gitkeep
