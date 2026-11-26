@@ -18,3 +18,11 @@
 
 06-output/*
 !06-output/.gitkeep
+
+# Output ber-versi (P2-1) — semua isi 06-output regenerable.
+# Pola ini eksplisit supaya nama file versi tidak ikut ter-commit.
+06-output/*-v*.mp4
+06-output/*-phone.mp4
+06-output/*-nomusic.mp4
+
+# riwayat.md sengaja TIDAK di-ignore: catatan versi ikut di-commit.

@@ -280,6 +280,7 @@ motion-graphics-pipeline/
 │       ├── 07_cover.sh               # opsional, khusus video ini
 │       ├── TITIK_PERIKSA.md          # checklist gate (P0-2)
 │       ├── laporan.md                # committed
+│       ├── riwayat.md                # committed: versi + skor juri (P2-1)
 │       └── .gitignore
 │
 ├── scripts/                  # kode pipeline bersama
@@ -1002,6 +1003,37 @@ manusia:
 Jangan mengklaim produksi selesai kalau `laporan.md` belum diisi atau
 `waktu.json` belum ada. Lihat format laporan di
 `template/laporan.md.example`.
+
+### Output ber-versi & riwayat (P2-1)
+
+Selain `film-final.mp4`, finalisasi menulis `<slug>-v<N>.mp4` sebagai
+hardlink dari file yang sama — tidak ada re-encode, jadi kualitasnya identik.
+Versi yang sama juga menghasilkan `<slug>-v<N>-phone.mp4`: 720×1280, H.264
+CRF 23, AAC 128k, `+faststart`, fps dan durasi sama dengan master, untuk
+diunggah langsung dari HP. `<slug>-v<N>-nomusic.mp4` hanya dibuat kalau ada
+musik (P2-3); selama jalur musik belum ada, file itu tidak dibuat dan itu
+bukan kegagalan.
+
+Nomor versi ditentukan saat finalisasi:
+
+- `VERSION=N` di `job.env` (atau environment, mis.
+  `VERSION=2 bash ../../scripts/06_finalize.sh`) mematok versi. Finalisasi
+  ulang menimpa output versi itu dan memperbarui baris riwayat yang sama
+  (idempoten) — dipakai saat memperbaiki cover/caption tanpa potongan baru.
+- Tanpa `VERSION`, versi naik otomatis: versi terakhir di `riwayat.md` + 1,
+  mulai 1. Setiap finalisasi dianggap potongan baru dan file versi lama tidak
+  disentuh.
+- `RIWAYAT_CATATAN="ganti caption"` mengisi kolom **Perubahan** (default:
+  `finalisasi`).
+
+`riwayat.md` ada di root produksi dan **di-commit**. Satu baris per versi:
+tanggal lokal, durasi terukur, jumlah kata `words.json`, perubahan, skor juri
+dari `06-output/juri/juri-v*.json` terbaru (kosong kalau belum dinilai),
+daftar output, dan catatan loudness/phone. Formatnya ada di
+`template/riwayat.md.example`. `python run.py --list` menampilkan versi
+terakhir dan output yang tersedia untuk tiap produksi.
+
+File video, cover, dan caption tetap di-ignore; jangan commit output render.
 
 Kalau mau mux manual:
 

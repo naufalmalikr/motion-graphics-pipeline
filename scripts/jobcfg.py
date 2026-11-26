@@ -22,9 +22,19 @@ Cara pakai:
     python scripts/jobcfg.py --production production/<slug>        # JSON
     python scripts/jobcfg.py --production production/<slug> --shell  # KEY='...'
     python scripts/jobcfg.py --production production/<slug> --key DUR
+    python scripts/jobcfg.py --production production/<slug> --versi-berikut
 
 `--shell` selalu mengutip nilai dengan kutip tunggal, jadi aman dipakai
 dengan `eval "$(... --shell)"` / `source`.
+
+Versi output (P2-1):
+
+- `VERSION` opsional di `job.env` (atau environment). Kalau diisi, versi
+  dipatok ke angka itu — finalisasi ulang menimpa output versi yang sama.
+- Kalau tidak ada, `versi_berikut()` membaca `production/<slug>/riwayat.md`
+  dan memakai versi terakhir + 1 (mulai 1).
+- `riwayat.md` adalah tabel Markdown; `tulis_baris_riwayat()` menambah satu
+  baris atau memperbarui baris dengan versi yang sama (tidak duplikat).
 """
 
 import argparse
@@ -62,6 +72,23 @@ INT_KEYS = {
     "CAPTION_BOTTOM", "TOPBAR_TOP", "SPP",
 }
 FLOAT_KEYS = {"OFFSET", "TAIL", "TARGET_DUR"}
+
+# Kolom riwayat.md (P2-1). Urutan ini juga urutan sel di tabel Markdown.
+RIWAYAT_KOLOM = (
+    "versi", "tanggal", "durasi", "kata",
+    "perubahan", "skor", "output", "catatan",
+)
+
+# Dipakai hanya kalau template/riwayat.md.example tidak ada.
+RIWAYAT_HEADER = """# Riwayat versi produksi
+
+Satu baris = satu finalisasi. Ditulis `scripts/06_finalize.sh`; jangan
+menghapus baris lama. Versi dipatok lewat `VERSION` di `job.env`, atau
+otomatis naik dari versi terakhir.
+
+| Versi | Tanggal | Durasi | Kata | Perubahan | Skor juri | Output | Catatan |
+|---:|---|---:|---:|---|---|---|---|
+"""
 
 
 def baca_env_file(path: Path) -> dict[str, str]:
@@ -199,6 +226,165 @@ def muat(production: Path | None = None) -> dict:
     return cfg
 
 
+# ---------------------------------------------------------------
+# Versi output + riwayat.md (P2-1)
+# ---------------------------------------------------------------
+def _root(production: Path | None = None) -> Path:
+    return Path(production).resolve() if production else production_root()
+
+
+def parse_baris_riwayat(baris: str) -> dict | None:
+    """Ubah satu baris tabel riwayat.md jadi dict, atau None.
+
+    Header, baris pemisah (`|---|`), dan baris yang kolom versinya bukan
+    angka bulat positif diabaikan. Sel berisi teks bebas; `|` di dalam teks
+    tidak didukung (penulis selalu membersihkannya).
+    """
+    teks = baris.strip()
+    if not teks.startswith("|"):
+        return None
+
+    sel = [s.strip() for s in teks.strip("|").split("|")]
+    if len(sel) < len(RIWAYAT_KOLOM):
+        return None
+    if not sel[0].isdigit():
+        return None
+
+    versi = int(sel[0])
+    if versi < 1:
+        return None
+    data = dict(zip(RIWAYAT_KOLOM, sel[:len(RIWAYAT_KOLOM)]))
+    data["versi"] = versi
+    return data
+
+
+def baca_riwayat(production: Path | None = None) -> list[dict]:
+    """Baca semua baris data riwayat.md (urutan file dipertahankan)."""
+    path = _root(production) / "riwayat.md"
+    if not path.exists():
+        return []
+
+    hasil = []
+    for baris in path.read_text(encoding="utf-8").splitlines():
+        data = parse_baris_riwayat(baris)
+        if data is not None:
+            hasil.append(data)
+    return hasil
+
+
+def versi_terakhir(production: Path | None = None) -> int:
+    """Versi tertinggi di riwayat.md; 0 kalau riwayat belum ada/berisi."""
+    return max((baris["versi"] for baris in baca_riwayat(production)),
+               default=0)
+
+
+def _parse_versi(mentah: str, sumber: str) -> int:
+    teks = mentah.strip()
+    if not teks.isdigit() or int(teks) < 1:
+        raise ValueError(
+            f"{sumber}={mentah!r} bukan versi bulat >= 1."
+        )
+    return int(teks)
+
+
+def versi_berikut(production: Path | None = None) -> int:
+    """Versi untuk finalisasi berikutnya.
+
+    Urutan sumber:
+    1. environment `VERSION` (mis. `VERSION=3 bash ../../scripts/...`);
+    2. `VERSION` di `job.env`;
+    3. versi terakhir di `riwayat.md` + 1 (mulai 1).
+
+    Sumber 1 dan 2 mematok versi: finalisasi ulang memperbarui versi itu,
+    bukan menaikkannya. Tanpa VERSION, setiap finalisasi naik satu versi.
+    """
+    root = _root(production)
+
+    env = os.environ.get("VERSION", "").strip()
+    if env:
+        return _parse_versi(env, "environment VERSION")
+
+    file_env = baca_env_file(root / "job.env").get("VERSION", "").strip()
+    if file_env:
+        return _parse_versi(file_env, "job.env VERSION")
+
+    return versi_terakhir(root) + 1
+
+
+def jumlah_kata(production: Path | None = None) -> int | None:
+    """Jumlah kata di words.json, atau None kalau file belum ada."""
+    info = muat(production).get("words")
+    return int(info["count"]) if info else None
+
+
+def _bersihkan_sel(nilai) -> str:
+    """Satu sel tabel: tanpa newline dan tanpa `|` yang merusak kolom."""
+    teks = str(nilai).replace("\r", " ").replace("\n", " ")
+    return teks.replace("|", "/").strip()
+
+
+def format_baris_riwayat(entri: dict) -> str:
+    """Format satu dict versi jadi baris tabel Markdown."""
+    versi = int(entri["versi"])
+    if versi < 1:
+        raise ValueError(f"versi riwayat harus >= 1, bukan {versi}.")
+    nilai = dict(entri, versi=str(versi))
+    sel = [_bersihkan_sel(nilai.get(kunci, "")) for kunci in RIWAYAT_KOLOM]
+    return "| " + " | ".join(sel) + " |"
+
+
+def tulis_baris_riwayat(production: Path | None = None, entri: dict | None = None,
+                        template: Path | None = None) -> Path:
+    """Tambah/perbarui satu baris di production/<slug>/riwayat.md.
+
+    - File belum ada: disalin dari `template` (default
+      `template/riwayat.md.example`), atau header bawaan.
+    - Versi yang sama sudah ada: baris itu diganti di tempat (idempoten).
+    - Versi baru: ditambahkan di akhir; baris lama tidak disentuh.
+    """
+    if entri is None:
+        raise ValueError("entri riwayat kosong.")
+
+    root = _root(production)
+    path = root / "riwayat.md"
+    baris_baru = format_baris_riwayat(entri)
+
+    if path.exists():
+        teks = path.read_text(encoding="utf-8")
+    else:
+        kandidat = template or (Path(__file__).resolve().parent.parent
+                                / "template" / "riwayat.md.example")
+        if kandidat and Path(kandidat).is_file():
+            teks = Path(kandidat).read_text(encoding="utf-8")
+        else:
+            teks = RIWAYAT_HEADER
+
+    baris = teks.splitlines()
+    if not baris:
+        baris = RIWAYAT_HEADER.splitlines()
+
+    versi = int(entri["versi"])
+    posisi = None
+    for i, lama in enumerate(baris):
+        data = parse_baris_riwayat(lama)
+        if data is not None and data["versi"] == versi:
+            posisi = i
+            break
+
+    if posisi is None:
+        # Buang baris kosong di ujung supaya tabel tetap rapat.
+        while baris and not baris[-1].strip():
+            baris.pop()
+        baris.append(baris_baru)
+    else:
+        baris[posisi] = baris_baru
+
+    sementara = path.with_name(path.name + ".tmp")
+    sementara.write_text("\n".join(baris) + "\n", encoding="utf-8")
+    os.replace(sementara, path)
+    return path
+
+
 def _teks_nilai(nilai) -> str:
     if isinstance(nilai, bool):
         return "1" if nilai else "0"
@@ -231,19 +417,37 @@ def main() -> None:
     )
     mode.add_argument(
         "--key", metavar="NAME",
-        help="cetak satu nilai saja (contoh: --key DUR)",
+        help="cetak satu nilai saja (contoh: --key DUR; VERSION = versi berikut)",
+    )
+    mode.add_argument(
+        "--versi-berikut", action="store_true",
+        help="cetak nomor versi untuk finalisasi berikutnya (VERSION/riwayat)",
     )
     args = parser.parse_args()
 
     root = Path(args.production).resolve() if args.production else None
+
+    if args.versi_berikut:
+        try:
+            print(versi_berikut(root))
+        except ValueError as e:
+            sys.exit(f"ERROR: {e}")
+        return
+
     cfg = muat(root)
 
     if args.key:
         kunci = args.key.strip().upper()
+        if kunci == "VERSION":
+            try:
+                print(versi_berikut(root))
+            except ValueError as e:
+                sys.exit(f"ERROR: {e}")
+            return
         if kunci not in cfg:
             sys.exit(
                 f"ERROR: kunci {args.key!r} tidak dikenal. "
-                f"Pilihan: {', '.join(URUTAN + ['DUR', 'FRAMES'])}"
+                f"Pilihan: {', '.join(URUTAN + ['DUR', 'FRAMES', 'VERSION'])}"
             )
         print(_teks_nilai(cfg[kunci]))
         return

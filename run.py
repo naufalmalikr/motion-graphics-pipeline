@@ -60,6 +60,7 @@ VENV_PY = VENV_DIR / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 sys.path.insert(0, str(SCRIPTS))
 from jobcfg import URUTAN as URUTAN_JOBCFG  # noqa: E402
 from jobcfg import muat as muat_jobcfg  # noqa: E402
+from jobcfg import versi_terakhir  # noqa: E402
 
 # Tahap yang punya gate manusia (lihat template/TITIK_PERIKSA.md.example).
 PAUSE_GATE = (2, 3, 6, 8)
@@ -346,6 +347,40 @@ def daftar_produksi() -> list[Path]:
         p for p in PRODUCTIONS.iterdir()
         if p.is_dir() and not p.name.startswith(".")
     )
+
+
+def ringkas_output(production: Path) -> tuple[str, str, str]:
+    """Status --list: (status, label versi, daftar output).
+
+    Versi terakhir dibaca dari `riwayat.md` (P2-1), bukan dari nama file,
+    supaya output lama yang belum ber-versi tidak dianggap versi 1.
+    """
+    out = production / "06-output"
+    slug = production.name
+    versi = versi_terakhir(production)
+
+    final = (out / "film-final.mp4").is_file()
+    status = "✅ final" if final else "...  draft"
+
+    daftar = []
+    if final:
+        daftar.append("final")
+    if versi:
+        if (out / f"{slug}-v{versi}.mp4").is_file():
+            daftar.append(f"v{versi}")
+        if (out / f"{slug}-v{versi}-phone.mp4").is_file():
+            daftar.append("phone")
+        if (out / f"{slug}-v{versi}-nomusic.mp4").is_file():
+            daftar.append("nomusic")
+    if (out / "cover.jpg").is_file():
+        daftar.append("cover")
+    if (out / "caption.txt").is_file():
+        daftar.append("caption")
+    if not daftar:
+        daftar.append("belum ada output")
+
+    label = f"v{versi}" if versi else "-"
+    return status, label, ", ".join(daftar)
 
 
 def buat_produksi(nama: str) -> Path:
@@ -842,9 +877,9 @@ def main():
             print("Belum ada produksi. Buat: python run.py --new \"judul\"")
         else:
             for p in ada:
-                final = p / "06-output" / "film-final.mp4"
-                status = "✅ final" if final.exists() else "…  draft"
-                print(f"  {status}  {p.name}")
+                status, versi, output = ringkas_output(p)
+                print(f"  {status}  {versi:<4} {p.name}")
+                print(f"           output: {output}")
         return
 
     if args.new:
