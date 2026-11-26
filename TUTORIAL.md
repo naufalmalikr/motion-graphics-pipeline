@@ -245,12 +245,17 @@ motion-graphics-pipeline/
 │   │   ├── naskah.txt.example
 │   │   ├── fakta.md.example
 │   │   ├── caption.txt.example
+│   │   ├── labels.json.example
 │   │   └── ejaan.json
+│   ├── 02-blender/scene.py.example
 │   ├── 05-overlay/
+│   │   ├── build.py.example
+│   │   ├── musik.json.example
 │   │   ├── hyperframes.json
 │   │   └── assets/vendor/gsap.min.js
 │   ├── TITIK_PERIKSA.md.example   # checklist gate (P0-2)
 │   ├── job.env.example            # sumber angka (P1-1)
+│   ├── riwayat.md.example         # tabel versi (P2-1)
 │   └── laporan.md.example
 │
 ├── production/
@@ -261,12 +266,13 @@ motion-graphics-pipeline/
 │       │   ├── caption.txt           # caption + hashtag
 │       │   ├── ejaan.json            # opsional, koreksi bacaan TTS
 │       │   └── labels.json           # label + kata anchor (P1-5)
-│       ├── 02-blender/               # ignored: preview + scene.blend
+│       ├── 02-blender/               # scene.py committed; blend/preview ignored
 │       ├── 03-plate/                 # ignored: frame render
 │       ├── 04-audio/
 │       │   ├── narasi.wav            # ignored
 │       │   ├── narasi-rapi.wav       # ignored
-│       │   └── words.json            # committed: timestamp per kata
+│       │   ├── words.json            # committed: timestamp per kata (schema baru)
+│       │   └── script.json           # committed: kalimat + SID (P1-3)
 │       ├── 05-overlay/
 │       │   ├── index.html            # committed: komposisi HyperFrames
 │       │   ├── musik.json            # opsional (P2-3): musik + SFX, committed
@@ -286,15 +292,23 @@ motion-graphics-pipeline/
 │       └── .gitignore
 │
 ├── scripts/                  # kode pipeline bersama
-│   ├── 01_scene_template.py
-│   ├── 02_render_plate.sh
+│   ├── 01_scene_template.py  # scene lama (fallback)
+│   ├── 02_render_plate.sh    # render + resume/range (P1-7)
 │   ├── 03_encode_plate.sh
 │   ├── 04_tts_align.py
-│   ├── 05_build_overlay.py
-│   ├── 06_finalize.sh
+│   ├── 05_build_overlay.py   # entry point overlay (delegasi ke build.py)
+│   ├── 06_finalize.sh        # mux + loudness + versi + riwayat
+│   ├── cues.py               # cue berbasis kata (P1-4)
+│   ├── musik.py              # musik.json + filter mix (P2-3)
 │   ├── scene_kit.py          # primitif/material/kamera/mode scene (P2-7)
 │   ├── overlay_kit.py        # kartu/chip/safe area di atas overlay_engine (P2-7)
+│   ├── qa_final.py / qa_scene.py / qa_frames.py
+│   ├── cek_naskah.py / cek_label.py
+│   ├── riwayat.py / kinerja.py / ref_teardown.py
 │   └── prodpaths.py          # resolver folder produksi
+
+├── docs/                     # RUNBOOK.md + template catatan produksi
+├── tests/                    # unit test + selftest.sh
 │
 ├── prompts/
 ├── tts/openrouter/
@@ -310,9 +324,10 @@ python run.py --new "judul video baru"
 ```
 
 Perintah di atas menyalin `template/` ke `production/<slug>/` dan mengganti
-akhiran `.example` menjadi nama file sebenarnya. Setelah **P0-2**, salinan
-juga berisi `TITIK_PERIKSA.md`; `job.env` menyusul di **P1-1**. Di branch ini
-keduanya belum ada — jangan mengarang isinya.
+akhiran `.example` menjadi nama file sebenarnya (kecuali `musik.json.example`,
+yang sengaja tetap contoh). Salinan sudah berisi `TITIK_PERIKSA.md`,
+`job.env`, `02-blender/scene.py`, `05-overlay/build.py`, `labels.json`, dan
+`riwayat.md`; isi naskah/fakta lebih dulu sebelum menjalankan tahap 2.
 
 ---
 
@@ -1114,20 +1129,21 @@ File senyap itu dihapus setelah mux berhasil, jadi yang tersisa di
 
 ### Output final (kontrak)
 
-Satu produksi dianggap selesai kalau lima file ini ada dan sudah diperiksa
-manusia:
+Satu produksi dianggap selesai kalau file ini ada dan sudah diperiksa manusia:
 
 | File | Isi | Status |
 |---|---|---|
-| `06-output/film-final.mp4` | video final + narasi, 1080×1920, 30 fps | ada |
+| `06-output/<slug>-v<N>.mp4` | video final + narasi, 1080×1920, 30 fps | ada (P2-1) |
+| `06-output/<slug>-v<N>-phone.mp4` | 720×1280, CRF 23, AAC 128k, faststart | ada (P2-1) |
+| `06-output/film-final.mp4` | nama lama, hardlink dari versi utama | ada (kompatibilitas) |
 | `06-output/cover.jpg` | cover vertikal 1080×1920 | ada |
 | `06-output/caption.txt` | caption + hashtag siap posting | ada |
 | `laporan.md` | hasil, angka terukur, gate, deviasi, pelajaran | ada (diisi, disetujui manusia) |
-| `06-output/waktu.json` | waktu per tahap dari `run.py` | **P0-3** — belum ada di branch ini |
+| `06-output/waktu.json` | waktu per tahap dari `run.py` | ada (P0-3) |
 
 Jangan mengklaim produksi selesai kalau `laporan.md` belum diisi atau
 `waktu.json` belum ada. Lihat format laporan di
-`template/laporan.md.example`.
+`template/laporan.md.example` dan catatan versi di `riwayat.md`.
 
 ### Output ber-versi & riwayat (P2-1)
 
@@ -1173,9 +1189,8 @@ ffmpeg -i 06-output/film-silent.mp4 \
 ```
 
 Contoh di atas hanya mux cepat. Produksi memakai `06_finalize.sh`, yang
-menambahkan loudnorm dan cover; perbaikan loudnorm dua pass + pengaman true
-peak menyusul di **P0-7**. Jangan memakai contoh ini sebagai pengganti QA
-loudness.
+menjalankan loudnorm dua pass + limiter, menulis cover, caption, versi, dan
+riwayat. Jangan memakai contoh ini sebagai pengganti QA loudness.
 
 ### Cover
 
@@ -1217,16 +1232,19 @@ hard fail, dan urutan gate lengkap ada di [`AGENTS.md`](AGENTS.md).
 | **3** | Setelah tahap 6 | Label muncul saat kata anchor, caption tidak overlap, tes render 3 detik | `npx hyperframes preview` / `lint` | ada |
 | **4** | Setelah tahap 8 | Tonton 2×: hook, tempo, loop, angka, cover; cek loudness/format | `qa_final.py`, `ebur128` | P0-6 |
 
-`run.py` belum punya opsi berhenti otomatis. Setelah **P0-2**:
+`run.py` berhenti di gate kalau dijalankan di TTY. Defaultnya `2,3,6,8`:
 
 ```bash
-python run.py <slug> --pause 2,3,6,8
+python run.py <slug>                    # TTY: berhenti di Gate 2,3,6,8
+python run.py <slug> --pause 2,3,6,8    # eksplisit
+python run.py <slug> --pause all        # semua gate
+python run.py <slug> --yes              # lewati semua gate (CI/otomatis)
 ```
 
-Perintah itu berhenti di gate dan menunggu persetujuan; checklistnya
-`production/<slug>/TITIK_PERIKSA.md`. Sampai P0-2 mendarat, berhenti manual
-dan minta persetujuan manusia di gate yang sama — **jangan** menganggap
-`run.py` sudah berhenti sendiri.
+Checklist tiap gate ada di `production/<slug>/TITIK_PERIKSA.md`. Di non-TTY,
+`--pause` eksplisit ditolak; pakai `--yes`. Meski `--yes`, AI tetap harus
+meminta persetujuan manusia di Gate 1 dan Gate 4 — `--yes` hanya mematikan
+titik berhenti, bukan kewajiban manusia.
 
 Alat QA dan penandanya:
 
@@ -1237,8 +1255,11 @@ Alat QA dan penandanya:
 - `preview_cues.py` (**P1-6**) — preview ladder murah (still cue, contact
   sheet, motion strip, colour check); lihat 11.2.
 - `cek_label.py` + `labels.json` (**P1-5**) — label on-screen dan kata anchor.
-- `qa_frames.py` dan `waktu.json` (**P0-3**) — pemindaian frame dan waktu per
-  tahap; lihat `improvement-plan.md`.
+- `qa_frames.py` (**P1-7**) — memindai frame gelap/rusak sebelum encode;
+  `run.py` membacanya sebagai gate sebelum tahap 5.
+- `waktu.json` (**P0-3**) — waktu mesin per tahap, ditulis `run.py`.
+- `bash tests/selftest.sh` (**P1-8**) — pipeline 2 detik end-to-end.
+- `bash scripts/cek_rahasia.sh` (**P2-6**) — scan API key/token di repo.
 
 Jangan menulis "gate lulus otomatis" kalau script pemeriksanya belum ada.
 Sebut "belum tersedia; diperiksa manusia".
