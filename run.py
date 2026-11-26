@@ -13,6 +13,8 @@ Pakai:
     python run.py <slug> --from 3            # mulai dari model 3D
     python run.py <slug> --only 6            # cuma build overlay
     python run.py <slug> --skip-tts          # narasi sudah ada, cuma realign
+    python run.py <slug> --skip-cek-naskah   # lewati lint naskah (Gate 0)
+    python run.py <slug> --legacy            # longgarkan lint untuk film lama
     python run.py <slug> --tts-engine openrouter
     python run.py <slug> --pause 2,3,6,8     # berhenti di titik periksa
     python run.py <slug> --pause none        # tanpa titik periksa
@@ -607,6 +609,31 @@ def cek_prasyarat(production: Path, urutan: list[int],
         sys.exit(1)
 
 
+def jalankan_cek_naskah(production: Path, py: str, legacy: bool) -> None:
+    """Gate 0: lint naskah sebelum TTS. Gagal = hentikan pipeline."""
+    skrip = SCRIPTS / "cek_naskah.py"
+    if not skrip.exists():
+        print("⚠️  scripts/cek_naskah.py tidak ada; Gate 0 dilewati.")
+        return
+
+    cmd = [py, str(skrip), "--production", str(production)]
+    if legacy:
+        cmd.append("--legacy")
+
+    print("")
+    print("=" * 64)
+    print("  GATE 0: cek naskah (sebelum TTS)")
+    print("=" * 64)
+
+    hasil = subprocess.run(cmd, cwd=ROOT)
+    if hasil.returncode != 0:
+        print("")
+        print("❌ Gate 0 gagal: naskah belum lolos lint.")
+        print("   Perbaiki naskah, atau pakai --legacy (hanya produksi lama) "
+              "/ --skip-cek-naskah.")
+        sys.exit(hasil.returncode)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -636,6 +663,15 @@ def main():
                         help="jalankan hanya tahap N")
     parser.add_argument("--skip-tts", action="store_true",
                         help="lewati TTS (narasi sudah ada), tetap realign")
+    parser.add_argument(
+        "--skip-cek-naskah", action="store_true",
+        help="lewati Gate 0 (lint naskah) sebelum tahap 2",
+    )
+    parser.add_argument(
+        "--legacy", action="store_true",
+        help="longgarkan lint naskah untuk produksi lama; "
+             "jangan dipakai untuk produksi baru",
+    )
     parser.add_argument(
         "--pause", dest="pause", metavar="N,N,...", default=None,
         help="berhenti di titik periksa setelah tahap N "
@@ -701,6 +737,9 @@ def main():
         cek_prasyarat(production, urutan, args.skip_tts)
 
         py = str(VENV_PY) if VENV_PY.exists() else sys.executable
+
+        if 2 in urutan and not args.skip_cek_naskah:
+            jalankan_cek_naskah(production, py, args.legacy)
 
         tts_cmd = [
             py, str(SCRIPTS / "04_tts_align.py"),
