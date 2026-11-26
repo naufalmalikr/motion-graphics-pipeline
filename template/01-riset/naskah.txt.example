@@ -1,1 +1,6 @@
-Tanpa listrik, tanpa internet, kok PDAM tahu kamu pakai berapa kubik? Di atas baling-baling ada magnet. Dia muterin magnet kedua, tembus dinding. Roda gigi nerjemahin putaran jadi angka. Makanya meteran bisa tahu, tanpa nyambung ke mana-mana.
+# Format: satu baris satu kalimat. Prefix S01|, S02|, ... opsional.
+# Tanpa prefix, teks dipecah per kalimat (. ? !) dan ID dibuat otomatis.
+# Baris komentar yang diawali # diabaikan. Format paragraf lama tetap didukung.
+S01|Tanpa listrik, tanpa internet, kok PDAM tahu kamu pakai berapa kubik?
+S02|Di atas baling-baling ada magnet yang memutar magnet kedua, tembus dinding.
+S03|Roda gigi menerjemahkan putaran jadi angka, jadi meteran tahu tanpa tersambung ke mana-mana.
