@@ -448,6 +448,7 @@ class Konteks:
     max_kata: int
     max_char: int
     argumen: argparse.Namespace | None = None
+    allow_fallback: bool = False
 
 
 @dataclass
@@ -490,6 +491,11 @@ def parser_cli(deskripsi: str | None = None) -> argparse.ArgumentParser:
     parser.add_argument("--topbar-top", type=int, default=None, metavar="PX",
                         help="jarak tepi atas topbar/tag dari atas frame "
                              "(default: job.env TOPBAR_TOP)")
+    parser.add_argument(
+        "--allow-fallback", action="store_true",
+        help="legacy saja: anchor cue yang hilang menghasilkan None + "
+             "peringatan, bukan gagal keras",
+    )
     return parser
 
 
@@ -563,6 +569,7 @@ def jalankan(bangun, produksi=None, argv=None, deskripsi=None) -> Hasil:
         max_kata=max_kata,
         max_char=max_char,
         argumen=args,
+        allow_fallback=bool(getattr(args, "allow_fallback", False)),
     )
     hasil = bangun(konteks)
 

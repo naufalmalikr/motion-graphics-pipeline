@@ -208,14 +208,16 @@ class TestProduksiRgb(unittest.TestCase):
         cfg = jobcfg.muat(RGB)
 
         self.assertEqual(cfg["FPS"], 30)
-        self.assertAlmostEqual(cfg["DUR"], 60.12)
-        self.assertEqual(cfg["FRAMES"], 1804)
+        # DUR mengikuti kata terakhir words.json (schema baru) = 60.399 dtk,
+        # bukan lagi 60.12 dtk dari schema lama.
+        self.assertAlmostEqual(cfg["DUR"], 60.399)
+        self.assertEqual(cfg["FRAMES"], 1812)
         self.assertEqual(cfg["CAPTION_MAX_WORDS"], 6)
         self.assertEqual(cfg["CAPTION_MAX_CHARS"], 34)
         self.assertEqual(cfg["CAPTION_BOTTOM"], 220)
         self.assertEqual(cfg["TOPBAR_TOP"], 54)
         self.assertEqual(cfg["SPP"], 16)
-        self.assertEqual(cfg["words"]["count"], 123)
+        self.assertEqual(cfg["words"]["count"], 124)
 
 
 if __name__ == "__main__":

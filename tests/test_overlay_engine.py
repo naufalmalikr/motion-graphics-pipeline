@@ -116,6 +116,11 @@ class TestKontenProduksiRGB(unittest.TestCase):
 
 
 class TestDispatch(unittest.TestCase):
+    def test_flag_allow_fallback_hanya_opsional(self):
+        parser = oe.parser_cli()
+        self.assertFalse(parser.parse_args([]).allow_fallback)
+        self.assertTrue(parser.parse_args(["--allow-fallback"]).allow_fallback)
+
     def test_pilih_build_produksi(self):
         entry = muat_modul("entry_overlay", ENTRY)
         self.assertEqual(entry.cari_build(RGB), BUILD_RGB)

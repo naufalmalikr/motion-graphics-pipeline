@@ -9,13 +9,21 @@ Urutan yang dipakai:
 2. Kalau tidak ada, pakai konten legacy RGB supaya produksi lama tetap bisa
    direproduksi tanpa perubahan output (lihat `overlay_legacy_rgb.py`).
 
+Cue produksi adalah kanonik: `production/<slug>/05-overlay/build.py` memakai
+`scripts/cues.py` dan metadata `sentences` di `04-audio/words.json` (atau
+`script.json` kalau ada). File ini hanya dispatcher dan fallback legacy;
+jangan menambahkan logika cue baru di sini.
+
 Cara pakai:
 
     python scripts/05_build_overlay.py --production production/<slug>
 
 `overlay_engine.jalankan` yang menangani argumen `--chunk`,
-`--caption-bottom`, `--topbar-top`, membaca `job.env`/`words.json`, dan
-menulis `05-overlay/index.html`.
+`--caption-bottom`, `--topbar-top`, `--allow-fallback`, membaca
+`job.env`/`words.json`, dan menulis `05-overlay/index.html`.
+
+`--allow-fallback` hanya untuk produksi lama: anchor cue yang hilang menjadi
+`None` + peringatan, bukan gagal keras. Produksi baru tidak boleh memakainya.
 """
 
 import runpy

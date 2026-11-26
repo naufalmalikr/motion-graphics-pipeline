@@ -906,7 +906,43 @@ aman sebelum uji itu selesai.
 
 Posisi pakai `left`/`top` piksel — karena kanvas 1080×1920 fixed, itu deterministik.
 
-### 9.6 SFX & musik
+### 9.6 Cue berbasis kata (`scripts/cues.py`)
+
+Jangan menulis detik absolut untuk cue scene/overlay. Anchor ke kata atau
+kalimat di `04-audio/words.json` (schema baru dengan `sid`) supaya cue ikut
+bergeser saat naskah/audio berubah:
+
+```python
+import sys
+sys.path.insert(0, "../../scripts")
+from cues import Cues
+
+C = Cues(
+    words_path="04-audio/words.json",
+    script_path="04-audio/script.json",  # opsional; words.json sudah punya SID
+)
+
+C.sentence("S02")                 # awal kalimat S02
+C.sentence("S02", end=True)       # akhir kalimat S02
+C.T("S02", "printer")             # awal kata "printer" di S02
+C.T("S02", "printer", end=True)   # akhir kata itu
+C.phrase("Buka printer")          # frasa, boleh lintas SID
+```
+
+Normalisasi anchor: casefold, tanda baca dibuang, angka kata disamakan dengan
+digit (`satu` → `1`, `dua puluh` → `20`; `6 juta` cocok dengan `enam juta`).
+Anchor yang tidak ditemukan **gagal keras** dengan pesan SID + kata + kalimat.
+Untuk produksi lama yang belum punya `script.json`, mode legacy memakai
+`--allow-fallback` (atau `allow_fallback=True` di API): anchor yang hilang
+menjadi `None` plus peringatan, bukan cue diam-diam yang salah. Dispatcher
+overlay memilih mode itu otomatis hanya saat cue tidak bisa dimuat tanpa
+`script.json`; jangan pakai fallback untuk produksi baru.
+
+Scene produksi (`02-blender/scene.py`) memakai cue yang sama untuk batas shot,
+marker kamera, dan visibilitas objek. Durasi total tetap dari `jobcfg.DUR`,
+bukan angka hardcoded.
+
+### 9.7 SFX & musik
 
 ```html
 <audio src="assets/sfx/whoosh.mp3"
@@ -921,7 +957,7 @@ npx hyperframes normalize-audio \
   --target assets/narasi.wav --write
 ```
 
-### 9.7 Cek & render
+### 9.8 Cek & render
 
 ```bash
 npx hyperframes lint .          # validasi HTML
@@ -929,7 +965,7 @@ npx hyperframes preview         # buka studio di browser, lihat langsung
 npx hyperframes render -o ../06-output/film-silent.mp4
 ```
 
-### 9.8 Benchmark
+### 9.9 Benchmark
 
 Diukur di server tanpa GPU (screenshot capture mode):
 

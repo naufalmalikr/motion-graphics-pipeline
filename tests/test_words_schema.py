@@ -17,7 +17,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 PRODUCTION = REPO / "production" / "kenapa-layar-rgb-printer-cmy"
 NASKAH = PRODUCTION / "01-riset" / "naskah.txt"
-WORDS_LAMA = PRODUCTION / "04-audio" / "words.json"
+WORDS_PRODUKSI = PRODUCTION / "04-audio" / "words.json"
 
 os.environ.setdefault("MGP_PRODUCTION", str(PRODUCTION))
 sys.path.insert(0, str(REPO / "scripts"))
@@ -38,8 +38,23 @@ tts = _muat_modul_tts()
 
 
 class TestSchemaLama(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _tulis_lama(self) -> Path:
+        path = self.dir / "words.json"
+        path.write_text(json.dumps([
+            {"word": "Halo", "start": 0.0, "end": 0.4},
+            {"word": "dunia.", "start": 0.4, "end": 0.9},
+        ]), encoding="utf-8")
+        return path
+
     def test_muat_words_list_datar(self):
-        words, meta = ac.muat_words(WORDS_LAMA)
+        words, meta = ac.muat_words(self._tulis_lama())
         self.assertIsInstance(words, list)
         self.assertGreater(len(words), 0)
         self.assertEqual(meta, {})
@@ -47,8 +62,11 @@ class TestSchemaLama(unittest.TestCase):
         self.assertLessEqual(words[0]["start"], words[0]["end"])
 
     def test_muat_kompatibel_dengan_schema_lama(self):
-        kata, naskah = ac.muat(NASKAH, WORDS_LAMA)
-        self.assertEqual(len(kata), len(naskah.split()))
+        words = self._tulis_lama()
+        naskah = self.dir / "naskah.txt"
+        naskah.write_text("Halo dunia.", encoding="utf-8")
+        kata, teks = ac.muat(naskah, words)
+        self.assertEqual(len(kata), len(teks.split()))
         self.assertIn("start", kata[0])
 
 
@@ -84,22 +102,13 @@ class TestSchemaBaru(unittest.TestCase):
         self.assertEqual(meta["tail"], 0.4)
         self.assertEqual(len(meta["sentences"]), 1)
 
-    def test_muat_schema_baru_untuk_naskah_lama(self):
-        data = json.loads(WORDS_LAMA.read_text(encoding="utf-8"))
-        baru = {
-            "dur": 60.13,
-            "offset": 0.0,
-            "tail": 0.4,
-            "sentences": [],
-            "words": [
-                {"sid": "S01", "word": w["word"],
-                 "start": w["start"], "end": w["end"]}
-                for w in data
-            ],
-        }
-        path = self._tulis(baru)
-        kata, naskah = ac.muat(NASKAH, path)
+    def test_muat_schema_baru_produksi(self):
+        kata, naskah = ac.muat(NASKAH, WORDS_PRODUKSI)
         self.assertEqual(len(kata), len(naskah.split()))
+        self.assertEqual(len(kata), 124)
+        words, meta = ac.muat_words(WORDS_PRODUKSI)
+        self.assertTrue(all("sid" in k for k in words))
+        self.assertEqual(len(meta["sentences"]), 20)
 
     def test_sid_kata_interpolasi_mengikuti_naskah(self):
         hasil = ac.selaraskan(
