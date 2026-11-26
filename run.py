@@ -15,6 +15,8 @@ Pakai:
     python run.py <slug> --skip-tts          # narasi sudah ada, cuma realign
     python run.py <slug> --skip-cek-naskah   # lewati lint naskah (Gate 0)
     python run.py <slug> --legacy            # longgarkan lint untuk film lama
+    python run.py <slug> --skip-qa           # lewati QA frame sebelum encode
+    python run.py <slug> --only 4 --range 100-200   # render sebagian frame
     python run.py <slug> --tts-engine openrouter
     python run.py <slug> --pause 2,3,6,8     # berhenti di titik periksa
     python run.py <slug> --pause none        # tanpa titik periksa
@@ -638,6 +640,63 @@ def jalankan_cek_naskah(production: Path, py: str, legacy: bool) -> None:
         sys.exit(hasil.returncode)
 
 
+def cek_qa_frame(production: Path, py: str) -> None:
+    """QA frame sebelum encode: tolak suspect dan plate campuran."""
+    plate = production / "03-plate"
+    if not plate.is_dir() or not any(plate.glob("f_*.png")):
+        print("⚠️  03-plate kosong; QA frame dilewati.")
+        return
+
+    skrip = SCRIPTS / "qa_frames.py"
+    if not skrip.exists():
+        print("⚠️  scripts/qa_frames.py tidak ada; QA frame dilewati.")
+        return
+
+    print("")
+    print("=" * 64)
+    print("  QA FRAME: scan sebelum encode")
+    print("=" * 64)
+
+    hasil = subprocess.run(
+        [py, str(skrip), "--production", str(production)], cwd=ROOT
+    )
+    if hasil.returncode != 0:
+        print("❌ qa_frames gagal dijalankan.")
+        sys.exit(hasil.returncode)
+
+    laporan = production / "06-output" / "qa" / "scan.json"
+    try:
+        data = json.loads(laporan.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        print("⚠️  scan.json tidak terbaca; QA frame dilewati.")
+        return
+
+    suspect = int(data.get("suspect_count", 0))
+    if suspect:
+        print(f"❌ {suspect} frame suspect. Lihat {laporan.relative_to(ROOT)}")
+        for item in data.get("suspects", [])[:10]:
+            print(f"   - {item.get('frame')} (skor {item.get('score')})")
+        print("   Perbaiki dengan scripts/rerender_plate.sh, "
+              "atau pakai --skip-qa.")
+        sys.exit(1)
+
+    manifest = plate / "manifest.json"
+    partial = False
+    if manifest.exists():
+        try:
+            partial = bool(json.loads(
+                manifest.read_text(encoding="utf-8")).get("partial", False)
+            )
+        except (OSError, ValueError):
+            partial = False
+    if partial:
+        print("❌ manifest menandai render parsial (partial=true): "
+              "plate campuran scene lama/baru. Render ulang penuh.")
+        sys.exit(1)
+
+    print(f"✅ QA frame: 0 suspect, partial={partial}")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -675,6 +734,14 @@ def main():
         "--legacy", action="store_true",
         help="longgarkan lint naskah untuk produksi lama; "
              "jangan dipakai untuk produksi baru",
+    )
+    parser.add_argument(
+        "--skip-qa", action="store_true",
+        help="lewati QA frame sebelum encode (tahap 5)",
+    )
+    parser.add_argument(
+        "--range", dest="rentang", metavar="A-B", default=None,
+        help="render hanya rentang frame A-B (dipakai dengan --only 4)",
     )
     parser.add_argument(
         "--pause", dest="pause", metavar="N,N,...", default=None,
@@ -743,6 +810,10 @@ def main():
                 f"{', '.join(map(str, tidak_jalan))}"
             )
 
+    if args.rentang and args.only != 4:
+        print("⚠️  --range hanya dipakai dengan --only 4; diabaikan.")
+        args.rentang = None
+
     rekaman = Rekaman(production, slug)
 
     try:
@@ -787,6 +858,7 @@ def main():
             ]),
             4: ("Render plat", [
                 "bash", str(SCRIPTS / "02_render_plate.sh"),
+                "--resume", "--force",
             ]),
             5: ("Encode plat", [
                 "bash", str(SCRIPTS / "03_encode_plate.sh"),
@@ -801,6 +873,9 @@ def main():
                 "bash", str(SCRIPTS / "06_finalize.sh"),
             ]),
         }
+
+        if args.rentang:
+            tahap[4][1].extend(["--range", args.rentang])
 
         (production / "02-blender").mkdir(exist_ok=True)
 
@@ -831,6 +906,8 @@ def main():
             print("→ Titik periksa: tidak aktif")
 
         for nomor in urutan:
+            if nomor == 5 and not args.skip_qa:
+                cek_qa_frame(production, py)
             nama, cmd = tahap[nomor]
             cwd = production / "05-overlay" if nomor == 7 else production
             catatan = jalankan(nomor, nama, cmd, cwd=cwd, env=env,
