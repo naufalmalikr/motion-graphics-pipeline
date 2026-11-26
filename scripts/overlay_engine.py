@@ -64,8 +64,13 @@ MUTED = "#7d776d"
 
 # Posisi overlay (px dari tepi frame). job.env bisa menimpanya lewat
 # CAPTION_BOTTOM / TOPBAR_TOP.
-CAPTION_BOTTOM = 220
+CAPTION_BOTTOM = 300
 TOPBAR_TOP = 54
+
+# Batas area aman teks kritis (persen tinggi frame). Dipakai bersama oleh
+# laporan safe-area di sini dan `overlay_kit.safe_area()`.
+SAFE_TOP_PCT = 0.10
+SAFE_BOTTOM_PCT = 0.20
 
 # Pemisah blok HTML di dalam <div id="root">.
 PEMISAH = "\n      "
@@ -910,8 +915,8 @@ def laporkan_safe_area(caption_bottom: int, topbar_top: int) -> None:
     """Cetak posisi terpakai dan verdict safe-zone sederhana (bukan gate)."""
     bawah_pct = caption_bottom / HEIGHT * 100
     atas_pct = topbar_top / HEIGHT * 100
-    batas_atas = HEIGHT * 0.10
-    batas_bawah = HEIGHT * 0.20
+    batas_atas = HEIGHT * SAFE_TOP_PCT
+    batas_bawah = HEIGHT * SAFE_BOTTOM_PCT
 
     print(f"→ Caption bottom: {caption_bottom}px ({bawah_pct:.1f}% dari tinggi frame)")
     print(f"→ Topbar/tag top: {topbar_top}px ({atas_pct:.1f}% dari atas frame)")

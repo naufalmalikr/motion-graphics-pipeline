@@ -39,9 +39,10 @@ import overlay_engine as oe  # noqa: E402
 
 WIDTH, HEIGHT = oe.WIDTH, oe.HEIGHT
 
-# Area UI platform (TikTok/Reels): 10% atas, 20% bawah.
-SAFE_TOP_PCT = 0.10
-SAFE_BOTTOM_PCT = 0.20
+# Area UI platform (TikTok/Reels): 10% atas, 20% bawah. Satu sumber dengan
+# `overlay_engine` supaya laporan safe-area dan kit tidak bisa divergen.
+SAFE_TOP_PCT = oe.SAFE_TOP_PCT
+SAFE_BOTTOM_PCT = oe.SAFE_BOTTOM_PCT
 
 
 # ------------------------------------------------------------
