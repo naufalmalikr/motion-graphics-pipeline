@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 06_finalize.sh — mux audio, buat cover, siapkan caption
+# 06_finalize.sh — mux audio (loudnorm dua pass + limiter), buat cover, caption
 #
 # Pakai (dari folder produksi):
 #   bash ../../scripts/06_finalize.sh
@@ -7,12 +7,32 @@
 # Input:
 #   06-output/film-silent.mp4   (render HyperFrames, belum ada audio)
 #   06-output/film.mp4          (nama lama, masih didukung)
+#   06-output/film-final.mp4    (untuk finalisasi ulang tanpa render)
 #   04-audio/narasi-rapi.wav
 #
 # Output:
 #   06-output/film-final.mp4    (dengan audio — ini file yang diposting)
 #   06-output/cover.jpg
 #   06-output/caption.txt       (draft, edit sebelum posting)
+#   06-output/qa/loudness.txt   (ringkasan loudness: target, pass 1, hasil)
+#
+# Loudness:
+#   Pass 1  analisis: loudnorm print_format=json, baca measured_I/TP/LRA/thresh.
+#   Pass 2  terapkan: loudnorm linear=true dengan nilai terukur + alimiter.
+#   Setelah mux hasil diukur ulang dengan ebur128 (I dan true peak). Kalau di
+#   luar toleransi, dicoba sekali lagi dengan limiter 0.79; kalau masih gagal,
+#   skrip berhenti dengan ERROR (tidak pernah lolos diam-diam).
+#
+#   Catatan: loudnorm hanya benar-benar linear kalau gain yang dibutuhkan
+#   masih muat di bawah TP target. Kalau measured_TP sumber sudah di atas
+#   target (narasi ini ~0 dBTP), ffmpeg jatuh ke mode Dynamic dan limiter
+#   alimiter yang menahan puncak. Mode yang dipakai dicatat di loudness.txt.
+#
+# Override lewat env (opsional):
+#   LOUDNESS_I    target integrated loudness, LUFS   (default -16)
+#   LOUDNESS_TP   target true peak, dBTP             (default -1.5)
+#   LOUDNESS_LRA  target loudness range, LU          (default 11)
+#   LIMITER       batas alimiter linear, 0..1        (default 0.84 ≈ -1.5 dBFS)
 #
 # Render senyap dihapus setelah mux berhasil supaya tidak ada video
 # tanpa suara yang tertinggal dan dikira hasil final.
@@ -30,6 +50,15 @@ FINAL="$OUT/film-final.mp4"
 COVER="$OUT/cover.jpg"
 CAPTION="$OUT/caption.txt"
 NASKAH="$ROOT/01-riset/naskah.txt"
+
+TARGET_I="${LOUDNESS_I:--16}"
+TARGET_TP="${LOUDNESS_TP:--1.5}"
+TARGET_LRA="${LOUDNESS_LRA:-11}"
+LIMITER="${LIMITER:-0.84}"
+TOL_I=0.5
+
+QA_DIR="$OUT/qa"
+LOUDNESS_REPORT="$QA_DIR/loudness.txt"
 
 # Nama lama (film.mp4) masih diterima supaya skrip tidak pecah.
 CLEANUP_SOURCE=0
@@ -51,22 +80,100 @@ else
   exit 1
 fi
 
-# Kalau sumbernya film-final.mp4, tulis ke file sementara dulu supaya
-# ffmpeg tidak membaca dan menimpa file yang sama.
-if [[ "$FILM" == "$FINAL" ]]; then
-  OUTPUT="$OUT/.film-final.tmp.mp4"
-else
-  OUTPUT="$FINAL"
-fi
-trap 'rm -f "$OUT/.film-final.tmp.mp4"' EXIT
+# Selalu mux ke file sementara: kalau verifikasi loudness gagal, film-final.mp4
+# lama (kalau ada) tidak tertimpa file yang belum lolos.
+OUTPUT="$OUT/.film-final.tmp.mp4"
+TMP_ANALYZE="$OUT/.loudnorm-pass1.log"
+TMP_MUXLOG="$OUT/.loudnorm-mux.log"
+TMP_EBUR="$OUT/.loudnorm-ebur128.log"
+trap 'rm -f "$OUT/.film-final.tmp.mp4" "$TMP_ANALYZE" "$TMP_MUXLOG" "$TMP_EBUR"' EXIT
 
 # ------------------------------------------------------------
-# 1. Mux audio
+# Util parsing
+# ------------------------------------------------------------
+
+# Ambil blok JSON terakhir di log: dari '{' terakhir sampai '}' terakhir.
+extract_loudnorm_json() {
+  awk '
+    { buf = buf $0 "\n" }
+    END {
+      start = 0; stop = 0
+      for (i = 1; i <= length(buf); i++) {
+        c = substr(buf, i, 1)
+        if (c == "{") start = i
+        if (c == "}") stop = i
+      }
+      if (start > 0 && stop > start) print substr(buf, start, stop - start + 1)
+    }
+  ' "$1"
+}
+
+# Ambil nilai string dari JSON satu baris per key ("key" : "value").
+json_field() {
+  local json="$1" key="$2"
+  printf '%s\n' "$json" | awk -v key="$key" '
+    index($0, "\"" key "\"") {
+      line = $0
+      sub(/^[^:]*:[[:space:]]*/, "", line)
+      sub(/^"/, "", line)
+      sub(/".*$/, "", line)
+      gsub(/[[:space:]]/, "", line)
+      print line
+    }' | tail -n 1
+}
+
+is_number() {
+  [[ "${1:-}" =~ ^-?[0-9]+([.][0-9]+)?$ ]]
+}
+
+# Ukur file dengan ebur128, tulis log, kembalikan "I LRA TP".
+measure_ebur128() {
+  local file="$1"
+  ffmpeg -hide_banner -nostats -i "$file" -map 0:a:0 \
+    -af ebur128=peak=true -f null - > /dev/null 2>"$TMP_EBUR"
+  awk '
+    /Integrated loudness:/ { sec = "i" }
+    /Loudness range:/      { sec = "lra" }
+    /True peak:/           { sec = "tp" }
+    sec == "i"   && /^[[:space:]]*I:/    { i = $2 }
+    sec == "lra" && /^[[:space:]]*LRA:/  { lra = $2 }
+    sec == "tp"  && /^[[:space:]]*Peak:/ { tp = $2 }
+    END { print i, lra, tp }
+  ' "$TMP_EBUR"
+}
+
+# Lulus kalau |I - target| <= 0.5 dan TP <= target.
+loudness_ok() {
+  awk -v i="$1" -v tp="$2" -v ti="$TARGET_I" -v ttp="$TARGET_TP" -v tol="$TOL_I" '
+    BEGIN {
+      d = i - ti; if (d < 0) d = -d
+      exit !(d <= tol + 1e-9 && tp <= ttp + 1e-9)
+    }'
+}
+
+# Tulis ringkasan loudness (dipakai untuk LULUS maupun GAGAL).
+# Membaca: PASS2_NOTE, NORM_TYPE, RES_I, RES_LRA, RES_TP.
+write_loudness_report() {
+  local verdict="$1"
+  mkdir -p "$QA_DIR"
+  {
+    echo "# Loudness — film-final.mp4"
+    echo "tanggal: $(date -Iseconds)"
+    echo "target: I=${TARGET_I} LUFS (±${TOL_I}), TP<=${TARGET_TP} dBTP, LRA=${TARGET_LRA}"
+    echo "pass1: measured_I=${MEASURED_I:-?} measured_TP=${MEASURED_TP:-?} measured_LRA=${MEASURED_LRA:-?} measured_thresh=${MEASURED_THRESH:-?} offset=${OFFSET:-?}"
+    echo "pass2: ${PASS2_NOTE} / mode=${NORM_TYPE}"
+    echo "hasil akhir: I=${RES_I} LUFS, TP=${RES_TP} dBTP, LRA=${RES_LRA} LU"
+    echo "verdict: ${verdict}"
+  } > "$LOUDNESS_REPORT"
+}
+
+# ------------------------------------------------------------
+# 1. Mux audio: loudnorm dua pass + limiter + verifikasi
 # ------------------------------------------------------------
 DUR_FILM=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$FILM")
 
 if [[ -f "$AUDIO" ]]; then
-  echo "→ Mux audio narasi"
+  echo "→ Mux audio narasi (loudnorm dua pass)"
 
   DUR_AUDIO=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$AUDIO")
 
@@ -79,15 +186,92 @@ if [[ -f "$AUDIO" ]]; then
     echo "      Render ulang plat setelah narasi final (tahap 2 → 3 → 4)."
   fi
 
-  ffmpeg -y -v warning \
-    -i "$FILM" \
-    -i "$AUDIO" \
-    -map 0:v:0 -map 1:a:0 \
-    -c:v copy \
-    -c:a aac -b:a 192k -ar 48000 \
-    -af "loudnorm=I=-16:TP=-1.5:LRA=11,apad" \
-    -shortest \
-    "$OUTPUT"
+  # ---- Pass 1: analisis ----
+  echo "  → Pass 1: analisis loudnorm"
+  if ! ffmpeg -hide_banner -nostats -i "$AUDIO" \
+    -af "loudnorm=I=${TARGET_I}:TP=${TARGET_TP}:LRA=${TARGET_LRA}:print_format=json" \
+    -f null - > /dev/null 2>"$TMP_ANALYZE"; then
+    echo "  ⚠️  Analisis loudnorm pass 1 gagal — fallback satu pass + limiter." >&2
+    tail -n 5 "$TMP_ANALYZE" >&2 || true
+  fi
+
+  LOUD_JSON=$(extract_loudnorm_json "$TMP_ANALYZE")
+
+  MEASURED_I=""
+  MEASURED_TP=""
+  MEASURED_LRA=""
+  MEASURED_THRESH=""
+  OFFSET=""
+  if [[ -n "$LOUD_JSON" ]]; then
+    MEASURED_I=$(json_field "$LOUD_JSON" "measured_I")
+    [[ -z "$MEASURED_I" ]] && MEASURED_I=$(json_field "$LOUD_JSON" "input_i")
+    MEASURED_TP=$(json_field "$LOUD_JSON" "measured_TP")
+    [[ -z "$MEASURED_TP" ]] && MEASURED_TP=$(json_field "$LOUD_JSON" "input_tp")
+    MEASURED_LRA=$(json_field "$LOUD_JSON" "measured_LRA")
+    [[ -z "$MEASURED_LRA" ]] && MEASURED_LRA=$(json_field "$LOUD_JSON" "input_lra")
+    MEASURED_THRESH=$(json_field "$LOUD_JSON" "measured_thresh")
+    [[ -z "$MEASURED_THRESH" ]] && MEASURED_THRESH=$(json_field "$LOUD_JSON" "input_thresh")
+    OFFSET=$(json_field "$LOUD_JSON" "offset")
+    [[ -z "$OFFSET" ]] && OFFSET=$(json_field "$LOUD_JSON" "target_offset")
+  fi
+
+  ANALYZE_OK=1
+  for v in "$MEASURED_I" "$MEASURED_TP" "$MEASURED_LRA" "$MEASURED_THRESH" "$OFFSET"; do
+    if ! is_number "$v"; then
+      ANALYZE_OK=0
+      break
+    fi
+  done
+
+  if [[ "$ANALYZE_OK" == "1" ]]; then
+    echo "    measured I ${MEASURED_I} / TP ${MEASURED_TP} / LRA ${MEASURED_LRA} / offset ${OFFSET}"
+  else
+    MEASURED_I=""; MEASURED_TP=""; MEASURED_LRA=""; MEASURED_THRESH=""; OFFSET=""
+    echo "  ⚠️  JSON pass 1 tidak lengkap — fallback loudnorm satu pass + limiter." >&2
+  fi
+
+  # ---- Pass 2: terapkan ----
+  build_filter() {
+    local limiter="$1" vol_db="${2:-}"
+    local ln
+    if [[ -n "$MEASURED_I" ]]; then
+      ln="loudnorm=I=${TARGET_I}:TP=${TARGET_TP}:LRA=${TARGET_LRA}"
+      ln+=":measured_I=${MEASURED_I}:measured_TP=${MEASURED_TP}"
+      ln+=":measured_LRA=${MEASURED_LRA}:measured_thresh=${MEASURED_THRESH}"
+      ln+=":offset=${OFFSET}:linear=true:print_format=summary"
+    else
+      ln="loudnorm=I=${TARGET_I}:TP=${TARGET_TP}:LRA=${TARGET_LRA}:print_format=summary"
+    fi
+    if [[ -n "$vol_db" ]]; then
+      ln+=",volume=${vol_db}dB"
+    fi
+    # level=false: jangan naikkan lagi gain setelah limiting.
+    ln+=",alimiter=limit=${limiter}:attack=5:release=50:level=false,apad"
+    printf '%s' "$ln"
+  }
+
+  mux_audio() {
+    local filter="$1"
+    if ! ffmpeg -y -v info \
+      -i "$FILM" \
+      -i "$AUDIO" \
+      -map 0:v:0 -map 1:a:0 \
+      -c:v copy \
+      -c:a aac -b:a 192k -ar 48000 \
+      -af "$filter" \
+      -shortest \
+      "$OUTPUT" 2>"$TMP_MUXLOG"; then
+      echo "ERROR: ffmpeg gagal mux audio. Log terakhir:" >&2
+      tail -n 20 "$TMP_MUXLOG" >&2
+      exit 1
+    fi
+  }
+
+  FILTER=$(build_filter "$LIMITER")
+  PASS2_NOTE="percobaan 1: limiter ${LIMITER}"
+
+  echo "  → Pass 2: terapkan loudnorm + limiter ${LIMITER}"
+  mux_audio "$FILTER"
 
   # Jangan pernah bilang selesai kalau audio-nya tidak benar-benar ada.
   if ! ffprobe -v error -select_streams a:0 \
@@ -96,9 +280,61 @@ if [[ -f "$AUDIO" ]]; then
     exit 1
   fi
 
-  if [[ "$OUTPUT" != "$FINAL" ]]; then
-    mv -f "$OUTPUT" "$FINAL"
+  read -r RES_I RES_LRA RES_TP < <(measure_ebur128 "$OUTPUT")
+  NORM_TYPE=$(grep -i "Normalization Type:" "$TMP_MUXLOG" | tail -n 1 | sed 's/.*: *//' || true)
+  [[ -z "$NORM_TYPE" ]] && NORM_TYPE="tidak diketahui"
+
+  echo "    hasil I ${RES_I} LUFS / TP ${RES_TP} dBTP"
+
+  # ---- Retry sekali kalau di luar toleransi ----
+  if ! loudness_ok "$RES_I" "$RES_TP"; then
+    echo "  ⚠️  Di luar toleransi (target I ${TARGET_I} ±${TOL_I}, TP ≤ ${TARGET_TP})."
+    echo "      Coba ulang dengan limiter 0.79 + offset kecil."
+
+    # Koreksi kecil ke target I, dibatasi ±(0.5 naik / 2.0 turun).
+    VOL_DB=$(awk -v m="$RES_I" -v t="$TARGET_I" '
+      BEGIN {
+        d = t - m
+        if (d > 0.5) d = 0.5
+        if (d < -2.0) d = -2.0
+        if (d < 0.05 && d > -0.05) d = 0
+        printf "%.2f", d
+      }')
+    VOL_ARG=""
+    if awk -v d="$VOL_DB" 'BEGIN { exit !(d != 0) }'; then
+      VOL_ARG="$VOL_DB"
+    fi
+
+    FILTER=$(build_filter 0.79 "$VOL_ARG")
+    mux_audio "$FILTER"
+
+    read -r RES_I RES_LRA RES_TP < <(measure_ebur128 "$OUTPUT")
+    NORM_TYPE=$(grep -i "Normalization Type:" "$TMP_MUXLOG" | tail -n 1 | sed 's/.*: *//' || true)
+    [[ -z "$NORM_TYPE" ]] && NORM_TYPE="tidak diketahui"
+    PASS2_NOTE="percobaan 1: limiter ${LIMITER}; percobaan 2: limiter 0.79, volume ${VOL_ARG:-0} dB"
+
+    echo "    hasil I ${RES_I} LUFS / TP ${RES_TP} dBTP"
+
+    if ! loudness_ok "$RES_I" "$RES_TP"; then
+      write_loudness_report "GAGAL"
+      echo "ERROR: loudness masih di luar target setelah 2 percobaan." >&2
+      echo "  I=${RES_I} LUFS (target ${TARGET_I} ±${TOL_I})" >&2
+      echo "  TP=${RES_TP} dBTP (target ≤ ${TARGET_TP})" >&2
+      echo "  Detail: $LOUDNESS_REPORT" >&2
+      exit 1
+    fi
   fi
+
+  VERDICT="LULUS"
+
+  # ---- Ringkasan loudness ----
+  write_loudness_report "$VERDICT"
+
+  echo "  Target: I ${TARGET_I} ±${TOL_I} LUFS, TP ≤ ${TARGET_TP} dBTP"
+  echo "  Hasil : I ${RES_I} LUFS, TP ${RES_TP} dBTP, LRA ${RES_LRA} LU — ${VERDICT}"
+  echo "  Ringkasan: $LOUDNESS_REPORT"
+
+  mv -f "$OUTPUT" "$FINAL"
 
   # Hapus render senyap supaya tidak ada file tanpa suara di folder output.
   if [[ "$CLEANUP_SOURCE" == "1" && "${KEEP_SILENT:-0}" != "1" ]]; then
