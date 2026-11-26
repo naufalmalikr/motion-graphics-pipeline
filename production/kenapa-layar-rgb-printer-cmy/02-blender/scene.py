@@ -10,13 +10,38 @@ produksi baru salin `template/02-blender/scene.py.example`, jangan mengedit
 `scripts/01_scene_template.py` (itu fallback legacy).
 
 Cara pakai (dari folder mana pun):
+
+    # default: bangun scene, simpan .blend, render preview.png
     blender -b --python production/<slug>/02-blender/scene.py
-    blender -b --python production/<slug>/02-blender/scene.py -- --no-render
-    blender -b --python production/<slug>/02-blender/scene.py -- --duration 60
+
+    # mode eksplisit (argumen setelah `--` milik script, bukan blender)
+    blender -b --python .../scene.py -- none
+    blender -b --python .../scene.py -- blend
+    blender -b --python .../scene.py -- still --time 12.5
+    blender -b --python .../scene.py -- still --frame 375 --out /tmp/f.png
+    blender -b --python .../scene.py -- list --frames 1,20,40
+    blender -b --python .../scene.py -- anim --range 1-300 --out-dir /tmp/plate
+    blender -b --python .../scene.py -- none --dump /tmp/scene.json
+
+Mode:
+
+    build   bangun scene, simpan .blend, render preview.png (default)
+    blend   bangun scene, simpan .blend saja
+    none    bangun scene tanpa render (dipakai scripts/qa_scene.py)
+    still   render satu frame (--time detik atau --frame nomor)
+    list    render daftar frame (--frames 1,20,40)
+    anim    render rentang frame (--range A-B / --start / --end)
+
+Opsi render: `--out`, `--out-dir`, `--width`, `--height`, `--scale`,
+`--samples`. Opsi `--dump PATH` menulis introspeksi scene (objek, material,
+keyframe, jalur kamera, visibilitas, scale) untuk QA, tanpa bpy di sisi QA.
+`--no-render` tetap didukung dan sama dengan mode `none`.
 
 Output (relatif ke folder produksi tempat file ini tinggal):
-    02-blender/preview.png   (frame uji; dilewati dengan --no-render)
-    02-blender/scene.blend   (untuk render animasi penuh)
+    02-blender/preview.png       (preview mode build)
+    02-blender/scene.blend       (untuk render animasi penuh)
+    02-blender/stills/f_XXXX.png (mode still/list tanpa --out/--out-dir)
+    03-plate/f_XXXX.png          (mode anim tanpa --out-dir)
 
 Angka produksi (FPS, durasi, SPP) dibaca dari job.env lewat
 `scripts/jobcfg.py`. Environment lama tetap didukung dan menang:
@@ -24,7 +49,9 @@ Angka produksi (FPS, durasi, SPP) dibaca dari job.env lewat
     PREVIEW_FRAME (default 1)
 """
 
+import argparse
 import bpy
+import json
 import math
 import os
 import sys
@@ -46,10 +73,57 @@ def _cari_repo(mulai: Path) -> Path:
 
 
 def argumen_skrip() -> list[str]:
-    """Argumen setelah `--` (milik blender, bukan milik script)."""
+    """Argumen setelah `--` (milik blender, bukan milik script).
+
+    Tanpa `--` tidak ada argumen script sama sekali; jangan menganggap
+    argumen Blender (`-b`, `--python`, path file) sebagai mode scene.
+    """
     if "--" not in sys.argv:
-        return sys.argv[1:]
+        return []
     return sys.argv[sys.argv.index("--") + 1:]
+
+
+MODE_SCENE = ("build", "blend", "none", "still", "list", "anim")
+
+
+def parser_scene() -> argparse.ArgumentParser:
+    """Parser argumen mode scene.
+
+    Sengaja toleran terhadap pemanggilan lama: tanpa argumen berarti `build`,
+    dan `--no-render` berarti `none`.
+    """
+    p = argparse.ArgumentParser(
+        prog="scene.py",
+        description="Bangun scene produksi dan render sesuai mode.",
+    )
+    p.add_argument("mode", nargs="?", default="build", choices=MODE_SCENE,
+                   help="mode scene (default: build)")
+    p.add_argument("--time", type=float,
+                   help="mode still: detik narasi yang mau dirender")
+    p.add_argument("--frame", type=int,
+                   help="mode still: nomor frame yang mau dirender")
+    p.add_argument("--frames", default="",
+                   help="mode list: daftar frame, contoh 1,20,40")
+    p.add_argument("--range", dest="rentang", default="",
+                   help="mode anim: rentang frame A-B")
+    p.add_argument("--start", type=int, help="mode anim: frame awal")
+    p.add_argument("--end", type=int, help="mode anim: frame akhir")
+    p.add_argument("--out", help="mode still: path file PNG")
+    p.add_argument("--out-dir", dest="out_dir",
+                   help="mode list/anim: folder output")
+    p.add_argument("--width", type=int, help="override lebar render")
+    p.add_argument("--height", type=int, help="override tinggi render")
+    p.add_argument("--scale", type=float, default=1.0,
+                   help="skala resolusi (0.25 = 270x480 dari 1080x1920)")
+    p.add_argument("--samples", type=int, help="override EEVEE samples")
+    p.add_argument("--duration", type=float,
+                   help="override durasi narasi (detik)")
+    p.add_argument("--dump", help="tulis introspeksi scene ke JSON")
+    p.add_argument("--save-blend", action="store_true",
+                   help="simpan .blend juga pada mode still/list/anim")
+    p.add_argument("--no-render", action="store_true",
+                   help="alias lama untuk mode none")
+    return p
 
 
 FILE = Path(__file__).resolve()
@@ -78,6 +152,8 @@ SCRIPT_JSON = os.path.join(ROOT, "04-audio", "script.json")
 NARASI_RAPI = os.path.join(ROOT, "04-audio", "narasi-rapi.wav")
 
 KONFIG = muat_jobcfg(ROOT)
+CLI = parser_scene().parse_args(argumen_skrip())
+MODE = "none" if CLI.no_render else CLI.mode
 
 RES_X = int(os.environ.get("PLATE_WIDTH", 1080))
 RES_Y = int(os.environ.get("PLATE_HEIGHT", 1920))
@@ -86,7 +162,6 @@ RES_Y = int(os.environ.get("PLATE_HEIGHT", 1920))
 FPS = int(os.environ.get("PLATE_FPS", KONFIG["FPS"]))
 SAMPLES = int(os.environ.get("PLATE_SAMPLES", KONFIG["SPP"]))
 PREVIEW_FRAME = int(os.environ.get("PREVIEW_FRAME", 1))
-NO_RENDER = "--no-render" in argumen_skrip()
 
 # Posisi dua produk di atas meja studio.
 # Dipisah cukup jauh supaya kamera close-up tidak saling menutup.
@@ -600,15 +675,8 @@ def setup_render(frame_end):
 # DURASI
 # ============================================================
 def durasi_override():
-    if "--" not in sys.argv:
-        return None
-    args = sys.argv[sys.argv.index("--") + 1:]
-    for i, arg in enumerate(args):
-        if arg == "--duration" and i + 1 < len(args):
-            return float(args[i + 1])
-        if arg.startswith("--duration="):
-            return float(arg.split("=", 1)[1])
-    return None
+    """Override durasi dari `--duration` (argumen script setelah `--`)."""
+    return CLI.duration
 
 
 def durasi_narasi():
@@ -648,6 +716,245 @@ def animate_visibility(objects, visible_ranges, frame_end, durasi):
                 obj.hide_render = True
                 obj.keyframe_insert("hide_render", frame=f1)
         obj.hide_render = False
+
+
+# ============================================================
+# MODE, DUMP, DAN RENDER
+# ============================================================
+def frame_dari_waktu(detik: float, frame_end: int) -> int:
+    """Detik narasi → frame scene (frame 1 = detik 0, pola cue yang sama)."""
+    return max(1, min(frame_end, round(float(detik) * FPS)))
+
+
+def daftar_frame(teks: str, frame_end: int) -> list[int]:
+    """Parse `1,20,40` / `1-5,20` menjadi daftar frame unik dan terurut."""
+    hasil: list[int] = []
+    for bagian in str(teks).split(","):
+        bagian = bagian.strip()
+        if not bagian:
+            continue
+        if "-" in bagian[1:]:
+            awal, akhir = bagian.split("-", 1)
+            a = int(awal)
+            b = int(akhir)
+            if b < a:
+                a, b = b, a
+            hasil.extend(range(a, b + 1))
+        else:
+            hasil.append(int(bagian))
+    unik = sorted({max(1, min(frame_end, f)) for f in hasil})
+    return unik
+
+
+def rentang_anim(frame_end: int) -> tuple[int, int]:
+    """Rentang mode anim dari --range A-B, --start/--end, atau penuh."""
+    awal, akhir = 1, frame_end
+    if CLI.rentang:
+        teks = CLI.rentang.replace(":", "-")
+        if "-" not in teks[1:]:
+            raise SystemExit(
+                f"ERROR: --range {CLI.rentang!r} harus berbentuk A-B."
+            )
+        a, b = teks.split("-", 1)
+        awal, akhir = int(a), int(b)
+    if CLI.start is not None:
+        awal = CLI.start
+    if CLI.end is not None:
+        akhir = CLI.end
+    awal = max(1, min(frame_end, awal))
+    akhir = max(1, min(frame_end, akhir))
+    if akhir < awal:
+        awal, akhir = akhir, awal
+    return awal, akhir
+
+
+def terapkan_override_render(scene) -> None:
+    """Resolusi/samples dari CLI; default mengikuti job.env."""
+    skala = CLI.scale if CLI.scale and CLI.scale > 0 else 1.0
+    lebar = CLI.width if CLI.width else round(RES_X * skala)
+    tinggi = CLI.height if CLI.height else round(RES_Y * skala)
+    scene.render.resolution_x = max(16, int(lebar))
+    scene.render.resolution_y = max(16, int(tinggi))
+    if CLI.samples:
+        scene.eevee.taa_render_samples = max(1, int(CLI.samples))
+
+
+def simpan_blend() -> None:
+    os.makedirs(BLEND_DIR, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUT)
+    print(f"[OK] scene:   {BLEND_OUT}")
+
+
+def render_frame(scene, frame: int, path: str) -> str:
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    scene.frame_set(frame)
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    print(f"[OK] frame {frame} → {path}")
+    return path
+
+
+def path_still_default(frame: int) -> str:
+    return os.path.join(BLEND_DIR, "stills", f"f_{frame:04d}.png")
+
+
+def _punya_fcurve(obj, data_path: str) -> bool:
+    ad = getattr(obj, "animation_data", None)
+    act = getattr(ad, "action", None) if ad else None
+    if act is None:
+        return False
+    try:
+        return any(fc.data_path == data_path for fc in act.fcurves)
+    except (AttributeError, RuntimeError):
+        return False
+
+
+def _parent_kamera(obj) -> str | None:
+    induk = getattr(obj, "parent", None)
+    while induk is not None:
+        if getattr(induk, "type", "") == "CAMERA":
+            return induk.name
+        induk = getattr(induk, "parent", None)
+    return None
+
+
+def _jumlah_keyframe() -> int:
+    total = 0
+    for act in bpy.data.actions:
+        try:
+            total += sum(len(fc.keyframe_points) for fc in act.fcurves)
+        except (AttributeError, RuntimeError):
+            continue
+    return total
+
+
+def _mereka(vis: list[bool], frames: list[int]) -> list[dict]:
+    """Transisi visibilitas (true = terlihat) untuk preview motion strip."""
+    if not vis:
+        return []
+    hasil = []
+    sebelumnya = vis[0]
+    for f, nilai in zip(frames, vis):
+        if nilai != sebelumnya:
+            hasil.append({"frame": f, "visible": bool(nilai)})
+            sebelumnya = nilai
+    return hasil
+
+
+def tulis_dump(path: str, scene, durasi: float, frame_end: int) -> None:
+    """Tulis introspeksi scene ke JSON supaya QA tidak perlu impor bpy.
+
+    Hanya objek yang punya animasi visibilitas/scale dan anak kamera yang
+    disampel per frame; objek statis cukup dihitung jumlahnya.
+    """
+    frames = list(range(1, frame_end + 1))
+    kams = [o for o in bpy.data.objects if o.type == "CAMERA"]
+
+    vis_objs = []
+    scale_objs = []
+    hud_objs = []
+    for obj in bpy.data.objects:
+        if obj.type == "CAMERA":
+            continue
+        induk_kam = _parent_kamera(obj)
+        if induk_kam or bool(obj.get("qa_hud", False)):
+            hud_objs.append(obj)
+        if _punya_fcurve(obj, "hide_render") or induk_kam or obj.get("qa_hud", False):
+            vis_objs.append(obj)
+        if _punya_fcurve(obj, "scale") or obj.get("qa_flash", False):
+            scale_objs.append(obj)
+
+    data_kam = {
+        cam.name: {"name": cam.name, "location": [], "ortho": [], "rotation": []}
+        for cam in kams
+    }
+    data_vis = {obj.name: [] for obj in vis_objs}
+    data_scale = {obj.name: [] for obj in scale_objs}
+
+    for f in frames:
+        scene.frame_set(f)
+        for cam in kams:
+            item = data_kam[cam.name]
+            loc = cam.matrix_world.translation
+            item["location"].append([round(loc.x, 6), round(loc.y, 6),
+                                     round(loc.z, 6)])
+            item["ortho"].append(round(float(cam.data.ortho_scale), 6))
+            quat = cam.matrix_world.to_quaternion()
+            item["rotation"].append([round(quat.w, 6), round(quat.x, 6),
+                                     round(quat.y, 6), round(quat.z, 6)])
+        for obj in vis_objs:
+            data_vis[obj.name].append(not bool(obj.hide_render))
+        for obj in scale_objs:
+            s = obj.scale
+            data_scale[obj.name].append([round(s.x, 6), round(s.y, 6),
+                                         round(s.z, 6)])
+
+    objek = []
+    for obj in bpy.data.objects:
+        induk_kam = _parent_kamera(obj)
+        is_hud = bool(induk_kam or obj.get("qa_hud", False))
+        if obj.name not in data_vis and not is_hud and obj.name not in data_scale:
+            continue
+        item = {
+            "name": obj.name,
+            "type": obj.type,
+            "parent": obj.parent.name if obj.parent else None,
+            "parent_camera": induk_kam,
+            "hud": is_hud,
+        }
+        if obj.name in data_vis:
+            item["visibility"] = data_vis[obj.name]
+            item["visibility_events"] = _mereka(data_vis[obj.name], frames)
+        if obj.name in data_scale:
+            item["scale"] = data_scale[obj.name]
+            item["scale_keyed"] = True
+        objek.append(item)
+
+    markers = []
+    for m in scene.timeline_markers:
+        markers.append({
+            "name": m.name,
+            "frame": int(m.frame),
+            "camera": m.camera.name if m.camera else None,
+        })
+
+    registri = []
+    mentah = scene.get("flash_peaks_json", "[]")
+    try:
+        registri = json.loads(mentah) if isinstance(mentah, str) else list(mentah)
+    except (TypeError, ValueError):
+        print(f"[!] flash_peaks_json tidak valid: {mentah!r}")
+
+    dump = {
+        "ok": True,
+        "scene": os.path.basename(FILE.name),
+        "production": os.path.basename(ROOT),
+        "fps": FPS,
+        "dur": round(durasi, 4),
+        "frame_start": 1,
+        "frame_end": frame_end,
+        "counts": {
+            "objects": len(bpy.data.objects),
+            "meshes": len([o for o in bpy.data.objects if o.type == "MESH"]),
+            "materials": len(bpy.data.materials),
+            "cameras": len(kams),
+            "lights": len([o for o in bpy.data.objects if o.type == "LIGHT"]),
+            "keyframes": _jumlah_keyframe(),
+            "animated_objects": len([o for o in bpy.data.objects
+                                     if getattr(o, "animation_data", None)]),
+        },
+        "cameras": [data_kam[c.name] for c in kams],
+        "objects": objek,
+        "markers": markers,
+        "flash_peaks_registered": registri,
+    }
+
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(dump, fh, ensure_ascii=False, separators=(",", ":"))
+    print(f"[OK] dump:    {path}")
 
 
 # ============================================================
@@ -762,19 +1069,78 @@ def main():
         obj.location[idx] = base
 
     setup_render(frame_end)
+    if "flash_peaks_json" not in scene:
+        # Registri flash: objek yang scale-nya memuncak 1–2 frame harus
+        # dicatat di sini supaya qa_scene.py bisa membedakan flash disengaja
+        # dari scale yang tidak diinginkan.
+        scene["flash_peaks_json"] = "[]"
 
-    # Render preview
-    if NO_RENDER:
-        print("[OK] preview dilewati: --no-render")
-    else:
+    if CLI.dump:
+        tulis_dump(CLI.dump, scene, durasi, frame_end)
+
+    if MODE == "none":
+        print(f"[OK] mode none: scene dibangun tanpa render "
+              f"({frame_end} frame @ {FPS}fps, {durasi:.2f}s)")
+        return
+
+    if MODE == "blend":
+        simpan_blend()
+        print(f"[OK] durasi:  {durasi:.2f}s → {frame_end} frame @ {FPS}fps ({sumber})")
+        return
+
+    if MODE == "build":
         scene.frame_set(min(PREVIEW_FRAME, frame_end))
         scene.render.filepath = PREVIEW_PNG
         bpy.ops.render.render(write_still=True)
         print(f"[OK] preview: {PREVIEW_PNG}")
+        simpan_blend()
+        print(f"[OK] durasi:  {durasi:.2f}s → {frame_end} frame @ {FPS}fps ({sumber})")
+        return
 
-    bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUT)
-    print(f"[OK] scene:   {BLEND_OUT}")
-    print(f"[OK] durasi:  {durasi:.2f}s → {frame_end} frame @ {FPS}fps ({sumber})")
+    # Mode render terarah: still / list / anim.
+    terapkan_override_render(scene)
+    if CLI.save_blend:
+        simpan_blend()
+
+    if MODE == "still":
+        if CLI.frame is not None:
+            frame = max(1, min(frame_end, int(CLI.frame)))
+        elif CLI.time is not None:
+            frame = frame_dari_waktu(CLI.time, frame_end)
+        else:
+            frame = min(PREVIEW_FRAME, frame_end)
+        path = CLI.out or path_still_default(frame)
+        render_frame(scene, frame, path)
+        print(f"[OK] durasi:  {durasi:.2f}s → {frame_end} frame @ {FPS}fps ({sumber})")
+        return
+
+    if MODE == "list":
+        if not CLI.frames:
+            raise SystemExit("ERROR: mode list butuh --frames 1,20,40.")
+        frames = daftar_frame(CLI.frames, frame_end)
+        out_dir = CLI.out_dir or os.path.join(BLEND_DIR, "stills")
+        os.makedirs(out_dir, exist_ok=True)
+        for frame in frames:
+            render_frame(scene, frame,
+                         os.path.join(out_dir, f"f_{frame:04d}.png"))
+        print(f"[OK] {len(frames)} frame → {out_dir}")
+        print(f"[OK] durasi:  {durasi:.2f}s → {frame_end} frame @ {FPS}fps ({sumber})")
+        return
+
+    if MODE == "anim":
+        awal, akhir = rentang_anim(frame_end)
+        out_dir = CLI.out_dir or os.path.join(ROOT, "03-plate")
+        os.makedirs(out_dir, exist_ok=True)
+        scene.frame_start = awal
+        scene.frame_end = akhir
+        # Blender menambahkan nomor frame 4 digit setelah prefiks ini.
+        scene.render.filepath = os.path.join(out_dir, "f_")
+        print(f"[OK] anim: frame {awal}–{akhir} → {out_dir}/f_####.png")
+        bpy.ops.render.render(animation=True)
+        print(f"[OK] durasi:  {durasi:.2f}s → {frame_end} frame @ {FPS}fps ({sumber})")
+        return
+
+    raise SystemExit(f"ERROR: mode {MODE!r} tidak dikenal.")
 
 
 if __name__ == "__main__":

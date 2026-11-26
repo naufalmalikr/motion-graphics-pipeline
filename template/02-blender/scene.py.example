@@ -7,15 +7,28 @@ lewat `scripts/jobcfg.py`, jadi jangan menulis 60/30/16 di sini.
 
 Isi: satu kubus di atas lantai, satu kamera orthographic, satu area light.
 
-Cara pakai:
-    blender -b --python production/<slug>/02-blender/scene.py
-    blender -b --python production/<slug>/02-blender/scene.py -- --no-render
+Mode scene (argumen setelah `--`):
+
+    blender -b --python .../scene.py                 # build (default)
+    blender -b --python .../scene.py -- blend        # simpan .blend saja
+    blender -b --python .../scene.py -- none         # bangun tanpa render
+    blender -b --python .../scene.py -- still --time 12.5
+    blender -b --python .../scene.py -- still --frame 375 --out /tmp/f.png
+    blender -b --python .../scene.py -- list --frames 1,20,40
+    blender -b --python .../scene.py -- anim --range 1-300 --out-dir /tmp/plate
+
+`--dump PATH` menulis introspeksi scene untuk `scripts/qa_scene.py`.
+`--no-render` tetap didukung dan sama dengan mode `none`.
 
 Output (relatif ke folder produksi):
-    02-blender/preview.png   (frame uji; dilewati dengan --no-render)
+    02-blender/preview.png       (preview mode build)
     02-blender/scene.blend
+    02-blender/stills/f_XXXX.png (mode still/list tanpa --out/--out-dir)
+    03-plate/f_XXXX.png          (mode anim tanpa --out-dir)
 """
 
+import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -31,9 +44,35 @@ def _cari_repo(mulai: Path) -> Path:
 
 
 def argumen_skrip() -> list[str]:
+    """Argumen setelah `--`; tanpa `--` berarti tidak ada argumen script."""
     if "--" not in sys.argv:
-        return sys.argv[1:]
+        return []
     return sys.argv[sys.argv.index("--") + 1:]
+
+
+MODE_SCENE = ("build", "blend", "none", "still", "list", "anim")
+
+
+def parser_scene() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="scene.py")
+    p.add_argument("mode", nargs="?", default="build", choices=MODE_SCENE)
+    p.add_argument("--time", type=float)
+    p.add_argument("--frame", type=int)
+    p.add_argument("--frames", default="")
+    p.add_argument("--range", dest="rentang", default="")
+    p.add_argument("--start", type=int)
+    p.add_argument("--end", type=int)
+    p.add_argument("--out")
+    p.add_argument("--out-dir", dest="out_dir")
+    p.add_argument("--width", type=int)
+    p.add_argument("--height", type=int)
+    p.add_argument("--scale", type=float, default=1.0)
+    p.add_argument("--samples", type=int)
+    p.add_argument("--duration", type=float)
+    p.add_argument("--dump")
+    p.add_argument("--save-blend", action="store_true")
+    p.add_argument("--no-render", action="store_true")
+    return p
 
 
 FILE = Path(__file__).resolve()
@@ -51,11 +90,14 @@ PREVIEW_PNG = BLEND_DIR / "preview.png"
 BLEND_OUT = BLEND_DIR / "scene.blend"
 
 KONFIG = muat_jobcfg(ROOT)
+CLI = parser_scene().parse_args(argumen_skrip())
+MODE = "none" if CLI.no_render else CLI.mode
 FPS = KONFIG["FPS"]
 SAMPLES = KONFIG["SPP"]
-DUR = KONFIG["DUR"]
-FRAME_END = KONFIG["FRAMES"]
-NO_RENDER = "--no-render" in argumen_skrip()
+DUR = CLI.duration if CLI.duration is not None else KONFIG["DUR"]
+FRAME_END = max(1, round(DUR * FPS))
+RES_X = int(os.environ.get("PLATE_WIDTH", 1080))
+RES_Y = int(os.environ.get("PLATE_HEIGHT", 1920))
 
 
 def material(name, color, roughness=0.5):
@@ -65,6 +107,207 @@ def material(name, color, roughness=0.5):
     bsdf.inputs["Base Color"].default_value = (*color, 1.0)
     bsdf.inputs["Roughness"].default_value = roughness
     return mat
+
+
+# ============================================================
+# MODE, DUMP, RENDER
+# ============================================================
+def daftar_frame(teks: str) -> list[int]:
+    hasil = []
+    for bagian in str(teks).split(","):
+        bagian = bagian.strip()
+        if not bagian:
+            continue
+        if "-" in bagian[1:]:
+            a, b = bagian.split("-", 1)
+            a, b = int(a), int(b)
+            if b < a:
+                a, b = b, a
+            hasil.extend(range(a, b + 1))
+        else:
+            hasil.append(int(bagian))
+    return sorted({max(1, min(FRAME_END, f)) for f in hasil})
+
+
+def rentang_anim() -> tuple[int, int]:
+    awal, akhir = 1, FRAME_END
+    if CLI.rentang:
+        teks = CLI.rentang.replace(":", "-")
+        if "-" not in teks[1:]:
+            raise SystemExit("ERROR: --range harus A-B.")
+        a, b = teks.split("-", 1)
+        awal, akhir = int(a), int(b)
+    if CLI.start is not None:
+        awal = CLI.start
+    if CLI.end is not None:
+        akhir = CLI.end
+    awal = max(1, min(FRAME_END, awal))
+    akhir = max(1, min(FRAME_END, akhir))
+    return (akhir, awal) if akhir < awal else (awal, akhir)
+
+
+def terapkan_override(scene) -> None:
+    skala = CLI.scale if CLI.scale and CLI.scale > 0 else 1.0
+    scene.render.resolution_x = max(
+        16, int(CLI.width or round(RES_X * skala)))
+    scene.render.resolution_y = max(
+        16, int(CLI.height or round(RES_Y * skala)))
+    if CLI.samples:
+        scene.eevee.taa_render_samples = max(1, int(CLI.samples))
+
+
+def simpan_blend() -> None:
+    BLEND_DIR.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_OUT))
+    print(f"[OK] scene:   {BLEND_OUT}")
+
+
+def render_frame(scene, frame: int, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    scene.frame_set(frame)
+    scene.render.filepath = str(path)
+    bpy.ops.render.render(write_still=True)
+    print(f"[OK] frame {frame} → {path}")
+
+
+def _punya_fcurve(obj, data_path: str) -> bool:
+    ad = getattr(obj, "animation_data", None)
+    act = getattr(ad, "action", None) if ad else None
+    if act is None:
+        return False
+    try:
+        return any(fc.data_path == data_path for fc in act.fcurves)
+    except (AttributeError, RuntimeError):
+        return False
+
+
+def _parent_kamera(obj):
+    induk = getattr(obj, "parent", None)
+    while induk is not None:
+        if getattr(induk, "type", "") == "CAMERA":
+            return induk.name
+        induk = getattr(induk, "parent", None)
+    return None
+
+
+def _jumlah_keyframe() -> int:
+    total = 0
+    for act in bpy.data.actions:
+        try:
+            total += sum(len(fc.keyframe_points) for fc in act.fcurves)
+        except (AttributeError, RuntimeError):
+            continue
+    return total
+
+
+def _transisi(vis: list[bool], frames: list[int]) -> list[dict]:
+    if not vis:
+        return []
+    hasil, sebelumnya = [], vis[0]
+    for f, nilai in zip(frames, vis):
+        if nilai != sebelumnya:
+            hasil.append({"frame": f, "visible": bool(nilai)})
+            sebelumnya = nilai
+    return hasil
+
+
+def tulis_dump(path: str, scene) -> None:
+    """Introspeksi scene dengan skema yang sama seperti scene produksi RGB."""
+    frames = list(range(1, FRAME_END + 1))
+    kams = [o for o in bpy.data.objects if o.type == "CAMERA"]
+    vis_objs, scale_objs = [], []
+    for obj in bpy.data.objects:
+        if obj.type == "CAMERA":
+            continue
+        if (_punya_fcurve(obj, "hide_render") or _parent_kamera(obj)
+                or obj.get("qa_hud", False)):
+            vis_objs.append(obj)
+        if _punya_fcurve(obj, "scale") or obj.get("qa_flash", False):
+            scale_objs.append(obj)
+
+    data_kam = {c.name: {"name": c.name, "location": [], "ortho": [],
+                         "rotation": []} for c in kams}
+    data_vis = {o.name: [] for o in vis_objs}
+    data_scale = {o.name: [] for o in scale_objs}
+
+    for f in frames:
+        scene.frame_set(f)
+        for cam in kams:
+            item = data_kam[cam.name]
+            loc = cam.matrix_world.translation
+            item["location"].append([round(loc.x, 6), round(loc.y, 6),
+                                     round(loc.z, 6)])
+            item["ortho"].append(round(float(cam.data.ortho_scale), 6))
+            q = cam.matrix_world.to_quaternion()
+            item["rotation"].append([round(q.w, 6), round(q.x, 6),
+                                     round(q.y, 6), round(q.z, 6)])
+        for obj in vis_objs:
+            data_vis[obj.name].append(not bool(obj.hide_render))
+        for obj in scale_objs:
+            s = obj.scale
+            data_scale[obj.name].append([round(s.x, 6), round(s.y, 6),
+                                         round(s.z, 6)])
+
+    objek = []
+    for obj in bpy.data.objects:
+        induk = _parent_kamera(obj)
+        is_hud = bool(induk or obj.get("qa_hud", False))
+        if obj.name not in data_vis and obj.name not in data_scale and not is_hud:
+            continue
+        item = {
+            "name": obj.name,
+            "type": obj.type,
+            "parent": obj.parent.name if obj.parent else None,
+            "parent_camera": induk,
+            "hud": is_hud,
+        }
+        if obj.name in data_vis:
+            item["visibility"] = data_vis[obj.name]
+            item["visibility_events"] = _transisi(data_vis[obj.name], frames)
+        if obj.name in data_scale:
+            item["scale"] = data_scale[obj.name]
+            item["scale_keyed"] = True
+        objek.append(item)
+
+    registri = []
+    mentah = scene.get("flash_peaks_json", "[]")
+    try:
+        registri = json.loads(mentah) if isinstance(mentah, str) else list(mentah)
+    except (TypeError, ValueError):
+        print(f"[!] flash_peaks_json tidak valid: {mentah!r}")
+
+    dump = {
+        "ok": True,
+        "scene": FILE.name,
+        "production": ROOT.name,
+        "fps": FPS,
+        "dur": round(DUR, 4),
+        "frame_start": 1,
+        "frame_end": FRAME_END,
+        "counts": {
+            "objects": len(bpy.data.objects),
+            "meshes": len([o for o in bpy.data.objects if o.type == "MESH"]),
+            "materials": len(bpy.data.materials),
+            "cameras": len(kams),
+            "lights": len([o for o in bpy.data.objects if o.type == "LIGHT"]),
+            "keyframes": _jumlah_keyframe(),
+            "animated_objects": len([o for o in bpy.data.objects
+                                     if getattr(o, "animation_data", None)]),
+        },
+        "cameras": [data_kam[c.name] for c in kams],
+        "objects": objek,
+        "markers": [{"name": m.name, "frame": int(m.frame),
+                     "camera": m.camera.name if m.camera else None}
+                    for m in scene.timeline_markers],
+        "flash_peaks_registered": registri,
+    }
+    folder = Path(path).resolve().parent
+    folder.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(
+        json.dumps(dump, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+    print(f"[OK] dump:    {path}")
 
 
 def main():
@@ -122,8 +365,8 @@ def main():
         "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
     )
     scene.eevee.taa_render_samples = SAMPLES
-    scene.render.resolution_x = int(os.environ.get("PLATE_WIDTH", 1080))
-    scene.render.resolution_y = int(os.environ.get("PLATE_HEIGHT", 1920))
+    scene.render.resolution_x = RES_X
+    scene.render.resolution_y = RES_Y
     scene.render.resolution_percentage = 100
     scene.render.fps = FPS
     scene.frame_start = 1
@@ -139,18 +382,64 @@ def main():
     cam.data.ortho_scale = 5.8
     cam.data.keyframe_insert("ortho_scale", frame=FRAME_END)
 
-    BLEND_DIR.mkdir(parents=True, exist_ok=True)
-    if NO_RENDER:
-        print("[OK] preview dilewati: --no-render")
-    else:
+    if "flash_peaks_json" not in scene:
+        # Catat flash yang disengaja: [{"object": "nama", "frame": 120}, ...]
+        scene["flash_peaks_json"] = "[]"
+
+    if CLI.dump:
+        tulis_dump(CLI.dump, scene)
+
+    if MODE == "none":
+        print(f"[OK] mode none: {FRAME_END} frame @ {FPS}fps, {DUR:.2f}s")
+        return
+    if MODE == "blend":
+        simpan_blend()
+        return
+    if MODE == "build":
         scene.frame_set(1)
         scene.render.filepath = str(PREVIEW_PNG)
         bpy.ops.render.render(write_still=True)
         print(f"[OK] preview: {PREVIEW_PNG}")
+        simpan_blend()
+        print(f"[OK] durasi:  {DUR:.2f}s → {FRAME_END} frame @ {FPS}fps")
+        return
 
-    bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_OUT))
-    print(f"[OK] scene:   {BLEND_OUT}")
-    print(f"[OK] durasi:  {DUR:.2f}s → {FRAME_END} frame @ {FPS}fps")
+    terapkan_override(scene)
+    if CLI.save_blend:
+        simpan_blend()
+
+    if MODE == "still":
+        if CLI.frame is not None:
+            frame = max(1, min(FRAME_END, CLI.frame))
+        elif CLI.time is not None:
+            frame = max(1, min(FRAME_END, round(CLI.time * FPS)))
+        else:
+            frame = 1
+        path = Path(CLI.out) if CLI.out else (
+            BLEND_DIR / "stills" / f"f_{frame:04d}.png")
+        render_frame(scene, frame, path)
+        return
+
+    if MODE == "list":
+        if not CLI.frames:
+            raise SystemExit("ERROR: mode list butuh --frames 1,20,40.")
+        out_dir = Path(CLI.out_dir) if CLI.out_dir else BLEND_DIR / "stills"
+        for frame in daftar_frame(CLI.frames):
+            render_frame(scene, frame, out_dir / f"f_{frame:04d}.png")
+        return
+
+    if MODE == "anim":
+        awal, akhir = rentang_anim()
+        out_dir = Path(CLI.out_dir) if CLI.out_dir else ROOT / "03-plate"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        scene.frame_start = awal
+        scene.frame_end = akhir
+        scene.render.filepath = str(out_dir / "f_")
+        print(f"[OK] anim: frame {awal}–{akhir} → {out_dir}/f_####.png")
+        bpy.ops.render.render(animation=True)
+        return
+
+    raise SystemExit(f"ERROR: mode {MODE!r} tidak dikenal.")
 
 
 if __name__ == "__main__":

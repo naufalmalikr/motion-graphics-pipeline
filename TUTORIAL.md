@@ -1054,7 +1054,7 @@ hard fail, dan urutan gate lengkap ada di [`AGENTS.md`](AGENTS.md).
 |---|---|---|---|---|
 | **0** | Sebelum tahap 2 | Naskah 115–135 kata, fakta/angka, label, caption, ejaan, tanpa CTA | `scripts/cek_naskah.py`; checklist `TITIK_PERIKSA.md` | P0-4 / P0-2 |
 | **1** | Setelah tahap 2 | Dengar narasi di HP: pace, ejaan, jeda; `words.json` vs naskah | telinga manusia | ada |
-| **2** | Setelah tahap 3 | `preview.png` + 3–5 still: komposisi, kamera, bagian terpotong, safe area | `preview_frames.py`; `qa_scene.py` | ada / P1-6 |
+| **2** | Setelah tahap 3 | `preview.png` + 3–5 still: komposisi, kamera, bagian terpotong, safe area | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` | ada (P1-6) |
 | **3** | Setelah tahap 6 | Label muncul saat kata anchor, caption tidak overlap, tes render 3 detik | `npx hyperframes preview` / `lint` | ada |
 | **4** | Setelah tahap 8 | Tonton 2×: hook, tempo, loop, angka, cover; cek loudness/format | `qa_final.py`, `ebur128` | P0-6 |
 
@@ -1073,13 +1073,98 @@ Alat QA dan penandanya:
 
 - `cek_naskah.py` (**P0-4**) — lint naskah/fakta sebelum TTS.
 - `qa_final.py` (**P0-6**) — format, loudness, contact sheet, sinkron.
-- `qa_scene.py` (**P1-6**) — cek scene sebelum render mahal.
+- `qa_scene.py` (**P1-6**) — cek kamera, HUD/anak kamera, dan flash sebelum
+  render mahal; lihat 11.1.
+- `preview_cues.py` (**P1-6**) — preview ladder murah (still cue, contact
+  sheet, motion strip, colour check); lihat 11.2.
 - `cek_label.py` + `labels.json` (**P1-5**) — label on-screen dan kata anchor.
 - `qa_frames.py` dan `waktu.json` (**P0-3**) — pemindaian frame dan waktu per
   tahap; lihat `improvement-plan.md`.
 
 Jangan menulis "gate lulus otomatis" kalau script pemeriksanya belum ada.
 Sebut "belum tersedia; diperiksa manusia".
+
+### 11.1 Scene QA sebelum render (`qa_scene.py`)
+
+Scene produksi punya enam mode. Argumen setelah `--` milik script, bukan
+Blender:
+
+```bash
+blender -b --python production/<slug>/02-blender/scene.py            # build (default)
+blender -b --python production/<slug>/02-blender/scene.py -- none    # bangun, tanpa render
+blender -b --python production/<slug>/02-blender/scene.py -- blend   # simpan .blend saja
+blender -b --python production/<slug>/02-blender/scene.py -- still --time 12.5
+blender -b --python production/<slug>/02-blender/scene.py -- list --frames 1,20,40
+blender -b --python production/<slug>/02-blender/scene.py -- anim --range 1-300 --out-dir /tmp/plate
+```
+
+`--dump /tmp/scene.json` menulis introspeksi scene (objek, material, keyframe,
+jalur kamera per frame, visibilitas, scale). Itu yang dibaca QA, jadi
+`qa_scene.py` tidak perlu mengimpor `bpy`.
+
+```bash
+.venv/bin/python scripts/qa_scene.py --production production/<slug>
+.venv/bin/python scripts/qa_scene.py --production production/<slug> --strict
+.venv/bin/python scripts/qa_scene.py --production production/<slug> --json
+```
+
+Yang diperiksa:
+
+| Bagian | Ukuran | Fail |
+|---|---|---|
+| Kamera | step terbesar per frame; lompatan single-frame >4× tetangga (step atau posisi satu frame yang menyimpang) | ya, kritis |
+| HUD/anak kamera | rentang visibilitas; `COMES BACK`, `STAYS TO END` | `COMES BACK` kritis; `STAYS TO END` warning |
+| Flash | scale yang memuncak 1–2 frame, detik peak | flash tanpa entri `scene["flash_peaks_json"]` kritis |
+
+Output: `06-output/qa/qa-scene.json` (plus `scene-dump.json` yang ignored).
+Exit `0` lulus, `1` defect kritis (atau warning bila `--strict`), `2` Blender
+gagal/tidak ada. Kalau Blender tidak tersedia, jangan mengaku lulus: tulis
+"belum diperiksa".
+
+Untuk menguji logika analisis tanpa render, pakai dump yang sudah ada:
+
+```bash
+python scripts/qa_scene.py --production production/<slug> \
+  --from-dump production/<slug>/06-output/qa/scene-dump.json
+```
+
+**Registri flash.** Flash yang disengaja harus dicatat di scene supaya tidak
+dianggap defect:
+
+```python
+scene["flash_peaks_json"] = '[{"object": "lampu_flash", "frame": 501}]'
+```
+
+Contoh produksi RGB (27 Nov 2026): 84 objek, 63 mesh, 16 material, 7 kamera,
+321 keyframe; step kamera terbesar 0,001624 (cam_wide frame 1688); 0 lompatan;
+0 HUD; 0 flash; verdict PASS. Itu angka nyata dari scene saat ini, bukan
+estimasi.
+
+### 11.2 Preview ladder murah (`preview_cues.py`)
+
+```bash
+.venv/bin/python scripts/preview_cues.py --production production/<slug>
+.venv/bin/python scripts/preview_cues.py --production production/<slug> --max-stills 8
+```
+
+Output ke `06-output/qa/preview/`:
+
+- `contact-sheet.jpg` — still 270×480, 4 samples di hook, tiap section
+  (awal kalimat), finale, dan loop.
+- `motion-strip-01.jpg` … — 5–7 frame di sekitar event entry/exit/part swap
+  dari laporan `qa_scene.py`.
+- `flash/` — peak frame full-res untuk setiap flash yang dilaporkan.
+- `preview-cues.json` — daftar frame, file, dan colour check.
+- `raw/f_XXXX.png` — still mentah.
+
+Colour check mengambil grid 3×4 per still (≥12 sample) dan mencetak mean RGB,
+mean saturation, serta rentang luminance. Angka itu untuk deteksi regresi
+warna, **bukan** penilaian komposisi. Manusia tetap yang melihat contact
+sheet dan memutuskan Gate 2.
+
+`--max-stills`, `--max-motion-strips`, dan `--max-flash` membatasi jumlah
+render; script tidak pernah merender film penuh.
+
 
 ## 12. AI juri (quality gate)
 
