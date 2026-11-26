@@ -11,6 +11,10 @@ Modul ini sengaja **tidak** menyalin konten: satu sumber kebenaran ada di
 folder produksi RGB. Kalau produksi itu dihapus (butuh izin manusia), fallback
 ini juga tidak bisa dipakai — hapus modul ini saat semua produksi punya
 `build.py` sendiri.
+
+Cue produksi adalah kanonik di `production/.../05-overlay/build.py` lewat
+`scripts/cues.py`; fallback ini hanya dispatcher legacy dan tidak boleh
+menduplikasi logika cue baru.
 """
 
 import importlib.util

@@ -55,6 +55,7 @@ def argumen_skrip() -> list[str]:
 FILE = Path(__file__).resolve()
 REPO_ROOT = _cari_repo(FILE.parent)
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
+from cues import Cues  # noqa: E402
 from jobcfg import muat as muat_jobcfg  # noqa: E402
 
 # ============================================================
@@ -73,6 +74,7 @@ BLEND_DIR = os.path.join(ROOT, "02-blender")
 PREVIEW_PNG = os.path.join(BLEND_DIR, "preview.png")
 BLEND_OUT = os.path.join(BLEND_DIR, "scene.blend")
 WORDS_JSON = os.path.join(ROOT, "04-audio", "words.json")
+SCRIPT_JSON = os.path.join(ROOT, "04-audio", "script.json")
 NARASI_RAPI = os.path.join(ROOT, "04-audio", "narasi-rapi.wav")
 
 KONFIG = muat_jobcfg(ROOT)
@@ -411,7 +413,7 @@ def add_camera(name, location, target_location, ortho_scale):
     return cam, target
 
 
-def setup_cameras(frame_end):
+def setup_cameras(cues, durasi):
     m = MONITOR_POS
     p = PRINTER_POS
 
@@ -470,17 +472,17 @@ def setup_cameras(frame_end):
     # frame numbers are resolved after duration is known
     # (diisi di main setelah frame_end diketahui)
     return {
-        "A": (cam_a, 0.0, 5.06),
-        "B": (cam_b, 5.06, 11.54),
-        "C": (cam_c, 11.54, 23.78),
-        "D": (cam_d, 23.78, 34.60),
-        "E": (cam_e, 34.60, 46.42),
-        "F": (cam_f, 46.42, 52.42),
-        "G": (cam_g, 52.42, 100.0),
+        "A": (cam_a, cues.sentence("S01"), cues.sentence("S03")),
+        "B": (cam_b, cues.sentence("S03"), cues.sentence("S05")),
+        "C": (cam_c, cues.sentence("S05"), cues.sentence("S09")),
+        "D": (cam_d, cues.sentence("S09"), cues.sentence("S13")),
+        "E": (cam_e, cues.sentence("S13"), cues.sentence("S17")),
+        "F": (cam_f, cues.sentence("S17"), cues.sentence("S19")),
+        "G": (cam_g, cues.sentence("S19"), durasi),
     }
 
 
-def animate_cameras(cams, frame_end, durasi):
+def animate_cameras(cams, frame_end):
     """Tiap kamera bergerak pelan selama segmennya aktif."""
     specs = {
         "A": ((5.15, 4.85), (None, None)),
@@ -495,7 +497,7 @@ def animate_cameras(cams, frame_end, durasi):
     for key, (cam, start_s, end_s) in cams.items():
         f0 = max(1, round(start_s * FPS))
         # Batas akhir shot mengikuti durasi nyata (jobcfg), bukan 60 dtk.
-        f1 = min(frame_end, round(min(end_s, durasi) * FPS))
+        f1 = min(frame_end, round(end_s * FPS))
         if f1 <= f0:
             f1 = f0 + 1
 
@@ -630,7 +632,7 @@ def durasi_narasi():
     return KONFIG["DUR"], "jobcfg (TARGET_DUR, narasi belum ada)"
 
 
-def animate_visibility(objects, visible_ranges, frame_end):
+def animate_visibility(objects, visible_ranges, frame_end, durasi):
     """Sembunyikan objek di luar shot-nya supaya frame tetap bersih."""
     for obj in objects:
         obj.hide_render = True
@@ -641,7 +643,7 @@ def animate_visibility(objects, visible_ranges, frame_end):
                 continue
             obj.hide_render = False
             obj.keyframe_insert("hide_render", frame=f0)
-            if end_s < 59.9:
+            if end_s < durasi:
                 f1 = min(frame_end, round(end_s * FPS))
                 obj.hide_render = True
                 obj.keyframe_insert("hide_render", frame=f1)
@@ -658,6 +660,16 @@ def main():
     durasi, sumber = durasi_narasi()
     frame_end = max(1, round(durasi * FPS))
     os.makedirs(BLEND_DIR, exist_ok=True)
+
+    if not os.path.exists(WORDS_JSON):
+        raise SystemExit(
+            f"ERROR: {WORDS_JSON} belum ada. Jalankan tahap 2 (TTS/align) "
+            "sebelum membangun scene."
+        )
+    cues = Cues(
+        words_path=WORDS_JSON,
+        script_path=SCRIPT_JSON if os.path.exists(SCRIPT_JSON) else None,
+    )
 
     # World krem
     world = bpy.data.worlds.new("World")
@@ -697,18 +709,18 @@ def main():
     setup_lights(target)
 
     # Kamera
-    cams = setup_cameras(frame_end)
-    animate_cameras(cams, frame_end, durasi)
+    cams = setup_cameras(cues, durasi)
+    animate_cameras(cams, frame_end)
 
     # Marker kamera: potongan shot mengikuti timeline narasi.
     boundaries = [
-        ("shot_hook", 0.0, "A"),
-        ("shot_printer_reveal", 5.06, "B"),
-        ("shot_eye_additive", 11.54, "C"),
-        ("shot_printer_cutaway", 23.78, "D"),
-        ("shot_printer_detail", 34.60, "E"),
-        ("shot_screen_macro", 46.42, "F"),
-        ("shot_wide", 52.42, "G"),
+        ("shot_hook", cues.sentence("S01"), "A"),
+        ("shot_printer_reveal", cues.sentence("S03"), "B"),
+        ("shot_eye_additive", cues.sentence("S05"), "C"),
+        ("shot_printer_cutaway", cues.sentence("S09"), "D"),
+        ("shot_printer_detail", cues.sentence("S13"), "E"),
+        ("shot_screen_macro", cues.sentence("S17"), "F"),
+        ("shot_wide", cues.sentence("S19"), "G"),
     ]
     for name, sec, key in boundaries:
         marker = scene.timeline_markers.new(name, frame=max(1, round(sec * FPS)))
@@ -719,13 +731,23 @@ def main():
     # Visibilitas: hanya objek yang relevan yang dirender di tiap shot.
     animate_visibility(
         mon_objs,
-        [(0.0, 5.06), (11.54, 23.78), (46.42, 60.2)],
+        [
+            (cues.sentence("S01"), cues.sentence("S03")),
+            (cues.sentence("S05"), cues.sentence("S09")),
+            (cues.sentence("S17"), durasi),
+        ],
         frame_end,
+        durasi,
     )
     animate_visibility(
         prn_objs,
-        [(5.06, 11.54), (23.78, 46.42), (52.42, 60.2)],
+        [
+            (cues.sentence("S03"), cues.sentence("S05")),
+            (cues.sentence("S09"), cues.sentence("S17")),
+            (cues.sentence("S19"), durasi),
+        ],
         frame_end,
+        durasi,
     )
 
     # Animasi objek printer

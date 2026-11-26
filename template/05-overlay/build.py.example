@@ -7,6 +7,10 @@ timeline GSAP, dan penulisan `index.html` ada di `scripts/overlay_engine.py`.
 
 Isi contoh: topbar, satu label, caption karaoke 6 kata / 34 karakter.
 
+Contoh ini memakai `or 2.0` supaya bisa langsung dibuild tanpa naskah nyata.
+Produksi sungguhan wajib memakai `scripts/cues.py` (`C.T`/`C.sentence`) tanpa
+fallback; lihat overlay produksi RGB sebagai acuan.
+
 Cara pakai:
     python production/<slug>/05-overlay/build.py --production production/<slug>
 """

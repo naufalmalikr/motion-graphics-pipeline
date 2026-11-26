@@ -31,6 +31,7 @@ def _cari_repo(mulai: Path) -> Path:
 
 REPO_ROOT = _cari_repo(Path(__file__).resolve().parent)
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import cues as cue_mod  # noqa: E402
 import overlay_engine as oe  # noqa: E402
 
 # Palet konten — samakan dengan material Blender.
@@ -125,27 +126,87 @@ CSS_KONTEN = f'''      .cone-stage {{ height:350px; margin-top:12px; }}
 
 
 # ------------------------------------------------------------
+# Cue narasi
+# ------------------------------------------------------------
+class _CueKonten:
+    """Adaptor tipis untuk mode legacy.
+
+    Produksi normal memakai ``Cues`` dengan ``allow_fallback=False``: anchor
+    yang hilang langsung gagal. Produksi lama tanpa ``script.json`` boleh
+    memakai fallback; nilainya ``None`` dan adaptor ini memetakannya ke 0.0
+    supaya overlay lama tetap bisa dibangun.
+    """
+
+    def __init__(self, cues, legacy=False):
+        self._cues = cues
+        self.legacy = bool(legacy)
+
+    @staticmethod
+    def _n(nilai):
+        return 0.0 if nilai is None else nilai
+
+    def T(self, *args, **kwargs):
+        return self._n(self._cues.T(*args, **kwargs))
+
+    def sentence(self, *args, **kwargs):
+        return self._n(self._cues.sentence(*args, **kwargs))
+
+    def phrase(self, *args, **kwargs):
+        return self._n(self._cues.phrase(*args, **kwargs))
+
+    @property
+    def dur(self):
+        return self._cues.dur
+
+
+def _buat_cues(konteks):
+    """Muat cue dari words.json, plus script.json kalau ada.
+
+    ``words.json`` schema baru sudah membawa metadata ``sentences``; kalau
+    ``script.json`` ada, isinya yang dipakai. ``--allow-fallback`` hanya untuk
+    produksi legacy: anchor yang hilang menjadi 0.0 (bukan gagal keras).
+    Produksi baru wajib lolos tanpa fallback.
+    """
+    words_path = konteks.produksi / "04-audio" / "words.json"
+    script_path = konteks.produksi / "04-audio" / "script.json"
+    paksa_fallback = bool(getattr(konteks, "allow_fallback", False))
+
+    try:
+        return _CueKonten(cue_mod.Cues(
+            words_path=words_path,
+            script_path=script_path if script_path.exists() else None,
+            allow_fallback=paksa_fallback,
+        ))
+    except ValueError:
+        if not paksa_fallback:
+            print("→ Cue: script.json tidak ada; mode legacy (allow-fallback).")
+        return _CueKonten(cue_mod.Cues(
+            words_path=words_path,
+            script={"sentences": [{"sid": "S01", "text": konteks.naskah}]},
+            allow_fallback=True,
+        ), legacy=True)
+
+
+# ------------------------------------------------------------
 # Konten film
 # ------------------------------------------------------------
 def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     kata = konteks.kata
     total = konteks.total
-
-    def frasa(teks):
-        return oe.waktu_frasa(kata, teks, konteks.produksi)
+    C = _buat_cues(konteks)
 
     cues = {
-        "hook": 0.0,
-        "printer": frasa("Buka printer") or 5.06,
-        "eye": frasa("Layar memancarkan") or 11.54,
-        "additive": frasa("Merah hijau biru dicampur") or 17.10,
-        "subtractive": frasa("Tinta menyerap cahaya") or 23.78,
-        "sub_card": frasa("Cyan menyerap merah") or 25.54,
-        "why_rgb": frasa("Kenapa bukan tinta") or 34.60,
-        "k": frasa("Tiga tinta itu") or 40.76,
-        "subpixel": frasa("Satu piksel berisi") or 46.42,
-        "finale": frasa("Jadi layar menambah") or 52.42,
-        "loop": frasa("Dua cara satu trik") or 55.64,
+        "hook": C.sentence("S01"),
+        "printer": C.sentence("S03"),
+        "eye": C.sentence("S05"),
+        "additive": C.sentence("S07"),
+        "subtractive": C.sentence("S09"),
+        "sub_card": C.sentence("S10"),
+        "why_rgb": C.sentence("S13"),
+        "k": C.sentence("S15"),
+        "subpixel": C.sentence("S17"),
+        "finale": C.sentence("S19"),
+        "loop": C.sentence("S20"),
         "end": total,
     }
 
@@ -154,7 +215,10 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     caps = oe.caption_clips(chunks, total)
     # Empat detik terakhir sudah punya hero line besar; caption karaoke
     # yang mengulang kalimat yang sama justru bersaing dengan punchline.
-    caps = [c for c in caps if c[1] < cues["loop"] - 0.05]
+    # Di mode legacy cue "loop" tidak diketahui (None → 0.0), jadi jangan
+    # membuang caption berdasarkan anchor yang tidak ada.
+    if not C.legacy:
+        caps = [c for c in caps if c[1] < cues["loop"] - 0.05]
 
     tl = oe.Timeline()
     keluar = tl.keluar
@@ -192,19 +256,25 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         )
 
     # ---------------- HOOK: monitor + RGB chips ----------------
+    hook_in = C.T("S01", "layar", end=True)
+    hook_chips = hook_in + 0.22
     hook_html = f'''
-      {oe.headline("head-hook", 1.6, cues["printer"] - 0.15,
+      {oe.headline("head-hook", hook_in, cues["printer"] - 0.15,
                    'TITIKNYA<br><span class="hl">CUMA TIGA.</span>', top=135, size=78)}
-      <div id="hook-chips" class="clip chips-row" data-start="1.9"
-           data-duration="{max(0.2, cues["printer"] - 2.0):.2f}" data-track-index="4">
+      <div id="hook-chips" class="clip chips-row" data-start="{hook_chips:.2f}"
+           data-duration="{max(0.2, cues["printer"] - 0.1 - hook_chips):.2f}" data-track-index="4">
         <div class="chip-wrap" id="hook-r">{oe.chip("R", "MERAH", HOT, besar=True)}</div>
         <div class="chip-wrap" id="hook-g">{oe.chip("G", "HIJAU", GREEN, besar=True)}</div>
         <div class="chip-wrap" id="hook-b">{oe.chip("B", "BIRU", BLUE, besar=True)}</div>
       </div>
     '''
-    js.append(f'tl.fromTo("#head-hook", {{opacity:0, y:26}}, {{opacity:1, y:0, duration:0.5, ease:"power2.out"}}, 1.6);')
+    js.append(f'tl.fromTo("#head-hook", {{opacity:0, y:26}}, {{opacity:1, y:0, duration:0.5, ease:"power2.out"}}, {hook_in:.2f});')
     keluar("#head-hook", cues["printer"] - 0.05)
-    for sel, waktu in [("#hook-r", 2.62), ("#hook-g", 3.54), ("#hook-b", 4.34)]:
+    for sel, waktu in [
+        ("#hook-r", C.T("S02", "merah")),
+        ("#hook-g", C.T("S02", "hijau")),
+        ("#hook-b", C.T("S02", "biru")),
+    ]:
         js.append(
             f'tl.fromTo("{sel}", {{opacity:0, y:26, scale:0.88}}, '
             f'{{opacity:1, y:0, scale:1, duration:0.38, ease:"back.out(1.7)"}}, {waktu:.2f});'
@@ -222,20 +292,29 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         <div class="chip-wrap" id="prn-y">{oe.chip("Y", "YELLOW", YELLOW, INK, besar=True)}</div>
         <div class="chip-wrap" id="prn-k">{oe.chip("K", "HITAM", BLACK, besar=True)}</div>
       </div>
-      <div id="stamp" class="clip stamp" data-start="10.15" data-duration="1.25" data-track-index="5">KOK BEDA?</div>
+      <div id="stamp" class="clip stamp" data-start="{C.sentence("S04") - 0.05:.2f}" data-duration="1.25" data-track-index="5">KOK BEDA?</div>
     '''
     js.append(f'tl.fromTo("#head-printer", {{opacity:0, y:26}}, {{opacity:1, y:0, duration:0.5}}, {cues["printer"] + 0.05:.2f});')
     keluar("#head-printer", cues["eye"] - 0.02)
-    for sel, waktu in [("#prn-c", 6.56), ("#prn-m", 7.46), ("#prn-y", 8.52), ("#prn-k", 9.42)]:
+    for sel, waktu in [
+        ("#prn-c", C.T("S03", "cyan")),
+        ("#prn-m", C.T("S03", "magenta")),
+        ("#prn-y", C.T("S03", "kuning")),
+        ("#prn-k", C.T("S03", "hitam")),
+    ]:
         js.append(
             f'tl.fromTo("{sel}", {{opacity:0, y:26, scale:0.88}}, '
             f'{{opacity:1, y:0, scale:1, duration:0.38, ease:"back.out(1.7)"}}, {waktu:.2f});'
         )
-    js.append('tl.fromTo("#stamp", {opacity:0, scale:1.35, rotation:-7}, {opacity:1, scale:1, rotation:-7, duration:0.35, ease:"back.out(2)"}, 10.18);')
+    js.append(f'tl.fromTo("#stamp", {{opacity:0, scale:1.35, rotation:-7}}, {{opacity:1, scale:1, rotation:-7, duration:0.35, ease:"back.out(2)"}}, {C.sentence("S04") - 0.02:.2f});')
     keluar("#prn-chips", cues["eye"] - 0.02, dur=0.25)
     keluar("#stamp", cues["eye"] - 0.02, dur=0.2)
 
     # ---------------- EYE / CONES ----------------
+    eye_in = C.T("S05", "cahaya", end=True)
+    cone_s = C.T("S06", "Mata")
+    cone_m = C.T("S06", "tiga")
+    cone_l = C.T("S06", "sel")
     eye_paths = [
         ("cone-s", bell_path(420, 18, 220), CYAN),
         ("cone-m", bell_path(534, 32, 250), GREEN),
@@ -246,11 +325,11 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         for pid, d, c in eye_paths
     )
     eye_card = oe.headline(
-        "head-eye", 12.95, cues["additive"] - 0.12,
+        "head-eye", eye_in, cues["additive"] - 0.12,
         'TIGA <span class="hl">RESEPTOR.</span>', top=145, size=72,
         color="#f6f1e7",
     ) + oe.card(
-        "card-eye", 12.95, cues["additive"] - 0.05, "dark", 320, 640,
+        "card-eye", eye_in, cues["additive"] - 0.05, "dark", 320, 640,
         f'''
         <div class="kicker">RETINA · TIGA JENIS SEL</div>
         <div class="title">Mata cuma butuh<br>tiga sinyal.</div>
@@ -288,11 +367,15 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         <div class="note">Puncak sensitivitas tiap jenis sel kerucut. Sumber: Roorda &amp; Williams (1999).</div>
         '''
     )
-    js.append(f'tl.fromTo("#card-eye", {{opacity:0, y:36, scale:0.97}}, {{opacity:1, y:0, scale:1, duration:0.5}}, 12.95);')
-    js.append(f'tl.fromTo("#head-eye", {{opacity:0, y:24}}, {{opacity:1, y:0, duration:0.45}}, 12.95);')
+    js.append(f'tl.fromTo("#card-eye", {{opacity:0, y:36, scale:0.97}}, {{opacity:1, y:0, scale:1, duration:0.5}}, {eye_in:.2f});')
+    js.append(f'tl.fromTo("#head-eye", {{opacity:0, y:24}}, {{opacity:1, y:0, duration:0.45}}, {eye_in:.2f});')
     keluar("#card-eye", cues["additive"] - 0.02)
     keluar("#head-eye", cues["additive"] - 0.02)
-    for pid, waktu in [("cone-s", 13.55), ("cone-m", 14.15), ("cone-l", 14.75)]:
+    for pid, waktu in [
+        ("cone-s", cone_s),
+        ("cone-m", cone_m),
+        ("cone-l", cone_l),
+    ]:
         js.append(f'''
         (() => {{
           const p = document.getElementById("{pid}");
@@ -301,7 +384,11 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
           p.style.strokeDashoffset = len;
           tl.to(p, {{strokeDashoffset:0, duration:0.9, ease:"power2.inOut"}}, {waktu:.2f});
         }})();''')
-    for lid, waktu in [("lab-s", 13.90), ("lab-m", 14.50), ("lab-l", 15.10)]:
+    for lid, waktu in [
+        ("lab-s", cone_s + 0.35),
+        ("lab-m", cone_m + 0.35),
+        ("lab-l", cone_l + 0.35),
+    ]:
         js.append(f'tl.fromTo("#{lid}", {{opacity:0}}, {{opacity:1, duration:0.35}}, {waktu:.2f});')
 
     # ---------------- ADDITIVE ----------------
@@ -336,16 +423,23 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     js.append(f'tl.fromTo("#head-add", {{opacity:0, y:24}}, {{opacity:1, y:0, duration:0.45}}, {cues["additive"] + 0.05:.2f});')
     keluar("#card-add", cues["subtractive"] - 0.02)
     keluar("#head-add", cues["subtractive"] - 0.02)
-    for sel, waktu in [("#add-r", 17.35), ("#add-g", 18.10), ("#add-b", 18.85)]:
+    add_r = C.T("S07", "merah")
+    add_g = C.T("S07", "hijau")
+    add_b = C.T("S07", "biru")
+    for sel, waktu in [("#add-r", add_r), ("#add-g", add_g), ("#add-b", add_b)]:
         js.append(
             f'tl.fromTo("{sel}", {{opacity:0, scale:0.55}}, '
             f'{{opacity:0.96, scale:1, duration:0.55, ease:"power2.out"}}, {waktu:.2f});'
         )
-    js.append('tl.fromTo("#add-eq", {opacity:0, y:18}, {opacity:1, y:0, duration:0.45}, 19.5);')
-    js.append('tl.fromTo("#add-note", {opacity:0}, {opacity:0.6, duration:0.4}, 20.6);')
-    js.append('tl.to("#add-boost", {opacity:0.55, duration:0.8}, 21.3);')
-    js.append('tl.to("#add-boost", {opacity:0.75, duration:1.0}, 22.3);')
-    for sel, waktu in [("#lab-r", 17.40), ("#lab-g", 18.15), ("#lab-b", 18.90)]:
+    js.append(f'tl.fromTo("#add-eq", {{opacity:0, y:18}}, {{opacity:1, y:0, duration:0.45}}, {C.T("S07", "putih"):.2f});')
+    js.append(f'tl.fromTo("#add-note", {{opacity:0}}, {{opacity:0.6, duration:0.4}}, {C.T("S08", "aditif"):.2f});')
+    js.append(f'tl.to("#add-boost", {{opacity:0.55, duration:0.8}}, {C.T("S08", "makin"):.2f});')
+    js.append(f'tl.to("#add-boost", {{opacity:0.75, duration:1.0}}, {C.T("S08", "cahaya"):.2f});')
+    for sel, waktu in [
+        ("#lab-r", add_r + 0.05),
+        ("#lab-g", add_g + 0.05),
+        ("#lab-b", add_b + 0.05),
+    ]:
         js.append(f'tl.fromTo("{sel}", {{opacity:0}}, {{opacity:1, duration:0.3}}, {waktu:.2f});')
 
     # ---------------- SUBTRACTIVE ----------------
@@ -379,16 +473,23 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     js.append(f'tl.fromTo("#head-sub", {{opacity:0, y:24}}, {{opacity:1, y:0, duration:0.45}}, {cues["subtractive"] + 0.05:.2f});')
     keluar("#card-sub", cues["why_rgb"] - 0.02)
     keluar("#head-sub", cues["why_rgb"] - 0.02)
-    for sel, waktu in [("#sub-c", 25.70), ("#sub-m", 27.00), ("#sub-y", 28.30)]:
+    sub_c = C.T("S10", "cyan")
+    sub_m = C.T("S10", "magenta")
+    sub_y = C.T("S10", "kuning")
+    for sel, waktu in [("#sub-c", sub_c), ("#sub-m", sub_m), ("#sub-y", sub_y)]:
         js.append(
             f'tl.fromTo("{sel}", {{opacity:0, scale:0.55}}, '
             f'{{opacity:0.94, scale:1, duration:0.55, ease:"power2.out"}}, {waktu:.2f});'
         )
-    js.append('tl.fromTo("#sub-eq", {opacity:0, y:18}, {opacity:1, y:0, duration:0.45}, 29.5);')
-    js.append('tl.fromTo("#sub-note", {opacity:0}, {opacity:0.6, duration:0.4}, 30.3);')
-    js.append('tl.to("#sub-boost", {opacity:0.50, duration:0.9}, 31.2);')
-    js.append('tl.to("#sub-boost", {opacity:0.70, duration:1.0}, 33.2);')
-    for sel, waktu in [("#lab-c", 25.75), ("#lab-m", 27.05), ("#lab-y", 28.35)]:
+    js.append(f'tl.fromTo("#sub-eq", {{opacity:0, y:18}}, {{opacity:1, y:0, duration:0.45}}, {C.T("S10", "biru"):.2f});')
+    js.append(f'tl.fromTo("#sub-note", {{opacity:0}}, {{opacity:0.6, duration:0.4}}, {C.T("S11", "kertas"):.2f});')
+    js.append(f'tl.to("#sub-boost", {{opacity:0.50, duration:0.9}}, {C.T("S11", "kosong"):.2f});')
+    js.append(f'tl.to("#sub-boost", {{opacity:0.70, duration:1.0}}, {C.T("S12", "gelap"):.2f});')
+    for sel, waktu in [
+        ("#lab-c", sub_c + 0.05),
+        ("#lab-m", sub_m + 0.05),
+        ("#lab-y", sub_y + 0.05),
+    ]:
         js.append(f'tl.fromTo("{sel}", {{opacity:0}}, {{opacity:1, duration:0.3}}, {waktu:.2f});')
 
     # ---------------- WHY NOT RGB / K ----------------
@@ -438,28 +539,37 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     keluar("#head-why", cues["k"] - 0.02)
     js.append(f'tl.fromTo("#head-k", {{opacity:0, y:24}}, {{opacity:1, y:0, duration:0.45}}, {cues["k"] - 0.02:.2f});')
     keluar("#head-k", cues["subpixel"] - 0.02)
-    for sel, waktu in [("#rgb-r", 34.85), ("#rgb-g", 35.55), ("#rgb-b", 36.25)]:
+    rgb_r = C.T("S13", "merah")
+    rgb_g = C.T("S13", "hijau")
+    rgb_b = C.T("S13", "biru")
+    for sel, waktu in [("#rgb-r", rgb_r), ("#rgb-g", rgb_g), ("#rgb-b", rgb_b)]:
         js.append(
             f'tl.fromTo("{sel}", {{opacity:0, scale:0.55}}, '
             f'{{opacity:0.94, scale:1, duration:0.5, ease:"power2.out"}}, {waktu:.2f});'
         )
-    js.append('tl.to("#why-left", {opacity:1, duration:0.3}, 34.7);')
-    js.append('tl.to("#why-right", {opacity:0.38, duration:0.3}, 34.7);')
-    js.append('tl.fromTo("#mud-swatch", {opacity:0, x:-10}, {opacity:1, x:0, duration:0.4}, 38.6);')
-    js.append('tl.fromTo("#why-note", {opacity:0}, {opacity:0.6, duration:0.4}, 40.9);')
-    for sel, waktu in [("#cmy-c", 34.95), ("#cmy-m", 35.65), ("#cmy-y", 36.35)]:
+    why_switch = cues["why_rgb"] + 0.1
+    js.append(f'tl.to("#why-left", {{opacity:1, duration:0.3}}, {why_switch:.2f});')
+    js.append(f'tl.to("#why-right", {{opacity:0.38, duration:0.3}}, {why_switch:.2f});')
+    js.append(f'tl.fromTo("#mud-swatch", {{opacity:0, x:-10}}, {{opacity:1, x:0, duration:0.4}}, {C.T("S14", "lumpur"):.2f});')
+    js.append(f'tl.fromTo("#why-note", {{opacity:0}}, {{opacity:0.6, duration:0.4}}, {C.T("S15", "Tiga") + 0.1:.2f});')
+    for sel, waktu in [
+        ("#cmy-c", rgb_r + 0.1),
+        ("#cmy-m", rgb_g + 0.1),
+        ("#cmy-y", rgb_b + 0.1),
+    ]:
         js.append(
             f'tl.fromTo("{sel}", {{opacity:0, scale:0.55}}, '
             f'{{opacity:0.94, scale:1, duration:0.5, ease:"power2.out"}}, {waktu:.2f});'
         )
     js.append(f'tl.to("#why-left", {{opacity:0.38, duration:0.35}}, {cues["k"]:.2f});')
     js.append(f'tl.to("#why-right", {{opacity:1, duration:0.35}}, {cues["k"]:.2f});')
-    js.append(f'tl.fromTo("#why-legend", {{opacity:0, y:10}}, {{opacity:1, y:0, duration:0.4}}, 44.9);')
-    js.append('tl.to("#why-result-cmy", {opacity:0, duration:0.25}, 44.55);')
-    js.append('tl.fromTo("#why-result-k", {opacity:0}, {opacity:1, duration:0.3}, 44.70);')
-    js.append('tl.to("#why-note", {opacity:0, duration:0.25}, 44.55);')
-    js.append('tl.fromTo("#cmy-k", {opacity:0, scale:0.2, rotation:-18}, {opacity:1, scale:1, rotation:0, duration:0.45, ease:"back.out(2.2)"}, 44.65);')
-    js.append('tl.to("#cmy-k", {scale:1.08, duration:0.18, yoyo:true, repeat:1}, 45.4);')
+    s16_hitam = C.T("S16", "hitam")
+    js.append(f'tl.fromTo("#why-legend", {{opacity:0, y:10}}, {{opacity:1, y:0, duration:0.4}}, {s16_hitam + 0.3:.2f});')
+    js.append(f'tl.to("#why-result-cmy", {{opacity:0, duration:0.25}}, {s16_hitam - 0.05:.2f});')
+    js.append(f'tl.fromTo("#why-result-k", {{opacity:0}}, {{opacity:1, duration:0.3}}, {s16_hitam + 0.1:.2f});')
+    js.append(f'tl.to("#why-note", {{opacity:0, duration:0.25}}, {s16_hitam - 0.05:.2f});')
+    js.append(f'tl.fromTo("#cmy-k", {{opacity:0, scale:0.2, rotation:-18}}, {{opacity:1, scale:1, rotation:0, duration:0.45, ease:"back.out(2.2)"}}, {s16_hitam + 0.05:.2f});')
+    js.append(f'tl.to("#cmy-k", {{scale:1.08, duration:0.18, yoyo:true, repeat:1}}, {C.T("S16", "si"):.2f});')
 
     # ---------------- SUBPIKSEL ----------------
     pixel_box = oe.headline(
@@ -479,9 +589,10 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         <div class="pixel-bar-labels"><span style="color:#ff7a68">R</span><span style="color:#5fe69a">G</span><span style="color:#6f90ff">B</span></div>
       </div>
     '''
+    counter_in = C.T("S18", "Full") - 0.17
     counter_card = f'''
-      <div id="counter" class="clip counter" data-start="48.85"
-           data-duration="{max(0.2, cues["finale"] - 48.9):.2f}" data-track-index="4">
+      <div id="counter" class="clip counter" data-start="{counter_in:.2f}"
+           data-duration="{max(0.2, cues["finale"] - counter_in):.2f}" data-track-index="4">
         <div class="kicker">HITUNGAN · BUKAN SPESIFIKASI PABRIK</div>
         <div class="formula">1920 × 1080 × 3</div>
         <div class="number" id="counter-number">0</div>
@@ -492,18 +603,24 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     js.append(f'tl.fromTo("#head-px", {{opacity:0, y:24}}, {{opacity:1, y:0, duration:0.45}}, {cues["subpixel"] + 0.05:.2f});')
     keluar("#pixel-box", cues["finale"] - 0.02)
     keluar("#head-px", cues["finale"] - 0.02)
-    for sel, waktu in [("#px-r", 46.55), ("#px-g", 47.05), ("#px-b", 47.55)]:
+    for sel, waktu in [
+        ("#px-r", C.T("S17", "Satu")),
+        ("#px-g", C.T("S17", "berisi")),
+        ("#px-b", C.T("S17", "tiga")),
+    ]:
         js.append(
             f'tl.fromTo("{sel}", {{scaleY:0.1, opacity:0.3}}, '
             f'{{scaleY:1, opacity:1, duration:0.45, ease:"power2.out", transformOrigin:"bottom"}}, {waktu:.2f});'
         )
-    js.append('tl.fromTo("#counter", {opacity:0, y:28}, {opacity:1, y:0, duration:0.45}, 48.9);')
-    js.append('''
-      const hitung = {v: 0};
-      tl.to(hitung, {v: 6220800, duration: 1.9, ease: "power2.out", onUpdate: () => {
+    js.append(f'tl.fromTo("#counter", {{opacity:0, y:28}}, {{opacity:1, y:0, duration:0.45}}, {counter_in:.2f});')
+    hitung_mulai = C.T("S18", "enam")
+    hitung_dur = max(0.6, C.T("S18", "cahaya") - hitung_mulai + 0.3)
+    js.append(f'''
+      const hitung = {{v: 0}};
+      tl.to(hitung, {{v: 6220800, duration: {hitung_dur:.2f}, ease: "power2.out", onUpdate: () => {{
         document.getElementById("counter-number").textContent =
           Math.round(hitung.v).toLocaleString("id-ID");
-      }}, 49.05);
+      }}}}, {hitung_mulai:.2f});
     ''')
     keluar("#counter", cues["finale"] - 0.02)
 
@@ -527,8 +644,10 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         <span style="background:{BLACK}">K</span>
       </div>
     '''
+    head_final_end = C.T("S20", "menipu")
+    source_in = C.T("S20", "trik") + 0.2
     final_html = (
-        oe.headline("head-final", cues["finale"] + 0.05, 57.9,
+        oe.headline("head-final", cues["finale"] + 0.05, head_final_end,
                     'DUA CARA,<br><span class="hl">SATU TUJUAN.</span>', top=142, size=76)
         + oe.final_card("final-left", cues["finale"] + 0.15, cues["end"],
                         "dark", 60, final_left_inner)
@@ -539,26 +658,27 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
            data-duration="{max(0.2, cues["end"] - cues["loop"] - 0.05):.2f}" data-track-index="5">
         SATU TRIK: MENIPU <span class="box">3 SEL</span> DI MATAMU.
       </div>
-      <div id="source" class="clip source" data-start="57.5"
-           data-duration="{max(0.2, cues["end"] - 57.5):.2f}" data-track-index="5">
+      <div id="source" class="clip source" data-start="{source_in:.2f}"
+           data-duration="{max(0.2, cues["end"] - source_in):.2f}" data-track-index="5">
         SUMBER: ROORDA &amp; WILLIAMS (1999) · KIPPHAN (2001)<br>
         6.220.800 = HITUNGAN 1920×1080×3
       </div>
     '''
     )
     js.append(f'tl.fromTo("#head-final", {{opacity:0, y:26}}, {{opacity:1, y:0, duration:0.5}}, {cues["finale"] + 0.05:.2f});')
-    keluar("#head-final", 57.9)
+    keluar("#head-final", head_final_end)
     js.append(f'tl.fromTo("#final-left", {{opacity:0, y:34, scale:0.96}}, {{opacity:1, y:0, scale:1, duration:0.5}}, {cues["finale"] + 0.15:.2f});')
     js.append(f'tl.fromTo("#final-right", {{opacity:0, y:34, scale:0.96}}, {{opacity:1, y:0, scale:1, duration:0.5}}, {cues["finale"] + 0.85:.2f});')
     js.append(f'tl.fromTo("#final-line", {{opacity:0, y:24}}, {{opacity:1, y:0, duration:0.45}}, {cues["loop"] + 0.05:.2f});')
-    js.append('tl.fromTo("#source", {opacity:0}, {opacity:0.65, duration:0.4}, 57.5);')
+    js.append(f'tl.fromTo("#source", {{opacity:0}}, {{opacity:0.65, duration:0.4}}, {source_in:.2f});')
 
     # ---------------- LOOP FRAME ----------------
-    loop_tag = oe.loop_frame(konteks.overlay_dir, total, tl)
+    loop_tag = oe.loop_frame(konteks.overlay_dir, total, tl,
+                             mulai=total - 0.65)
     if loop_tag:
-        js.append('tl.to("#tag7", {opacity:0, duration:0.15}, 59.6);')
-        keluar("#final-line", 59.73, dur=0.25)
-        keluar("#source", 59.73, dur=0.25)
+        js.append(f'tl.to("#tag7", {{opacity:0, duration:0.15}}, {total - 0.80:.2f});')
+        keluar("#final-line", total - 0.67, dur=0.25)
+        keluar("#source", total - 0.67, dur=0.25)
 
     # ---------------- CAPTIONS ----------------
     caption_html = oe.caption_html(caps, tl)

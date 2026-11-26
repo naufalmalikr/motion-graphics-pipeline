@@ -9,6 +9,9 @@ File ini **fallback legacy** untuk produksi yang belum punya
 `02-blender/scene.py` (P1-2). Konten kanonik film RGB ada di
 `production/kenapa-layar-rgb-printer-cmy/02-blender/scene.py`; untuk produksi
 baru salin `template/02-blender/scene.py.example`, jangan mengedit file ini.
+Cue produksi (boundaries kamera/visibilitas) adalah kanonik di scene produksi
+lewat `scripts/cues.py`; file legacy ini sengaja tidak memakai cue berbasis
+kata dan tidak boleh dijadikan contoh untuk produksi baru.
 
 Cara pakai:
     cd production/<judul>
