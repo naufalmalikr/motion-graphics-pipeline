@@ -14,5 +14,4 @@ memperbarui baris yang sama), atau naik otomatis dari versi terakhir + 1.
 
 | Versi | Tanggal | Durasi | Kata | Perubahan | Skor juri | Output | Catatan |
 |---:|---|---:|---:|---|---|---|---|
-| 1 | 2026-11-27 | 60,13 dtk | 124 | finalisasi |  | film-final.mp4, kenapa-layar-rgb-printer-cmy-v1.mp4, kenapa-layar-rgb-printer-cmy-v1-phone.mp4, cover.jpg, caption.txt | I=-16.2 LUFS, TP=-1.9 dBTP; phone 720x1280 |
-| 2 | 2026-11-27 | 60,13 dtk | 124 | uji versi dipatok (idempoten) |  | film-final.mp4, kenapa-layar-rgb-printer-cmy-v2.mp4, kenapa-layar-rgb-printer-cmy-v2-phone.mp4, cover.jpg, caption.txt | I=-16.2 LUFS, TP=-1.9 dBTP; phone 720x1280 |
+| 1 | 2026-11-27 | 60,13 dtk | 124 | finalisasi ulang P0-7 (loudnorm dua pass) |  | film-final.mp4, kenapa-layar-rgb-printer-cmy-v1.mp4, kenapa-layar-rgb-printer-cmy-v1-phone.mp4, cover.jpg, caption.txt | I=-16.2 LUFS, TP=-1.9 dBTP; phone 720x1280 |
