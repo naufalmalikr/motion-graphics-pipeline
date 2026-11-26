@@ -1,0 +1,54 @@
+# Kinerja — {judul video}
+
+Diperbarui: YYYY-MM-DD
+
+Isi file ini **setelah film tayang**, memakai angka nyata dari dashboard
+platform. Ini catatan, bukan target. Jangan menulis janji views di naskah,
+caption, atau laporan.
+
+Bandingkan film hanya pada **umur yang sama**: 24 jam dengan 24 jam, 7 hari
+dengan 7 hari, 30 hari dengan 30 hari. Angka 7 hari yang disandingkan dengan
+angka 30 hari film lain tidak berarti apa-apa.
+
+| Platform | Tayang | Views 24h | Views 7d | Views 30d | Avg watch | Retensi | Simpan | Share | Komentar | Catatan |
+|---|---|---|---|---|---|---|---|---|---|---|
+|  |  |  |  |  |  |  |  |  |  |  |
+|  |  |  |  |  |  |  |  |  |  |  |
+
+<!--
+Cara mengisi:
+- Satu baris = satu platform untuk produksi ini. Contoh: TikTok, Instagram
+  Reels, YouTube Shorts.
+- Tayang: tanggal upload, format YYYY-MM-DD (2026-11-27). Dipakai untuk
+  menghitung umur data.
+- Views 24h / 7d / 30d: angka snapshot pada umur itu. "1.2k", "12,3k",
+  "1,5jt" boleh; "-" kalau belum ada. Jangan menaruh angka 30 hari di kolom
+  7 hari.
+- Avg watch: "42 dtk" atau "70%". Pilih satu satuan dan pakai konsisten di
+  seluruh tabel.
+- Retensi: persen rata-rata waktu tonton dibagi durasi film ("85%").
+- Simpan / Share / Komentar: angka mentah ("210", "1,2k", "-").
+- Catatan: satu kalimat pendek, misalnya "hook kuat" atau "caption salah
+  ejaan".
+- "Diperbarui" di atas adalah tanggal angka diambil. Kalau diisi, script
+  menghitung umur data dari tanggal ini; kalau kosong, dipakai hari ini.
+- Hapus baris contoh yang masih kosong setelah tabel diisi. Baris tanpa
+  angka (kosong atau semua "-") diabaikan oleh script.
+-->
+
+## Cara membaca
+
+- **Retensi** = rata-rata waktu tonton dibagi durasi film. Retensi di atas
+  **100%** berarti ada penonton yang mengulang (loop). Itu bukan error dan
+  bukan alasan mengubah rumus.
+- **Avg watch** ditulis dalam **detik** (`42 dtk`) atau **persen** (`70%`),
+  pilih satu untuk seluruh tabel dan jangan campur. Kalau yang ditulis detik,
+  script bisa mengubahnya ke persen saat durasi film diketahui dari
+  `job.env` atau `words.json`; kalau durasi tidak diketahui, nilainya tetap
+  detik dan tidak dipakai membandingkan persen.
+- **Views** adalah angka snapshot. Kolom yang belum terisi ditulis `-`; jangan
+  menyalin angka 30 hari ke kolom 7 hari supaya tabel terlihat penuh.
+- **Umur data** dihitung dari `Tayang` ke `Diperbarui` (atau hari ini). Script
+  memisahkan ranking 24 jam, 7 hari, dan 30 hari supaya perbandingannya adil.
+- Angka di sini dipakai untuk memilih topik berikutnya, bukan untuk
+  menjanjikan performa film baru.
