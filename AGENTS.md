@@ -135,8 +135,8 @@ di Gate 1 dan Gate 4; `run.py` hanya menyediakan titik berhentinya.
 | `python scripts/jobcfg.py [--shell] [--key K]` / `job.env` | ada (P1-1) |
 | `run.py --only 4 --range A-B`, `scripts/rerender_plate.sh --range A-B` | ada (P1-7) |
 | `python scripts/qa_frames.py --production production/<slug>` | ada (P1-7; `run.py` menjalankannya sebelum tahap 5) |
+| `python scripts/cek_label.py --production production/<slug> [--strict]` / `labels.json` | ada (P1-5; `run.py` menjalankannya sebelum tahap 6) |
 | `python scripts/qa_scene.py ...` | **belum** — setelah **P1-6** |
-| `python scripts/cek_label.py` / `labels.json` | **belum** — setelah **P1-5** |
 
 Jangan menulis di laporan bahwa sebuah gate "lulus otomatis" kalau script
 pemeriksanya belum ada. Sebut sebagai "belum tersedia; diperiksa manusia".
@@ -206,8 +206,10 @@ membulatkan atau melonggarkan ambang.
   (P0-2/3), `cek_naskah.py` + integrasi Gate 0 di `run.py` (P0-4),
   `AI_JURI.md` v4 (P0-5), `qa_final.py` (P0-6), loudnorm dua pass (P0-7),
   posisi caption/topbar konfigurabel (P0-8), koreksi README/TUTORIAL (P0-9),
-  `job.env` + `jobcfg.py` (P1-1), resume/range + `qa_frames.py` (P1-7),
-  `kinerja.py` (P2-2), `cek_rahasia.sh` (P2-6).
+  `job.env` + `jobcfg.py` (P1-1), scene/overlay per produksi (P1-2),
+  `cues.py` + migrasi `words.json` (P1-4), `labels.json` + `cek_label.py`
+  (P1-5), resume/range + `qa_frames.py` (P1-7), `kinerja.py` (P2-2),
+  `cek_rahasia.sh` (P2-6).
 - **QA final film RGB (setelah P0-7):** format h264 1080×1920 30 fps yuv420p
   bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk → PASS.
   Artefak di `06-output/qa/` (ignored): `qa-final.json`, `contact-sheet.jpg`,
