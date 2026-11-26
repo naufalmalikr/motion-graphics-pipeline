@@ -400,7 +400,11 @@ def buat_produksi(nama: str) -> Path:
     )
 
     # naskah.txt.example → naskah.txt, fakta.md.example → fakta.md, dst.
+    # musik.json.example sengaja TETAP contoh: kalau di-rename, setiap
+    # produksi baru langsung "punya musik" dengan aset yang tidak ada.
     for file in sorted(tujuan.rglob("*.example")):
+        if file.name == "musik.json.example":
+            continue
         file.rename(file.with_name(file.name[:-len(".example")]))
 
     print(f"✅ Produksi dibuat: {tujuan.relative_to(ROOT)}")
@@ -476,6 +480,7 @@ def pastikan_aset_overlay(production: Path) -> None:
             print(f"→ Aset overlay disalin dari template: {rel}")
 
     (overlay / "assets" / "sfx").mkdir(parents=True, exist_ok=True)
+    (overlay / "assets" / "music").mkdir(parents=True, exist_ok=True)
 
 
 class Rekaman:

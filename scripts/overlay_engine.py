@@ -614,6 +614,137 @@ def loop_frame(overlay_dir: Path, total, tl, mulai=59.75):
 
 
 # ------------------------------------------------------------
+# Audio musik/SFX untuk preview (P2-3)
+# ------------------------------------------------------------
+def _cues_preview(produksi: Path):
+    """Cues produksi untuk anchor SFX/ducking; None kalau words.json belum ada."""
+    import cues as cue_mod
+
+    words = Path(produksi) / "04-audio" / "words.json"
+    if not words.is_file():
+        return None
+    script = Path(produksi) / "04-audio" / "script.json"
+    return cue_mod.Cues(
+        words_path=words,
+        script_path=script if script.is_file() else None,
+    )
+
+
+def audio_overlay(overlay_dir: Path, total: float, *,
+                  allow_missing: bool = False):
+    """`(html, js)` untuk musik/SFX, atau None kalau musik.json tidak ada.
+
+    Tanpa `05-overlay/musik.json`, fungsi ini tidak mengubah apa pun: HTML
+    yang ditulis tetap byte-identik dengan versi sebelum P2-3. `js` memakai
+    GSAP `volume` supaya preview (`npx hyperframes preview`) mendengar musik
+    turun saat narasi bicara — ducking yang sama dengan `scripts/musik.py`
+    di finalisasi, hanya perkiraan audionya (bukan hasil mix final).
+    """
+    overlay_dir = Path(overlay_dir)
+    path = overlay_dir / "musik.json"
+    if not path.is_file():
+        return None
+
+    import musik
+
+    data = musik.validasi(musik.muat(path), overlay_dir.parent,
+                          allow_missing=allow_missing)
+
+    cues = None
+    if data["music"] or any(e.get("anchor") for e in data["sfx"]):
+        try:
+            cues = _cues_preview(overlay_dir.parent)
+        except (musik.MusikError, ValueError):
+            if any(e.get("anchor") for e in data["sfx"]):
+                raise
+            print("⚠️  words.json belum ada: ducking preview statis.",
+                  file=sys.stderr)
+
+    sfx = musik.resolusi_sfx(data, cues, durasi=total)
+
+    potongan_html: list[str] = []
+    potongan_js: list[str] = []
+
+    music = data["music"]
+    if music:
+        volume = 10 ** (float(music["gain_db"]) / 20)
+        ducked = 10 ** ((float(music["gain_db"])
+                         + float(music["ducking_db"])) / 20)
+        durasi_out = max(0.0, total - float(music["fade_out"]))
+        potongan_html.append(
+            f'<audio id="musik-bed" class="clip" '
+            f'src="{html.escape(music["file"], quote=True)}" '
+            f'data-start="0" data-duration="{total:.2f}" '
+            f'data-track-index="2" preload="auto"></audio>'
+        )
+        langkah = [
+            f'bed.volume = {volume:.4f};',
+            f'tl.fromTo(bed, {{volume:0}}, {{volume:{volume:.4f}, '
+            f'duration:{float(music["fade_in"]):.3f}, ease:"none"}}, 0);',
+        ]
+        if float(music["fade_out"]) > 0:
+            langkah.append(
+                f'tl.to(bed, {{volume:0, duration:{float(music["fade_out"]):.3f}, '
+                f'ease:"none"}}, {durasi_out:.2f});'
+            )
+        intervals = musik.interval_bicara(cues, total)
+        for a, b in intervals:
+            langkah.append(
+                f'tl.to(bed, {{volume:{ducked:.4f}, duration:0.15}}, {a:.2f});'
+            )
+            langkah.append(
+                f'tl.to(bed, {{volume:{volume:.4f}, duration:0.25}}, {b:.2f});'
+            )
+        potongan_js.append(
+            '(() => { const bed = document.getElementById("musik-bed");'
+            ' if (!bed) return; ' + " ".join(langkah) + ' })();'
+        )
+
+    for i, entri in enumerate(sfx, start=1):
+        lama = durasi_plate(Path(entri["path"])) or 1.0
+        potongan_html.append(
+            f'<audio id="sfx-{i}" class="clip" '
+            f'src="{html.escape(entri["file"], quote=True)}" '
+            f'data-start="{float(entri["start"]):.2f}" data-duration="{lama:.2f}" '
+            f'data-track-index="2" preload="auto"></audio>'
+        )
+
+    if not potongan_html:
+        return None
+    return "\n      ".join(potongan_html), " ".join(potongan_js)
+
+
+def sisipkan_audio(dokumen: str, audio_html: str, audio_js: str = "") -> str:
+    """Sisipkan `<audio>` setelah plat dan JS ducking sebelum timeline disimpan.
+
+    Jangkar sengaja literal dari `dokumen_html`; kalau tidak ketemu, dokumen
+    dikembalikan apa adanya dengan peringatan (jangan merusak HTML yang sah).
+    """
+    if not audio_html:
+        return dokumen
+
+    jangkar = "muted playsinline></video>"
+    pos = dokumen.find(jangkar)
+    if pos < 0:
+        print("⚠️  audio overlay: jangkar </video> tidak ditemukan; dilewati.",
+              file=sys.stderr)
+        return dokumen
+    pos += len(jangkar)
+    dokumen = dokumen[:pos] + "\n      " + audio_html + dokumen[pos:]
+
+    if audio_js:
+        jangkar_js = 'window.__timelines["main"] = tl;'
+        pos = dokumen.find(jangkar_js)
+        if pos < 0:
+            print("⚠️  audio overlay: jangkar timeline tidak ditemukan; "
+                  "JS ducking dilewati.", file=sys.stderr)
+        else:
+            dokumen = (dokumen[:pos] + audio_js + "\n      "
+                       + dokumen[pos:])
+    return dokumen
+
+
+# ------------------------------------------------------------
 # CSS dasar
 # ------------------------------------------------------------
 def css_dasar(caption_bottom=CAPTION_BOTTOM, topbar_top=TOPBAR_TOP,
@@ -848,6 +979,15 @@ def jalankan(bangun, produksi=None, argv=None, deskripsi=None) -> Hasil:
         allow_fallback=bool(getattr(args, "allow_fallback", False)),
     )
     hasil = bangun(konteks)
+
+    # Musik/SFX hanya untuk preview (P2-3). Tanpa musik.json, HTML tidak
+    # disentuh sama sekali (byte-identik dengan sebelum P2-3).
+    audio = audio_overlay(overlay_dir, total)
+    if audio is not None:
+        audio_html, audio_js = audio
+        hasil.html = sisipkan_audio(hasil.html, audio_html, audio_js)
+        print(f"→ Audio overlay: {audio_html.count('<audio')} clip "
+              "(musik/SFX) untuk preview")
 
     overlay_dir.mkdir(parents=True, exist_ok=True)
     (overlay_dir / "index.html").write_text(hasil.html, encoding="utf-8")

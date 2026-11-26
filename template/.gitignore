@@ -17,6 +17,13 @@
 05-overlay/assets/plate.mp4
 05-overlay/assets/loop-frame.png
 
+# Aset musik/SFX berlisensi milik produksi: TIDAK di-commit (P2-3).
+# musik.json (data cue) tetap di-commit; file audionya tidak.
+05-overlay/assets/music/*
+!05-overlay/assets/music/.gitkeep
+05-overlay/assets/sfx/*
+!05-overlay/assets/sfx/.gitkeep
+
 06-output/*
 !06-output/.gitkeep
 

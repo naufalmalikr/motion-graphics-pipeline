@@ -1,0 +1,44 @@
+{
+  "_catatan": [
+    "Contoh schema musik.json (P2-3). Salin ke production/<slug>/05-overlay/musik.json",
+    "HANYA kalau produksi ini memang memakai musik/SFX; tanpa file ini film",
+    "tetap narasi saja dan -nomusic tidak dibuat.",
+    "",
+    "ATURAN ASET: file audio TIDAK boleh di-commit ke repo. Simpan di",
+    "05-overlay/assets/music/ dan 05-overlay/assets/sfx/ (di-ignore), pakai",
+    "aset yang lisensinya jelas, dan catat judul + sumber + lisensi di",
+    "laporan.md. Jangan mengunduh aset tanpa lisensi.",
+    "",
+    "music.file relatif ke 05-overlay/. gain_db maksimal -18 dB (narasi harus",
+    "dominan); ducking_db negatif = berapa dB musik turun saat narasi bicara.",
+    "SFX memakai tepat satu dari 'at' (detik absolut) atau 'anchor' (\"SID kata\",",
+    "dicari lewat scripts/cues.py; anchor yang hilang = gagal keras).",
+    "",
+    "Uji schema saja tanpa aset: python scripts/musik.py validasi \\",
+    "  --production production/<slug> --allow-missing"
+  ],
+  "music": {
+    "file": "assets/music/bed.mp3",
+    "gain_db": -18,
+    "ducking_db": -8,
+    "fade_in": 0.5,
+    "fade_out": 1.0,
+    "loop": true,
+    "_catatan": "Satu music bed, di-loop ke durasi film, turun -8 dB saat narasi bicara."
+  },
+  "sfx": [
+    {
+      "file": "assets/sfx/klik.wav",
+      "at": 0.4,
+      "gain_db": -6,
+      "_catatan": "Hook: bunyi klik tepat setelah kata pertama. 'at' = detik absolut."
+    },
+    {
+      "file": "assets/sfx/nging.wav",
+      "anchor": "S01 printer",
+      "offset": 0.0,
+      "gain_db": -8,
+      "_catatan": "Anchor kata: mengikuti words.json, ikut bergeser kalau audio di-align ulang."
+    }
+  ]
+}

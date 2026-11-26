@@ -269,10 +269,12 @@ motion-graphics-pipeline/
 │       │   └── words.json            # committed: timestamp per kata
 │       ├── 05-overlay/
 │       │   ├── index.html            # committed: komposisi HyperFrames
+│       │   ├── musik.json            # opsional (P2-3): musik + SFX, committed
 │       │   ├── assets/
 │       │   │   ├── plate.mp4         # ignored: plat hasil encode
 │       │   │   ├── vendor/gsap.min.js
-│       │   │   └── sfx/*.mp3
+│       │   │   ├── music/*.mp3       # ignored: aset berlisensi, tidak di-commit
+│       │   │   └── sfx/*.mp3         # ignored: aset berlisensi, tidak di-commit
 │       │   └── hyperframes.json
 │       ├── 06-output/                # ignored: film, cover, caption
 │       │   ├── waktu.json            # waktu per tahap (P0-3)
@@ -1006,20 +1008,80 @@ Scene produksi (`02-blender/scene.py`) memakai cue yang sama untuk batas shot,
 marker kamera, dan visibilitas objek. Durasi total tetap dari `jobcfg.DUR`,
 bukan angka hardcoded.
 
-### 9.8 SFX & musik
+### 9.8 Musik, SFX, dan `-nomusic` (P2-3)
 
-```html
-<audio src="assets/sfx/whoosh.mp3"
-       data-start="3.1" data-duration="0.6" data-track-index="5"></audio>
+Musik dan SFX **tidak** ditulis sebagai detik hardcoded di `build.py` dan
+tidak ada asetnya di repo. Satu file data per produksi:
+
+```
+production/<slug>/05-overlay/musik.json
+production/<slug>/05-overlay/assets/music/bed.mp3     # tidak di-commit
+production/<slug>/05-overlay/assets/sfx/klik.wav      # tidak di-commit
 ```
 
-HyperFrames mengukur audio dan mencampurnya otomatis. Untuk normalisasi loudness:
+Contoh lengkap: `template/05-overlay/musik.json.example`. File itu **tidak**
+di-rename oleh `python run.py --new`, jadi produksi baru tidak punya musik
+sampai kamu menyalinnya sendiri.
 
-```bash
-npx hyperframes normalize-audio \
-  --reference assets/musik.mp3 \
-  --target assets/narasi.wav --write
+```json
+{
+  "music": {"file": "assets/music/bed.mp3", "gain_db": -18, "ducking_db": -8,
+            "fade_in": 0.5, "fade_out": 1.0, "loop": true},
+  "sfx": [
+    {"file": "assets/sfx/klik.wav", "at": 0.4, "gain_db": -6},
+    {"file": "assets/sfx/nging.wav", "anchor": "S01 printer", "offset": 0.0,
+     "gain_db": -8}
+  ]
+}
 ```
+
+| Kunci | Arti |
+|---|---|
+| `music.file` | path relatif ke `05-overlay/`. `gain_db` **maksimal −18 dB** (narasi harus dominan). |
+| `music.ducking_db` | berapa dB musik turun saat narasi bicara (default −8). |
+| `music.fade_in` / `fade_out` | detik; `fade_out` dihitung dari akhir film. |
+| `music.loop` | `true` = bed diulang (`-stream_loop -1`) lalu dipotong `atrim` ke durasi film. |
+| `sfx[].at` | detik absolut dari awal film. |
+| `sfx[].anchor` | `"SID kata"`, diselesaikan lewat `scripts/cues.py`. Anchor yang hilang **gagal keras**. |
+| `sfx[].offset` | detik tambahan setelah anchor/at. |
+| `sfx[].gain_db` | default −6, tidak boleh positif. |
+
+Aturan: tiap cue SFX punya **tepat satu** dari `at` atau `anchor`; file harus
+ada (kalau tidak, finalisasi berhenti dengan pesan jelas). Kunci yang tidak
+dikenal ditolak supaya typo tidak diam-diam diabaikan. Untuk uji schema tanpa
+aset: `python scripts/musik.py validasi --production production/<slug>
+--allow-missing`.
+
+**Ducking.** Musik diturunkan dengan volume automation deterministik dari
+interval kalimat `words.json` (`scripts/musik.py`), bukan
+`sidechaincompress`. Alasannya: kedalaman sidechain bergantung pada level
+narasi, jadi "−8 dB" hanya perkiraan dan bisa memompa; ekspresi `volume`
+memberi penurunan tepat `ducking_db` dan bisa diuji tanpa ffmpeg. Verifikasi
+manual: jeda bicara vs bicara beda 8,0 dB pada film uji.
+
+**Finalisasi.** `scripts/06_finalize.sh` membaca `musik.json`, membangun
+campuran ke wav sementara, lalu menjalankan loudnorm dua pass **pada campuran
+itu** (bukan pada narasi saja), dan tetap memverifikasi I/TP:
+
+- ada music bed → `film-final.mp4` + `<slug>-v<N>.mp4` (dengan musik) dan
+  `<slug>-v<N>-nomusic.mp4` (narasi + SFX). Keduanya wajib berbeda; kalau
+  identik, finalisasi berhenti dengan ERROR.
+- hanya SFX (tanpa `music`) → campuran tetap dipakai, `-nomusic` tidak dibuat.
+- tanpa `musik.json` → perilaku lama: narasi saja, tanpa `-nomusic`.
+
+Loudness master `-nomusic` diukur ulang dan ditulis ke
+`06-output/qa/loudness-nomusic.txt`. Target tidak berubah: **−16 LUFS ±1**,
+true peak **≤ −1,5 dBTP**.
+
+**Preview overlay.** Kalau `musik.json` ada, `scripts/overlay_engine.py`
+menambahkan `<audio>` (musik + SFX) ke `index.html` dan GSAP mengatur volume
++ ducking, supaya `npx hyperframes preview` terdengar. Tanpa `musik.json`,
+HTML **byte-identik** dengan sebelumnya (tidak ada tag audio). Preview ini
+hanya untuk mendengar; campuran final tetap dibuat `06_finalize.sh`.
+
+**Lisensi aset (wajib).** Jangan commit file audio dan jangan memakai aset
+yang lisensinya tidak jelas. Catat judul, sumber/URL, pencipta, dan lisensi
+tiap aset di `laporan.md` (bagian kredit). Repo ini tidak mengunduh aset.
 
 ### 9.9 Cek & render
 
@@ -1074,8 +1136,10 @@ hardlink dari file yang sama — tidak ada re-encode, jadi kualitasnya identik.
 Versi yang sama juga menghasilkan `<slug>-v<N>-phone.mp4`: 720×1280, H.264
 CRF 23, AAC 128k, `+faststart`, fps dan durasi sama dengan master, untuk
 diunggah langsung dari HP. `<slug>-v<N>-nomusic.mp4` hanya dibuat kalau ada
-musik (P2-3); selama jalur musik belum ada, file itu tidak dibuat dan itu
-bukan kegagalan.
+**music bed** di `05-overlay/musik.json` (P2-3); isinya narasi + SFX tanpa
+musik, dengan loudness diukur ulang sendiri. Kalau `musik.json` tidak ada
+(tanpa musik) atau hanya berisi SFX, file itu tidak dibuat dan itu bukan
+kegagalan. Baris `riwayat.md` mencatat `music: ya` / `music: tidak`.
 
 Nomor versi ditentukan saat finalisasi:
 
