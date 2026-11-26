@@ -49,40 +49,57 @@ Tidak ada biaya per-generate. Render 100 kali pun tidak nambah biaya.
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│  TAHAP 1 · RISET & NASKAH                    (LLM, ~10 menit)   │
-│  output: fakta.md + naskah.txt (95–130 kata)                    │
+│  TAHAP 1 · RISET & NASKAH                  (LLM, ~10–20 menit)  │
+│  output: fakta.md + naskah.txt (115–135 kata)                    │
 └──────────────────────────┬──────────────────────────────────────┘
                            ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│  TAHAP 2 · SUARA                       (TTS, ~2 menit)          │
+│  TAHAP 2 · SUARA                      (TTS, ~2–5 menit)         │
 │  output: narasi.wav + narasi-rapi.wav + words.json              │
 └──────────────────────────┬──────────────────────────────────────┘
                            ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│  TAHAP 3 · MODEL 3D + CUTAWAY         (Blender Python, ~1 jam)  │
+│  TAHAP 3 · MODEL 3D + CUTAWAY    (Blender Python, ~2–10 menit)  │
 │  durasi scene otomatis dari words.json                          │
 │  output: 02-blender/scene.blend                                 │
 └──────────────────────────┬──────────────────────────────────────┘
                            ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│  TAHAP 4 · RENDER PLAT                 (EEVEE + GPU, ~20 menit) │
-│  output: 03-plate/f_0001.png … (1080×1920, PNG)                 │
+│  TAHAP 4 · RENDER PLAT      (EEVEE + GPU, ~60–90 menit)         │
+│  output: 03-plate/f_0001.png ... (1080×1920, PNG)                │
 └──────────────────────────┬──────────────────────────────────────┘
                            ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│  TAHAP 5 · ENCODE + OVERLAY           (HyperFrames, ~10 menit)  │
-│  output: plate.mp4 → caption karaoke, label, counter, SFX       │
+│  TAHAP 5 · ENCODE PLAT                 (ffmpeg, ~1 menit)       │
+│  output: plate.mp4 + loop-frame.png                             │
 └──────────────────────────┬──────────────────────────────────────┘
                            ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│  TAHAP 6 · FINAL MP4 + AI JURI                     (~5 menit)   │
-│  output: film-final.mp4 (1080×1920) + cover.jpg + caption.txt   │
+│  TAHAP 6 · BUILD OVERLAY             (Python, <10 detik)        │
+│  output: index.html (caption karaoke, label, counter)           │
+└──────────────────────────┬──────────────────────────────────────┘
+                           ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  TAHAP 7 · RENDER HYPERFRAMES     (~2–4 menit film 60 dtk)      │
+│  output: 06-output/film-silent.mp4 (tanpa audio)                │
+└──────────────────────────┬──────────────────────────────────────┘
+                           ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  TAHAP 8 · FINAL MP4 + COVER           (<1 menit)               │
+│  output: film-final.mp4 + cover.jpg + caption.txt + waktu.json  │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
 **Catatan urutan:** `run.py` memakai 8 nomor tahap (2 = TTS, 3 = scene,
 4 = render, 5 = encode, 6 = overlay, 7 = render HyperFrames, 8 = final).
 Audio didahulukan supaya durasi plat mengikuti narasi, bukan sebaliknya.
+
+**Konteks angka waktu:** rentang di atas untuk **film 60 detik** (1.804
+frame, 1080×1920, 30 fps) di laptop **GTX 1050 Ti 4 GB, Blender 4.5.16,
+EEVEE 16 samples**. Render plat ~2 dtk/frame ≈ 60 menit; laporan produksi
+RGB mencatat ~3 dtk/frame pada sebagian render, jadi anggarkan 60–90 menit.
+Di GPU/CPU lain angkanya bisa jauh berbeda. Ukur 10 frame pertama sebelum
+commit ke render penuh. Rincian ada di bagian 7.5.
 
 **Prinsip kunci:** plat 3D dan overlay **dipisah**. Kalau caption salah, kamu
 tidak perlu render ulang Blender — cuma render overlay (detik, bukan jam).
@@ -232,15 +249,18 @@ motion-graphics-pipeline/
 │   ├── 05-overlay/
 │   │   ├── hyperframes.json
 │   │   └── assets/vendor/gsap.min.js
+│   ├── TITIK_PERIKSA.md.example   # checklist gate (P0-2)
+│   ├── job.env.example            # sumber angka (P1-1)
 │   └── laporan.md.example
 │
 ├── production/
 │   └── <judul-video>/
 │       ├── 01-riset/
 │       │   ├── fakta.md              # daftar fakta + sumber + label
-│       │   ├── naskah.txt            # 95–160 kata
+│       │   ├── naskah.txt            # 115–135 kata
 │       │   ├── caption.txt           # caption + hashtag
-│       │   └── ejaan.json            # opsional, koreksi bacaan TTS
+│       │   ├── ejaan.json            # opsional, koreksi bacaan TTS
+│       │   └── labels.json           # label + kata anchor (P1-5)
 │       ├── 02-blender/               # ignored: preview + scene.blend
 │       ├── 03-plate/                 # ignored: frame render
 │       ├── 04-audio/
@@ -255,7 +275,10 @@ motion-graphics-pipeline/
 │       │   │   └── sfx/*.mp3
 │       │   └── hyperframes.json
 │       ├── 06-output/                # ignored: film, cover, caption
+│       │   ├── waktu.json            # waktu per tahap (P0-3)
+│       │   └── qa/                   # contact sheet, qa-final (P0-6)
 │       ├── 07_cover.sh               # opsional, khusus video ini
+│       ├── TITIK_PERIKSA.md          # checklist gate (P0-2)
 │       ├── laporan.md                # committed
 │       └── .gitignore
 │
@@ -271,6 +294,7 @@ motion-graphics-pipeline/
 ├── prompts/
 ├── tts/openrouter/
 ├── requirements.txt
+├── AGENTS.md                 # runbook AI: peran, gate, aturan keras
 └── run.py                    # orkestrator multi-produksi
 ```
 
@@ -281,7 +305,9 @@ python run.py --new "judul video baru"
 ```
 
 Perintah di atas menyalin `template/` ke `production/<slug>/` dan mengganti
-akhiran `.example` menjadi nama file sebenarnya.
+akhiran `.example` menjadi nama file sebenarnya. Setelah **P0-2**, salinan
+juga berisi `TITIK_PERIKSA.md`; `job.env` menyusul di **P1-1**. Di branch ini
+keduanya belum ada — jangan mengarang isinya.
 
 ---
 
@@ -312,7 +338,11 @@ Setiap angka **wajib** punya label sumber:
 Aturan: yang **dimodelkan** tidak boleh muncul sebagai angka di layar.
 Ini yang membedakan konten kredibel dari konten asal-asalan.
 
-### 5.2 Struktur naskah (95–130 kata)
+### 5.2 Struktur naskah (115–135 kata)
+
+Target kerja untuk film 60 detik adalah **115–135 kata**. **Hard fail >150
+kata**; jangan tayangkan. Naskah yang jauh di bawah 115 kata biasanya
+meninggalkan jeda kosong di plat.
 
 Pola dari film terlaris mereka:
 
@@ -426,6 +456,11 @@ Pakai warna yang sama di **semua** film. Penonton belajar kodenya.
 
 Lihat `../../scripts/01_scene_template.py` di repo ini — sudah teruji render.
 
+> **P1-2:** scene akan pindah ke `production/<judul>/02-blender/scene.py`,
+> dan `run.py` tahap 3 akan memanggil file itu. Sampai perubahan itu
+> mendarat di semua branch, `scripts/01_scene_template.py` tetap fallback
+> bersama. Jangan menyalin konten film RGB ke produksi baru.
+
 Jalankan dari folder produksi:
 
 ```bash
@@ -518,7 +553,7 @@ Diukur di **Intel i3-7100, 4 core, tanpa GPU sama sekali**:
 **Proyeksi dengan GTX 1650 4 GB:** EEVEE biasanya **5–15× lebih cepat**.
 Jadi 1080×1920 @ 16 samples ≈ **0,4–1,2 detik/frame**.
 
-Film 40 detik @ 30fps = **1.200 frame**:
+Film 40 detik @ 30fps = **1.200 frame** (skala lama; target sekarang 60 dtk):
 
 | Setup | Waktu render |
 |---|---|
@@ -530,8 +565,17 @@ Film 40 detik @ 30fps = **1.200 frame**:
 
 **Di laptop ini (GTX 1050 Ti 4 GB, Blender 4.5.16, 1080×1920, 16 samples):**
 frame pertama ~46 detik (kompilasi shader), frame berikutnya ~2 detik.
+
+| Skala | Frame | Waktu render plat |
+|---|---|---|
+| Film lama 16,49 dtk | 495 | ~17 menit @ ~2 dtk/frame |
+| Film 60 dtk (RGB) | 1.804 | ~60 menit @ ~2 dtk/frame |
+
 Durasi 16,49 detik = 495 frame (kata terakhir + padding 0,4 detik, atau
-durasi audio + 0,05 detik — diambil yang paling panjang).
+durasi audio + 0,05 detik — diambil yang paling panjang). Laporan produksi
+RGB mencatat ~3 dtk/frame pada sebagian render (hook dirender ulang), jadi
+**anggarkan 60–90 menit** untuk film 60 detik. Angka ini khusus GTX 1050 Ti;
+ukur 10 frame pertama di mesinmu sendiri sebelum render penuh.
 
 ---
 
@@ -777,6 +821,13 @@ document.querySelectorAll(".caption span").forEach(el => {
 });
 ```
 
+**Safe area caption (belum final).** Default sekarang `bottom: 220px` dan
+topbar `top: 54px`. Batas aman yang dipakai: jangan taruh teks kritis di
+**top 10%** (0–192 px) dan **bottom 20%** (1536–1920 px) frame 1080×1920.
+Posisi 220 px masih masuk bottom 20%; keputusan pindah/tidak menunggu uji
+3 frame di **P0-8** dan persetujuan manusia. Jangan mengklaim caption sudah
+aman sebelum uji itu selesai.
+
 ### 9.5 Label & panah
 
 ```html
@@ -841,6 +892,23 @@ Tahap 8 menambahkan narasi dan menghasilkan `06-output/film-final.mp4`.
 File senyap itu dihapus setelah mux berhasil, jadi yang tersisa di
 `06-output/` hanya video bersuara. **Yang diposting: `film-final.mp4`.**
 
+### Output final (kontrak)
+
+Satu produksi dianggap selesai kalau lima file ini ada dan sudah diperiksa
+manusia:
+
+| File | Isi | Status |
+|---|---|---|
+| `06-output/film-final.mp4` | video final + narasi, 1080×1920, 30 fps | ada |
+| `06-output/cover.jpg` | cover vertikal 1080×1920 | ada |
+| `06-output/caption.txt` | caption + hashtag siap posting | ada |
+| `laporan.md` | hasil, angka terukur, gate, deviasi, pelajaran | ada (diisi, disetujui manusia) |
+| `06-output/waktu.json` | waktu per tahap dari `run.py` | **P0-3** — belum ada di branch ini |
+
+Jangan mengklaim produksi selesai kalau `laporan.md` belum diisi atau
+`waktu.json` belum ada. Lihat format laporan di
+`template/laporan.md.example`.
+
 Kalau mau mux manual:
 
 ```bash
@@ -850,6 +918,11 @@ ffmpeg -i 06-output/film-silent.mp4 \
        -shortest \
        06-output/film-final.mp4
 ```
+
+Contoh di atas hanya mux cepat. Produksi memakai `06_finalize.sh`, yang
+menambahkan loudnorm dan cover; perbaikan loudnorm dua pass + pengaman true
+peak menyusul di **P0-7**. Jangan memakai contoh ini sebagai pengganti QA
+loudness.
 
 ### Cover
 
@@ -878,7 +951,43 @@ CTA pertanyaan → hashtag**.
 
 ---
 
-## 11. AI juri (quality gate)
+## 11. QA & gate
+
+AI menyiapkan bahan dan pengukuran; manusia yang menyetujui. Aturan peran,
+hard fail, dan urutan gate lengkap ada di [`AGENTS.md`](AGENTS.md).
+
+| Gate | Kapan | Yang dicek manusia | Alat | Fase |
+|---|---|---|---|---|
+| **0** | Sebelum tahap 2 | Naskah 115–135 kata, fakta/angka, label, caption, ejaan, tanpa CTA | `scripts/cek_naskah.py`; checklist `TITIK_PERIKSA.md` | P0-4 / P0-2 |
+| **1** | Setelah tahap 2 | Dengar narasi di HP: pace, ejaan, jeda; `words.json` vs naskah | telinga manusia | ada |
+| **2** | Setelah tahap 3 | `preview.png` + 3–5 still: komposisi, kamera, bagian terpotong, safe area | `preview_frames.py`; `qa_scene.py` | ada / P1-6 |
+| **3** | Setelah tahap 6 | Label muncul saat kata anchor, caption tidak overlap, tes render 3 detik | `npx hyperframes preview` / `lint` | ada |
+| **4** | Setelah tahap 8 | Tonton 2×: hook, tempo, loop, angka, cover; cek loudness/format | `qa_final.py`, `ebur128` | P0-6 |
+
+`run.py` belum punya opsi berhenti otomatis. Setelah **P0-2**:
+
+```bash
+python run.py <slug> --pause 2,3,6,8
+```
+
+Perintah itu berhenti di gate dan menunggu persetujuan; checklistnya
+`production/<slug>/TITIK_PERIKSA.md`. Sampai P0-2 mendarat, berhenti manual
+dan minta persetujuan manusia di gate yang sama — **jangan** menganggap
+`run.py` sudah berhenti sendiri.
+
+Alat QA dan penandanya:
+
+- `cek_naskah.py` (**P0-4**) — lint naskah/fakta sebelum TTS.
+- `qa_final.py` (**P0-6**) — format, loudness, contact sheet, sinkron.
+- `qa_scene.py` (**P1-6**) — cek scene sebelum render mahal.
+- `cek_label.py` + `labels.json` (**P1-5**) — label on-screen dan kata anchor.
+- `qa_frames.py` dan `waktu.json` (**P0-3**) — pemindaian frame dan waktu per
+  tahap; lihat `improvement-plan.md`.
+
+Jangan menulis "gate lulus otomatis" kalau script pemeriksanya belum ada.
+Sebut "belum tersedia; diperiksa manusia".
+
+## 12. AI juri (quality gate)
 
 Sebelum posting, minta LLM menilai. Ini yang dipakai Kita Bedah
 ("AI juri ngasih nilai, kamu bandingin dua versi").
@@ -904,7 +1013,7 @@ Threshold: kalau rata-rata < 7, perbaiki sebelum posting.
 
 ---
 
-## 12. Otomasi penuh (opsional)
+## 13. Otomasi penuh (opsional)
 
 `run.py` adalah orkestrator yang dipakai repo ini. Urutannya:
 
@@ -939,7 +1048,7 @@ Kita Bedah pegang.
 
 ---
 
-## 13. Troubleshooting
+## 14. Troubleshooting
 
 ### Blender
 
@@ -978,7 +1087,7 @@ Kita Bedah pegang.
 
 ---
 
-## 14. Ringkasan biaya & waktu
+## 15. Ringkasan biaya & waktu
 
 ### Biaya
 
@@ -989,7 +1098,7 @@ Kita Bedah pegang.
 | FFmpeg | gratis |
 | faster-whisper | gratis |
 | TTS Edge | gratis |
-| TTS Google Cloud | ~$16 per 1 juta karakter (film 40 detik ≈ 600 karakter ≈ $0,01) |
+| TTS Google Cloud | ~$16 per 1 juta karakter (film 60 detik ≈ 800–900 karakter ≈ $0,01–0,02) |
 | LLM (Claude/GPT/DeepSeek) | ~$0,05–0,20 per film |
 
 **Total per film: mendekati nol** kalau pakai Edge TTS + LLM murah.
@@ -997,23 +1106,31 @@ Kita Bedah pegang.
 Bandingkan panduan Kita Bedah: Rp200.000 sekali bayar, tapi tetap butuh
 langganan AI (~$20/bulan) + Google Cloud.
 
-### Waktu (dengan GTX 1650)
+### Waktu (GTX 1050 Ti 4 GB, film 60 detik)
+
+Angka pipeline di bawah untuk 1.804 frame, 1080×1920, 30 fps, EEVEE 16
+samples. **Estimasi desain, bukan hasil uji baru**; hanya render plat yang
+punya pengukuran (laporan produksi RGB). Hardware lain bisa jauh berbeda.
 
 | Tahap | Waktu |
 |---|---|
-| Riset & naskah | 10–20 menit |
-| Model 3D (pertama kali) | 1–2 jam |
-| Model 3D (benda mirip) | 20–40 menit |
-| Render plat | 8–25 menit |
+| Riset & naskah (LLM + manusia) | 10–20 menit |
 | TTS + alignment | 3–5 menit |
-| Overlay | 10–20 menit |
-| Render final | 2–3 menit |
-| **Total film pertama** | **~3 jam** |
-| **Total film berikutnya** | **~45 menit** |
+| Scene Blender (kode scene sudah ada) | 2–10 menit |
+| Render plat (1.804 frame) | 60–90 menit |
+| Encode plat | ~1 menit |
+| Build overlay | <10 detik |
+| Render HyperFrames | 2–4 menit |
+| Finalisasi (mux + cover) | <1 menit |
+| **Total pipeline 60 dtk** | **≈ 80–130 menit** |
+
+Kerja kreatif di luar pipeline (menulis scene baru, merancang overlay,
+iterasi naskah) bisa menambah beberapa jam untuk film pertama. Jangan
+menyamakan "pipeline jalan" dengan "film siap tayang".
 
 ---
 
-## 15. Yang membedakan hasil bagus dari hasil murahan
+## 16. Yang membedakan hasil bagus dari hasil murahan
 
 Enam hal, urut dari paling berdampak:
 
@@ -1032,7 +1149,7 @@ Kita Bedah nyaris tidak pakai itu semua.
 
 ---
 
-## 16. Mulai dari mana (urutan konkret)
+## 17. Mulai dari mana (urutan konkret)
 
 **Hari 1:**
 1. Install Blender 4.5 LTS + aktifkan CUDA/OptiX
@@ -1050,7 +1167,7 @@ Kita Bedah nyaris tidak pakai itu semua.
 3. Render plat 10 detik
 
 **Hari 4:**
-1. Tulis naskah 100 kata
+1. Tulis naskah 115–135 kata
 2. Generate TTS + alignment
 3. Rakit overlay + caption
 4. Render film pertama

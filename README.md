@@ -22,12 +22,20 @@ Output: `06-output/film-final.mp4`. Laporan produksi, fakta, dan quality gate:
 **[TUTORIAL.md](TUTORIAL.md)** — panduan lengkap step by step, dari install sampai posting.
 Itu dokumen utamanya.
 
+## Runbook AI
+
+Kalau kamu agen/AI yang mengerjakan repo ini, baca **[AGENTS.md](AGENTS.md)**
+lebih dulu. Isinya peran AI vs manusia, urutan baca, peta 8 tahap dan
+6 tahap kreatif, aturan keras, serta **Gate 0–4**. README ini ringkasan untuk
+manusia; `AGENTS.md` adalah runbook operasional untuk AI.
+
 ## Struktur
 
 ```
 motion-graphics-pipeline/
 ├── TUTORIAL.md                  ← panduan lengkap
 ├── README.md                    ← file ini
+├── AGENTS.md                    ← runbook AI (peran, gate, aturan keras)
 ├── run.py                       ← orkestrator multi-produksi
 ├── requirements.txt             ← dependensi Python
 ├── .venv/                       ← venv proyek (tidak di-commit)
@@ -45,6 +53,8 @@ motion-graphics-pipeline/
 │   │   ├── hyperframes.json
 │   │   └── assets/vendor/gsap.min.js
 │   ├── 06-output/.gitkeep
+│   ├── TITIK_PERIKSA.md.example  ← checklist Gate 0–4 (P0-2)
+│   ├── job.env.example           ← sumber angka (P1-1)
 │   └── laporan.md.example
 │
 ├── production/
@@ -53,7 +63,8 @@ motion-graphics-pipeline/
 │       │   ├── naskah.txt
 │       │   ├── fakta.md
 │       │   ├── caption.txt
-│       │   └── ejaan.json
+│       │   ├── ejaan.json
+│       │   └── labels.json        ← label + kata anchor (P1-5)
 │       ├── 02-blender/           ← ignored (scene.blend, preview)
 │       ├── 03-plate/             ← ignored (frame render)
 │       ├── 04-audio/
@@ -64,12 +75,16 @@ motion-graphics-pipeline/
 │       │   ├── hyperframes.json
 │       │   └── assets/           ← plate.mp4 ignored, vendor committed
 │       ├── 06-output/            ← ignored (video, cover, caption)
+│       │   ├── ...
+│       │   ├── waktu.json        ← waktu per tahap (P0-3)
+│       │   └── qa/               ← contact sheet, qa-final.json (P0-6)
 │       ├── 07_cover.sh           ← script cover khusus video ini
+│       ├── TITIK_PERIKSA.md      ← checklist gate (P0-2)
 │       ├── laporan.md            ← committed
 │       └── .gitignore
 │
 ├── scripts/                     ← kode pipeline bersama
-│   ├── 01_scene_template.py     ← bangun scene Blender
+│   ├── 01_scene_template.py     ← bangun scene Blender (fallback)
 │   ├── 02_render_plate.sh       ← render frame
 │   ├── 03_encode_plate.sh       ← frame → MP4 + loop frame
 │   ├── 04_tts_align.py          ← TTS + timestamp per kata
@@ -86,6 +101,10 @@ motion-graphics-pipeline/
 │
 └── tts/openrouter/              ← dokumentasi + API key OpenRouter
 ```
+
+Penanda fase: `labels.json` (P1-5), `waktu.json` (P0-3), `qa/`,
+`TITIK_PERIKSA.md` (P0-2), dan `job.env` (P1-1) **belum ada di semua branch**.
+Jangan membuat file itu manual sebelum tugasnya mendarat.
 
 ## Mulai video baru
 
@@ -114,15 +133,21 @@ python run.py kenapa-layar-rgb-printer-cmy --skip-tts
 
 **Urutan tahap di `run.py`:**
 
-| Tahap | Aksi | Output (relatif ke folder produksi) |
-|---|---|---|
-| 2 | TTS + alignment | `narasi-rapi.wav`, `words.json` |
-| 3 | Scene Blender (durasi ikut narasi) | `02-blender/scene.blend` |
-| 4 | Render plat | `03-plate/f_*.png` |
-| 5 | Encode plat | `05-overlay/assets/plate.mp4` |
-| 6 | Build overlay | `05-overlay/index.html` |
-| 7 | Render HyperFrames | `06-output/film-silent.mp4` |
-| 8 | Mux + cover + caption | `film-final.mp4`, `cover.jpg`, `caption.txt` |
+| Tahap | Aksi | Output (relatif ke folder produksi) | Gate / QA |
+|---|---|---|---|
+| 2 | TTS + alignment | `narasi-rapi.wav`, `words.json` | **Gate 1** — dengarkan narasi, setujui `words.json` (manusia) |
+| 3 | Scene Blender (durasi ikut narasi) | `02-blender/scene.blend` | **Gate 2** — `preview.png` + 3–5 still; `qa_scene.py` (P1-6) |
+| 4 | Render plat | `03-plate/f_*.png` | — |
+| 5 | Encode plat | `05-overlay/assets/plate.mp4` | — |
+| 6 | Build overlay | `05-overlay/index.html` | **Gate 3** — `hyperframes preview` / `lint`, tes 3 detik |
+| 7 | Render HyperFrames | `06-output/film-silent.mp4` | — |
+| 8 | Mux + cover + caption | `film-final.mp4`, `cover.jpg`, `caption.txt`, `waktu.json` (P0-3) | **Gate 4** — tonton 2×; `qa_final.py` (P0-6), `ebur128` |
+
+Gate 0 (sebelum tahap 2) memeriksa kontrak: naskah 115–135 kata, fakta/angka,
+label, caption, ejaan, tanpa CTA. Alatnya `scripts/cek_naskah.py` (P0-4).
+Daftar lengkap gate ada di [AGENTS.md](AGENTS.md) dan TUTORIAL bagian 11.
+`run.py --pause 2,3,6,8` (P0-2) belum ada; sampai itu mendarat, berhenti dan
+minta persetujuan manusia secara manual di gate yang sama.
 
 Audio sengaja dijalankan **sebelum** render 3D. Durasi plat diambil dari
 kata terakhir `words.json` dan durasi audio (yang paling panjang), jadi plat
@@ -139,7 +164,7 @@ Supaya repo tetap ringan dan reproducible:
 | `05-overlay/index.html` | `05-overlay/assets/plate.mp4` |
 | `05-overlay/hyperframes.json` | `05-overlay/assets/loop-frame.png` |
 | `05-overlay/assets/vendor/`, `sfx/` | `05-overlay/.hyperframes/` |
-| `laporan.md`, `07_cover.sh` (kalau ada) | `06-output/` (film, cover, caption) |
+| `laporan.md`, `TITIK_PERIKSA.md` (P0-2), `07_cover.sh` (kalau ada) | `06-output/` (film, cover, caption, `waktu.json`, `qa/`) |
 
 Aturan ini ada di `.gitignore` tiap produksi (disalin dari template).
 
@@ -178,28 +203,41 @@ Semua script di repo ini **sudah dijalankan**, bukan contoh teoretis:
 | Komponen | Status | Diuji dengan |
 |---|---|---|
 | `01_scene_template.py` | ✅ render OK | Blender 4.5.16 & 5.3.0, EEVEE, 1080×1920 |
-| `02_render_plate.sh` | ✅ 495 frame | Blender 4.5.16, ~2 detik/frame |
+| `02_render_plate.sh` | ✅ 495 frame (film lama 16,5 dtk) | Blender 4.5.16, ~2 dtk/frame |
 | `03_encode_plate.sh` | ✅ encode OK | ffmpeg 6.x |
 | `04_tts_align.py` | ✅ TTS + align OK | OpenRouter HeyGen + faster-whisper `small` (CPU) |
-| `05_build_overlay.py` | ✅ 0 error 0 warning | `hyperframes lint` |
-| Render HyperFrames | ✅ MP4 keluar | 1080×1920, 495 frame, 28,5 detik |
+| `05_build_overlay.py` | ✅ 0 error, 16 warning advisory | `hyperframes lint` (film RGB; warning soal organisasi komposisi) |
+| Render HyperFrames | ✅ MP4 keluar | 1080×1920, 495 frame, 28,5 dtk (film lama 16,5 dtk) |
 | `06_finalize.sh` | ✅ audio ter-mux | ffmpeg, AAC 192k, 48 kHz mono |
 
-**Benchmark terukur** (home server, Intel i3-7100, 4 core, tanpa GPU):
+**Benchmark terukur — dua skala, jangan dicampur:**
 
-- Blender 1080×1920 @ 16 samples: **9,3 detik/frame**
-- HyperFrames 1080×1920: **~65 ms/frame**
+| Skala | Frame | Render plat (Blender, 1080×1920, 16 samples) |
+|---|---|---|
+| Film lama 16,5 dtk | 495 | ~17 menit @ ~2 dtk/frame di GTX 1050 Ti |
+| Film 60 dtk (RGB) | 1.804 | ~60 menit @ ~2 dtk/frame di GTX 1050 Ti |
 
-Di laptop ini (GTX 1050 Ti 4 GB, Blender 4.5.16):
+Konteks hardware: laptop **GTX 1050 Ti 4 GB, Blender 4.5.16, EEVEE,
+16 samples**. Frame pertama ~46 detik karena kompilasi shader; angka di atas
+untuk frame berikutnya. `production/kenapa-layar-rgb-printer-cmy/laporan.md`
+mencatat ~3 dtk/frame pada sebagian render (hook dirender ulang), jadi
+anggarkan **60–90 menit** untuk film 60 detik. Ukur 10 frame pertama di
+mesinmu sendiri; angka bisa beda.
 
-- Frame pertama ~46 detik (kompilasi shader), berikutnya **~2 detik/frame**
-- 495 frame (16,5 detik) ≈ **17 menit**
-- HyperFrames 495 frame ≈ **28,5 detik**
+Benchmark lama (pembanding, bukan target):
+
+- Home server, Intel i3-7100, 4 core, tanpa GPU: Blender 1080×1920
+  @ 16 samples **9,3 dtk/frame**; HyperFrames **~65 ms/frame**.
+- GTX 1050 Ti: HyperFrames 495 frame (film lama 16,5 dtk) **~28,5 detik**;
+  film 60 dtk (1.804 frame) **~2–4 menit**.
 
 ## Yang perlu disesuaikan
 
-1. **`scripts/01_scene_template.py`** — ganti `build_object()` dan
-   `build_internals()` untuk benda yang berbeda. Template-nya contoh meteran air.
+1. **Scene per produksi** — ke depan, scene tiap film ada di
+   `production/<judul>/02-blender/scene.py` (P1-2). Sampai itu mendarat,
+   `run.py` tahap 3 masih memakai `scripts/01_scene_template.py` sebagai
+   fallback. Ubah `build_object()` dan `build_internals()` di sana untuk benda
+   yang berbeda. Template lamanya contoh meteran air.
 2. **`ORTHO_SCALE`** — kalau benda kepotong atau terlalu kecil.
 3. **`prompts/NASKAH.md`** — sesuaikan gaya bahasa.
 4. **`tts/openrouter/api-key`** — key kamu sendiri (jangan di-commit).
