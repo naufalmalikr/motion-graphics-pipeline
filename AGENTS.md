@@ -226,12 +226,13 @@ membulatkan atau melonggarkan ambang.
   `scripts/overlay_engine.py`/`scripts/cues.py`. `scripts/01_scene_template.py`,
   `scripts/05_build_overlay.py`, dan `scripts/overlay_legacy_rgb.py` tetap ada
   sebagai fallback lama; jangan menambah fitur baru di sana.
-- Caption dan topbar sekarang bisa dikonfigurasi lewat env `CAPTION_BOTTOM` /
-  `TOPBAR_TOP` atau flag `--caption-bottom` / `--topbar-top` (default tetap
-  220/54). Uji P0-8 (27 Nov 2026): caption 220/300/360 masih di dalam area UI
-  bawah 20% (butuh ≥384 px) dan topbar 120/150 menabrak headline.
-  Rekomendasi 300/54 masih **menunggu persetujuan manusia**; jangan mengklaim
-  sudah aman.
+- Caption dan topbar bisa dikonfigurasi lewat env `CAPTION_BOTTOM` /
+  `TOPBAR_TOP` atau flag `--caption-bottom` / `--topbar-top`.
+  **Diputuskan manusia 27 Nov 2026: default 300/54** (film RGB v2). Uji P0-8:
+  caption 220/300/360 masih di dalam area UI bawah 20% (butuh ≥384 px);
+  topbar 120/150 menabrak headline. Jadi 300/54 adalah kompromi yang diterima,
+  bukan klaim "sudah aman". Jangan mengubahnya tanpa persetujuan manusia dan
+  tanpa meninjau still.
 - Cue label sekarang berasal dari `01-riset/labels.json` (anchor kata,
   **P1-5**), bukan mapping hardcoded. `cek_label.py --strict` dijalankan
   `run.py` sebelum tahap 6.

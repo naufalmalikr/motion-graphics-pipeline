@@ -59,7 +59,7 @@ DEFAULTS = {
     "CAPTION_STYLE": "karaoke",
     "CAPTION_MAX_WORDS": "6",
     "CAPTION_MAX_CHARS": "34",
-    "CAPTION_BOTTOM": "220",
+    "CAPTION_BOTTOM": "300",
     "TOPBAR_TOP": "54",
     "SPP": "16",
 }

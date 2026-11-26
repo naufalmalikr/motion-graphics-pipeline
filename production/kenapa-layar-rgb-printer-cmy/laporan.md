@@ -203,15 +203,17 @@ dan **20% bawah = 384 px**. Artinya:
 - **Rekomendasi AI: caption 300 px, topbar 54 px.** Caption 300 px adalah
   kompromi terbaik dari tiga nilai yang diuji; topbar 120 px ditolak karena
   terbukti menabrak headline.
-- **Status: menunggu persetujuan manusia.** Default produksi **tetap
-  220/54**; tidak ada perubahan default.
-- Caption pada 220/300/360 px **masih di dalam area UI bawah 20%**. Kalau
-  ingin benar-benar keluar, bottom harus ≥384 px dan komposisi headline serta
-  kartu perlu ditinjau ulang. Itu di luar lingkup P0-8 dan harus diputuskan
-  manusia, bukan diasumsikan.
-- Exception yang berlaku sampai keputusan berikutnya: caption memakai bottom
-  220 px dan topbar 54 px, sehingga teks kritis masih berada di area UI
-  platform. Ini dicatat sebagai keterbatasan, bukan klaim "sudah aman".
+- **Diputuskan manusia 27 Nov 2026: caption 300 px, topbar 54 px.** Nilai itu
+  sekarang menjadi default produksi (`job.env`) dan default template.
+  Overlay dibangun ulang dan film finalisasi ulang sebagai **v2**.
+- Caption pada 220/300/360 px **masih di dalam area UI bawah 20%** (384 px).
+  Keputusan 300 px diterima sebagai kompromi visual: tidak menutupi kartu,
+  memberi jarak lebih dari tepi bawah. Ini tetap keterbatasan, bukan klaim
+  "sudah aman". Kalau ingin benar-benar keluar, bottom harus ≥384 px dan
+  komposisi headline/kartu perlu ditinjau ulang.
+- **Exception yang berlaku:** caption bottom 300 px dan topbar 54 px, sehingga
+  teks kritis masih berada di area UI platform. Dicatat di sini dan di
+  `riwayat.md` (v2).
 
 ## Quality gate
 

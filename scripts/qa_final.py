@@ -601,11 +601,13 @@ def check_sync(video: Path, root: Path) -> dict:
     # align_captions menghitung production_root() saat diimpor; arahkan dulu.
     os.environ.setdefault("MGP_PRODUCTION", str(root))
     from align_captions import (  # noqa: E402
-        normalisasi, sejajarkan, selaraskan, token_naskah,
+        muat_words, normalisasi, sejajarkan, selaraskan, token_naskah,
     )
 
     naskah = naskah_path.read_text(encoding="utf-8").strip()
-    words_json = json.loads(words_path.read_text(encoding="utf-8"))
+    # Schema baru (dict) harus dinormalkan ke list dulu; selaraskan() dan
+    # token_transkrip() hanya menerima list kata.
+    words_json, _ = muat_words(words_path)
     asr_words, meta = _transkrip(video)
 
     if not asr_words:

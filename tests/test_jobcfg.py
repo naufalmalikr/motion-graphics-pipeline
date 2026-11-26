@@ -216,7 +216,7 @@ class TestProduksiRgb(unittest.TestCase):
         self.assertEqual(cfg["FRAMES"], 1804)
         self.assertEqual(cfg["CAPTION_MAX_WORDS"], 6)
         self.assertEqual(cfg["CAPTION_MAX_CHARS"], 34)
-        self.assertEqual(cfg["CAPTION_BOTTOM"], 220)
+        self.assertEqual(cfg["CAPTION_BOTTOM"], 300)
         self.assertEqual(cfg["TOPBAR_TOP"], 54)
         self.assertEqual(cfg["SPP"], 16)
         self.assertEqual(cfg["words"]["count"], 124)
