@@ -1,0 +1,34 @@
+{
+  "dur": 2.0,
+  "offset": 0.0,
+  "tail": 0.2,
+  "sentences": [
+    {
+      "sid": "S01",
+      "text": "Klik tombol daya, lampu langsung menyala.",
+      "start": 0.0,
+      "end": 1.1
+    },
+    {
+      "sid": "S02",
+      "text": "Arus 5 volt mengalir lewat kabel tipis.",
+      "start": 1.12,
+      "end": 2.0
+    }
+  ],
+  "words": [
+    {"sid": "S01", "word": "Klik", "start": 0.0, "end": 0.14},
+    {"sid": "S01", "word": "tombol", "start": 0.14, "end": 0.32},
+    {"sid": "S01", "word": "daya,", "start": 0.32, "end": 0.5},
+    {"sid": "S01", "word": "lampu", "start": 0.5, "end": 0.68},
+    {"sid": "S01", "word": "langsung", "start": 0.68, "end": 0.9},
+    {"sid": "S01", "word": "menyala.", "start": 0.9, "end": 1.1},
+    {"sid": "S02", "word": "Arus", "start": 1.12, "end": 1.26},
+    {"sid": "S02", "word": "5", "start": 1.26, "end": 1.33},
+    {"sid": "S02", "word": "volt", "start": 1.33, "end": 1.48},
+    {"sid": "S02", "word": "mengalir", "start": 1.48, "end": 1.68},
+    {"sid": "S02", "word": "lewat", "start": 1.68, "end": 1.8},
+    {"sid": "S02", "word": "kabel", "start": 1.8, "end": 1.92},
+    {"sid": "S02", "word": "tipis.", "start": 1.92, "end": 2.0}
+  ]
+}

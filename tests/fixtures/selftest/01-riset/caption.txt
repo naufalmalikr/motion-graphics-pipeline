@@ -1,0 +1,7 @@
+Kenapa lampu langsung menyala saat tombol ditekan?
+
+Arus kecil di kabel tipis cukup untuk menyalakannya.
+
+Mau dibedah apa lagi? 👇
+
+#selftest #pipeline

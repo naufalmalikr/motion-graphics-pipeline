@@ -1,0 +1,13 @@
+{
+  "sentences": [
+    {
+      "sid": "S01",
+      "text": "Klik tombol daya, lampu langsung menyala."
+    },
+    {
+      "sid": "S02",
+      "text": "Arus 5 volt mengalir lewat kabel tipis."
+    }
+  ],
+  "text": "Klik tombol daya, lampu langsung menyala. Arus 5 volt mengalir lewat kabel tipis."
+}
