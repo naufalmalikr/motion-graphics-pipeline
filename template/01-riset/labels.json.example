@@ -1,0 +1,26 @@
+{
+  "_catatan": [
+    "Schema label overlay (P1-5). Salin ke production/<slug>/01-riset/labels.json.",
+    "anchor: SID kalimat ('S12'), 'SID kata/frasa' ('S12 tiga subpiksel'), frasa lintas SID, atau 'END' (akhir film).",
+    "anchor_end: opsional, penanda cue berikutnya. Kalau ada, label berakhir di situ; kalau tidak, isi duration.",
+    "offset: geser waktu (detik) dari anchor. Jaga |offset| <= 0.3 supaya cek_label PASS.",
+    "style: tag | chip | headline. chip/headline boleh punya field tampilan opsional (top, size, color, letter, name, left, ink).",
+    "Teks label yang memuat angka (selain nomor bab '01 / ...') harus ada di 01-riset/fakta.md."
+  ],
+  "labels": [
+    {
+      "text": "SUBPIKSEL",
+      "anchor": "S12 tiga subpiksel",
+      "offset": 0.0,
+      "duration": 1.5,
+      "style": "tag"
+    },
+    {
+      "text": "01 / LAYAR",
+      "anchor": "S01",
+      "anchor_end": "S03",
+      "offset": 0.0,
+      "style": "tag"
+    }
+  ]
+}

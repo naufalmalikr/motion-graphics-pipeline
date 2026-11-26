@@ -6,6 +6,10 @@ Engine memegang hal yang sama untuk semua film:
 - CSS dasar (variabel palet, tipografi, kartu, chip, stamp);
 - caption karaoke: `buat_chunks` (maks kata/karakter), `caption_clips`,
   dan `caption_html` yang menulis fade + sorot per kata;
+- label dari data: `muat_labels`, `waktu_anchor`, dan `label_clips` membaca
+  `01-riset/labels.json` (teks, anchor, offset, duration, style). Tidak ada
+  mapping label hardcoded di `build.py`; fallback label lama hanya dipakai
+  dengan peringatan `labels.json belum ada`;
 - timeline GSAP (`Timeline.masuk`, `.keluar`, `.tambah`) dan perakitan
   dokumen HTML (`dokumen_html`);
 - pembacaan produksi: `muat_jobcfg`, `muat_konten`, `durasi_plate`,
@@ -16,6 +20,8 @@ Konten film tinggal di `production/<slug>/05-overlay/build.py`:
     import overlay_engine as oe
 
     def bangun(konteks):
+        ...
+        labels = oe.label_clips(None, C, total, id_prefix="tag")
         ...
         return oe.Hasil(html, cues, chunks, caps)
 
@@ -31,7 +37,9 @@ saat diimpor.
 import argparse
 import contextlib
 import html
+import json
 import os
+import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -303,6 +311,274 @@ def final_card(id_, start, end, theme, left, inner):
         f'data-start="{start:.2f}" data-duration="{max(0.2, end - start):.2f}" '
         f'data-track-index="2" style="left:{left}px;top:1120px;'
         f'width:450px;height:275px;">{inner}</div>'
+    )
+
+
+# ------------------------------------------------------------
+# Label dari data (01-riset/labels.json)
+# ------------------------------------------------------------
+LABEL_STYLES = ("tag", "chip", "headline")
+LABEL_END = "END"  # anchor_end khusus: akhir film (total)
+
+# Label film lama sebelum labels.json ada (P1-5). Dipakai hanya sebagai
+# fallback dengan peringatan; produksi baru wajib punya labels.json.
+LABEL_FALLBACK = (
+    {"text": "01 / LAYAR", "anchor": "S01", "anchor_end": "S03"},
+    {"text": "02 / PRINTER", "anchor": "S03", "anchor_end": "S05"},
+    {"text": "03 / MATA", "anchor": "S05", "anchor_end": "S07"},
+    {"text": "04 / CAHAYA", "anchor": "S07", "anchor_end": "S09"},
+    {"text": "05 / TINTA", "anchor": "S09", "anchor_end": "S13"},
+    {"text": "06 / KENAPA", "anchor": "S13", "anchor_end": "S17"},
+    {"text": "07 / PIKSEL", "anchor": "S17", "anchor_end": "S19"},
+    {"text": "08 / JAWABAN", "anchor": "S19", "anchor_end": LABEL_END},
+)
+
+_SID_RE = re.compile(r"^(S\d{1,3})(?:\s+(.*))?$", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class LabelClip:
+    """Satu label yang sudah punya waktu absolut."""
+
+    id: str
+    text: str
+    style: str
+    anchor: str
+    anchor_end: str | None
+    start: float
+    end: float
+
+    @property
+    def duration(self) -> float:
+        return max(0.0, self.end - self.start)
+
+
+@dataclass(frozen=True)
+class LabelSet:
+    """Hasil `label_clips`: HTML siap tempel + waktu tiap label."""
+
+    clips: tuple[LabelClip, ...]
+    html: str
+    path: Path | None
+    fallback: bool
+
+    def __len__(self) -> int:
+        return len(self.clips)
+
+    def __iter__(self):
+        return iter(self.clips)
+
+
+def waktu_anchor(cues, anchor: str, total: float):
+    """Waktu absolut untuk anchor label.
+
+    Bentuk yang diterima:
+
+    - ``"S12"`` → mulai kalimat S12 (`cues.sentence`);
+    - ``"S12 tiga subpiksel"`` → kata/frasa di dalam S12 (`cues.T`);
+    - ``"END"``/``"TOTAL"`` → akhir film (`total`);
+    - teks lain → frasa lintas SID (`cues.phrase`).
+
+    Anchor yang tidak ditemukan tetap gagal keras lewat `Cues` (CueError).
+    """
+    if anchor is None:
+        raise ValueError("anchor label tidak boleh kosong")
+    teks = str(anchor).strip()
+    if not teks:
+        raise ValueError("anchor label tidak boleh kosong")
+    if teks.upper() in (LABEL_END, "TOTAL", "$END"):
+        return float(total)
+
+    m = _SID_RE.match(teks)
+    if m:
+        sid = m.group(1).upper()
+        kata = (m.group(2) or "").strip()
+        if not kata:
+            return float(cues.sentence(sid))
+        return float(cues.T(sid, kata))
+    return float(cues.phrase(teks))
+
+
+def muat_labels(judul_labels=None, produksi=None, *, fallback: bool = True):
+    """Baca label dari path/dict/list; kembalikan dict berisi ``labels``.
+
+    ``None`` berarti cari ``<produksi>/01-riset/labels.json``. Kalau file itu
+    tidak ada dan ``fallback=True``, label lama `LABEL_FALLBACK` dipakai dan
+    peringatan ``labels.json belum ada`` dicetak ke stderr. ``fallback=False``
+    dipakai `cek_label.py` supaya file yang hilang terlihat sebagai temuan.
+    """
+    path = None
+    if isinstance(judul_labels, (str, os.PathLike)):
+        path = Path(judul_labels)
+    elif judul_labels is None and produksi is not None:
+        path = Path(produksi) / "01-riset" / "labels.json"
+
+    if path is not None and path.is_file():
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        labels = data.get("labels") if isinstance(data, dict) else data
+        if not isinstance(labels, list):
+            raise ValueError(f"{path}: kunci 'labels' harus berupa list")
+        return {"labels": labels, "path": path, "fallback": False}
+
+    if isinstance(judul_labels, dict):
+        labels = judul_labels.get("labels")
+        if not isinstance(labels, list):
+            raise ValueError("objek labels harus punya kunci 'labels' (list)")
+        return {"labels": labels, "path": None, "fallback": False}
+    if isinstance(judul_labels, list):
+        return {"labels": judul_labels, "path": None, "fallback": False}
+
+    if not fallback:
+        raise FileNotFoundError(path or "labels.json")
+
+    print(
+        f"⚠️  labels.json belum ada ({path or 'tanpa path produksi'}); "
+        "pakai label hardcoded lama.",
+        file=sys.stderr,
+    )
+    return {
+        "labels": [dict(item) for item in LABEL_FALLBACK],
+        "path": path,
+        "fallback": True,
+    }
+
+
+def _label_html(clip: LabelClip, data: dict) -> str:
+    """HTML satu label sesuai ``style``-nya (tanpa animasi)."""
+    if clip.style == "tag":
+        return tag(clip.id, clip.start, clip.end, esc(clip.text))
+    if clip.style == "headline":
+        return headline(
+            clip.id, clip.start, clip.end, esc(clip.text),
+            top=int(data.get("top", 145)),
+            size=int(data.get("size", 76)),
+            color=data.get("color", INK),
+        )
+    if clip.style == "chip":
+        warna = data.get("color", HOT)
+        ink = data.get("ink", "#ffffff")
+        kiri = int(data.get("left", 70))
+        atas = int(data.get("top", 318))
+        huruf = str(data.get("letter") or (clip.text[:1].upper() or "?"))
+        nama = str(data.get("name") or clip.text)
+        return (
+            f'<div id="{clip.id}" class="clip label-chip" '
+            f'data-start="{clip.start:.2f}" '
+            f'data-duration="{max(0.2, clip.end - clip.start):.2f}" '
+            f'data-track-index="6" style="position:absolute;left:{kiri}px;'
+            f'top:{atas}px;z-index:36;">'
+            f"{chip(huruf, esc(nama), warna, ink)}</div>"
+        )
+    raise ValueError(
+        f"style label tidak didukung: {clip.style!r} "
+        f"(pilih {', '.join(LABEL_STYLES)})"
+    )
+
+
+def label_clips(judul_labels, cues, total, *, produksi=None,
+                id_prefix="lbl") -> LabelSet:
+    """Bangun label overlay dari ``labels.json``.
+
+    ``judul_labels`` boleh path, dict ``{"labels": [...]}``, list, atau
+    ``None`` (cari ``01-riset/labels.json`` di folder produksi). ``cues``
+    adalah objek `cues.Cues` (atau adaptor konten) untuk menyelesaikan
+    ``anchor``/``anchor_end``; anchor yang hilang gagal keras. ``total``
+    dipakai untuk anchor khusus ``END`` dan batas akhir film.
+
+    Skema satu label::
+
+        {"text": "SUBPIKSEL", "anchor": "S12 tiga subpiksel",
+         "offset": 0.0, "duration": 1.5, "style": "tag"}
+
+    - ``anchor`` wajib: SID kalimat, ``SID kata``, frasa, atau ``END``.
+    - ``anchor_end`` opsional: penanda cue berikutnya; kalau ada, label
+      berakhir di situ (kecuali ``duration`` juga diisi).
+    - ``duration`` opsional: panjang label dalam detik.
+    - ``offset`` opsional: geser mulai/akhir dari anchor (detik).
+    - ``style``: ``tag``, ``chip``, atau ``headline``.
+
+    Tidak ada mapping label di build.py: teks, urutan, waktu, dan gaya semua
+    berasal dari data. Animasi masuk/keluar tetap tugas konten (loop atas
+    ``clips``), supaya timing GSAP tidak disembunyikan di engine.
+    """
+    if cues is None:
+        raise ValueError("label_clips butuh cues untuk menyelesaikan anchor")
+    if total is None:
+        total = getattr(cues, "dur", 0.0)
+    produksi = produksi or getattr(cues, "produksi", None)
+
+    data = muat_labels(judul_labels, produksi)
+    clips: list[LabelClip] = []
+    bagian: list[str] = []
+
+    for i, lab in enumerate(data["labels"]):
+        if not isinstance(lab, dict):
+            raise ValueError(f"label #{i} harus objek JSON, bukan {type(lab).__name__}")
+        teks = str(lab.get("text", "")).strip()
+        if not teks:
+            raise ValueError(f"label #{i} tidak punya 'text'")
+        anchor = str(lab.get("anchor", "")).strip()
+        if not anchor:
+            raise ValueError(f"label #{i} ({teks!r}) tidak punya 'anchor'")
+        anchor_end = lab.get("anchor_end")
+        if anchor_end is not None:
+            anchor_end = str(anchor_end).strip() or None
+
+        style = str(lab.get("style", "tag")).strip().lower()
+        if style not in LABEL_STYLES:
+            raise ValueError(
+                f"label {teks!r}: style {style!r} tidak didukung "
+                f"(pilih {', '.join(LABEL_STYLES)})"
+            )
+
+        offset = float(lab.get("offset", 0.0) or 0.0)
+        duration = lab.get("duration")
+        duration = None if duration in (None, "") else float(duration)
+
+        mulai = waktu_anchor(cues, anchor, total) + offset
+        if anchor_end:
+            akhir_cue = waktu_anchor(cues, anchor_end, total) + offset
+            akhir = mulai + duration if duration is not None else akhir_cue
+        elif duration is not None:
+            akhir = mulai + duration
+        else:
+            raise ValueError(
+                f"label {teks!r}: isi 'anchor_end' atau 'duration'"
+            )
+        if akhir <= mulai:
+            # Mode legacy (tanpa script.json/labels.json, allow_fallback=True)
+            # sengaja memetakan anchor hilang ke 0.0. Jangan gagalkan build
+            # lama; pakai durasi minimum supaya HTML tetap valid. Produksi
+            # normal tetap gagal keras di sini.
+            if getattr(cues, "legacy", False):
+                print(
+                    f"⚠️  label {teks!r}: anchor legacy tidak diketahui; "
+                    "pakai durasi minimum 0.2 dtk.",
+                    file=sys.stderr,
+                )
+                akhir = mulai + 0.2
+            else:
+                raise ValueError(
+                    f"label {teks!r}: akhir {akhir:.2f}s <= mulai {mulai:.2f}s"
+                )
+
+        clip = LabelClip(
+            id=f"{id_prefix}{i}",
+            text=teks,
+            style=style,
+            anchor=anchor,
+            anchor_end=anchor_end,
+            start=mulai,
+            end=akhir,
+        )
+        clips.append(clip)
+        bagian.append(_label_html(clip, lab))
+
+    return LabelSet(
+        clips=tuple(clips),
+        html="".join(bagian),
+        path=data.get("path"),
+        fallback=bool(data.get("fallback")),
     )
 
 

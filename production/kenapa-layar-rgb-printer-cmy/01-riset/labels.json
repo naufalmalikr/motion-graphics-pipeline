@@ -1,0 +1,60 @@
+{
+  "labels": [
+    {
+      "text": "01 / LAYAR",
+      "anchor": "S01",
+      "anchor_end": "S03",
+      "offset": 0.0,
+      "style": "tag"
+    },
+    {
+      "text": "02 / PRINTER",
+      "anchor": "S03",
+      "anchor_end": "S05",
+      "offset": 0.0,
+      "style": "tag"
+    },
+    {
+      "text": "03 / MATA",
+      "anchor": "S05",
+      "anchor_end": "S07",
+      "offset": 0.0,
+      "style": "tag"
+    },
+    {
+      "text": "04 / CAHAYA",
+      "anchor": "S07",
+      "anchor_end": "S09",
+      "offset": 0.0,
+      "style": "tag"
+    },
+    {
+      "text": "05 / TINTA",
+      "anchor": "S09",
+      "anchor_end": "S13",
+      "offset": 0.0,
+      "style": "tag"
+    },
+    {
+      "text": "06 / KENAPA",
+      "anchor": "S13",
+      "anchor_end": "S17",
+      "offset": 0.0,
+      "style": "tag"
+    },
+    {
+      "text": "07 / PIKSEL",
+      "anchor": "S17",
+      "anchor_end": "S19",
+      "offset": 0.0,
+      "style": "tag"
+    },
+    {
+      "text": "08 / JAWABAN",
+      "anchor": "S19",
+      "anchor_end": "END",
+      "offset": 0.0,
+      "style": "tag"
+    }
+  ]
+}

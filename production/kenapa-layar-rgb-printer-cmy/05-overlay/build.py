@@ -158,6 +158,10 @@ class _CueKonten:
     def dur(self):
         return self._cues.dur
 
+    @property
+    def produksi(self):
+        return self._cues.produksi
+
 
 def _buat_cues(konteks):
     """Muat cue dari words.json, plus script.json kalau ada.
@@ -229,20 +233,14 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     js.append(f'tl.fromTo("#progress-fill", {{scaleX:0}}, {{scaleX:1, duration:{total:.2f}, ease:"none"}}, 0);')
 
     # ---------------- tag chapter ----------------
-    tag_defs = [
-        ("tag0", cues["hook"], cues["printer"], "01 / LAYAR"),
-        ("tag1", cues["printer"], cues["eye"], "02 / PRINTER"),
-        ("tag2", cues["eye"], cues["additive"], "03 / MATA"),
-        ("tag3", cues["additive"], cues["subtractive"], "04 / CAHAYA"),
-        ("tag4", cues["subtractive"], cues["why_rgb"], "05 / TINTA"),
-        ("tag5", cues["why_rgb"], cues["subpixel"], "06 / KENAPA"),
-        ("tag6", cues["subpixel"], cues["finale"], "07 / PIKSEL"),
-        ("tag7", cues["finale"], cues["end"], "08 / JAWABAN"),
-    ]
-    tag_html = "".join(oe.tag(i, a, b, t) for i, a, b, t in tag_defs)
-    for i, a, b, _ in tag_defs:
-        js.append(f'tl.fromTo("#{i}", {{opacity:0}}, {{opacity:1, duration:0.25}}, {a:.2f});')
-        js.append(f'tl.to("#{i}", {{opacity:0, duration:0.2}}, {max(0.0, b - 0.22):.2f});')
+    # Daftar tag tidak lagi hardcoded di sini: teks, urutan, dan waktunya
+    # dibaca dari 01-riset/labels.json lewat engine. Anchor tetap cue kata/
+    # kalimat, jadi label ikut bergeser kalau naskah di-align ulang.
+    labels = oe.label_clips(None, C, total, id_prefix="tag")
+    tag_html = labels.html
+    for klip in labels.clips:
+        js.append(f'tl.fromTo("#{klip.id}", {{opacity:0}}, {{opacity:1, duration:0.25}}, {klip.start:.2f});')
+        js.append(f'tl.to("#{klip.id}", {{opacity:0, duration:0.2}}, {max(0.0, klip.end - 0.22):.2f});')
 
     # ---------------- dim overlay ----------------
     dim_html = oe.lapisan_gelap(total)
@@ -676,7 +674,7 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     loop_tag = oe.loop_frame(konteks.overlay_dir, total, tl,
                              mulai=total - 0.65)
     if loop_tag:
-        js.append(f'tl.to("#tag7", {{opacity:0, duration:0.15}}, {total - 0.80:.2f});')
+        js.append(f'tl.to("#{labels.clips[-1].id}", {{opacity:0, duration:0.15}}, {total - 0.80:.2f});')
         keluar("#final-line", total - 0.67, dur=0.25)
         keluar("#source", total - 0.67, dur=0.25)
 
