@@ -85,7 +85,8 @@ Tidak ada bukti loop/ending karena video berhenti di tengah kalimat.
   tidak ada). Crop tetap disimpan; tidak ada `ocr.json`.
 - Posisi vs aturan repo: caption berada di **bottom 20%** (di bawah 1536 px),
   area yang dilarang untuk teks kritis oleh `AGENTS.md`. Jangan menyalin
-  posisinya; posisi caption repo masih menunggu keputusan P0-8.
+  posisinya. Default produksi sekarang 300 px (keputusan manusia 27 Nov 2026,
+  P0-8); itu juga masih di dalam area UI bawah, jadi bukan klaim aman.
 
 ## 6. Pace & audio
 
@@ -145,5 +146,6 @@ Tidak ada bukti loop/ending karena video berhenti di tengah kalimat.
    115–135 kata dan diukur ulang dari `words.json`.
 4. Saat transisi bab, pertimbangkan jeda audio ±0,3–0,5 s dan verifikasi
    dengan silencedetect, bukan dengan perasaan.
-5. Sebelum mengadopsi metrik caption, jalankan gate manusia P0-8; jangan
-   mengklaim caption aman hanya karena referensi melakukannya.
+5. Sebelum mengadopsi metrik caption, cek still pada posisi 300/54 (default
+   P0-8) dan minta keputusan manusia; jangan mengklaim caption aman hanya
+   karena referensi melakukannya.

@@ -1,21 +1,46 @@
 # Laporan Produksi — "{judul video}"
 
 Status: **draft / selesai**
+Versi: v{N}
 Format: vertikal 1080×1920, 30 fps, **{durasi} detik**, AAC 48 kHz mono,
-{−16 LUFS}, bahasa Indonesia.
+**{−16 LUFS}**, bahasa Indonesia.
+
+Semua angka di laporan ini harus berasal dari file/log yang disebut. Jangan
+menulis estimasi sebagai hasil. Kalau belum diukur, tulis **belum diukur**.
+Kalau tahap tidak dijalankan, tulis **tidak dijalankan**, bukan 0.
 
 ## Deliverables
 
 | File | Isi |
 |---|---|
 | `06-output/film-final.mp4` | video final, 1080×1920, dengan narasi |
+| `06-output/<slug>-v{N}.mp4` | hardlink master, tanpa re-encode |
+| `06-output/<slug>-v{N}-phone.mp4` | 720×1280 untuk upload dari HP |
+| `06-output/<slug>-v{N}-nomusic.mp4` | narasi + SFX tanpa music bed (hanya kalau ada musik) |
 | `06-output/cover.jpg` | cover vertikal 1080×1920 |
 | `06-output/caption.txt` | caption + hashtag siap posting |
 | `01-riset/fakta.md` | fakta + label sumber |
 | `01-riset/naskah.txt` | naskah {jumlah} kata |
 | `04-audio/words.json` | timestamp per kata |
 
-## Naskah ({jumlah} kata, {durasi} detik)
+## Hasil dan format
+
+| Item | Nilai | Sumber |
+|---|---|---|
+| Durasi final | {detik} dtk | `ffprobe` / `qa-final.json` |
+| Frame | {n} | `qa-final.json` |
+| Video | {codec} {lebar}×{tinggi} {fps} {pix_fmt} {colour tags} | `qa-final.json` |
+| Audio | {codec} {sample rate} {channels} | `qa-final.json` |
+| Ukuran file | {byte} | `qa-final.json` / `ls -l` |
+| Loudness | {I} LUFS; TP {TP} dBTP | `qa/loudness.txt` |
+| Status QA | PASS / WARN / FAIL | `qa-final.json` |
+
+## Naskah ({jumlah} kata, {suku kata} suku kata, {durasi} detik)
+
+Pace: **{kata}/detik** dan **{suku kata}/detik** (kata ÷ durasi film).
+Sumber: `01-riset/naskah.txt`, `04-audio/words.json`, `ffprobe`, dan
+`cek_naskah.py --json`. `cek_naskah.py` hanya memberi estimasi durasi; angka
+final dari `ffprobe`.
 
 > {tempel naskah di sini}
 
@@ -26,12 +51,33 @@ Format: vertikal 1080×1920, 30 fps, **{durasi} detik**, AAC 48 kHz mono,
 | 0,0– | Hook |  |
 |  |  |  |
 
-## Quality gate
+## Fakta & sumber (ringkas)
 
-- [ ] Tonton sampai habis, dua kali
-- [ ] Semua angka di layar cocok dengan `fakta.md`
-- [ ] Caption sudah diedit (hook + CTA + hashtag)
-- [ ] Cover sudah dicek di ukuran kecil
+| Klaim di film | Angka | Label | Sumber |
+|---|---|---|---|
+|  |  | RESMI / MEDIA / DIMODELKAN |  |
+
+Angka **DIMODELKAN** hanya boleh tampil sebagai hasil hitungan yang rumusnya
+terlihat di layar, bukan sebagai spesifikasi pabrikan. Semua angka di layar
+harus ada di `01-riset/fakta.md`.
+
+## QA terukur
+
+| Pemeriksaan | Nilai | Status | Sumber |
+|---|---|---|---|
+| Format | {codec, resolusi, fps, pix_fmt, colour, audio} | PASS/WARN/FAIL | `06-output/qa/qa-final.json` |
+| Loudness | {I} LUFS (target −16 ±1) | PASS/WARN/FAIL | `qa-final.json`, `qa/loudness.txt` |
+| True peak | {TP} dBTP (maks −1,5) | PASS/WARN/FAIL | `qa-final.json`, `qa/loudness.txt` |
+| Sync kata (`--sync`) | median {x}, p95 {y}, maks {z} dtk | PASS/WARN/skipped | `qa-final.json` |
+| Scan frame | {n} frame, {n} suspect | info (bukan gate) | `06-output/qa/scan.json` |
+| Scene QA | {objek/kamera/keyframe}; {lompatan/HUD/flash} | PASS/FAIL | `06-output/qa/qa-scene.json` |
+| Caption crops | band {…}; {n} suspect | PASS/WARN | `qa-final.json` |
+| Warna final vs plat (`--colour`) | {mean diff}/{maks} | PASS/WARN/skipped/**belum diukur** | `qa-final.json` |
+| Loudness `-nomusic` | {I} LUFS / {TP} dBTP | PASS/WARN/tidak dibuat | `qa/loudness-nomusic.txt` |
+
+`qa_final.py` **tidak** menjalankan `--sync` dan `--colour` secara default.
+PASS tanpa `--sync` berarti sinkron kata belum diperiksa. Jangan menulis PASS
+untuk warna kalau `--colour` tidak dijalankan.
 
 ## Waktu mesin vs manusia
 
@@ -40,17 +86,81 @@ Salin dari file itu; jangan mengarang atau menaksir.
 
 | Tahap | Mesin (detik) | Manusia (detik) | Catatan |
 |---|---:|---:|---|
-| 2. Suara + alignment |  |  |  |
-| 3. Model 3D |  |  |  |
+| 1. Riset & naskah | tidak dijalankan `run.py` |  | manual/LLM + persetujuan topik |
+| 2. Suara + alignment |  |  | Gate 1 |
+| 3. Model 3D |  |  | Gate 2 |
 | 4. Render plat |  |  |  |
 | 5. Encode plat |  |  |  |
-| 6. Build overlay |  |  |  |
+| 6. Build overlay |  |  | Gate 3 |
 | 7. Render final |  |  |  |
-| 8. Finalisasi |  |  |  |
+| 8. Finalisasi |  |  | Gate 4 |
 | **Total** | `total_machine_seconds` | `total_human_seconds` |  |
 
 Waktu manusia adalah lama menunggu di titik periksa (`wait_seconds` di
 `06-output/.checkpoint-N.json`): mendengar, menonton, dan memeriksa. Waktu
 mesin dan waktu manusia dijumlah terpisah; jangan membandingkan keduanya
-seolah satu satuan kerja yang sama. Kalau sebuah tahap tidak dijalankan,
-tulis "tidak dijalankan", bukan 0.
+seolah satu satuan kerja yang sama. Kalau sebuah tahap tidak dijalankan, tulis
+"tidak dijalankan", bukan 0. Kalau `waktu.json` hanya berisi sebagian tahap,
+tulis tahap lain "belum diukur".
+
+## Quality gate
+
+### Gate manusia
+
+- [ ] Tonton sampai habis, dua kali
+- [ ] Semua angka di layar cocok dengan `fakta.md`
+- [ ] Loudness −16 LUFS ±1 dan true peak ≤ −1,5 dBTP
+- [ ] Caption sudah diedit (hook + penjelasan + pertanyaan + hashtag)
+- [ ] Cover sudah dicek di ukuran kecil
+- [ ] Manusia sudah mendengar narasi dan menonton playback, bukan hanya still
+
+### Skor juri (rubrik 6+5)
+
+Sumber: `06-output/juri/juri-v{N}.json` terbaru. Rubrik: `prompts/AI_JURI.md`
+Versi 4.
+
+| Konten | Skor | Teknis | Skor |
+|---|---:|---|---:|
+| hook |  | tempo |  |
+| satu_pertanyaan |  | kejelasan |  |
+| narator |  | akurasi |  |
+| kepadatan |  | loop |  |
+| gambar_mengikuti_kata |  | visual |  |
+| keterkaitan |  |  |  |
+| **Rata-rata konten** | **{x,x}** | **Rata-rata teknis** | **{x,x}** |
+
+Putusan: **TAYANG / PERBAIKI / TOLAK**.
+
+Catatan: `narator` tidak bisa dinilai dari teks. Kalau tidak ada bukti satu
+suara/satu rekaman, juri mengisi 5 netral dan menuliskannya di `masalah`.
+Skor rubrik lama (5 dimensi) tidak boleh dikonversi menjadi 6+5; tulis
+rubriknya.
+
+## Deviasi dari rencana
+
+| Rencana | Yang terjadi | Alasan | Disetujui |
+|---|---|---|---|
+|  |  |  |  |
+
+Deviasi yang mengubah fakta/angka, durasi >65 detik, caption style, atau
+arsitektur render harus dihentikan dan ditanyakan ke manusia.
+
+## Yang tidak bisa diperiksa AI
+
+- [ ] Pace, ejaan, dan jeda — sudah didengar manusia.
+- [ ] Hook, tempo, komposisi, timing label, dan loop — sudah ditonton manusia.
+- [ ] Angka di layar — sudah dicek manusia terhadap `fakta.md`.
+- [ ] Cover dan caption posting — sudah dicek manusia di ukuran kecil.
+
+AI hanya bisa memeriksa file, angka, still/contact sheet, dan log. Contact
+sheet bukan playback; AI juri bukan kebenaran.
+
+## Pelajaran
+
+Tulis hal yang harus berubah di pipeline berikutnya, bukan pujian.
+
+1. {…}
+2. {…}
+
+Setiap film selesai: perbarui `docs/RUNBOOK.md` kalau ada jebakan baru yang
+terbukti.

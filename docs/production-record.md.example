@@ -1,0 +1,205 @@
+# Production Record — {judul film}
+
+> Salin file ini ke `production/<slug>/production-record.md` setelah film
+> selesai. `laporan.md` tetap dokumen naratif dan keputusan; record ini adalah
+> ringkasan data terukur yang bisa dibandingkan antarfilm.
+>
+> Aturan: **jangan mengarang angka**. Kalau belum diukur, tulis
+> `belum diukur`. Kalau tahap tidak dijalankan, tulis `tidak dijalankan`,
+> bukan `0`. Sebut sumber tiap angka (file/JSON/log).
+
+## 1. Identitas
+
+| Field | Isi |
+|---|---|
+| Slug / folder | `production/{slug}/` |
+| Judul | {judul} |
+| Versi yang dicatat | v{N} |
+| Status | draft / selesai / tayang |
+| Tanggal finalisasi | {YYYY-MM-DD} |
+| Durasi final (`ffprobe`) | {detik} dtk |
+| Resolusi / fps | 1080×1920 / 30 fps |
+| Narator / voice | {nama voice} / {engine TTS} |
+| Blender | {versi, mis. 4.5.16 LTS} |
+| HyperFrames | {versi, mis. 0.9.100} |
+| FFmpeg | {versi} |
+| Hardware render | {GPU/CPU, VRAM, RAM} |
+| Persetujuan Gate 4 | {tanggal, inisial manusia} |
+
+## 2. Naskah dan pace
+
+| Item | Nilai | Sumber |
+|---|---:|---|
+| Jumlah kata | {n} | `01-riset/naskah.txt` / `words.json` |
+| Jumlah suku kata | {n} | `cek_naskah.py --json` |
+| Jumlah kalimat | {n} | `words.json` → `sentences` |
+| Durasi audio (`words.dur`) | {detik} dtk | `04-audio/words.json` |
+| Durasi film (`ffprobe`) | {detik} dtk | `ffprobe` / `qa-final.json` |
+| Kata per detik | {kata} /dtk | kata ÷ durasi film |
+| Suku kata per detik | {suku} /dtk | suku kata ÷ durasi film |
+| Target naskah | 115–135 kata | `AGENTS.md` |
+| Target durasi | 58–62 dtk | `AGENTS.md` |
+
+Catatan: `cek_naskah.py` memberi **estimasi** durasi dari pace 2,05 kata/dtk +
+tail; angka final tetap dari `ffprobe`. Rubrik juri memakai patokan 4,0–4,6
+suku kata/dtk, tetapi itu bukan hard fail.
+
+## 3. Waktu mesin vs manusia
+
+Sumber mesin: `06-output/waktu.json` (`stages[].seconds`). Sumber manusia:
+`06-output/.checkpoint-N.json` (`wait_seconds`) dan catatan Gate. Jangan
+mencampur keduanya menjadi satu angka.
+
+| Tahap | Mesin (detik) | Manusia (detik) | Catatan |
+|---|---:|---:|---|
+| 1. Riset & naskah | tidak dijalankan `run.py` | {detik/menit} | manual/LLM + persetujuan topik |
+| 2. Suara + alignment | {detik} | {detik} | Gate 1 |
+| 3. Model 3D | {detik} | {detik} | Gate 2 |
+| 4. Render plat | {detik} | {detik} | 1.804 frame (contoh) |
+| 5. Encode plat | {detik} | {detik} | — |
+| 6. Build overlay | {detik} | {detik} | Gate 3 |
+| 7. Render HyperFrames | {detik} | {detik} | — |
+| 8. Finalisasi | {detik} | {detik} | Gate 4 |
+| **Total** | `total_machine_seconds` | `total_human_seconds` | dari `waktu.json` |
+
+Kalau `waktu.json` hanya berisi sebagian tahap (misalnya karena run terakhir
+`--only 3`), tulis tahap lain `belum diukur` — jangan mengisi 0.
+
+## 4. QA terukur
+
+| Pemeriksaan | Nilai | Status | Sumber |
+|---|---|---|---|
+| Format | {codec, resolusi, fps, pix_fmt, colour tags, audio} | PASS/WARN/FAIL | `06-output/qa/qa-final.json` |
+| Durasi / frame | {detik} dtk / {n} frame | PASS/WARN/FAIL | `qa-final.json` |
+| Loudness | {I} LUFS (target −16 ±1) | PASS/WARN/FAIL | `qa-final.json`, `qa/loudness.txt` |
+| True peak | {TP} dBTP (maks −1,5) | PASS/WARN/FAIL | `qa-final.json`, `qa/loudness.txt` |
+| Sync kata (`--sync`) | median {x}, p95 {y}, maks {z} dtk | PASS/WARN/skipped | `qa-final.json` |
+| Scan frame | {n} frame, {n} suspect | info (bukan gate) | `06-output/qa/scan.json` |
+| Scene QA | {objek/kamera/keyframe}; {lompatan/HUD/flash} | PASS/FAIL | `06-output/qa/qa-scene.json` |
+| Caption crops | band {…}; {n} suspect | PASS/WARN | `qa-final.json` |
+| Warna final vs plat (`--colour`) | {mean diff}/{maks} | PASS/WARN/skipped/**belum diukur** | `qa-final.json` |
+| Loudness `-nomusic` | {I} LUFS / {TP} dBTP | PASS/WARN/tidak dibuat | `qa/loudness-nomusic.txt` |
+
+Jangan menulis `PASS` untuk `sync` atau `colour` kalau flag `--sync` /
+`--colour` tidak dijalankan. `qa_final.py` default melewati keduanya.
+
+## 5. Skor juri (rubrik 6 + 5)
+
+Sumber: `06-output/juri/juri-v<N>.json` terbaru. Rubrik ada di
+`prompts/AI_JURI.md` Versi 4.
+
+| Konten | Skor | Teknis | Skor |
+|---|---:|---|---:|
+| hook | {1–10} | tempo | {1–10} |
+| satu_pertanyaan | {1–10} | kejelasan | {1–10} |
+| narator | {1–10} | akurasi | {1–10} |
+| kepadatan | {1–10} | loop | {1–10} |
+| gambar_mengikuti_kata | {1–10} | visual | {1–10} |
+| keterkaitan | {1–10} | | |
+| **Rata-rata konten** | **{x,x}** | **Rata-rata teknis** | **{x,x}** |
+
+Putusan: **TAYANG / PERBAIKI / TOLAK**. Catatan: `narator` tidak bisa dinilai
+dari teks; kalau tidak ada bukti satu suara/satu rekaman, juri mengisi 5 netral
+dan menuliskannya di `masalah`. Skor rubrik lama (5 dimensi) tidak boleh
+dikonversi menjadi 6+5; tulis rubriknya.
+
+## 6. Deviasi dari rencana
+
+| Rencana | Yang terjadi | Alasan | Disetujui |
+|---|---|---|---|
+| {mis. durasi 60 dtk} | {mis. 60,13 dtk} | {…} | {tanggal/inisial} |
+| {mis. caption bottom 384 px} | {mis. 300 px} | {masih di area UI; kompromi} | {tanggal/inisial} |
+| {mis. QA colour} | {belum diukur} | {plate/overlay belum siap} | {…} |
+
+Deviasi yang mengubah fakta, angka, durasi >65 dtk, atau caption style harus
+dihentikan dan ditanyakan ke manusia sebelum render ulang.
+
+## 7. Yang tidak bisa diperiksa AI
+
+- [ ] Manusia sudah mendengar narasi utuh (pace, ejaan, jeda).
+- [ ] Manusia sudah menonton film dua kali (hook, tempo, loop).
+- [ ] Manusia sudah menilai komposisi dan timing label dari playback, bukan
+      hanya still.
+- [ ] Manusia sudah mengecek angka di layar terhadap `fakta.md`.
+- [ ] Manusia sudah menyetujui cover dan caption posting di ukuran kecil.
+- [ ] Manusia sudah menyetujui posting.
+
+Tanggal / inisial: {…}
+
+AI hanya bisa memeriksa file, angka, still/contact sheet, dan log. Contact
+sheet bukan playback; AI juri bukan kebenaran.
+
+## 8. Pelajaran
+
+Tulis hal yang harus berubah di pipeline berikutnya, bukan pujian.
+
+1. {mis. render rentang hook menambah waktu; anggarkan render ulang 150 frame}
+2. {mis. safe-area caption 300 px masih di area UI; catat sebagai exception}
+3. {…}
+
+Setiap film selesai: perbarui `docs/RUNBOOK.md` kalau ada jebakan baru yang
+terbukti, dan `docs/reference-analysis.md` kalau ada pola referensi baru.
+
+## 9. Artefak
+
+| File | Isi |
+|---|---|
+| `06-output/film-final.mp4` | master dengan audio |
+| `06-output/<slug>-v{N}.mp4` | hardlink master |
+| `06-output/<slug>-v{N}-phone.mp4` | 720×1280 untuk upload dari HP |
+| `06-output/<slug>-v{N}-nomusic.mp4` | narasi + SFX tanpa music bed (hanya kalau ada musik) |
+| `06-output/cover.jpg` | cover 1080×1920 |
+| `06-output/caption.txt` | caption posting |
+| `06-output/waktu.json` | waktu mesin/manusia |
+| `06-output/qa/qa-final.json` | format/loudness/sync/caption/colour |
+| `06-output/qa/qa-scene.json` | kamera/HUD/flash |
+| `06-output/qa/scan.json` | scan frame plat |
+| `06-output/juri/juri-v{N}.json` | skor juri (kalau ada) |
+
+---
+
+## Contoh terisi — produksi RGB v2 (angka nyata)
+
+Contoh ini sengaja memakai angka yang sudah terukur, bukan angka karangan.
+Sumber ada di kolom. Kalau sebuah field tidak tercatat, ditulis
+`tidak tercatat`.
+
+| Field | Isi |
+|---|---|
+| Slug | `kenapa-layar-rgb-printer-cmy` |
+| Versi | v2 (27 Nov 2026) |
+| Durasi | 60,133 dtk |
+| Format | h264 1080×1920 30/1 yuv420p bt709; AAC 48 kHz mono |
+| Frame | 1.804 |
+| Ukuran | 20.117.513 byte |
+| Blender | 4.5.16 LTS |
+| HyperFrames | 0.9.38 (render tercatat di laporan); `npx` memasang 0.9.100 |
+| FFmpeg | tidak tercatat di laporan |
+| Narator/voice | tidak tercatat di laporan |
+
+| Naskah & pace | Nilai | Sumber |
+|---|---:|---|
+| Kata | 124 | `words.json` |
+| Suku kata | 267 | `cek_naskah.py --json` |
+| Kalimat | 20 | `words.json` |
+| `words.dur` | 59,999 dtk | `words.json` |
+| Durasi film | 60,133 dtk | `qa-final.json` |
+| Kata/dtk | 2,06 | 124 ÷ 60,133 |
+| Suku kata/dtk | 4,44 | 267 ÷ 60,133 |
+
+| QA | Nilai | Status | Sumber |
+|---|---|---|---|
+| Format | h264 1080×1920 30/1 yuv420p bt709/bt709/bt709; AAC 48 kHz 1 ch; 1.804 frame | PASS | `qa-final.json` |
+| Loudness | I −16,2 LUFS; TP −1,9 dBTP; LRA 2,4 LU | PASS | `qa/loudness.txt` |
+| Sync | 123 kata; median 0,0; p95 0,04; maks 0,12 dtk | PASS | `qa-final.json` |
+| Scan frame | 1.804 frame; 0 suspect | info | `scan.json` |
+| Scene | 84 objek; 63 mesh; 16 material; 7 kamera; 321 keyframe; 0 lompatan/HUD/flash | PASS | `qa-scene.json` |
+| Caption | band `[60,1440,1020,1760]`; bbox y 1505–1620; 0 suspect | PASS | `qa-final.json` |
+| Colour | tidak dijalankan | **belum diukur** | `qa-final.json` |
+| Loudness `-nomusic` | tidak dibuat (tidak ada `musik.json`) | tidak dibuat | `06-output/qa/` |
+| Juri 6+5 | belum ada; laporan memakai rubrik lama 5 dimensi (rata-rata 7,4) | jangan dikonversi | `laporan.md` |
+
+Deviasi nyata: `TAIL=0.134` (bukan default 0,4) karena plat sudah terlanjur
+1.804 frame; caption bottom 300 px dan topbar 54 px masih di dalam area UI
+platform (exception disetujui manusia). Waktu render per tahap selain scene
+build belum tercatat di `waktu.json`; jangan mengisi angka dari perkiraan.
