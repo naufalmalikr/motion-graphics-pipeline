@@ -16,6 +16,7 @@ Pakai:
     python run.py <slug> --skip-cek-naskah   # lewati lint naskah (Gate 0)
     python run.py <slug> --legacy            # longgarkan lint untuk film lama
     python run.py <slug> --skip-qa           # lewati QA frame sebelum encode
+    python run.py <slug> --skip-cek-label    # lewati cek labels.json
     python run.py <slug> --only 4 --range 100-200   # render sebagian frame
     python run.py <slug> --tts-engine openrouter
     python run.py <slug> --pause 2,3,6,8     # berhenti di titik periksa
@@ -697,6 +698,29 @@ def cek_qa_frame(production: Path, py: str) -> None:
     print(f"✅ QA frame: 0 suspect, partial={partial}")
 
 
+def cek_label_overlay(production: Path, py: str) -> None:
+    """Pastikan label punya anchor valid sebelum overlay dibangun."""
+    labels = production / "01-riset" / "labels.json"
+    skrip = SCRIPTS / "cek_label.py"
+    if not skrip.exists() or not labels.exists():
+        print("⚠️  labels.json/cek_label.py tidak ada; cek label dilewati.")
+        return
+
+    print("")
+    print("=" * 64)
+    print("  CEK LABEL: anchor & timing sebelum build overlay")
+    print("=" * 64)
+
+    hasil = subprocess.run(
+        [py, str(skrip), "--production", str(production), "--strict"],
+        cwd=ROOT,
+    )
+    if hasil.returncode != 0:
+        print("❌ cek_label gagal: perbaiki labels.json/anchor, "
+              "atau pakai --skip-cek-label.")
+        sys.exit(hasil.returncode)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -738,6 +762,10 @@ def main():
     parser.add_argument(
         "--skip-qa", action="store_true",
         help="lewati QA frame sebelum encode (tahap 5)",
+    )
+    parser.add_argument(
+        "--skip-cek-label", action="store_true",
+        help="lewati cek labels.json sebelum build overlay (tahap 6)",
     )
     parser.add_argument(
         "--range", dest="rentang", metavar="A-B", default=None,
@@ -908,6 +936,8 @@ def main():
         for nomor in urutan:
             if nomor == 5 and not args.skip_qa:
                 cek_qa_frame(production, py)
+            if nomor == 6 and not args.skip_cek_label:
+                cek_label_overlay(production, py)
             nama, cmd = tahap[nomor]
             cwd = production / "05-overlay" if nomor == 7 else production
             catatan = jalankan(nomor, nama, cmd, cwd=cwd, env=env,
