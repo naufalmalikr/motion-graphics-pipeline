@@ -41,14 +41,46 @@ menghasilkan file kontrak berikut:
 
 `job.env` disalin dari `template/job.env.example` saat `python run.py --new`,
 lalu dibaca `scripts/jobcfg.py`. Ubah angka di file itu, bukan di kode tahap.
-`SCENE`/`OVERLAY` menunjuk file per produksi yang belum ada sampai **P1-2**;
-selama file itu tidak ada, `run.py` memakai script bersama di `scripts/`.
+`SCENE`/`OVERLAY` menunjuk file per produksi (lihat bawah). Selama file itu
+tidak ada, `run.py` memakai script bersama di `scripts/` sebagai fallback.
+
+## Scene dan overlay per produksi (P1-2)
+
+Konten film tinggal di folder produksi; `scripts/` hanya menyimpan mesin dan
+entry point bersama.
+
+| File produksi | Isi | Contoh |
+|---|---|---|
+| `02-blender/scene.py` | scene Blender film ini (objek, kamera, light, marker) | `template/02-blender/scene.py.example` |
+| `05-overlay/build.py` | konten overlay: cue, label, teks, kartu, animasi | `template/05-overlay/build.py.example` |
+
+Salin manual hanya kalau produksi sudah ada (mis. mengambil ulang contoh):
+
+```bash
+cp ../../template/02-blender/scene.py.example 02-blender/scene.py
+cp ../../template/05-overlay/build.py.example 05-overlay/build.py
+```
+
+`python run.py --new "judul"` sudah menyalin template dan mengganti akhiran
+`.example`, jadi produksi baru langsung punya `02-blender/scene.py` dan
+`05-overlay/build.py` versi minimal.
+
+Keduanya membaca `job.env` lewat `scripts/jobcfg.py` (`FPS`, `DUR`, `FRAMES`,
+`SPP`) dan mencari root repo sendiri (naik ke atas sampai menemukan
+`scripts/`), jadi bisa dijalankan dari folder mana pun di dalam repo. Mesin
+overlay (`buat_chunks`, `caption_html`, `Timeline`, `css_dasar`,
+`dokumen_html`) ada di `scripts/overlay_engine.py`; caption tetap karaoke,
+maks **6 kata / 34 karakter** per blok. Kalau produksi belum punya
+`05-overlay/build.py`, `scripts/05_build_overlay.py` memakai konten legacy
+RGB supaya produksi lama tetap bisa direproduksi.
+
 
 Batas keras yang tidak boleh dilanggar: durasi final **58–62 detik**
 (hard fail >65 detik) dan naskah **115–135 kata** (hard fail >150 kata).
 
 File yang di-commit per produksi hanya sumber: naskah, riset, caption,
-`words.json`, script overlay (`05-overlay/index.html`), `TITIK_PERIKSA.md`
+`words.json`, scene (`02-blender/scene.py`), konten overlay
+(`05-overlay/build.py`), hasil `05-overlay/index.html`, `TITIK_PERIKSA.md`
 (setelah P0-2), dan laporan. Audio, frame, `.blend`, video, cover, dan
 `06-output/` di-ignore karena bisa dibuat ulang.
 

@@ -5,6 +5,11 @@ Scene Blender untuk video 60 detik:
 Gaya: isometrik, orthographic, latar krem, cutaway printer.
 Bahasa visual: objek 3D solid + overlay tipografi di HyperFrames.
 
+File ini **fallback legacy** untuk produksi yang belum punya
+`02-blender/scene.py` (P1-2). Konten kanonik film RGB ada di
+`production/kenapa-layar-rgb-printer-cmy/02-blender/scene.py`; untuk produksi
+baru salin `template/02-blender/scene.py.example`, jangan mengedit file ini.
+
 Cara pakai:
     cd production/<judul>
     blender -b --python ../../scripts/01_scene_template.py

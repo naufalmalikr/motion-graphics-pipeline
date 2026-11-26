@@ -1,6 +1,7 @@
 # Hasil render & audio (regenerable lewat run.py)
 02-blender/*
 !02-blender/.gitkeep
+!02-blender/scene.py
 
 03-plate/*
 !03-plate/.gitkeep

@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""build.py minimal untuk satu produksi (contoh, bukan konten film).
+
+Salin file ini ke `production/<slug>/05-overlay/build.py`, lalu ganti teks
+label dan tambahkan kartu/animasi sesuai naskah. Mesin caption, CSS dasar,
+timeline GSAP, dan penulisan `index.html` ada di `scripts/overlay_engine.py`.
+
+Isi contoh: topbar, satu label, caption karaoke 6 kata / 34 karakter.
+
+Cara pakai:
+    python production/<slug>/05-overlay/build.py --production production/<slug>
+"""
+
+import sys
+from pathlib import Path
+
+
+def _cari_repo(mulai: Path) -> Path:
+    for p in [mulai, *mulai.parents]:
+        if (p / "scripts" / "overlay_engine.py").is_file():
+            return p
+    raise SystemExit("ERROR: scripts/overlay_engine.py tidak ditemukan.")
+
+
+REPO_ROOT = _cari_repo(Path(__file__).resolve().parent)
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import overlay_engine as oe  # noqa: E402
+
+
+def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
+    kata = konteks.kata
+    total = konteks.total
+
+    def frasa(teks):
+        return oe.waktu_frasa(kata, teks, konteks.produksi)
+
+    # Cue contoh: waktu kata anchor + fallback supaya build tidak berhenti
+    # kalau naskah berubah.
+    cues = {
+        "hook": 0.0,
+        "label": frasa("Coba") or 2.0,
+        "end": total,
+    }
+
+    chunks = oe.buat_chunks(kata, max_kata=konteks.max_kata,
+                            max_char=konteks.max_char)
+    caps = oe.caption_clips(chunks, total)
+
+    tl = oe.Timeline()
+
+    # Progress bar + label kanal.
+    tl.tambah(f'tl.fromTo("#progress-fill", {{scaleX:0}}, '
+              f'{{scaleX:1, duration:{total:.2f}, ease:"none"}}, 0);')
+
+    # Satu label di atas frame, muncul saat cue "label" dan hilang di akhir.
+    label = oe.headline("label-contoh", cues["label"], total,
+                        'CONTOH <span class="hl">LABEL.</span>',
+                        top=150, size=72)
+    tl.masuk("#label-contoh", cues["label"], dur=0.45)
+    tl.keluar("#label-contoh", total, dur=0.3)
+
+    caption_html = oe.caption_html(caps, tl)
+
+    isi = [
+        "",                        # tanpa loop-frame
+        oe.lapisan_gelap(total),
+        oe.topbar(total, "JUDUL PRODUKSI"),
+        label,
+        caption_html,
+    ]
+    css = oe.css_dasar(konteks.caption_bottom, konteks.topbar_top)
+    html_out = oe.dokumen_html(total, css, isi, tl.baris)
+    return oe.Hasil(html_out, cues, chunks, caps)
+
+
+def main(argv=None):
+    return oe.jalankan(bangun, argv=argv, deskripsi=__doc__)
+
+
+if __name__ == "__main__":
+    main()

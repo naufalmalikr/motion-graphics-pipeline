@@ -1,0 +1,157 @@
+"""
+Scene Blender minimal untuk satu produksi (contoh, bukan konten film).
+
+Salin file ini ke `production/<slug>/02-blender/scene.py`, lalu ganti bentuk
+objek/kamera/cahaya. Angka durasi, FPS, dan sample dibaca dari `job.env`
+lewat `scripts/jobcfg.py`, jadi jangan menulis 60/30/16 di sini.
+
+Isi: satu kubus di atas lantai, satu kamera orthographic, satu area light.
+
+Cara pakai:
+    blender -b --python production/<slug>/02-blender/scene.py
+    blender -b --python production/<slug>/02-blender/scene.py -- --no-render
+
+Output (relatif ke folder produksi):
+    02-blender/preview.png   (frame uji; dilewati dengan --no-render)
+    02-blender/scene.blend
+"""
+
+import os
+import sys
+from pathlib import Path
+
+import bpy
+
+
+def _cari_repo(mulai: Path) -> Path:
+    for p in [mulai, *mulai.parents]:
+        if (p / "scripts" / "jobcfg.py").is_file():
+            return p
+    raise SystemExit("ERROR: scripts/jobcfg.py tidak ditemukan.")
+
+
+def argumen_skrip() -> list[str]:
+    if "--" not in sys.argv:
+        return sys.argv[1:]
+    return sys.argv[sys.argv.index("--") + 1:]
+
+
+FILE = Path(__file__).resolve()
+REPO_ROOT = _cari_repo(FILE.parent)
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+from jobcfg import muat as muat_jobcfg  # noqa: E402
+
+ROOT = FILE.parents[1]
+if not (ROOT / "01-riset").is_dir():
+    raise SystemExit(
+        f"ERROR: {ROOT} bukan folder produksi (01-riset/ tidak ada)."
+    )
+BLEND_DIR = ROOT / "02-blender"
+PREVIEW_PNG = BLEND_DIR / "preview.png"
+BLEND_OUT = BLEND_DIR / "scene.blend"
+
+KONFIG = muat_jobcfg(ROOT)
+FPS = KONFIG["FPS"]
+SAMPLES = KONFIG["SPP"]
+DUR = KONFIG["DUR"]
+FRAME_END = KONFIG["FRAMES"]
+NO_RENDER = "--no-render" in argumen_skrip()
+
+
+def material(name, color, roughness=0.5):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Roughness"].default_value = roughness
+    return mat
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+
+    # World
+    world = bpy.data.worlds.new("World")
+    scene.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (
+        0.925, 0.905, 0.855, 1.0)
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.55
+
+    # Lantai
+    bpy.ops.mesh.primitive_plane_add(size=20, location=(0, 0, 0))
+    bpy.context.object.data.materials.append(material("floor", (0.885, 0.865, 0.820)))
+
+    # Objek utama
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.8))
+    kotak = bpy.context.object
+    kotak.scale = (1.4, 1.4, 1.6)
+    kotak.data.materials.append(material("benda", (0.105, 0.110, 0.125), 0.38))
+
+    # Kamera
+    bpy.ops.object.camera_add(location=(4.5, -5.5, 3.8))
+    cam = bpy.context.object
+    cam.data.type = 'ORTHO'
+    cam.data.ortho_scale = 6.0
+    target = bpy.data.objects.new("cam_target", None)
+    scene.collection.objects.link(target)
+    target.location = (0, 0, 0.8)
+    track = cam.constraints.new('TRACK_TO')
+    track.target = target
+    track.track_axis = 'TRACK_NEGATIVE_Z'
+    track.up_axis = 'UP_Y'
+    scene.camera = cam
+
+    # Cahaya
+    bpy.ops.object.light_add(type='AREA', location=(3.0, -4.0, 6.0))
+    lampu = bpy.context.object
+    lampu.data.energy = 400
+    lampu.data.size = 5.0
+    track_lampu = lampu.constraints.new('TRACK_TO')
+    track_lampu.target = target
+    track_lampu.track_axis = 'TRACK_NEGATIVE_Z'
+    track_lampu.up_axis = 'UP_Y'
+
+    # Render
+    engines = [
+        item.identifier
+        for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items
+    ]
+    scene.render.engine = (
+        "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
+    )
+    scene.eevee.taa_render_samples = SAMPLES
+    scene.render.resolution_x = int(os.environ.get("PLATE_WIDTH", 1080))
+    scene.render.resolution_y = int(os.environ.get("PLATE_HEIGHT", 1920))
+    scene.render.resolution_percentage = 100
+    scene.render.fps = FPS
+    scene.frame_start = 1
+    scene.frame_end = FRAME_END
+    scene.render.image_settings.file_format = 'PNG'
+    scene.render.image_settings.color_mode = 'RGB'
+    scene.view_settings.view_transform = 'Standard'
+    scene.view_settings.look = 'None'
+
+    # Kamera push-in pelan sepanjang film (opsional, contoh animasi).
+    cam.data.ortho_scale = 6.4
+    cam.data.keyframe_insert("ortho_scale", frame=1)
+    cam.data.ortho_scale = 5.8
+    cam.data.keyframe_insert("ortho_scale", frame=FRAME_END)
+
+    BLEND_DIR.mkdir(parents=True, exist_ok=True)
+    if NO_RENDER:
+        print("[OK] preview dilewati: --no-render")
+    else:
+        scene.frame_set(1)
+        scene.render.filepath = str(PREVIEW_PNG)
+        bpy.ops.render.render(write_still=True)
+        print(f"[OK] preview: {PREVIEW_PNG}")
+
+    bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_OUT))
+    print(f"[OK] scene:   {BLEND_OUT}")
+    print(f"[OK] durasi:  {DUR:.2f}s → {FRAME_END} frame @ {FPS}fps")
+
+
+if __name__ == "__main__":
+    main()
