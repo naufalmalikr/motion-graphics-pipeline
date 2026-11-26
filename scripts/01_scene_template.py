@@ -14,13 +14,13 @@ Output (relatif ke folder produksi):
     02-blender/preview.png   (frame uji)
     02-blender/scene.blend   (untuk render animasi penuh)
 
-Yang bisa diubah lewat environment:
+Angka produksi (FPS, durasi, SPP) dibaca dari job.env lewat
+`scripts/jobcfg.py`. Environment lama tetap didukung dan menang:
     MGP_PRODUCTION, PLATE_WIDTH, PLATE_HEIGHT, PLATE_SAMPLES, PLATE_FPS
     PREVIEW_FRAME (default 1)
 """
 
 import bpy
-import json
 import math
 import os
 import sys
@@ -28,6 +28,7 @@ import wave
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from jobcfg import muat as muat_jobcfg  # noqa: E402
 from prodpaths import production_root  # noqa: E402
 
 # ============================================================
@@ -40,14 +41,15 @@ BLEND_OUT = os.path.join(BLEND_DIR, "scene.blend")
 WORDS_JSON = os.path.join(ROOT, "04-audio", "words.json")
 NARASI_RAPI = os.path.join(ROOT, "04-audio", "narasi-rapi.wav")
 
+KONFIG = muat_jobcfg(ROOT)
+
 RES_X = int(os.environ.get("PLATE_WIDTH", 1080))
 RES_Y = int(os.environ.get("PLATE_HEIGHT", 1920))
-FPS = int(os.environ.get("PLATE_FPS", 30))
-SAMPLES = int(os.environ.get("PLATE_SAMPLES", 16))
+# PLATE_FPS/PLATE_SAMPLES adalah nama lama; jobcfg sudah membaca FPS/SPP
+# (environment menang atas job.env), jadi keduanya tetap kompatibel.
+FPS = int(os.environ.get("PLATE_FPS", KONFIG["FPS"]))
+SAMPLES = int(os.environ.get("PLATE_SAMPLES", KONFIG["SPP"]))
 PREVIEW_FRAME = int(os.environ.get("PREVIEW_FRAME", 1))
-
-DEFAULT_DURATION_SEC = 60.0
-PADDING_DETIK = 0.4
 
 # Posisi dua produk di atas meja studio.
 # Dipisah cukup jauh supaya kamera close-up tidak saling menutup.
@@ -443,7 +445,7 @@ def setup_cameras(frame_end):
     }
 
 
-def animate_cameras(cams, frame_end):
+def animate_cameras(cams, frame_end, durasi):
     """Tiap kamera bergerak pelan selama segmennya aktif."""
     specs = {
         "A": ((5.15, 4.85), (None, None)),
@@ -457,7 +459,8 @@ def animate_cameras(cams, frame_end):
 
     for key, (cam, start_s, end_s) in cams.items():
         f0 = max(1, round(start_s * FPS))
-        f1 = min(frame_end, round(min(end_s, 60.0) * FPS))
+        # Batas akhir shot mengikuti durasi nyata (jobcfg), bukan 60 dtk.
+        f1 = min(frame_end, round(min(end_s, durasi) * FPS))
         if f1 <= f0:
             f1 = f0 + 1
 
@@ -576,32 +579,20 @@ def durasi_narasi():
     if override:
         return override, "argumen --duration"
 
-    kandidat = []
-    sumber = []
-
+    # Angka utama dari jobcfg: OFFSET + words.dur + TAIL.
     if os.path.exists(WORDS_JSON):
-        try:
-            with open(WORDS_JSON, encoding="utf-8") as f:
-                words = json.load(f)
-            if words:
-                kandidat.append(words[-1]["end"] + PADDING_DETIK)
-                sumber.append("words.json")
-        except (OSError, ValueError, KeyError) as err:
-            print(f"[!] Gagal baca {WORDS_JSON}: {err}")
+        return KONFIG["DUR"], "jobcfg (words.json)"
 
+    # Kompatibilitas lama: belum ada words.json tapi narasi sudah ada.
     if os.path.exists(NARASI_RAPI):
         try:
             with wave.open(NARASI_RAPI, "rb") as wav:
                 detik = wav.getnframes() / wav.getframerate()
-            kandidat.append(detik + 0.05)
-            sumber.append("narasi-rapi.wav")
+            return detik + 0.05, "narasi-rapi.wav"
         except (OSError, wave.Error) as err:
             print(f"[!] Gagal baca {NARASI_RAPI}: {err}")
 
-    if kandidat:
-        return max(kandidat), " + ".join(sumber)
-
-    return DEFAULT_DURATION_SEC, "default (narasi belum ada)"
+    return KONFIG["DUR"], "jobcfg (TARGET_DUR, narasi belum ada)"
 
 
 def animate_visibility(objects, visible_ranges, frame_end):
@@ -672,7 +663,7 @@ def main():
 
     # Kamera
     cams = setup_cameras(frame_end)
-    animate_cameras(cams, frame_end)
+    animate_cameras(cams, frame_end, durasi)
 
     # Marker kamera: potongan shot mengikuti timeline narasi.
     boundaries = [

@@ -53,6 +53,10 @@ PRODUCTIONS = ROOT / "production"
 VENV_DIR = ROOT / ".venv"
 VENV_PY = VENV_DIR / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
+sys.path.insert(0, str(SCRIPTS))
+from jobcfg import URUTAN as URUTAN_JOBCFG  # noqa: E402
+from jobcfg import muat as muat_jobcfg  # noqa: E402
+
 # Tahap yang punya gate manusia (lihat template/TITIK_PERIKSA.md.example).
 PAUSE_GATE = (2, 3, 6, 8)
 GATE_UNTUK_TAHAP = {2: 1, 3: 2, 6: 3, 8: 4}
@@ -717,6 +721,15 @@ def main():
     production = pilih_produksi(args)
     slug = production.name
 
+    # Baca job.env sebelum tahap apa pun berjalan. SCENE/OVERLAY hanya dipakai
+    # kalau file per produksi benar-benar ada; kalau tidak, fallback ke script
+    # bersama (P1-2 menambahkan file per produksi).
+    cfg = muat_jobcfg(production)
+    scene_rel = cfg["SCENE"]
+    overlay_rel = cfg["OVERLAY"]
+    scene_file = production / scene_rel
+    overlay_file = production / overlay_rel
+
     if args.only:
         urutan = [args.only]
     else:
@@ -769,7 +782,8 @@ def main():
             2: ("Suara + alignment", tts_cmd),
             3: ("Model 3D", [
                 "blender", "-b", "--python",
-                str(SCRIPTS / "01_scene_template.py"),
+                str(scene_file if scene_file.is_file()
+                    else SCRIPTS / "01_scene_template.py"),
             ]),
             4: ("Render plat", [
                 "bash", str(SCRIPTS / "02_render_plate.sh"),
@@ -778,7 +792,9 @@ def main():
                 "bash", str(SCRIPTS / "03_encode_plate.sh"),
             ]),
             6: ("Build overlay", [
-                py, str(SCRIPTS / "05_build_overlay.py"),
+                py,
+                str(overlay_file if overlay_file.is_file()
+                    else SCRIPTS / "05_build_overlay.py"),
             ]),
             7: ("Render final", render_cmd),
             8: ("Finalisasi", [
@@ -790,8 +806,17 @@ def main():
 
         env = os.environ.copy()
         env["MGP_PRODUCTION"] = str(production)
+        # Teruskan angka job.env yang sudah digabung ke script tahap. Script
+        # lama yang masih membaca environment (mis. FPS di 03_encode_plate.sh)
+        # ikut konsisten tanpa perlu sumber angka kedua.
+        for kunci in URUTAN_JOBCFG:
+            env[kunci] = str(cfg[kunci])
 
         print(f"→ Produksi: {slug}")
+        asal_cfg = "job.env" if (production / "job.env").exists() else "default"
+        asal_dur = "" if cfg["words"] else " (TARGET_DUR, words.json belum ada)"
+        print(f"→ Konfigurasi: {asal_cfg} (FPS {cfg['FPS']}, "
+              f"DUR {cfg['DUR']:.2f}s{asal_dur}, {cfg['FRAMES']} frame)")
         print(f"→ Menjalankan tahap: {', '.join(map(str, urutan))}")
         if daftar_pause:
             aktif = sorted(daftar_pause & set(urutan))

@@ -46,6 +46,10 @@ Environment:
     OFFSET       metadata offset di words.json (default 0.0)
     TAIL         metadata tail di words.json (default 0.4)
 
+    TARGET_DUR/OFFSET/TAIL dibaca dari job.env lewat `scripts/jobcfg.py`;
+    environment menang atas file. Default di atas hanya kalau job.env tidak
+    ada.
+
     Catatan loudness: prep ini satu pass. Finalisasi tahap 8 tetap dua
     pass (lihat scripts/06_finalize.sh); jangan menganggap satu pass di
     sini sudah setara QA final.
@@ -79,6 +83,7 @@ from prodpaths import REPO_ROOT, production_root  # noqa: E402
 from align_captions import (  # noqa: E402
     normalisasi, selaraskan, token_transkrip,
 )
+from jobcfg import muat as muat_jobcfg  # noqa: E402
 
 ROOT = production_root()
 AUDIO_DIR = ROOT / "04-audio"
@@ -94,7 +99,6 @@ WORDS_JSON = AUDIO_DIR / "words.json"
 OPENROUTER_DEFAULT_MODEL = "heygen/heygen-voice-1-turbo"
 OPENROUTER_DEFAULT_VOICE = "bram"
 
-TARGET_DUR_DEFAULT = 60.0
 BATAS_KERAS_DUR = 65.0
 MIN_DURASI_KATA = 0.04
 GAP_MAKS = 0.12
@@ -493,16 +497,6 @@ def normalisasi_loudness(path: Path, i_lufs: float = -16.0,
     sementara.replace(path)
 
 
-def baca_env_float(nama: str, default: float) -> float:
-    mentah = os.environ.get(nama, "").strip()
-    if not mentah:
-        return default
-    try:
-        return float(mentah)
-    except ValueError:
-        sys.exit(f"ERROR: {nama}={mentah!r} bukan angka.")
-
-
 def audio_prep_aktif() -> bool:
     return os.environ.get("AUDIO_PREP", "").strip().lower() in {
         "1", "true", "yes", "on",
@@ -516,7 +510,7 @@ def faktor_atempo(durasi: float, target: float) -> float:
     return min(1.10, durasi / target)
 
 
-def vo_prep(target: float = TARGET_DUR_DEFAULT) -> None:
+def vo_prep(target: float) -> None:
     """Atempo (maks 1.10x) + loudnorm satu pass untuk narasi-rapi.wav."""
     if target <= 0:
         sys.exit(f"ERROR: TARGET_DUR={target} harus lebih dari 0.")
@@ -709,11 +703,14 @@ def _sids_dari_script(script: dict, jumlah_kata: int) -> list[str]:
     return sids
 
 
-def align_kata(script: dict | None = None) -> None:
+def align_kata(script: dict | None = None,
+               cfg: dict | None = None) -> None:
     print("→ Alignment: faster-whisper")
 
     if script is None:
         script = baca_script()
+    if cfg is None:
+        cfg = muat_jobcfg(ROOT)
 
     naskah_teks = " ".join(k["text"] for k in script["sentences"])
     sids = _sids_dari_script(script, len(naskah_teks.split()))
@@ -783,8 +780,8 @@ def align_kata(script: dict | None = None) -> None:
     durasi = durasi_audio(NARASI_RAPI)
     data = {
         "dur": round(durasi, 3),
-        "offset": baca_env_float("OFFSET", 0.0),
-        "tail": baca_env_float("TAIL", 0.4),
+        "offset": cfg["OFFSET"],
+        "tail": cfg["TAIL"],
         "sentences": kalimat_keluar,
         "words": kata_keluar,
     }
@@ -865,7 +862,8 @@ def main():
         tulis_script_json(script, teks_ucap)
 
     prep = audio_prep_aktif()
-    target = baca_env_float("TARGET_DUR", TARGET_DUR_DEFAULT)
+    kfg = muat_jobcfg(ROOT)
+    target = kfg["TARGET_DUR"]
 
     if not args.skip_tts:
         if args.engine == "edge":
@@ -894,7 +892,7 @@ def main():
     if prep:
         vo_prep(target=target)
 
-    align_kata(script)
+    align_kata(script, cfg=kfg)
 
     print("")
     print("✅ Tahap audio selesai.")

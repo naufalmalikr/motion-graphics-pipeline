@@ -51,6 +51,20 @@ COVER="$OUT/cover.jpg"
 CAPTION="$OUT/caption.txt"
 NASKAH="$ROOT/01-riset/naskah.txt"
 
+# Angka dari job.env lewat scripts/jobcfg.py. Jangan hardcode FPS/durasi
+# di skrip ini: job.env adalah satu sumbernya.
+PYTHON="${PYTHON:-python3}"
+if [[ -x "$SCRIPT_DIR/../.venv/bin/python" ]]; then
+  PYTHON="$SCRIPT_DIR/../.venv/bin/python"
+fi
+jobcfg_key() {
+  "$PYTHON" "$SCRIPT_DIR/jobcfg.py" --production "$ROOT" --key "$1"
+}
+CFG_FPS="$(jobcfg_key FPS)"
+CFG_DUR="$(jobcfg_key DUR)"
+CFG_FRAMES="$(jobcfg_key FRAMES)"
+echo "→ job.env: FPS ${CFG_FPS}, DUR ${CFG_DUR}s, ${CFG_FRAMES} frame"
+
 TARGET_I="${LOUDNESS_I:--16}"
 TARGET_TP="${LOUDNESS_TP:--1.5}"
 TARGET_LRA="${LOUDNESS_LRA:-11}"
@@ -171,6 +185,13 @@ write_loudness_report() {
 # 1. Mux audio: loudnorm dua pass + limiter + verifikasi
 # ------------------------------------------------------------
 DUR_FILM=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$FILM")
+
+# Peringatan (bukan kegagalan): film dan job.env seharusnya sama panjang.
+if awk -v f="$DUR_FILM" -v d="$CFG_DUR" \
+     'BEGIN { x = f - d; if (x < 0) x = -x; exit !(x > 0.5) }'; then
+  echo "  ⚠️  Durasi film ${DUR_FILM}s beda >0.5s dari job.env DUR ${CFG_DUR}s."
+  echo "      Cek words.json dan plate; jangan menambal dengan asumsi."
+fi
 
 if [[ -f "$AUDIO" ]]; then
   echo "→ Mux audio narasi (loudnorm dua pass)"

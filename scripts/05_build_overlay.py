@@ -17,7 +17,8 @@ Cara pakai:
     ../../.venv/bin/python ../../scripts/05_build_overlay.py --chunk 6
 
 Posisi caption dan topbar bisa dikonfigurasi tanpa mengubah gaya (font, warna,
-karaoke per kata tetap):
+karaoke per kata tetap). Nilai default sekarang dari `job.env` lewat
+`scripts/jobcfg.py` (environment menang atas file):
 
     CAPTION_BOTTOM=300 TOPBAR_TOP=54 \
         ../../.venv/bin/python ../../scripts/05_build_overlay.py
@@ -28,10 +29,12 @@ Catatan: menaikkan `TOPBAR_TOP` melewati ~110 px bisa menabrak headline yang
 mulai di `top: 135–150 px`; uji still dulu sebelum memakainya.
 
 - `CAPTION_BOTTOM` / `--caption-bottom`: jarak tepi bawah caption ke tepi bawah
-  frame, dalam px. Default 220.
+  frame, dalam px. Default job.env 220.
 - `TOPBAR_TOP` / `--topbar-top`: jarak tepi atas topbar dan tag chapter ke tepi
-  atas frame, dalam px. Default 54.
-- Argumen CLI menang atas environment.
+  atas frame, dalam px. Default job.env 54.
+- `CAPTION_MAX_WORDS` / `--chunk`: kata maksimum per blok caption (default 6).
+- `CAPTION_MAX_CHARS`: karakter maksimum per blok caption (default 34).
+- Argumen CLI menang atas environment dan job.env.
 
 Script mencetak nilai yang dipakai dan verdict safe-zone sederhana. Peringatan
 (bukan kegagalan) muncul kalau caption < 180 px dari bawah atau topbar < 100 px
@@ -43,25 +46,22 @@ import argparse
 import html
 import json
 import math
-import os
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from align_captions import muat, waktu_frasa  # noqa: E402
+from jobcfg import muat as muat_jobcfg  # noqa: E402
 from prodpaths import production_root  # noqa: E402
 
 ROOT = production_root()
+KONFIG = muat_jobcfg(ROOT)
 OVERLAY_DIR = ROOT / "05-overlay"
 WORDS_JSON = ROOT / "04-audio" / "words.json"
 NASKAH = ROOT / "01-riset" / "naskah.txt"
 
 WIDTH, HEIGHT = 1080, 1920
-
-# Posisi overlay (px dari tepi frame). Gaya caption tidak ikut berubah.
-DEFAULT_CAPTION_BOTTOM = 220
-DEFAULT_TOPBAR_TOP = 54
 
 # Palet — samakan dengan Blender
 INK = "#1a1a1a"
@@ -211,8 +211,11 @@ def final_card(id_, start, end, theme, left, inner):
     )
 
 
-def build_html(kata, naskah, total, caption_bottom=DEFAULT_CAPTION_BOTTOM,
-               topbar_top=DEFAULT_TOPBAR_TOP):
+def build_html(kata, naskah, total,
+               caption_bottom=KONFIG["CAPTION_BOTTOM"],
+               topbar_top=KONFIG["TOPBAR_TOP"],
+               max_kata=KONFIG["CAPTION_MAX_WORDS"],
+               max_char=KONFIG["CAPTION_MAX_CHARS"]):
     cues = {
         "hook": 0.0,
         "printer": waktu_frasa(kata, "Buka printer") or 5.06,
@@ -228,7 +231,7 @@ def build_html(kata, naskah, total, caption_bottom=DEFAULT_CAPTION_BOTTOM,
         "end": total,
     }
 
-    chunks = buat_chunks(kata)
+    chunks = buat_chunks(kata, max_kata=max_kata, max_char=max_char)
     caps = caption_clips(chunks, total)
     # Empat detik terakhir sudah punya hero line besar; caption karaoke
     # yang mengulang kalimat yang sama justru bersaing dengan punchline.
@@ -850,18 +853,6 @@ def build_html(kata, naskah, total, caption_bottom=DEFAULT_CAPTION_BOTTOM,
     return html_out, cues, chunks, caps
 
 
-def env_int(nama: str, default: int) -> int:
-    """Baca integer dari environment; nilai rusak kembali ke default."""
-    mentah = os.environ.get(nama, "").strip()
-    if not mentah:
-        return default
-    try:
-        return int(mentah)
-    except ValueError:
-        print(f"PERINGATAN: {nama}={mentah!r} bukan integer; memakai {default}.")
-        return default
-
-
 def laporkan_safe_area(caption_bottom: int, topbar_top: int) -> None:
     """Cetak posisi terpakai dan verdict safe-zone sederhana (bukan gate)."""
     bawah_pct = caption_bottom / HEIGHT * 100
@@ -899,28 +890,35 @@ def main():
         "--production", metavar="DIR",
         help="Folder produksi (default: MGP_PRODUCTION atau folder aktif)",
     )
-    parser.add_argument("--chunk", type=int, default=6,
-                        help="kata maksimum per blok caption")
+    parser.add_argument("--chunk", type=int, default=None,
+                        help="kata maksimum per blok caption "
+                             f"(default: job.env CAPTION_MAX_WORDS = "
+                             f"{KONFIG['CAPTION_MAX_WORDS']})")
     parser.add_argument("--karaoke", action="store_true", default=True,
                         help="mode kata-per-kata (default aktif)")
     parser.add_argument("--per-kalimat", action="store_true",
                         help="dipertahankan untuk kompatibilitas")
     parser.add_argument("--caption-bottom", type=int, default=None, metavar="PX",
                         help="jarak tepi bawah caption dari bawah frame "
-                             f"(default: env CAPTION_BOTTOM atau "
-                             f"{DEFAULT_CAPTION_BOTTOM})")
+                             "(default: job.env CAPTION_BOTTOM = "
+                             f"{KONFIG['CAPTION_BOTTOM']})")
     parser.add_argument("--topbar-top", type=int, default=None, metavar="PX",
                         help="jarak tepi atas topbar/tag dari atas frame "
-                             f"(default: env TOPBAR_TOP atau "
-                             f"{DEFAULT_TOPBAR_TOP})")
+                             "(default: job.env TOPBAR_TOP = "
+                             f"{KONFIG['TOPBAR_TOP']})")
     args = parser.parse_args()
 
     caption_bottom = (args.caption_bottom if args.caption_bottom is not None
-                      else env_int("CAPTION_BOTTOM", DEFAULT_CAPTION_BOTTOM))
+                      else KONFIG["CAPTION_BOTTOM"])
     topbar_top = (args.topbar_top if args.topbar_top is not None
-                  else env_int("TOPBAR_TOP", DEFAULT_TOPBAR_TOP))
+                  else KONFIG["TOPBAR_TOP"])
+    max_kata = (args.chunk if args.chunk is not None
+                else KONFIG["CAPTION_MAX_WORDS"])
+    max_char = KONFIG["CAPTION_MAX_CHARS"]
     if caption_bottom < 0 or topbar_top < 0:
         sys.exit("ERROR: posisi overlay tidak boleh negatif.")
+    if max_kata < 1 or max_char < 1:
+        sys.exit("ERROR: batas caption harus lebih dari 0.")
 
     if not WORDS_JSON.exists():
         sys.exit(f"ERROR: {WORDS_JSON} tidak ada. Jalankan tahap 2 dulu.")
@@ -933,17 +931,22 @@ def main():
 
     plate = OVERLAY_DIR / "assets" / "plate.mp4"
     # Jangan percaya plate lama yang lebih pendek dari narasi: bisa jadi
-    # sisa render film sebelumnya. Pakai yang paling panjang.
-    total = max(durasi_plate(plate) or 0.0, kata[-1]["end"] + 0.4)
+    # sisa render film sebelumnya. Pakai yang paling panjang dengan DUR
+    # dari jobcfg (OFFSET + words.dur + TAIL).
+    total = max(durasi_plate(plate) or 0.0, KONFIG["DUR"])
 
     html_out, cues, chunks, caps = build_html(
         kata, naskah, total,
         caption_bottom=caption_bottom, topbar_top=topbar_top,
+        max_kata=max_kata, max_char=max_char,
     )
 
     OVERLAY_DIR.mkdir(parents=True, exist_ok=True)
     (OVERLAY_DIR / "index.html").write_text(html_out, encoding="utf-8")
 
+    print(f"→ job.env: FPS {KONFIG['FPS']}, DUR {KONFIG['DUR']:.2f}s "
+          f"({KONFIG['FRAMES']} frame)")
+    print(f"→ Caption: maks {max_kata} kata / {max_char} karakter")
     print(f"→ {len(kata)} kata → {len(caps)} blok caption")
     print(f"→ Durasi: {total:.2f} detik")
     laporkan_safe_area(caption_bottom, topbar_top)

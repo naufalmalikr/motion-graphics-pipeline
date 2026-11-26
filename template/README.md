@@ -37,11 +37,12 @@ menghasilkan file kontrak berikut:
 |---|---|---|
 | `TITIK_PERIKSA.md` | checklist Gate 0–4 untuk produksi ini | **P0-2** |
 | `laporan.md` | laporan produksi dari `laporan.md.example` | ada |
-| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `SPP` | **P1-1** — belum ada |
+| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `SPP` | **P1-1** — dari `job.env.example` |
 
-Di branch ini `TITIK_PERIKSA.md` dan `job.env` **belum ada**. Jangan membuat
-isinya sendiri; tunggu tugas P0-2/P1-1 mendarat. Untuk sementara, gate
-diperiksa manual dengan panduan `AGENTS.md` di root repo.
+`job.env` disalin dari `template/job.env.example` saat `python run.py --new`,
+lalu dibaca `scripts/jobcfg.py`. Ubah angka di file itu, bukan di kode tahap.
+`SCENE`/`OVERLAY` menunjuk file per produksi yang belum ada sampai **P1-2**;
+selama file itu tidak ada, `run.py` memakai script bersama di `scripts/`.
 
 Batas keras yang tidak boleh dilanggar: durasi final **58–62 detik**
 (hard fail >65 detik) dan naskah **115–135 kata** (hard fail >150 kata).
