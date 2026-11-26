@@ -178,7 +178,12 @@ mkdir -p "$TMP_DIR/production"
 cp -a "$REPO_ROOT/template" "$PROD"
 
 # Rename *.example → nama sebenarnya (naskah, fakta, scene, overlay, job.env, ...)
+# musik.json.example sengaja tetap contoh: kalau di-rename, produksi langsung
+# punya musik dengan aset yang tidak ada (lihat run.py --new, P2-3).
 while IFS= read -r -d '' f; do
+  case "$f" in
+    */musik.json.example) continue ;;
+  esac
   mv -- "$f" "${f%.example}"
 done < <(find "$PROD" -type f -name '*.example' -print0)
 
