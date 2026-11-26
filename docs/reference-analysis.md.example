@@ -1,0 +1,149 @@
+# Analisa Referensi — contoh-referensi (CONTOH)
+
+> **CONTOH TERISI.** Dokumen ini diisi dari video uji
+> `refs/contoh-referensi.mp4` (potongan 8 detik film sendiri). Angka diambil
+> dari alat pada 27 Nov 2026. Tafsir visual hanya dari still/contact sheet,
+> belum diverifikasi manusia. Jangan pakai sebagai template kosong; template
+> ada di `prompts/REFERENSI.md`.
+
+Status: CONTOH
+Video: `refs/contoh-referensi.mp4` (tidak di-commit)
+Durasi referensi: 8,00 s | Target produksi: 58–62 s
+Dianalisa: 27 Nov 2026 | Alat: `scripts/ref_teardown.py`
+
+## 1. Identitas & izin
+
+- Sumber: potongan film sendiri, `production/kenapa-layar-rgb-printer-cmy/`.
+- Lisensi/izin: milik sendiri; aman dianalisa. Tidak ada footage pihak ketiga
+  yang disalin.
+- File referensi disimpan di `refs/` dan tidak masuk commit. Semua output uji
+  di `/home/malik/Projects/mgp-wt/p2-4-out*/` (di luar repo).
+
+## 2. Angka terukur
+
+| Item | Nilai | Alat | Status |
+|---|---|---|---|
+| Durasi | 8,000 s | ffprobe (`probe`) | TERUKUR |
+| Resolusi / rasio | 1080×1920 / 9:16 | ffprobe (`probe`) | TERUKUR |
+| fps / frame | 30,000 / 240 | ffprobe (`probe`) | TERUKUR |
+| Codec / bitrate | h264 High, yuv420p / 3,14 Mbps | ffprobe (`probe`) | TERUKUR |
+| Audio | AAC 48 kHz mono, 186 kbps | ffprobe (`probe`) | TERUKUR |
+| Duplikasi frame | 0 dari 240 frame; fps efektif 30,00 | `probe` (160×284, hash) | TERUKUR |
+| Loudness | −17,1 LUFS integrated, LRA 1,8 LU | ffmpeg ebur128 | TERUKUR |
+| True peak | −1,4 dBTP | ffmpeg ebur128 | TERUKUR |
+| Silence | 4 segmen, total 1,592 s | silencedetect −35 dB, ≥0,3 s | TERUKUR |
+| Gerak median / p95 / max | 0,701 / 24,903 / 51,378 | `motion` 60 frame, 160×284 | TERUKUR |
+| Freeze > 3 frame | 0 run | `motion` | TERUKUR |
+| Caption strip | 16 file @ 2 fps (0,5 s/strip) | `captions` | TERUKUR |
+| Kata / detik | 1,88 (112 kata/menit) | `pace` + transkrip mesin | ESTIMASI |
+
+Catatan: true peak **−1,4 dBTP melewati batas repo ≤ −1,5 dBTP**. Jangan
+menyalin angka ini sebagai contoh mastering yang lulus. Loudness −17,1 LUFS
+masih di dalam −16 ±1 LUFS.
+
+## 3. Struktur beat
+
+| Waktu | Durasi | Fungsi | Bukti | Status |
+|---|---|---|---|---|
+| 0,00–1,87 | 1,87 s | Hook: makro subpiksel → monitor utuh | sheet 0,00 s makro, 1,00 s monitor; diff 14–28 pada 0,0–1,9 s, puncak 28,1 di 0,40–0,53 s | TERLIHAT + TERUKUR |
+| 1,87–4,93 | 3,06 s | Tiga titik warna + headline | sheet 2–4 s: headline dua baris, chip R lalu R/G/B; onset audio 2,0 s (+12,0 dB) | TERLIHAT + TERUKUR |
+| 4,93–5,11 | 0,18 s | Hard cut layar → printer | diff max 51,378 pada 4,93–5,07 s; onset 5,0 s (+15,8 dB); silence berakhir 5,11 s | TERUKUR |
+| 5,11–8,00 | 2,89 s | Printer + empat kartrid CMYK | sheet 5–7 s; tidak ada cut besar sesudahnya | TERLIHAT + TERUKUR |
+
+Pembacaan: potongan 8 detik ini memakai **2 bab** (layar, printer) dan satu
+hard cut di tengah. Hook menghabiskan hampir 2 detik pertama untuk zoom-out.
+Tidak ada bukti loop/ending karena video berhenti di tengah kalimat.
+
+## 4. Bahasa visual (dari still)
+
+- Rasio & komposisi: vertikal 9:16; objek utama di tengah-atas, caption di
+  bawah; latar beige/off-white polos.
+- Palet: latar krem, objek abu-gelap, aksen merah untuk headline, chip warna
+  jenuh (R/G/B; C/M/Y).
+- Tipografi/headline: sans-serif tebal, huruf kapital, dua baris, merah;
+  headline muncul di kiri-atas area objek.
+- Label/bab: tag kecil di kiri-atas, terbaca "01 · LAYAR" lalu "02 · PRINTER"
+  pada sheet.
+- Transisi/cut: zoom-out cepat di hook; satu hard cut tepat sebelum 5,0 s.
+  Tidak terlihat crossfade pada sampel 60 frame (resolusi 0,13 s).
+- Caption: pill hitam membulat, teks sans tebal; kata aktif diberi warna
+  kuning, kata lain putih. Contoh still 3,0 s: sebagian besar baris kuning,
+  kata terakhir putih; still 6,0 s: kata aktif kuning, sisanya putih.
+- Catatan: semua di atas dari still, bukan dari menonton gerak.
+
+## 5. Caption & teks
+
+- Band crop: top 1300 px, tinggi 500 px (67,7%–93,8% tinggi frame). Band ini
+  **dipilih manual**, bukan deteksi otomatis.
+- Di dalam crop, pill terlihat sekitar 270–390 px dari atas crop, yaitu
+  kira-kira 1570–1690 px absolut (81,8%–88,0% tinggi frame).
+- Gaya: satu baris (kadang dua), teks tengah, pill hitam membulat, highlight
+  karaoke kuning.
+- Kecepatan ganti: strip 2 fps menunjukkan pergantian teks beberapa kali;
+  belum diukur per kata karena OCR tidak tersedia.
+- OCR: **tidak tersedia** (`pytesseract` tidak terpasang, biner `tesseract`
+  tidak ada). Crop tetap disimpan; tidak ada `ocr.json`.
+- Posisi vs aturan repo: caption berada di **bottom 20%** (di bawah 1536 px),
+  area yang dilarang untuk teks kritis oleh `AGENTS.md`. Jangan menyalin
+  posisinya; posisi caption repo masih menunggu keputusan P0-8.
+
+## 6. Pace & audio
+
+- Kata/detik: 1,88 (112 kata/menit) dari **transkrip mesin** 15 kata.
+- Kata per kalimat: 2 kalimat; rata-rata 7,5 kata, terpanjang 10 kata.
+- Transkrip mesin mengandung salah baca ("dintanya sian" untuk "tintanya
+  cyan"), jadi angka pace ini **estimasi**, bukan hasil koreksi manusia.
+- Jeda audio: 4 segmen, total 1,592 s:
+  0,000–0,316; 1,700–2,151; 4,712–5,110; 5,817–6,246 s.
+- Onset kasar: 2,0 s (+12,0 dB), 2,5 s (+3,0), 3,5 s (+4,2), 5,0 s (+15,8),
+  6,5 s (+3,6). Dua onset terbesar bertepatan dengan ganti kalimat/cut.
+- Segmen energi 8 × 1,0 s: paling pelan 4,0–5,0 s (−24,4 dBFS), paling kuat
+  5,0–6,0 s (−14,7 dBFS). RMS 0,5 s: median −16,8, min −30,3, max −14,3 dBFS.
+- Catatan: angka mesin; pace yang dirasa belum dinilai manusia.
+
+## 7. Grammar yang diambil
+
+| Elemen | Di referensi | Adaptasi di produksi | Status |
+|---|---|---|---|
+| Hook visual | Makro → konteks dalam 1,9 s | Kalau dipakai: zoom selesai ≤2,0 s, ukur diff motion | DUGAAN |
+| Hierarki | Tag bab kecil + headline merah 2 baris | Uji di 1080×1920; jangan taruh di top 10% tanpa keputusan | TERLIHAT |
+| Anchor warna | Chip R/G/B dan C/M/Y mewakili istilah | Pakai bentuk chip untuk istilah abstrak; warna ikut brand | TERLIHAT |
+| Ritme beat | 2 bab dalam 8 s, satu cut di tengah | Film 60 s butuh ~8–12 beat; jangan paksakan ritme 8 s | TERUKUR |
+| Jeda sebelum cut | Silence ~0,4 s sebelum 5,0 s | Beri jeda audio di transisi bab, ukur dengan silencedetect | TERUKUR |
+| Caption karaoke | Pill gelap, kata aktif kuning | Ambil logika highlight; posisi/ukuran dicek safe area dulu | TERLIHAT |
+
+## 8. Yang tidak diambil
+
+- Kalimat, fakta, angka, dan topik RGB/CMYK: tidak disalin. Fakta produksi
+  baru harus dicek ke sumber primer dan diberi label RESMI/MEDIA/DIMODELKAN.
+- Footage, aset 3D, musik, dan karakter: tidak dipakai ulang.
+- Posisi caption di bottom 20% dan tag bab di top 10%: bertentangan dengan
+  aturan safe area repo; jangan ditiru tanpa keputusan manusia.
+- Durasi 8 s: ini potongan, bukan target 58–62 s.
+- True peak −1,4 dBTP: tidak memenuhi batas repo ≤ −1,5 dBTP.
+- Palet merah/krem: belum diputuskan manusia; jangan klaim sebagai brand.
+
+## 9. Batasan & belum diverifikasi
+
+- [ ] Manusia sudah menonton utuh (pace/rasa/loop).
+- [ ] Manusia sudah mendengar narasi (ejaan/jeda).
+- [ ] OCR/transkrip sudah dikoreksi (OCR tidak ada; transkrip mesin belum).
+- [ ] Fakta sudah dicek ke sumber primer (tidak ada fakta yang diambil).
+- Alat tidak bisa mendengar/menonton; hanya still, angka, dan log.
+- Contact sheet 1 fps dan motion 60 sampel tidak menangkap transisi
+  sub-detik; beat di tabel adalah perkiraan pada resolusi 0,13–0,5 s.
+- Keberadaan musik/SFX tidak dianalisa; tidak ada klaim "tanpa musik".
+- Video berhenti di tengah kalimat, jadi struktur ending/loop tidak terbaca.
+
+## 10. Rencana adaptasi
+
+1. Kalau hook makro → konteks dipakai, targetkan zoom selesai ≤2,0 s dan
+   bandingkan puncak diff motion dengan 28,1 (skala 0–255, 160×284).
+2. Uji hierarki tag bab + headline dua baris di dalam safe area repo
+   (top 10% = 192 px, bottom 20% = 384 px) sebelum render penuh.
+3. Jangan memakai 112 kata/menit sebagai target; produksi 60 s tetap
+   115–135 kata dan diukur ulang dari `words.json`.
+4. Saat transisi bab, pertimbangkan jeda audio ±0,3–0,5 s dan verifikasi
+   dengan silencedetect, bukan dengan perasaan.
+5. Sebelum mengadopsi metrik caption, jalankan gate manusia P0-8; jangan
+   mengklaim caption aman hanya karena referensi melakukannya.
