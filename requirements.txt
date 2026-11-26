@@ -11,3 +11,6 @@ av>=11,<19
 # Opsional — pasang hanya kalau memakai engine terkait:
 #   google-cloud-texttospeech   (--engine google)
 #   piper-tts                   (--engine piper)
+
+# QA — contact sheet dan crop caption di scripts/qa_final.py
+pillow>=10
