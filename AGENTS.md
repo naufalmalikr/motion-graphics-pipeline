@@ -1,0 +1,214 @@
+# AGENTS.md — Runbook AI
+
+Dokumen ini untuk AI yang bekerja di repo ini. Manusia adalah pemilik kanal dan
+pemutus akhir. Kalau kamu hanya membaca file ini, kamu harus bisa menyebutkan:
+**8 tahap pipeline**, **3 tugas manusia**, **Gate 0–4**, **batas durasi**, dan
+**kapan harus berhenti dan bertanya**.
+
+Repo: pipeline video explainer Bahasa Indonesia, vertikal 1080×1920, 30 fps.
+Render lokal: Blender EEVEE + HyperFrames + ffmpeg. Tidak ada video generator,
+tidak ada render cloud, tidak ada auto-post.
+
+## 1. Peran
+
+| Pihak | Tugas |
+|---|---|
+| **AI** | Operator pipeline: menyiapkan produksi, menulis/menjalankan script tahap, mengukur output, merender, dan melaporkan. Boleh mengusulkan; tidak memutuskan. |
+| **Manusia** | (1) Memilih topik dan menyetujui pertanyaan inti. (2) Menyetujui fakta/angka dan label sumber. (3) Mendengar narasi, menonton film, lalu memutuskan tayang/posting. |
+
+**AI tidak bisa mendengar audio dan tidak bisa menonton video.** Yang bisa
+diperiksa AI: angka (`ffprobe`, `ebur128`, `words.json`), frame still, lint, dan
+log. Yang harus diperiksa manusia: pace, ejaan, jeda, rasa, komposisi, timing
+label, dan loop. Jangan pernah menulis "sudah enak didengar" atau "sudah enak
+ditonton" — itu bukan kemampuanmu.
+
+## 2. Urutan baca
+
+1. `AGENTS.md` (file ini).
+2. `README.md` — struktur repo, tabel 8 tahap, apa yang di-commit.
+3. `TUTORIAL.md` — bagian 1 (arsitektur), 5–10 (naskah, scene, render, audio,
+   overlay, finalisasi).
+4. `job.env` — **belum ada**. Rencana P1-1 memindahkan FPS, `TAIL`,
+   `TARGET_DUR`, `CAPTION_*`, dan `SPP` ke satu file. Sementara ini angka
+   tersebar di `scripts/01_scene_template.py` (`DEFAULT_DURATION_SEC = 60.0`),
+   `scripts/05_build_overlay.py` (`buat_chunks(max_kata=6, max_char=34)`,
+   posisi caption), dan `scripts/06_finalize.sh` (`loudnorm`). Jangan
+   mengarang isi `job.env`.
+5. `production/<slug>/01-riset/` — `naskah.txt`, `fakta.md`, `caption.txt`,
+   `ejaan.json`; `labels.json` belum ada (P1-5).
+6. `scripts/` — kode pipeline bersama; `run.py` — orkestrator.
+
+## 3. Peta 8 tahap (`run.py`)
+
+`run.py` memulai dari tahap 2 secara default; tahap 1 manual. `--from 1`
+diperlakukan sama dengan `--from 2` (`max(2, args.dari)`).
+
+| Tahap | Aksi | Input nyata | Output nyata |
+|---|---|---|---|
+| **1** | Riset & naskah (manual/LLM, tidak otomatis) | topik yang disetujui manusia | `01-riset/naskah.txt`, `fakta.md`, `caption.txt`, `ejaan.json` |
+| **2** | TTS + alignment | `naskah.txt`, `ejaan.json` | `04-audio/narasi.wav`, `narasi-rapi.wav`, `words.json` |
+| **3** | Scene Blender (durasi ikut narasi) | `words.json`, `narasi-rapi.wav` | `02-blender/scene.blend`, `preview.png` |
+| **4** | Render plat | `scene.blend` | `03-plate/f_0001.png` … 1080×1920 |
+| **5** | Encode plat | `03-plate/f_*.png` | `05-overlay/assets/plate.mp4`, `loop-frame.png` |
+| **6** | Build overlay | `words.json`, `naskah.txt`, `plate.mp4` (opsional, untuk durasi) | `05-overlay/index.html` |
+| **7** | Render HyperFrames | `index.html`, `plate.mp4` | `06-output/film-silent.mp4` (tanpa audio) |
+| **8** | Mux + cover + caption | `film-silent.mp4`, `narasi-rapi.wav`, `01-riset/caption.txt` (opsional) | `06-output/film-final.mp4`, `cover.jpg`, `caption.txt` |
+
+Catatan: audio sengaja dijalankan **sebelum** render 3D supaya panjang plat
+mengikuti narasi. `film-silent.mp4` dihapus setelah mux berhasil (kecuali
+`KEEP_SILENT=1`). Yang diposting hanya `film-final.mp4`.
+
+## 4. Enam tahap kreatif
+
+Rujukan utama: `prompts/NASKAH.md`. Naskah adalah kontrak, bukan saran.
+
+| # | Tahap | Isi |
+|---|---|---|
+| 1 | **Satu pertanyaan** | Bukan "segala hal tentang X". Satu pertanyaan yang bisa dijawab tuntas dalam ~60 detik. Disetujui manusia sebelum menulis. |
+| 2 | **Hook 3 detik** | Momen konkret yang pernah dialami penonton, sebut bunyinya kalau ada ("klik", "ngiiing", "tes"). Bukan judul, bukan sapaan, bukan logo. |
+| 3 | **Sebab** | Kenapa ini terjadi. Satu istilah teknis per kalimat, langsung dijelaskan di kalimat yang sama. |
+| 4 | **Mekanisme/angka** | Bagaimana bagian-bagiannya bekerja. Sebut angka asli dan nama bagian asli. Angka wajib ada di `fakta.md`. |
+| 5 | **Akibat/punchline** | Hasil akhirnya, satu kalimat. Ini yang diingat penonton. |
+| 6 | **Loop + caption** | Kalimat terakhir harus bisa disambung ke kalimat pertama. Caption karaoke mengikuti `words.json`; caption posting (`01-riset/caption.txt`) memakai pola hook → penjelasan → pertanyaan → hashtag. |
+
+Aturan tambahan dari `prompts/NASKAH.md`: tanpa "hai guys", "jadi gini",
+"oke", "nah"; tanpa "sangat", "sekali", "banget"; kalimat pendek; tanpa
+ajakan follow/like di dalam naskah.
+
+## 5. Aturan keras
+
+| Aturan | Nilai |
+|---|---|
+| Durasi target | **58–62 detik**. **Hard fail >65 detik**; perbaiki, jangan tayangkan. |
+| Naskah | **115–135 kata**. **Hard fail >150 kata**. |
+| Caption karaoke | Maks **6 kata / 34 karakter per blok**. Jangan ganti style (bukan `cards`, bukan `phrases`). |
+| Narator | **Satu narator, satu request TTS**. Maks **2 take** tanpa persetujuan manusia. |
+| CTA | Tanpa ajakan follow/like/subscribe di naskah dan film, tanpa kartu logo di akhir. Caption posting boleh bertanya ("Mau dibedah apa lagi?") sesuai template; jangan menambah ajakan follow/like. |
+| Angka di layar | Semua harus ada di `fakta.md` dengan label **RESMI / MEDIA / DIMODELKAN**. DIMODELKAN hanya boleh tampil sebagai hasil hitungan yang rumusnya terlihat di layar, bukan sebagai spesifikasi pabrikan. |
+| Label on-screen | Hanya muncul saat kata anchor diucapkan. Tidak boleh muncul lebih awal atau menunggu. |
+| Loudness | **−16 LUFS ±1**; true peak **≤ −1,5 dBTP**. |
+| Area aman | Top 10% dan bottom 20% jangan dipakai teks kritis. |
+| Musik | **Tanpa musik**. Jalur musik belum ada (baru di P2-3); jangan menambahkan musik tanpa keputusan eksplisit manusia. |
+| Frame rate | **30 fps**. Jangan mengubah ke 24 fps. |
+| Rahasia | Jangan pernah menaruh API key/kata sandi di prompt atau file tracked. `tts/openrouter/api-key` di-ignore. |
+| Posting | **Tidak ada auto-post.** Manusia yang memposting. |
+| Render | Lokal, **satu proses**, EEVEE, GTX 1050 Ti. Tanpa Cycles, GPU rental, atau render 3 proses. |
+| Arsitektur | Jangan merombak arsitektur render yang sudah terbukti; lihat bagian 10. |
+
+Catatan jujur: `prompts/NASKAH.md` dan `TUTORIAL.md` masih menulis 95–130
+kata untuk film 40 detik. Untuk film 60 detik, target kerja adalah 115–135
+kata sesuai plan. `scripts/04_tts_align.py` masih memperingatkan di <80 dan
+>180 kata, jadi jangan mengandalkan peringatan script sebagai gate.
+
+## 6. Gate manusia
+
+AI menyiapkan bahan dan pengukuran; manusia yang menyetujui. AI tidak bisa
+mendengar/menonton, jadi Gate 1 dan Gate 4 tidak boleh dilewati AI.
+
+| Gate | Kapan | Yang dicek manusia | Alat |
+|---|---|---|---|
+| **0** | Sebelum tahap 2 | Kontrak: naskah, fakta, labels, caption, ejaan. File `labels.json` baru ada di P1-5, jadi rencana label dicek manual. Tidak ada CTA; angka ada di `fakta.md`; ejaan TTS benar; naskah 115–135 kata. | `cek_naskah.py` (setelah **P0-4**) |
+| **1** | Setelah tahap 2 | Dengarkan narasi di HP: pace, ejaan, jeda, jumlah kata `words.json` vs naskah. Setujui `words.json`. | telinga manusia |
+| **2** | Setelah tahap 3 | Buka `02-blender/preview.png` dan 3–5 still; cek komposisi, kamera, bagian yang terpotong, safe area. Setujui sebelum render mahal. | `preview_frames.py` (ada; default output `/tmp/opencode/preview`), `qa_scene.py` (setelah **P1-6**) |
+| **3** | Setelah tahap 6 | Buka overlay/preview: label muncul saat kata anchor, caption aman, tidak ada overlap, tes render 3 detik. Setujui sebelum render final. | `hyperframes preview` / `lint` |
+| **4** | Setelah tahap 8 | Tonton **dua kali**: hook, tempo, loop, angka, caption, cover. Cek loudness/format. Setujui sebelum posting. | `qa_final.py` (setelah **P0-6**), `ebur128` |
+
+`--pause 2,3,6,8` dan `template/TITIK_PERIKSA.md.example` **belum ada**;
+keduanya baru mendarat di **P0-2**. Sampai itu ada, berhenti dan minta
+persetujuan manusia secara eksplisit di gate yang sama; jangan menganggap
+`run.py` sudah berhenti sendiri.
+
+## 7. Perintah utama
+
+| Perintah | Status |
+|---|---|
+| `python run.py --new "judul"` | ada |
+| `python run.py <slug> --pause 2,3,6,8` | **belum** — setelah **P0-2** |
+| `python run.py <slug> --only N` (N = 2–8) | ada |
+| `python run.py <slug> --from N`, `--list`, `--skip-tts` | ada |
+| `python scripts/cek_naskah.py --production production/<slug> --strict` | **belum** — setelah **P0-4** |
+| `python scripts/qa_final.py --production production/<slug>` | **belum** — setelah **P0-6** |
+| `python scripts/qa_scene.py ...` | **belum** — setelah **P1-6** |
+| `python scripts/jobcfg.py` / `job.env` | **belum** — setelah **P1-1** |
+| `python scripts/cek_label.py` / `labels.json` | **belum** — setelah **P1-5** |
+
+Jangan menulis di laporan bahwa sebuah gate "lulus otomatis" kalau script
+pemeriksanya belum ada. Sebut sebagai "belum tersedia; diperiksa manusia".
+
+## 8. Kapan AI harus berhenti dan bertanya
+
+Berhenti, tulis pertanyaan yang jelas, dan tunggu jawaban manusia bila:
+
+- **Topik berubah** atau pertanyaan inti bergeser.
+- **Fakta/angka dihapus atau diubah tanpa sumber**, atau sumber tidak jelas.
+- **Perlu render penuh ulang** (bukan cuma overlay) karena perubahan naskah,
+  durasi, atau scene.
+- **Durasi melewati 65 detik** atau di luar 58–62 detik setelah render.
+- **Ada angka di layar yang tidak ada di `fakta.md`**, atau label sumbernya
+  tidak cocok.
+- **Perlu mengubah gaya caption atau arsitektur render** (termasuk pindah ke
+  style `cards`/`phrases`, mengubah font/warna, atau mengubah urutan tahap).
+- **Perlu menghapus produksi lama**, menimpa `scene.blend`/frame produksi lain,
+  atau menghapus output yang sudah disetujui.
+- **Perlu posting** atau menyentuh akun/platform. AI tidak posting.
+- **Perlu take TTS ketiga**, narator berbeda, atau mengubah `ejaan.json`
+  yang sudah disetujui.
+- **Loudness/true peak gagal** setelah perbaikan wajar (lihat catatan P0-7).
+
+Jangan menambal keraguan dengan asumsi. Satu pertanyaan yang bagus lebih murah
+daripada render 1.804 frame yang salah.
+
+## 9. Format laporan akhir
+
+Setiap produksi diakhiri `laporan.md` (contoh: `template/laporan.md.example`,
+referensi: `production/kenapa-layar-rgb-printer-cmy/laporan.md`). Isi wajib:
+
+1. **Hasil** — file apa yang jadi, durasi, resolusi, fps, status.
+2. **Angka terukur** — durasi, jumlah kata, frame, loudness, true peak,
+   waktu render per tahap (dari log `run.py`; `waktu.json` belum ada sampai
+   P0-3). Jangan menulis estimasi sebagai hasil.
+3. **Apa yang diperiksa** — gate mana yang dijalankan, alat apa, hasilnya.
+4. **Apa yang tidak bisa diperiksa AI** — pace, rasa, ejaan, komposisi,
+   timing label, loop; sebutkan bahwa manusia sudah mendengar/menonton.
+5. **Deviasi** — beda dari rencana/plan dan kenapa.
+6. **Pelajaran** — apa yang harus diubah di pipeline berikutnya.
+
+Jangan menyembunyikan kegagalan. Contoh nyata: menurut
+`production/kenapa-layar-rgb-printer-cmy/laporan.md`, film RGB saat ini
+`−16,7 LUFS` dengan true peak `−0,7 dBTP` (melewati batas ≤ −1,5 dBTP);
+perbaikan dijadwalkan di **P0-7**. Tulis apa adanya sampai QA ulang
+membuktikan lulus.
+
+## 10. Yang tidak boleh dilakukan AI
+
+- Memilih topik sendiri tanpa persetujuan manusia.
+- Mengubah fakta, angka, atau label sumber.
+- Memposting ke platform mana pun.
+- Menghapus/menimpa produksi lama tanpa izin.
+- Mengubah caption style, font, warna, atau mekanisme karaoke.
+- Merombak arsitektur render atau menambah tool/GPU/credit baru.
+- Menaruh API key/kata sandi di prompt, commit, atau file tracked.
+- Mengklaim sudah mendengar/menonton, atau mengklaim gate lulus tanpa alat.
+
+## 11. Status repo saat dokumen ini ditulis (26 Nov 2026)
+
+- Produksi aktif: `production/kenapa-layar-rgb-printer-cmy/` — 60,13 detik,
+  1.804 frame, 124 kata, `words.json` 123 entri.
+- `scripts/01_scene_template.py` dan `scripts/05_build_overlay.py` masih berisi
+  konten film RGB. Produksi baru harus mengeditnya; **P1-2** memindahkan
+  scene/overlay ke folder produksi. Jangan hapus konten film lama tanpa izin.
+- Caption masih di `bottom: 220px` dan topbar di `top: 54px`, sementara aturan
+  aman menyebut bottom 20% / top 10%. Posisi masih diuji di **P0-8**; jangan
+  mengklaim sudah aman.
+- Banyak cue label memakai detik hardcoded dan fallback senyap. **P1-4**
+  menggantinya dengan cue dari kata; **P1-5** menambah `labels.json`.
+- Belum ada QA frame, contact sheet, sync check, atau `waktu.json`; semua itu
+  P0/P1.
+
+## 12. Lisensi
+
+Repo referensi `~/Projects/3d-engineering-video-claude-skills` berlisensi
+**GPL-3.0-or-later**. Ambil pola dan ide, tulis ulang implementasinya; jangan
+copy kode GPL ke repo ini. Aset pihak ketiga (NVIDIA SimReady, Google Scanned
+Objects, Poly Haven, ambientCG) wajib mencantumkan atribusi sesuai lisensinya
+di `laporan.md`/kredit.
