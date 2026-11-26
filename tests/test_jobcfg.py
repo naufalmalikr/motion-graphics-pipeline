@@ -208,10 +208,12 @@ class TestProduksiRgb(unittest.TestCase):
         cfg = jobcfg.muat(RGB)
 
         self.assertEqual(cfg["FPS"], 30)
-        # DUR mengikuti kata terakhir words.json (schema baru) = 60.399 dtk,
-        # bukan lagi 60.12 dtk dari schema lama.
-        self.assertAlmostEqual(cfg["DUR"], 60.399)
-        self.assertEqual(cfg["FRAMES"], 1812)
+        # Produksi RGB memakai TAIL=0.134 (bukan default 0.4) supaya DUR
+        # tetap cocok dengan plate 1804 frame yang sudah dirender:
+        #   0.0 + 59.999 + 0.134 = 60.133 dtk -> 1804 frame.
+        self.assertAlmostEqual(cfg["TAIL"], 0.134)
+        self.assertAlmostEqual(cfg["DUR"], 60.133, places=3)
+        self.assertEqual(cfg["FRAMES"], 1804)
         self.assertEqual(cfg["CAPTION_MAX_WORDS"], 6)
         self.assertEqual(cfg["CAPTION_MAX_CHARS"], 34)
         self.assertEqual(cfg["CAPTION_BOTTOM"], 220)
