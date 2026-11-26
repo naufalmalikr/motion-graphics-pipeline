@@ -4,8 +4,9 @@
 Film: "Kenapa layar monitor pakai RGB sedangkan printer pakai CMY?"
 
 File ini hanya berisi konten: cue narasi, label/topbar, teks, kartu, dan
-animasi. Mesin caption/timeline/CSS dasar ada di `scripts/overlay_engine.py`,
-jadi produksi lain tidak perlu menyalin kode itu.
+animasi. Mesin caption/timeline/CSS dasar ada di `scripts/overlay_engine.py`
+dan primitif kartu/chip/hitungan ada di `scripts/overlay_kit.py`, jadi
+produksi lain tidak perlu menyalin kode itu.
 
 Cara pakai (dari akar repo atau folder produksi):
 
@@ -33,6 +34,7 @@ REPO_ROOT = _cari_repo(Path(__file__).resolve().parent)
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import cues as cue_mod  # noqa: E402
 import overlay_engine as oe  # noqa: E402
+import overlay_kit as ok  # noqa: E402
 
 # Palet konten — samakan dengan material Blender.
 INK = oe.INK
@@ -229,8 +231,7 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     js = tl.baris
 
     # ---------------- top bar & progress ----------------
-    dasar = oe.topbar(total, "BEDAH WARNA")
-    js.append(f'tl.fromTo("#progress-fill", {{scaleX:0}}, {{scaleX:1, duration:{total:.2f}, ease:"none"}}, 0);')
+    dasar = ok.progress_bar(total, tl, "BEDAH WARNA")
 
     # ---------------- tag chapter ----------------
     # Daftar tag tidak lagi hardcoded di sini: teks, urutan, dan waktunya
@@ -256,15 +257,22 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     # ---------------- HOOK: monitor + RGB chips ----------------
     hook_in = C.T("S01", "layar", end=True)
     hook_chips = hook_in + 0.22
+    hook_chip_row = ok.chip_row(
+        "hook-chips", hook_chips,
+        max(0.2, cues["printer"] - 0.1 - hook_chips),
+        [
+            {"id": "hook-r", "letter": "R", "name": "MERAH",
+             "color": HOT, "besar": True},
+            {"id": "hook-g", "letter": "G", "name": "HIJAU",
+             "color": GREEN, "besar": True},
+            {"id": "hook-b", "letter": "B", "name": "BIRU",
+             "color": BLUE, "besar": True},
+        ],
+    )
     hook_html = f'''
       {oe.headline("head-hook", hook_in, cues["printer"] - 0.15,
                    'TITIKNYA<br><span class="hl">CUMA TIGA.</span>', top=135, size=78)}
-      <div id="hook-chips" class="clip chips-row" data-start="{hook_chips:.2f}"
-           data-duration="{max(0.2, cues["printer"] - 0.1 - hook_chips):.2f}" data-track-index="4">
-        <div class="chip-wrap" id="hook-r">{oe.chip("R", "MERAH", HOT, besar=True)}</div>
-        <div class="chip-wrap" id="hook-g">{oe.chip("G", "HIJAU", GREEN, besar=True)}</div>
-        <div class="chip-wrap" id="hook-b">{oe.chip("B", "BIRU", BLUE, besar=True)}</div>
-      </div>
+      {hook_chip_row}
     '''
     js.append(f'tl.fromTo("#head-hook", {{opacity:0, y:26}}, {{opacity:1, y:0, duration:0.5, ease:"power2.out"}}, {hook_in:.2f});')
     keluar("#head-hook", cues["printer"] - 0.05)
@@ -280,16 +288,24 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     keluar("#hook-chips", cues["printer"] - 0.05, dur=0.25)
 
     # ---------------- PRINTER: CMYK chips ----------------
+    prn_chip_row = ok.chip_row(
+        "prn-chips", cues["printer"] + 0.1,
+        max(0.2, cues["eye"] - cues["printer"] - 0.2),
+        [
+            {"id": "prn-c", "letter": "C", "name": "CYAN",
+             "color": CYAN, "besar": True},
+            {"id": "prn-m", "letter": "M", "name": "MAGENTA",
+             "color": MAGENTA, "besar": True},
+            {"id": "prn-y", "letter": "Y", "name": "YELLOW",
+             "color": YELLOW, "ink": INK, "besar": True},
+            {"id": "prn-k", "letter": "K", "name": "HITAM",
+             "color": BLACK, "besar": True},
+        ],
+    )
     printer_html = f'''
       {oe.headline("head-printer", cues["printer"] + 0.05, cues["eye"] - 0.12,
                    'SEKARANG,<br><span class="hl">BUKA PRINTER.</span>', top=135, size=76)}
-      <div id="prn-chips" class="clip chips-row" data-start="{cues["printer"] + 0.1:.2f}"
-           data-duration="{max(0.2, cues["eye"] - cues["printer"] - 0.2):.2f}" data-track-index="4">
-        <div class="chip-wrap" id="prn-c">{oe.chip("C", "CYAN", CYAN, besar=True)}</div>
-        <div class="chip-wrap" id="prn-m">{oe.chip("M", "MAGENTA", MAGENTA, besar=True)}</div>
-        <div class="chip-wrap" id="prn-y">{oe.chip("Y", "YELLOW", YELLOW, INK, besar=True)}</div>
-        <div class="chip-wrap" id="prn-k">{oe.chip("K", "HITAM", BLACK, besar=True)}</div>
-      </div>
+      {prn_chip_row}
       <div id="stamp" class="clip stamp" data-start="{C.sentence("S04") - 0.05:.2f}" data-duration="1.25" data-track-index="5">KOK BEDA?</div>
     '''
     js.append(f'tl.fromTo("#head-printer", {{opacity:0, y:26}}, {{opacity:1, y:0, duration:0.5}}, {cues["printer"] + 0.05:.2f});')
@@ -326,11 +342,11 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         "head-eye", eye_in, cues["additive"] - 0.12,
         'TIGA <span class="hl">RESEPTOR.</span>', top=145, size=72,
         color="#f6f1e7",
-    ) + oe.card(
+    ) + ok.text_card(
         "card-eye", eye_in, cues["additive"] - 0.05, "dark", 320, 640,
-        f'''
-        <div class="kicker">RETINA · TIGA JENIS SEL</div>
-        <div class="title">Mata cuma butuh<br>tiga sinyal.</div>
+        kicker="RETINA · TIGA JENIS SEL",
+        title="Mata cuma butuh<br>tiga sinyal.",
+        body=f'''
         <div class="cone-stage">
           <svg viewBox="0 0 800 410" width="100%" height="100%">
             <defs>
@@ -394,11 +410,11 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         "head-add", cues["additive"] + 0.05, cues["subtractive"] - 0.12,
         'CAHAYA <span class="hl">DITAMBAH.</span>', top=145, size=72,
         color="#f6f1e7",
-    ) + oe.card(
+    ) + ok.text_card(
         "card-add", cues["additive"] + 0.05, cues["subtractive"] - 0.05, "dark", 320, 680,
-        f'''
-        <div class="kicker">LAYAR · CAHAYA DITAMBAH</div>
-        <div class="title">Aditif: makin banyak<br>cahaya, makin terang.</div>
+        kicker="LAYAR · CAHAYA DITAMBAH",
+        title="Aditif: makin banyak<br>cahaya, makin terang.",
+        body=f'''
         <div class="mix-stage add-stage">
           <div class="mix-circle add-circle add-red" id="add-r"></div>
           <div class="mix-circle add-circle add-green" id="add-g"></div>
@@ -444,11 +460,12 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     sub_card = oe.headline(
         "head-sub", cues["subtractive"] + 0.05, cues["why_rgb"] - 0.12,
         'TINTA <span class="hl">MENGURANGI.</span>', top=145, size=72,
-    ) + oe.card(
+    ) + ok.text_card(
         "card-sub", cues["sub_card"] - 0.05, cues["why_rgb"] - 0.05, "paper", 320, 680,
-        f'''
-        <div class="kicker" style="opacity:.5">KERTAS · TINTA MENYERAP</div>
-        <div class="title">Subtraktif: makin banyak<br>tinta, makin gelap.</div>
+        kicker="KERTAS · TINTA MENYERAP",
+        kicker_style="opacity:.5",
+        title="Subtraktif: makin banyak<br>tinta, makin gelap.",
+        body=f'''
         <div class="mix-stage paper-stage">
           <div class="mix-circle sub-circle sub-cyan" id="sub-c"></div>
           <div class="mix-circle sub-circle sub-magenta" id="sub-m"></div>
@@ -497,10 +514,11 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     ) + oe.headline(
         "head-k", cues["k"] - 0.05, cues["subpixel"] - 0.12,
         'MAKANYA ADA <span class="hl">SI K.</span>', top=145, size=68,
-    ) + oe.card(
+    ) + ok.text_card(
         "card-why", cues["why_rgb"] + 0.05, cues["subpixel"] - 0.05, "paper", 320, 600,
-        f'''
-        <div class="kicker" style="opacity:.5">DUA JENIS TINTA · DUA HASIL</div>
+        kicker="DUA JENIS TINTA · DUA HASIL",
+        kicker_style="opacity:.5",
+        body=f'''
         <div class="why-grid">
           <div class="why-half" id="why-left">
             <div class="why-title" style="color:{HOT}">TINTA RGB</div>
@@ -589,13 +607,13 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     '''
     counter_in = C.T("S18", "Full") - 0.17
     counter_card = f'''
-      <div id="counter" class="clip counter" data-start="{counter_in:.2f}"
-           data-duration="{max(0.2, cues["finale"] - counter_in):.2f}" data-track-index="4">
-        <div class="kicker">HITUNGAN · BUKAN SPESIFIKASI PABRIK</div>
-        <div class="formula">1920 × 1080 × 3</div>
-        <div class="number" id="counter-number">0</div>
-        <div class="note">SUBPIKSEL PADA LAYAR FULL HD</div>
-      </div>
+      {ok.stat_counter(
+          "counter", counter_in, max(0.2, cues["finale"] - counter_in),
+          kicker="HITUNGAN · BUKAN SPESIFIKASI PABRIK",
+          formula="1920 × 1080 × 3",
+          note="SUBPIKSEL PADA LAYAR FULL HD",
+          id_angka="counter-number",
+      )}
     '''
     js.append(f'tl.fromTo("#pixel-box", {{opacity:0, scale:0.92}}, {{opacity:1, scale:1, duration:0.45}}, {cues["subpixel"] - 0.02:.2f});')
     js.append(f'tl.fromTo("#head-px", {{opacity:0, y:24}}, {{opacity:1, y:0, duration:0.45}}, {cues["subpixel"] + 0.05:.2f});')
@@ -613,13 +631,8 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     js.append(f'tl.fromTo("#counter", {{opacity:0, y:28}}, {{opacity:1, y:0, duration:0.45}}, {counter_in:.2f});')
     hitung_mulai = C.T("S18", "enam")
     hitung_dur = max(0.6, C.T("S18", "cahaya") - hitung_mulai + 0.3)
-    js.append(f'''
-      const hitung = {{v: 0}};
-      tl.to(hitung, {{v: 6220800, duration: {hitung_dur:.2f}, ease: "power2.out", onUpdate: () => {{
-        document.getElementById("counter-number").textContent =
-          Math.round(hitung.v).toLocaleString("id-ID");
-      }}}}, {hitung_mulai:.2f});
-    ''')
+    js.append(ok.stat_counter_js(
+        "counter-number", 6220800, hitung_mulai, hitung_dur))
     keluar("#counter", cues["finale"] - 0.02)
 
     # ---------------- FINALE ----------------

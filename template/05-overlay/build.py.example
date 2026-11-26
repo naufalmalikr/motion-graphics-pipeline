@@ -3,9 +3,11 @@
 
 Salin file ini ke `production/<slug>/05-overlay/build.py`, lalu ganti teks
 label dan tambahkan kartu/animasi sesuai naskah. Mesin caption, CSS dasar,
-timeline GSAP, dan penulisan `index.html` ada di `scripts/overlay_engine.py`.
+timeline GSAP, dan penulisan `index.html` ada di `scripts/overlay_engine.py`;
+primitif kartu/chip/topbar ada di `scripts/overlay_kit.py`.
 
-Isi contoh: topbar, satu label, caption karaoke 6 kata / 34 karakter.
+Isi contoh: topbar, satu tag, satu headline, satu kartu, satu baris chip, dan
+caption karaoke 6 kata / 34 karakter.
 
 Contoh ini memakai `or 2.0` supaya bisa langsung dibuild tanpa naskah nyata.
 Produksi sungguhan wajib memakai `scripts/cues.py` (`C.T`/`C.sentence`) tanpa
@@ -29,6 +31,7 @@ def _cari_repo(mulai: Path) -> Path:
 REPO_ROOT = _cari_repo(Path(__file__).resolve().parent)
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import overlay_engine as oe  # noqa: E402
+import overlay_kit as ok  # noqa: E402
 
 
 def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
@@ -52,24 +55,58 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
 
     tl = oe.Timeline()
 
-    # Progress bar + label kanal.
-    tl.tambah(f'tl.fromTo("#progress-fill", {{scaleX:0}}, '
-              f'{{scaleX:1, duration:{total:.2f}, ease:"none"}}, 0);')
+    # Progress bar + label kanal (topbar) dari kit.
+    dasar = ok.progress_bar(total, tl, "JUDUL PRODUKSI")
 
-    # Satu label di atas frame, muncul saat cue "label" dan hilang di akhir.
-    label = oe.headline("label-contoh", cues["label"], total,
-                        'CONTOH <span class="hl">LABEL.</span>',
-                        top=150, size=72)
+    # Tag chapter kanan atas.
+    tag = ok.label_tag("tag-contoh", cues["label"], total, "CONTOH")
+    tl.masuk("#tag-contoh", cues["label"], dur=0.4)
+    tl.keluar("#tag-contoh", total, dur=0.3)
+
+    # Satu headline di atas frame.
+    headline = oe.headline("label-contoh", cues["label"], total,
+                           'CONTOH <span class="hl">LABEL.</span>',
+                           top=150, size=72)
     tl.masuk("#label-contoh", cues["label"], dur=0.45)
     tl.keluar("#label-contoh", total, dur=0.3)
+
+    # Kartu contoh (kicker + title + body).
+    kartu = ok.text_card(
+        "card-contoh", cues["label"], total, "paper", 420, 260,
+        kicker="KARTU CONTOH",
+        title="Isi kartu di sini.",
+        body=(
+            '\n        <div class="note">Body kartu milik produksi, '
+            "bukan milik kit.</div>\n        "
+        ),
+    )
+    tl.masuk("#card-contoh", cues["label"], dur=0.5, scale=0.96)
+    tl.keluar("#card-contoh", total, dur=0.3)
+
+    # Baris chip warna.
+    chips = ok.chip_row(
+        "chips-contoh", cues["label"], max(0.2, total - cues["label"]),
+        [
+            {"id": "chip-r", "letter": "R", "name": "MERAH",
+             "color": oe.HOT, "besar": True},
+            {"id": "chip-g", "letter": "G", "name": "HIJAU",
+             "color": oe.GREEN, "besar": True},
+            {"id": "chip-b", "letter": "B", "name": "BIRU",
+             "color": oe.BLUE, "besar": True},
+        ],
+    )
+    tl.masuk("#chips-contoh", cues["label"] + 0.2, dur=0.4)
 
     caption_html = oe.caption_html(caps, tl)
 
     isi = [
         "",                        # tanpa loop-frame
         oe.lapisan_gelap(total),
-        oe.topbar(total, "JUDUL PRODUKSI"),
-        label,
+        dasar,
+        tag,
+        headline,
+        kartu,
+        chips,
         caption_html,
     ]
     css = oe.css_dasar(konteks.caption_bottom, konteks.topbar_top)
