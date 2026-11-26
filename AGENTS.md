@@ -51,7 +51,7 @@ diperlakukan sama dengan `--from 2` (`max(2, args.dari)`).
 | **5** | Encode plat | `03-plate/f_*.png` | `05-overlay/assets/plate.mp4`, `loop-frame.png` |
 | **6** | Build overlay | `words.json`, `naskah.txt`, `plate.mp4` (opsional, untuk durasi) | `05-overlay/index.html` |
 | **7** | Render HyperFrames | `index.html`, `plate.mp4` | `06-output/film-silent.mp4` (tanpa audio) |
-| **8** | Mux + cover + caption + versi | `film-silent.mp4`, `narasi-rapi.wav`, `01-riset/caption.txt` (opsional) | `06-output/film-final.mp4`, `<slug>-v<N>.mp4`, `<slug>-v<N>-phone.mp4`, `cover.jpg`, `caption.txt`, baris baru di `riwayat.md` |
+| **8** | Mux + cover + caption + versi | `film-silent.mp4`, `narasi-rapi.wav`, `01-riset/caption.txt` (opsional) | `06-output/film-final.mp4`, `<slug>-v<N>.mp4`, `<slug>-v<N>-phone.mp4`, (`-nomusic.mp4` kalau ada musik), `cover.jpg`, `caption.txt`, baris baru di `riwayat.md` |
 
 Catatan: audio sengaja dijalankan **sebelum** render 3D supaya panjang plat
 mengikuti narasi. `film-silent.mp4` dihapus setelah mux berhasil (kecuali
@@ -87,7 +87,7 @@ ajakan follow/like di dalam naskah.
 | Label on-screen | Hanya muncul saat kata anchor diucapkan. Tidak boleh muncul lebih awal atau menunggu. |
 | Loudness | **−16 LUFS ±1**; true peak **≤ −1,5 dBTP**. |
 | Area aman | Top 10% dan bottom 20% jangan dipakai teks kritis. |
-| Musik | **Tanpa musik**. Jalur musik belum ada (baru di P2-3); jangan menambahkan musik tanpa keputusan eksplisit manusia. |
+| Musik | **Tanpa aset musik/SFX di repo.** Mekanisme P2-3 ada (`musik.json`, `-nomusic`, ducking), tetapi jangan menambah aset tanpa lisensi jelas dan keputusan eksplisit manusia. |
 | Frame rate | **30 fps**. Jangan mengubah ke 24 fps. |
 | Rahasia | Jangan pernah menaruh API key/kata sandi di prompt atau file tracked. `tts/openrouter/api-key` di-ignore. |
 | Posting | **Tidak ada auto-post.** Manusia yang memposting. |
@@ -142,6 +142,8 @@ di Gate 1 dan Gate 4; `run.py` hanya menyediakan titik berhentinya.
 | `bash scripts/06_finalize.sh` dengan `VERSION=N` | ada (P2-1; versi dipatok, idempoten) |
 | `python scripts/riwayat.py ...` / `riwayat.md` | ada (P2-1; dipanggil `06_finalize.sh`) |
 | `python run.py --list` | menampilkan versi terakhir + status output (P2-1) |
+| `python scripts/musik.py validasi --production production/<slug>` / `musik.json` | ada (P2-3; `06_finalize.sh` membaca file ini otomatis) |
+| `python scripts/scene_kit.py` / `scripts/overlay_kit.py` | kit primitive scene/overlay (P2-7) |
 
 Jangan menulis di laporan bahwa sebuah gate "lulus otomatis" kalau script
 pemeriksanya belum ada. Sebut sebagai "belum tersedia; diperiksa manusia".
@@ -198,6 +200,7 @@ membulatkan atau melonggarkan ambang.
 - Memposting ke platform mana pun.
 - Menghapus/menimpa produksi lama tanpa izin.
 - Mengubah caption style, font, warna, atau mekanisme karaoke.
+- Menambah aset musik/SFX tanpa lisensi jelas dan persetujuan manusia.
 - Merombak arsitektur render atau menambah tool/GPU/credit baru.
 - Menaruh API key/kata sandi di prompt, commit, atau file tracked.
 - Mengklaim sudah mendengar/menonton, atau mengklaim gate lulus tanpa alat.
@@ -216,7 +219,8 @@ membulatkan atau melonggarkan ambang.
   (P1-5), mode scene + `qa_scene.py` + `preview_cues.py` (P1-6),
   resume/range + `qa_frames.py` (P1-7), `tests/selftest.sh` (P1-8),
   output versioning + `riwayat.md` (P2-1), `kinerja.py` (P2-2),
-  `cek_rahasia.sh` (P2-6).
+  musik/SFX + `-nomusic` (P2-3), `cek_rahasia.sh` (P2-6),
+  `scene_kit.py` + `overlay_kit.py` (P2-7).
 - **QA final film RGB (setelah P0-7):** format h264 1080×1920 30 fps yuv420p
   bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk → PASS.
   Artefak di `06-output/qa/` (ignored): `qa-final.json`, `contact-sheet.jpg`,

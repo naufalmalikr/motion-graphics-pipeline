@@ -1418,7 +1418,8 @@ Kita Bedah pegang.
 | TTS salah baca | Buat `ejaan.json`, ganti di teks input |
 | `metadata_errors` TypeError saat alignment | PyAV 19 tidak kompatibel dengan faster-whisper 1.2.1 — `pip install 'av<19'` |
 | Timestamp meleset | Pastikan pakai audio **setelah** pemotongan jeda |
-| Audio terlalu pelan/keras | `npx hyperframes normalize-audio` |
+| Audio terlalu pelan/keras | Periksa `06-output/qa/loudness.txt`; target −16 LUFS / TP ≤ −1,5 dBTP diatur `06_finalize.sh` |
+| Musik tidak ada di film | Pastikan `05-overlay/musik.json` ada dan asetnya berlisensi; tanpa file itu finalisasi sengaja narasi saja |
 | Suara robot | Ganti ke `id-ID-Wavenet-A` atau Piper dengan model lebih besar |
 | Video tidak ada suara | Pastikan membuka `06-output/film-final.mp4`, bukan `film-silent.mp4` (render HyperFrames memang senyap) |
 | `film-silent.mp4` hilang setelah finalisasi | Normal — tahap 8 menghapusnya supaya tidak tertukar dengan hasil final |
