@@ -108,7 +108,7 @@ mendengar/menonton, jadi Gate 1 dan Gate 4 tidak boleh dilewati AI.
 |---|---|---|---|
 | **0** | Sebelum tahap 2 | Kontrak: naskah, fakta, labels, caption, ejaan. `labels.json` (P1-5) dicek `cek_label.py` sebelum overlay; rencana label tetap ditinjau manusia. Tidak ada CTA; angka ada di `fakta.md`; ejaan TTS benar; naskah 115–135 kata. | `cek_naskah.py` (ada; `run.py` menjalankannya sebagai Gate 0 sebelum tahap 2) |
 | **1** | Setelah tahap 2 | Dengarkan narasi di HP: pace, ejaan, jeda, jumlah kata `words.json` vs naskah. Setujui `words.json`. | telinga manusia |
-| **2** | Setelah tahap 3 | Buka `02-blender/preview.png` dan 3–5 still; cek komposisi, kamera, bagian yang terpotong, safe area. Setujui sebelum render mahal. | `preview_frames.py` (ada; default output `/tmp/opencode/preview`), `qa_scene.py` (setelah **P1-6**) |
+| **2** | Setelah tahap 3 | Buka `02-blender/preview.png` dan 3–5 still; cek komposisi, kamera, bagian yang terpotong, safe area. Setujui sebelum render mahal. | `preview_frames.py`, `qa_scene.py` (ada; `run.py` Gate 2), `preview_cues.py` |
 | **3** | Setelah tahap 6 | Buka overlay/preview: label muncul saat kata anchor, caption aman, tidak ada overlap, tes render 3 detik. Setujui sebelum render final. | `hyperframes preview` / `lint` |
 | **4** | Setelah tahap 8 | Tonton **dua kali**: hook, tempo, loop, angka, caption, cover. Cek loudness/format. Setujui sebelum posting. | `qa_final.py` (ada), `ebur128` |
 
@@ -136,7 +136,8 @@ di Gate 1 dan Gate 4; `run.py` hanya menyediakan titik berhentinya.
 | `run.py --only 4 --range A-B`, `scripts/rerender_plate.sh --range A-B` | ada (P1-7) |
 | `python scripts/qa_frames.py --production production/<slug>` | ada (P1-7; `run.py` menjalankannya sebelum tahap 5) |
 | `python scripts/cek_label.py --production production/<slug> [--strict]` / `labels.json` | ada (P1-5; `run.py` menjalankannya sebelum tahap 6) |
-| `python scripts/qa_scene.py ...` | **belum** — setelah **P1-6** |
+| `python scripts/qa_scene.py --production production/<slug> [--strict]` | ada (P1-6; `run.py` Gate 2 setelah tahap 3) |
+| `python scripts/preview_cues.py --production production/<slug> [--max-stills N]` | ada (P1-6) |
 
 Jangan menulis di laporan bahwa sebuah gate "lulus otomatis" kalau script
 pemeriksanya belum ada. Sebut sebagai "belum tersedia; diperiksa manusia".
@@ -208,7 +209,8 @@ membulatkan atau melonggarkan ambang.
   posisi caption/topbar konfigurabel (P0-8), koreksi README/TUTORIAL (P0-9),
   `job.env` + `jobcfg.py` (P1-1), scene/overlay per produksi (P1-2),
   `cues.py` + migrasi `words.json` (P1-4), `labels.json` + `cek_label.py`
-  (P1-5), resume/range + `qa_frames.py` (P1-7), `kinerja.py` (P2-2),
+  (P1-5), mode scene + `qa_scene.py` + `preview_cues.py` (P1-6),
+  resume/range + `qa_frames.py` (P1-7), `kinerja.py` (P2-2),
   `cek_rahasia.sh` (P2-6).
 - **QA final film RGB (setelah P0-7):** format h264 1080×1920 30 fps yuv420p
   bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk → PASS.
@@ -226,7 +228,9 @@ membulatkan atau melonggarkan ambang.
 - Cue label sekarang berasal dari `01-riset/labels.json` (anchor kata,
   **P1-5**), bukan mapping hardcoded. `cek_label.py --strict` dijalankan
   `run.py` sebelum tahap 6.
-- QA frame/scene (`qa_scene.py`) masih **belum ada** (P1-6).
+- QA frame/scene sekarang tersedia: `qa_scene.py` (Gate 2), `preview_cues.py`,
+  `qa_frames.py` (sebelum encode), `qa_final.py` (Gate 4). AI tetap tidak bisa
+  menonton; Gate 2 dan Gate 4 wajib manusia.
 
 ## 12. Lisensi
 
