@@ -68,7 +68,8 @@ posisi puncaknya.
    masuk frame close-up. Hook memakai zoom-out dari makro subpiksel ke monitor.
 2. **`scripts/05_build_overlay.py`** — overlay diperluas: caption karaoke,
    kartu diagram, kurva SVG, counter animasi, finale, dan loop frame terakhir.
-   Caption dipindah ke area aman (bottom 220px).
+   Caption semula dipindah ke bottom 220px (saat itu dianggap area aman;
+   lihat bagian "Safe area caption & topbar" di bawah).
 3. **`scripts/align_captions.py`** — modul baru untuk menyelaraskan naskah
    tertulis dengan `words.json`, supaya caption menampilkan "cyan", "piksel",
    "sel", dan angka yang benar (Whisper sering menulis "sian", "pixel",
@@ -114,6 +115,81 @@ bash 07_cover.sh
 
 Atau cukup `python run.py --production kenapa-layar-rgb-printer-cmy` dari root
 repo untuk seluruh tahap otomatis.
+
+## Safe area caption & topbar
+
+Diuji 27 November 2026 (P0-8). Gaya caption tidak diubah: font, warna, ukuran,
+dan karaoke per kata tetap; yang diuji hanya posisi.
+
+### Nilai yang diuji
+
+| Varian | `CAPTION_BOTTOM` | `TOPBAR_TOP` |
+|---|---|---|
+| Baseline (default) | 220 px | 54 px |
+| Naik | 300 px | 120 px |
+| Lebih naik | 360 px | 150 px |
+
+Geometri frame 1080×1920: area UI vertikal diperkirakan **10% atas = 192 px**
+dan **20% bawah = 384 px**. Artinya:
+
+| Nilai | Posisi dari tepi | Status geometri |
+|---|---|---|
+| bottom 220 px | 11,5% dari bawah | di dalam area UI bawah |
+| bottom 300 px | 15,6% dari bawah | di dalam area UI bawah |
+| bottom 360 px | 18,8% dari bawah | masih di dalam; butuh ≥384 px untuk keluar |
+| top 54 px | 2,8% dari atas | di dalam area UI atas |
+| top 120 px | 6,3% dari atas | di dalam area UI atas |
+| top 150 px | 7,8% dari atas | di dalam area UI atas |
+
+### Metode
+
+- `npx hyperframes snapshot` (npx memasang 0.9.100) pada detik **2, 30, 54**,
+  render Chrome 1080×1920, tiga still per varian.
+- Hasil disimpan di luar repo:
+  `/home/malik/Projects/mgp-wt/p0-8-safe-area/01-baseline-220-54/`,
+  `02-naik-300-120/`, `03-lebih-naik-360-150/`.
+- Tiga varian dibangun dengan flag baru `--caption-bottom` / `--topbar-top`;
+  `index.html` produksi dikembalikan ke HEAD setelah pengujian.
+- Frame 2 dtk belum menampilkan caption (blok pertama mulai setelah detik 2),
+  jadi penilaian caption memakai frame 30 dan 54 dtk.
+- Keterbatasan: ini still, bukan tontonan; AI tidak bisa menilai pace, rasa,
+  atau loop. Overlay UI TikTok/Reels hanya perkiraan, bukan tangkapan layar
+  platform.
+
+### Temuan
+
+1. **Topbar 120 px dan 150 px menabrak headline.** Headline dimulai di
+   `top: 135–150 px`, sedangkan topbar setinggi ±25 px. Pada 120 px eyebrow
+   "BEDAH WARNA" menempel dan memotong bagian atas huruf "TITIKNYA"/"DUA
+   CARA"; pada 150 px label masuk ke tengah headline "TINTA MENGURANGI".
+   Ini cacat visual, bukan sekadar preferensi.
+2. **Topbar 54 px bersih** di ketiga frame: berada di atas headline tanpa
+   tumpang tindih. Konsekuensinya label tetap di area UI atas 10%.
+3. **Headline sendiri sudah masuk top 10%** (`top: 135–150 px` < 192 px).
+   Menaikkan topbar saja tidak akan menyelesaikan safe zone atas; seluruh
+   komposisi atas harus digeser, dan itu perubahan desain terpisah.
+4. **Caption 300 px** memberi jarak lebih besar dari tepi bawah daripada 220
+   px dan tidak menutupi kartu diagram mana pun. Di frame 30 dtk tepi atas
+   caption menyentuh ujung bawah kertas printer (objek pendukung, bukan objek
+   utama); di 54 dtk masih ada jarak ke kartu finale.
+5. **Caption 360 px** masih di dalam 20% bawah, memotong kertas printer lebih
+   banyak, dan mendekat ke kartu finale. Tidak ada keuntungan safe-zone yang
+   sepadan dibanding 300 px.
+
+### Keputusan & exception
+
+- **Rekomendasi AI: caption 300 px, topbar 54 px.** Caption 300 px adalah
+  kompromi terbaik dari tiga nilai yang diuji; topbar 120 px ditolak karena
+  terbukti menabrak headline.
+- **Status: menunggu persetujuan manusia.** Default produksi **tetap
+  220/54**; tidak ada perubahan default.
+- Caption pada 220/300/360 px **masih di dalam area UI bawah 20%**. Kalau
+  ingin benar-benar keluar, bottom harus ≥384 px dan komposisi headline serta
+  kartu perlu ditinjau ulang. Itu di luar lingkup P0-8 dan harus diputuskan
+  manusia, bukan diasumsikan.
+- Exception yang berlaku sampai keputusan berikutnya: caption memakai bottom
+  220 px dan topbar 54 px, sehingga teks kritis masih berada di area UI
+  platform. Ini dicatat sebagai keterbatasan, bukan klaim "sudah aman".
 
 ## Quality gate
 

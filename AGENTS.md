@@ -197,9 +197,12 @@ membuktikan lulus.
 - `scripts/01_scene_template.py` dan `scripts/05_build_overlay.py` masih berisi
   konten film RGB. Produksi baru harus mengeditnya; **P1-2** memindahkan
   scene/overlay ke folder produksi. Jangan hapus konten film lama tanpa izin.
-- Caption masih di `bottom: 220px` dan topbar di `top: 54px`, sementara aturan
-  aman menyebut bottom 20% / top 10%. Posisi masih diuji di **P0-8**; jangan
-  mengklaim sudah aman.
+- Caption dan topbar sekarang bisa dikonfigurasi lewat env `CAPTION_BOTTOM` /
+  `TOPBAR_TOP` atau flag `--caption-bottom` / `--topbar-top` (default tetap
+  220/54). Uji P0-8 (27 Nov 2026): caption 220/300/360 masih di dalam area UI
+  bawah 20% (butuh ≥384 px) dan topbar 120/150 menabrak headline.
+  Rekomendasi 300/54 masih **menunggu persetujuan manusia**; jangan mengklaim
+  sudah aman.
 - Banyak cue label memakai detik hardcoded dan fallback senyap. **P1-4**
   menggantinya dengan cue dari kata; **P1-5** menambah `labels.json`.
 - Belum ada QA frame, contact sheet, sync check, atau `waktu.json`; semua itu

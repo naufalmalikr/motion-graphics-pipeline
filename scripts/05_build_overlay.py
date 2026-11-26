@@ -15,12 +15,35 @@ Cara pakai:
     cd production/<judul>
     ../../.venv/bin/python ../../scripts/05_build_overlay.py
     ../../.venv/bin/python ../../scripts/05_build_overlay.py --chunk 6
+
+Posisi caption dan topbar bisa dikonfigurasi tanpa mengubah gaya (font, warna,
+karaoke per kata tetap):
+
+    CAPTION_BOTTOM=300 TOPBAR_TOP=54 \
+        ../../.venv/bin/python ../../scripts/05_build_overlay.py
+    ../../.venv/bin/python ../../scripts/05_build_overlay.py \
+        --caption-bottom 300 --topbar-top 54
+
+Catatan: menaikkan `TOPBAR_TOP` melewati ~110 px bisa menabrak headline yang
+mulai di `top: 135–150 px`; uji still dulu sebelum memakainya.
+
+- `CAPTION_BOTTOM` / `--caption-bottom`: jarak tepi bawah caption ke tepi bawah
+  frame, dalam px. Default 220.
+- `TOPBAR_TOP` / `--topbar-top`: jarak tepi atas topbar dan tag chapter ke tepi
+  atas frame, dalam px. Default 54.
+- Argumen CLI menang atas environment.
+
+Script mencetak nilai yang dipakai dan verdict safe-zone sederhana. Peringatan
+(bukan kegagalan) muncul kalau caption < 180 px dari bawah atau topbar < 100 px
+dari atas. Untuk video vertikal, area UI TikTok/Reels kira-kira 10% atas + 20%
+bawah; nilai default 220 px berarti tepi bawah caption masih di area UI.
 """
 
 import argparse
 import html
 import json
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -35,6 +58,10 @@ WORDS_JSON = ROOT / "04-audio" / "words.json"
 NASKAH = ROOT / "01-riset" / "naskah.txt"
 
 WIDTH, HEIGHT = 1080, 1920
+
+# Posisi overlay (px dari tepi frame). Gaya caption tidak ikut berubah.
+DEFAULT_CAPTION_BOTTOM = 220
+DEFAULT_TOPBAR_TOP = 54
 
 # Palet — samakan dengan Blender
 INK = "#1a1a1a"
@@ -184,7 +211,8 @@ def final_card(id_, start, end, theme, left, inner):
     )
 
 
-def build_html(kata, naskah, total):
+def build_html(kata, naskah, total, caption_bottom=DEFAULT_CAPTION_BOTTOM,
+               topbar_top=DEFAULT_TOPBAR_TOP):
     cues = {
         "hook": 0.0,
         "printer": waktu_frasa(kata, "Buka printer") or 5.06,
@@ -691,10 +719,10 @@ def build_html(kata, naskah, total):
       .loop-frame {{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:13; opacity:0; pointer-events:none; }}
       .progress {{ position:absolute; left:0; top:0; width:100%; height:5px; background:rgba(26,26,26,.10); z-index:40; }}
       #progress-fill {{ width:100%; height:100%; background:var(--hot); transform-origin:left center; transform:scaleX(0); }}
-      .topbar {{ position:absolute; left:70px; right:70px; top:54px; display:flex; justify-content:space-between; z-index:35; }}
+      .topbar {{ position:absolute; left:70px; right:70px; top:{topbar_top}px; display:flex; justify-content:space-between; z-index:35; }}
       .eyebrow {{ font-family:var(--mono); font-size:20px; letter-spacing:4px; color:var(--ink); opacity:.55; text-shadow:0 2px 12px rgba(243,239,230,.9); }}
       .eyebrow .dot {{ display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--hot); margin-right:10px; vertical-align:1px; }}
-      .tag {{ position:absolute; right:70px; top:54px; font-family:var(--mono); font-size:20px; letter-spacing:3px; color:var(--hot-ink); background:rgba(243,239,230,.85); padding:6px 12px; border-radius:8px; z-index:36; }}
+      .tag {{ position:absolute; right:70px; top:{topbar_top}px; font-family:var(--mono); font-size:20px; letter-spacing:3px; color:var(--hot-ink); background:rgba(243,239,230,.85); padding:6px 12px; border-radius:8px; z-index:36; }}
       .headline {{ position:absolute; left:70px; width:940px; font-weight:900; line-height:.98; letter-spacing:-2px; color:var(--ink); z-index:12; }}
       .headline .hl {{ color:var(--hot-ink); }}
       .headline .box, .final-line .box {{ background:var(--hl); color:var(--ink); padding:0 12px; border-radius:12px; }}
@@ -772,7 +800,7 @@ def build_html(kata, naskah, total):
       .mini-chips span {{ width:58px; height:58px; border-radius:12px; color:#fff; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:900; }}
       .final-line {{ position:absolute; left:60px; width:960px; top:1425px; text-align:center; font-size:42px; font-weight:900; letter-spacing:-1px; line-height:1.1; color:var(--ink); z-index:14; }}
       .source {{ position:absolute; left:60px; width:960px; top:1495px; text-align:center; font-family:var(--mono); font-size:20px; line-height:1.4; letter-spacing:.3px; color:var(--ink); z-index:14; }}
-      .caption {{ position:absolute; left:80px; right:80px; bottom:220px; background:rgba(18,18,20,.94); color:#fff; border-radius:30px; padding:26px 36px; font-size:50px; font-weight:700; line-height:1.26; text-align:center; z-index:30; box-shadow:0 20px 50px rgba(0,0,0,.22); }}
+      .caption {{ position:absolute; left:80px; right:80px; bottom:{caption_bottom}px; background:rgba(18,18,20,.94); color:#fff; border-radius:30px; padding:26px 36px; font-size:50px; font-weight:700; line-height:1.26; text-align:center; z-index:30; box-shadow:0 20px 50px rgba(0,0,0,.22); }}
       .caption span {{ display:inline-block; margin:0 5px; }}
     '''
 
@@ -822,6 +850,49 @@ def build_html(kata, naskah, total):
     return html_out, cues, chunks, caps
 
 
+def env_int(nama: str, default: int) -> int:
+    """Baca integer dari environment; nilai rusak kembali ke default."""
+    mentah = os.environ.get(nama, "").strip()
+    if not mentah:
+        return default
+    try:
+        return int(mentah)
+    except ValueError:
+        print(f"PERINGATAN: {nama}={mentah!r} bukan integer; memakai {default}.")
+        return default
+
+
+def laporkan_safe_area(caption_bottom: int, topbar_top: int) -> None:
+    """Cetak posisi terpakai dan verdict safe-zone sederhana (bukan gate)."""
+    bawah_pct = caption_bottom / HEIGHT * 100
+    atas_pct = topbar_top / HEIGHT * 100
+    batas_atas = HEIGHT * 0.10
+    batas_bawah = HEIGHT * 0.20
+
+    print(f"→ Caption bottom: {caption_bottom}px ({bawah_pct:.1f}% dari tinggi frame)")
+    print(f"→ Topbar/tag top: {topbar_top}px ({atas_pct:.1f}% dari atas frame)")
+    print("   Perkiraan safe zone TikTok/Reels: 10% atas "
+          f"({batas_atas:.0f}px) + 20% bawah ({batas_bawah:.0f}px).")
+
+    if caption_bottom < 180:
+        print(f"   PERINGATAN: caption {caption_bottom}px < 180px — tepi bawah "
+              f"caption sangat dekat tepi frame ({bawah_pct:.1f}% dari bawah).")
+    if topbar_top < 100:
+        print(f"   PERINGATAN: topbar {topbar_top}px < 100px — label masuk "
+              f"area UI atas ({atas_pct:.1f}% dari atas).")
+
+    if caption_bottom >= batas_bawah:
+        print("   Verdict caption: di luar area UI bawah 20%.")
+    else:
+        print("   Verdict caption: tepi bawah masih di area UI bawah; "
+              f"butuh ≥{batas_bawah:.0f}px untuk keluar dari 20%.")
+    if topbar_top >= batas_atas:
+        print("   Verdict topbar: di luar area UI atas 10%.")
+    else:
+        print("   Verdict topbar: masih di area UI atas 10%; "
+              f"butuh ≥{batas_atas:.0f}px untuk keluar.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -834,7 +905,22 @@ def main():
                         help="mode kata-per-kata (default aktif)")
     parser.add_argument("--per-kalimat", action="store_true",
                         help="dipertahankan untuk kompatibilitas")
+    parser.add_argument("--caption-bottom", type=int, default=None, metavar="PX",
+                        help="jarak tepi bawah caption dari bawah frame "
+                             f"(default: env CAPTION_BOTTOM atau "
+                             f"{DEFAULT_CAPTION_BOTTOM})")
+    parser.add_argument("--topbar-top", type=int, default=None, metavar="PX",
+                        help="jarak tepi atas topbar/tag dari atas frame "
+                             f"(default: env TOPBAR_TOP atau "
+                             f"{DEFAULT_TOPBAR_TOP})")
     args = parser.parse_args()
+
+    caption_bottom = (args.caption_bottom if args.caption_bottom is not None
+                      else env_int("CAPTION_BOTTOM", DEFAULT_CAPTION_BOTTOM))
+    topbar_top = (args.topbar_top if args.topbar_top is not None
+                  else env_int("TOPBAR_TOP", DEFAULT_TOPBAR_TOP))
+    if caption_bottom < 0 or topbar_top < 0:
+        sys.exit("ERROR: posisi overlay tidak boleh negatif.")
 
     if not WORDS_JSON.exists():
         sys.exit(f"ERROR: {WORDS_JSON} tidak ada. Jalankan tahap 2 dulu.")
@@ -850,13 +936,17 @@ def main():
     # sisa render film sebelumnya. Pakai yang paling panjang.
     total = max(durasi_plate(plate) or 0.0, kata[-1]["end"] + 0.4)
 
-    html_out, cues, chunks, caps = build_html(kata, naskah, total)
+    html_out, cues, chunks, caps = build_html(
+        kata, naskah, total,
+        caption_bottom=caption_bottom, topbar_top=topbar_top,
+    )
 
     OVERLAY_DIR.mkdir(parents=True, exist_ok=True)
     (OVERLAY_DIR / "index.html").write_text(html_out, encoding="utf-8")
 
     print(f"→ {len(kata)} kata → {len(caps)} blok caption")
     print(f"→ Durasi: {total:.2f} detik")
+    laporkan_safe_area(caption_bottom, topbar_top)
     for nama, waktu in cues.items():
         print(f"   {nama:14s} {waktu:6.2f}s")
     print(f"→ Output: {OVERLAY_DIR / 'index.html'}")
