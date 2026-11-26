@@ -14,15 +14,16 @@ Repo ini menampung banyak video sekaligus:
 
 **"Kenapa layar pakai RGB, printer pakai CMY?"** — 60,13 detik, 1080×1920,
 30 fps. Produksi: `production/kenapa-layar-rgb-printer-cmy/`.
-Output: `06-output/kenapa-layar-rgb-printer-cmy-v1.mp4` (utama) dan
-`...-v1-phone.mp4` (720×1280). `06-output/film-final.mp4` tetap ditulis untuk
-kompatibilitas. Laporan produksi, fakta, dan quality gate:
-`production/kenapa-layar-rgb-printer-cmy/laporan.md`.
+Output terbaru: `06-output/kenapa-layar-rgb-printer-cmy-v2.mp4` (utama) dan
+`...-v2-phone.mp4` (720×1280). `06-output/film-final.mp4` tetap ditulis untuk
+kompatibilitas; riwayat versi ada di `riwayat.md`. Laporan produksi, fakta,
+dan quality gate: `production/kenapa-layar-rgb-printer-cmy/laporan.md`.
 
 ## Baca dulu
 
 **[TUTORIAL.md](TUTORIAL.md)** — panduan lengkap step by step, dari install sampai posting.
-Itu dokumen utamanya.
+Itu dokumen utamanya. Untuk referensi teknis (batas angka, pitfall, benchmark,
+cara reproduksi), lihat **[docs/RUNBOOK.md](docs/RUNBOOK.md)**.
 
 ## Runbook AI
 
@@ -70,6 +71,7 @@ motion-graphics-pipeline/
 │   ├── 04-audio/.gitkeep
 │   ├── 05-overlay/
 │   │   ├── build.py.example      ← overlay minimal (P1-2)
+│   │   ├── musik.json.example    ← schema musik/SFX, tetap contoh (P2-3)
 │   │   ├── hyperframes.json
 │   │   └── assets/vendor/gsap.min.js
 │   ├── 06-output/.gitkeep
@@ -97,11 +99,12 @@ motion-graphics-pipeline/
 │       ├── 05-overlay/
 │       │   ├── index.html        ← committed (hasil build)
 │       │   ├── build.py          ← committed (konten produksi, P1-2)
+│       │   ├── musik.json        ← opsional, committed (P2-3)
 │       │   ├── hyperframes.json
 │       │   └── assets/           ← plate.mp4 ignored, vendor committed
 │       ├── 06-output/            ← ignored (video, cover, caption)
 │       │   ├── film-final.mp4
-│       │   ├── <slug>-v1.mp4, <slug>-v1-phone.mp4   ← P2-1
+│       │   ├── <slug>-v2.mp4, <slug>-v2-phone.mp4   ← P2-1
 │       │   ├── waktu.json        ← waktu per tahap (P0-3)
 │       │   └── qa/               ← contact sheet, qa-final.json (P0-6)
 │       ├── 07_cover.sh           ← script cover khusus video ini
@@ -123,7 +126,9 @@ motion-graphics-pipeline/
 │   ├── cek_naskah.py            ← Gate 0 (P0-4)
 │   ├── cues.py                  ← cue berbasis kata (P1-4)
 │   ├── jobcfg.py                ← baca job.env (P1-1)
+│   ├── musik.py                 ← musik.json + filter mix (P2-3)
 │   ├── overlay_engine.py        ← engine overlay
+│   ├── overlay_kit.py           ← kartu/chip/safe area (P2-7)
 │   ├── preview_cues.py          ← preview ladder (P1-6)
 │   ├── preview_frames.py
 │   ├── prodpaths.py             ← resolver folder produksi
@@ -132,8 +137,10 @@ motion-graphics-pipeline/
 │   ├── qa_scene.py              ← Gate 2 (P1-6)
 │   ├── rerender_plate.sh        ← render ulang rentang (P1-7)
 │   ├── riwayat.py               ← tulis riwayat.md (P2-1)
+│   ├── scene_kit.py             ← primitif scene (P2-7)
 │   └── lib.sh
 │
+├── docs/                        ← RUNBOOK.md + production record (P2-5)
 ├── tests/                       ← unit test + selftest end-to-end (P1-8)
 │
 ├── prompts/
@@ -206,6 +213,7 @@ Supaya repo tetap ringan dan reproducible:
 | `04-audio/words.json`, `04-audio/script.json` | `05-overlay/assets/plate.mp4` |
 | `05-overlay/index.html` | `05-overlay/assets/loop-frame.png` |
 | `05-overlay/hyperframes.json` | `05-overlay/.hyperframes/` |
+| `05-overlay/musik.json` (opsional, data) | `05-overlay/assets/music/*`, `assets/sfx/*` (aset berlisensi) |
 | `job.env`, `riwayat.md`, `laporan.md`, `TITIK_PERIKSA.md`, `07_cover.sh` (kalau ada) | `06-output/` (film, versi, phone, cover, caption, `waktu.json`, `qa/`) |
 
 Aturan ini ada di `.gitignore` tiap produksi (disalin dari template).

@@ -28,14 +28,17 @@ ditonton" — itu bukan kemampuanmu.
 2. `README.md` — struktur repo, tabel 8 tahap, apa yang di-commit.
 3. `TUTORIAL.md` — bagian 1 (arsitektur), 5–10 (naskah, scene, render, audio,
    overlay, finalisasi).
-4. `production/<slug>/job.env` — **ada** (P1-1). FPS, `OFFSET`, `TAIL`,
+4. `docs/RUNBOOK.md` — referensi teknis: batas angka, gate, pitfall,
+   benchmark, cara reproduksi. `docs/production-record.md.example` untuk
+   catatan per film.
+5. `production/<slug>/job.env` — **ada** (P1-1). FPS, `OFFSET`, `TAIL`,
    `TARGET_DUR`, `CAPTION_*`, `SPP`, `SCENE`, `OVERLAY` dibaca lewat
    `scripts/jobcfg.py`; environment menang atas file. Hitung `DUR` dan
    `FRAMES` dengan `.venv/bin/python scripts/jobcfg.py`. Jangan menduplikasi
    angka itu di script tahap.
-5. `production/<slug>/01-riset/` — `naskah.txt`, `fakta.md`, `caption.txt`,
+6. `production/<slug>/01-riset/` — `naskah.txt`, `fakta.md`, `caption.txt`,
    `ejaan.json`; `labels.json` (P1-5) berisi label + anchor kata.
-6. `scripts/` — kode pipeline bersama; `run.py` — orkestrator.
+7. `scripts/` — kode pipeline bersama; `run.py` — orkestrator.
 
 ## 3. Peta 8 tahap (`run.py`)
 
@@ -219,8 +222,8 @@ membulatkan atau melonggarkan ambang.
   (P1-5), mode scene + `qa_scene.py` + `preview_cues.py` (P1-6),
   resume/range + `qa_frames.py` (P1-7), `tests/selftest.sh` (P1-8),
   output versioning + `riwayat.md` (P2-1), `kinerja.py` (P2-2),
-  musik/SFX + `-nomusic` (P2-3), `cek_rahasia.sh` (P2-6),
-  `scene_kit.py` + `overlay_kit.py` (P2-7).
+  musik/SFX + `-nomusic` (P2-3), `docs/RUNBOOK.md` + production record
+  (P2-5), `cek_rahasia.sh` (P2-6), `scene_kit.py` + `overlay_kit.py` (P2-7).
 - **QA final film RGB (setelah P0-7):** format h264 1080×1920 30 fps yuv420p
   bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk → PASS.
   Artefak di `06-output/qa/` (ignored): `qa-final.json`, `contact-sheet.jpg`,
