@@ -34,7 +34,7 @@ ditonton" — itu bukan kemampuanmu.
    `FRAMES` dengan `.venv/bin/python scripts/jobcfg.py`. Jangan menduplikasi
    angka itu di script tahap.
 5. `production/<slug>/01-riset/` — `naskah.txt`, `fakta.md`, `caption.txt`,
-   `ejaan.json`; `labels.json` belum ada (P1-5).
+   `ejaan.json`; `labels.json` (P1-5) berisi label + anchor kata.
 6. `scripts/` — kode pipeline bersama; `run.py` — orkestrator.
 
 ## 3. Peta 8 tahap (`run.py`)
@@ -106,7 +106,7 @@ mendengar/menonton, jadi Gate 1 dan Gate 4 tidak boleh dilewati AI.
 
 | Gate | Kapan | Yang dicek manusia | Alat |
 |---|---|---|---|
-| **0** | Sebelum tahap 2 | Kontrak: naskah, fakta, labels, caption, ejaan. File `labels.json` baru ada di P1-5, jadi rencana label dicek manual. Tidak ada CTA; angka ada di `fakta.md`; ejaan TTS benar; naskah 115–135 kata. | `cek_naskah.py` (ada; `run.py` menjalankannya sebagai Gate 0 sebelum tahap 2) |
+| **0** | Sebelum tahap 2 | Kontrak: naskah, fakta, labels, caption, ejaan. `labels.json` (P1-5) dicek `cek_label.py` sebelum overlay; rencana label tetap ditinjau manusia. Tidak ada CTA; angka ada di `fakta.md`; ejaan TTS benar; naskah 115–135 kata. | `cek_naskah.py` (ada; `run.py` menjalankannya sebagai Gate 0 sebelum tahap 2) |
 | **1** | Setelah tahap 2 | Dengarkan narasi di HP: pace, ejaan, jeda, jumlah kata `words.json` vs naskah. Setujui `words.json`. | telinga manusia |
 | **2** | Setelah tahap 3 | Buka `02-blender/preview.png` dan 3–5 still; cek komposisi, kamera, bagian yang terpotong, safe area. Setujui sebelum render mahal. | `preview_frames.py` (ada; default output `/tmp/opencode/preview`), `qa_scene.py` (setelah **P1-6**) |
 | **3** | Setelah tahap 6 | Buka overlay/preview: label muncul saat kata anchor, caption aman, tidak ada overlap, tes render 3 detik. Setujui sebelum render final. | `hyperframes preview` / `lint` |
@@ -223,10 +223,10 @@ membulatkan atau melonggarkan ambang.
   bawah 20% (butuh ≥384 px) dan topbar 120/150 menabrak headline.
   Rekomendasi 300/54 masih **menunggu persetujuan manusia**; jangan mengklaim
   sudah aman.
-- Banyak cue label memakai detik hardcoded dan fallback senyap. **P1-4**
-  menggantinya dengan cue dari kata; **P1-5** menambah `labels.json`.
-- QA frame/scene (`qa_scene.py`) masih **belum ada** (P1-6). `labels.json` dan
-  `cek_label.py` juga belum (P1-5).
+- Cue label sekarang berasal dari `01-riset/labels.json` (anchor kata,
+  **P1-5**), bukan mapping hardcoded. `cek_label.py --strict` dijalankan
+  `run.py` sebelum tahap 6.
+- QA frame/scene (`qa_scene.py`) masih **belum ada** (P1-6).
 
 ## 12. Lisensi
 
