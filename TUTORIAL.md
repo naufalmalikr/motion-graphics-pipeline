@@ -577,6 +577,64 @@ RGB mencatat ~3 dtk/frame pada sebagian render (hook dirender ulang), jadi
 **anggarkan 60–90 menit** untuk film 60 detik. Angka ini khusus GTX 1050 Ti;
 ukur 10 frame pertama di mesinmu sendiri sebelum render penuh.
 
+### 7.6 Resume, render sebagian, dan QA frame
+
+Render penuh jarang perlu diulang dari nol. `02_render_plate.sh` punya
+`--resume` dan `--range`, dengan manifest supaya keputusan render tidak menebak.
+
+**Manifest.** Setiap render menulis `03-plate/manifest.json` (atomik) berisi
+`scene_sha256`, `frames`, `fps`, `samples`, `first`, `last`, `started_at`,
+`finished_at`, `blender`, `mode`, `partial`, `ranges`. `--resume` hanya
+melompati frame kalau sha256 scene + jumlah frame + fps + samples sama dan
+`partial` bukan true. Tanpa manifest, dianggap tidak cocok → render penuh.
+
+```bash
+cd production/<judul>
+bash ../../scripts/02_render_plate.sh --resume
+```
+
+Kalau render terputus, jalankan perintah yang sama; hanya frame hilang yang
+dirender. Kalau `scene.blend` berubah, hash tidak cocok: di TTY script minta
+konfirmasi, di non-TTY berhenti dan minta `--force`. Frame lama **diarsipkan**
+ke `03-plate.old/<timestamp>/`, bukan dihapus. `--clean-old --force` adalah
+satu-satunya jalan menghapus.
+
+**Render rentang.** Untuk memperbaiki beberapa frame tanpa menyentuh sisanya:
+
+```bash
+bash ../../scripts/02_render_plate.sh --range 420-480
+```
+
+Frame lama di rentang itu dipindah ke `03-plate.old/`, lalu hanya rentang itu
+yang dirender. Plate bisa jadi campuran; manifest menandai `partial: true`
+kalau scene berubah, dan `--resume` berikutnya tidak akan melompati frame.
+`--dry-run` mencetak rencana (frame, arsip, manifest) tanpa memanggil Blender.
+
+**Control frame.** `rerender_plate.sh` membungkus `--range` dengan pemeriksaan:
+
+```bash
+bash ../../scripts/rerender_plate.sh --range 420-480
+```
+
+Ia menyalin frame A-1 dan B+1 ke `03-plate.control/`, merender rentang, lalu
+merender ulang dua control frame itu. Kalau mean absolute difference > 6
+(`--threshold`), scene berubah di luar rentang → peringatan dan exit 2; jangan
+encode sebelum memutuskan render penuh. Script ini tidak encode.
+
+**QA frame.** Sebelum encode, cari frame yang menyimpang:
+
+```bash
+../../.venv/bin/python ../../scripts/qa_frames.py --production .
+```
+
+Script menghitung rata-rata grayscale tiap frame (downscale 135×240), lalu
+membandingkan frame dengan tetangga kiri dan kanan. Frame yang menonjol dari
+keduanya (selisih > `--threshold`, default 12) dicatat sebagai suspect. Hasil
+ke `06-output/qa/scan.json`, crop 3 suspect terkuat ke
+`06-output/qa/frame-suspect-*.jpg`. Cache di `03-plate/.qa-cache.json` memakai
+mtime+size, jadi scan ulang cepat. Exit code 0 walau ada suspect — ini alat
+ukur, keputusan tetap di manusia.
+
 ---
 
 ## 8. Suara & timestamp (run.py tahap 2)

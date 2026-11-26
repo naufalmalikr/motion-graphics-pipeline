@@ -4,6 +4,8 @@
 
 03-plate/*
 !03-plate/.gitkeep
+03-plate.old/
+03-plate.control/
 
 04-audio/*
 !04-audio/.gitkeep
