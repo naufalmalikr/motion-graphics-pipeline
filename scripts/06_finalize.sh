@@ -1,20 +1,42 @@
 #!/usr/bin/env bash
-# 06_finalize.sh — mux audio (loudnorm dua pass + limiter), buat cover, caption
+# 06_finalize.sh — mux audio (loudnorm dua pass + limiter), output ber-versi,
+# cover, caption, dan satu baris riwayat.md
 #
 # Pakai (dari folder produksi):
 #   bash ../../scripts/06_finalize.sh
+#   VERSION=2 bash ../../scripts/06_finalize.sh   # finalisasi ulang versi 2
 #
 # Input:
 #   06-output/film-silent.mp4   (render HyperFrames, belum ada audio)
 #   06-output/film.mp4          (nama lama, masih didukung)
 #   06-output/film-final.mp4    (untuk finalisasi ulang tanpa render)
 #   04-audio/narasi-rapi.wav
+#   04-audio/words.json         (jumlah kata untuk riwayat)
 #
 # Output:
-#   06-output/film-final.mp4    (dengan audio — ini file yang diposting)
-#   06-output/cover.jpg
-#   06-output/caption.txt       (draft, edit sebelum posting)
-#   06-output/qa/loudness.txt   (ringkasan loudness: target, pass 1, hasil)
+#   06-output/film-final.mp4            (nama lama dipertahankan: QA + laporan)
+#   06-output/<slug>-v<N>.mp4           hardlink/copy dari film-final, tanpa re-encode
+#   06-output/<slug>-v<N>-phone.mp4     720×1280, H.264 CRF 23, AAC 128k, faststart
+#   06-output/cover.jpg                 1080×1920
+#   06-output/caption.txt               (draft, edit sebelum posting)
+#   06-output/qa/loudness.txt           (ringkasan loudness: target, pass 1, hasil)
+#   riwayat.md                          satu baris versi (production root)
+#
+# Versi (P2-1):
+#   VERSION di job.env mematok nomor versi. Tanpa VERSION, nomor naik dari
+#   versi terakhir di riwayat.md (mulai 1). VERSION eksplisit bersifat
+#   idempoten: finalisasi ulang menimpa output versi itu dan memperbarui
+#   baris riwayat yang sama, bukan menambah baris baru.
+#
+#   Env opsional:
+#     RIWAYAT_CATATAN   isi kolom "Perubahan" (default: finalisasi)
+#
+# TODO (belum diimplementasikan):
+#   - `--clean-master`: master tanpa caption/audio untuk arsip. Belum ada
+#     sumber clean dari overlay, jadi jangan dibuat dulu.
+#   - `<slug>-v<N>-nomusic.mp4`: hanya kalau ada musik (P2-3). Selama jalur
+#     musik belum ada, file ini tidak dibuat dan itu bukan kegagalan.
+#   - Musik/SFX belum masuk mix; jangan menambahkannya di sini.
 #
 # Loudness:
 #   Pass 1  analisis: loudnorm print_format=json, baca measured_I/TP/LRA/thresh.
@@ -50,6 +72,7 @@ FINAL="$OUT/film-final.mp4"
 COVER="$OUT/cover.jpg"
 CAPTION="$OUT/caption.txt"
 NASKAH="$ROOT/01-riset/naskah.txt"
+SLUG="$(basename "$ROOT")"
 
 # Angka dari job.env lewat scripts/jobcfg.py. Jangan hardcode FPS/durasi
 # di skrip ini: job.env adalah satu sumbernya.
@@ -64,6 +87,18 @@ CFG_FPS="$(jobcfg_key FPS)"
 CFG_DUR="$(jobcfg_key DUR)"
 CFG_FRAMES="$(jobcfg_key FRAMES)"
 echo "→ job.env: FPS ${CFG_FPS}, DUR ${CFG_DUR}s, ${CFG_FRAMES} frame"
+
+# Versi untuk finalisasi ini: VERSION (env/job.env) atau riwayat terakhir + 1.
+VERSI="$("$PYTHON" "$SCRIPT_DIR/jobcfg.py" --production "$ROOT" \
+  --versi-berikut | tr -d '[:space:]')"
+if [[ ! "$VERSI" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: versi tidak valid: '${VERSI}'. Cek VERSION di job.env." >&2
+  exit 1
+fi
+MAIN_V="$OUT/${SLUG}-v${VERSI}.mp4"
+PHONE="$OUT/${SLUG}-v${VERSI}-phone.mp4"
+NOMUSIC="$OUT/${SLUG}-v${VERSI}-nomusic.mp4"
+echo "→ versi: v${VERSI} (${SLUG}-v${VERSI}.mp4)"
 
 TARGET_I="${LOUDNESS_I:--16}"
 TARGET_TP="${LOUDNESS_TP:--1.5}"
@@ -100,7 +135,8 @@ OUTPUT="$OUT/.film-final.tmp.mp4"
 TMP_ANALYZE="$OUT/.loudnorm-pass1.log"
 TMP_MUXLOG="$OUT/.loudnorm-mux.log"
 TMP_EBUR="$OUT/.loudnorm-ebur128.log"
-trap 'rm -f "$OUT/.film-final.tmp.mp4" "$TMP_ANALYZE" "$TMP_MUXLOG" "$TMP_EBUR"' EXIT
+TMP_PHONE="$OUT/.${SLUG}-v${VERSI}-phone.tmp.mp4"
+trap 'rm -f "$OUT/.film-final.tmp.mp4" "$TMP_ANALYZE" "$TMP_MUXLOG" "$TMP_EBUR" "$TMP_PHONE"' EXIT
 
 # ------------------------------------------------------------
 # Util parsing
@@ -402,11 +438,76 @@ elif [[ -f "$NASKAH" ]]; then
 fi
 
 # ------------------------------------------------------------
-# 4. Laporan
+# 4. Output ber-versi + riwayat
+# ------------------------------------------------------------
+DUR_FINAL=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$FINAL")
+
+echo "→ Versi utama: $(basename "$MAIN_V")"
+if ln -f "$FINAL" "$MAIN_V" 2>/dev/null; then
+  echo "  hardlink dari film-final (tanpa re-encode)"
+else
+  cp -p "$FINAL" "$MAIN_V"
+  echo "  ⚠️  hardlink gagal; salinan dibuat (tanpa re-encode)"
+fi
+
+echo "→ Phone 720×1280 (H.264 CRF 23, AAC 128k, faststart)"
+if ! ffmpeg -y -v error -nostdin \
+  -i "$FINAL" \
+  -map 0:v:0 -map 0:a:0 \
+  -vf "scale=720:1280:flags=lanczos" \
+  -c:v libx264 -preset medium -crf 23 -profile:v high -pix_fmt yuv420p \
+  -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
+  -c:a aac -b:a 128k \
+  -movflags +faststart \
+  "$TMP_PHONE"; then
+  echo "ERROR: transcode phone gagal." >&2
+  exit 1
+fi
+mv -f "$TMP_PHONE" "$PHONE"
+
+DUR_PHONE=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$PHONE")
+if awk -v a="$DUR_FINAL" -v b="$DUR_PHONE" \
+     'BEGIN { d = a - b; if (d < 0) d = -d; exit !(d > 0.10) }'; then
+  echo "  ⚠️  Durasi phone ${DUR_PHONE}s beda >0.10s dari final ${DUR_FINAL}s."
+fi
+
+# -nomusic hanya berlaku kalau ada musik. Jalur musik belum ada (P2-3),
+# jadi jangan membuat file palsu yang isinya sama dengan versi utama.
+musik_ada() {
+  local dir="$ROOT/05-overlay/assets/music"
+  [[ -f "$ROOT/05-overlay/assets/musik.json" ]] && return 0
+  [[ -d "$dir" ]] || return 1
+  compgen -G "$dir/*.mp3" > /dev/null && return 0
+  compgen -G "$dir/*.wav" > /dev/null && return 0
+  compgen -G "$dir/*.m4a" > /dev/null && return 0
+  compgen -G "$dir/*.flac" > /dev/null && return 0
+  compgen -G "$dir/*.ogg" > /dev/null && return 0
+  return 1
+}
+OUTPUT_LIST="film-final.mp4, $(basename "$MAIN_V"), $(basename "$PHONE"), cover.jpg, caption.txt"
+if musik_ada; then
+  echo "i️  Musik terdeteksi, tetapi pemisahan -nomusic belum ada (P2-3)."
+  echo "    File $(basename "$NOMUSIC") tidak dibuat."
+else
+  echo "i️  Tanpa musik: $(basename "$NOMUSIC") tidak applicable."
+fi
+
+echo "→ Riwayat v${VERSI}"
+"$PYTHON" "$SCRIPT_DIR/riwayat.py" \
+  --production "$ROOT" \
+  --versi "$VERSI" \
+  --durasi "$DUR_FINAL" \
+  --perubahan "${RIWAYAT_CATATAN:-finalisasi}" \
+  --output "$OUTPUT_LIST" \
+  --catatan "I=${RES_I} LUFS, TP=${RES_TP} dBTP; phone 720x1280" \
+  --template "$SCRIPT_DIR/../template/riwayat.md.example"
+
+# ------------------------------------------------------------
+# 5. Laporan
 # ------------------------------------------------------------
 echo ""
-echo "✅ Selesai — video bersuara:"
-ls -lh "$FINAL" "$COVER" | awk '{print "   " $9 " — " $5}'
+echo "✅ Selesai — film versi v${VERSI}:"
+ls -lh "$FINAL" "$MAIN_V" "$PHONE" "$COVER" | awk '{print "   " $9 " — " $5}'
 echo ""
 echo "Cek sebelum posting:"
 echo "   - Tonton sampai habis, dua kali"
