@@ -28,12 +28,11 @@ ditonton" — itu bukan kemampuanmu.
 2. `README.md` — struktur repo, tabel 8 tahap, apa yang di-commit.
 3. `TUTORIAL.md` — bagian 1 (arsitektur), 5–10 (naskah, scene, render, audio,
    overlay, finalisasi).
-4. `job.env` — **belum ada**. Rencana P1-1 memindahkan FPS, `TAIL`,
-   `TARGET_DUR`, `CAPTION_*`, dan `SPP` ke satu file. Sementara ini angka
-   tersebar di `scripts/01_scene_template.py` (`DEFAULT_DURATION_SEC = 60.0`),
-   `scripts/05_build_overlay.py` (`buat_chunks(max_kata=6, max_char=34)`,
-   posisi caption), dan `scripts/06_finalize.sh` (`loudnorm`). Jangan
-   mengarang isi `job.env`.
+4. `production/<slug>/job.env` — **ada** (P1-1). FPS, `OFFSET`, `TAIL`,
+   `TARGET_DUR`, `CAPTION_*`, `SPP`, `SCENE`, `OVERLAY` dibaca lewat
+   `scripts/jobcfg.py`; environment menang atas file. Hitung `DUR` dan
+   `FRAMES` dengan `.venv/bin/python scripts/jobcfg.py`. Jangan menduplikasi
+   angka itu di script tahap.
 5. `production/<slug>/01-riset/` — `naskah.txt`, `fakta.md`, `caption.txt`,
    `ejaan.json`; `labels.json` belum ada (P1-5).
 6. `scripts/` — kode pipeline bersama; `run.py` — orkestrator.
@@ -133,8 +132,10 @@ di Gate 1 dan Gate 4; `run.py` hanya menyediakan titik berhentinya.
 | `python scripts/qa_final.py --production production/<slug> [--sync] [--colour]` | ada |
 | `python scripts/kinerja.py` | ada (P2-2) |
 | `bash scripts/cek_rahasia.sh` | ada (P2-6) |
+| `python scripts/jobcfg.py [--shell] [--key K]` / `job.env` | ada (P1-1) |
+| `run.py --only 4 --range A-B`, `scripts/rerender_plate.sh --range A-B` | ada (P1-7) |
+| `python scripts/qa_frames.py --production production/<slug>` | ada (P1-7; `run.py` menjalankannya sebelum tahap 5) |
 | `python scripts/qa_scene.py ...` | **belum** — setelah **P1-6** |
-| `python scripts/jobcfg.py` / `job.env` | **belum** — setelah **P1-1** |
 | `python scripts/cek_label.py` / `labels.json` | **belum** — setelah **P1-5** |
 
 Jangan menulis di laporan bahwa sebuah gate "lulus otomatis" kalau script
@@ -205,6 +206,7 @@ membulatkan atau melonggarkan ambang.
   (P0-2/3), `cek_naskah.py` + integrasi Gate 0 di `run.py` (P0-4),
   `AI_JURI.md` v4 (P0-5), `qa_final.py` (P0-6), loudnorm dua pass (P0-7),
   posisi caption/topbar konfigurabel (P0-8), koreksi README/TUTORIAL (P0-9),
+  `job.env` + `jobcfg.py` (P1-1), resume/range + `qa_frames.py` (P1-7),
   `kinerja.py` (P2-2), `cek_rahasia.sh` (P2-6).
 - **QA final film RGB (setelah P0-7):** format h264 1080×1920 30 fps yuv420p
   bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk → PASS.
@@ -221,8 +223,8 @@ membulatkan atau melonggarkan ambang.
   sudah aman.
 - Banyak cue label memakai detik hardcoded dan fallback senyap. **P1-4**
   menggantinya dengan cue dari kata; **P1-5** menambah `labels.json`.
-- QA frame/scene (`qa_scene.py`) dan resume render masih **belum ada** (P1-6/7).
-  `labels.json`, `cek_label.py`, dan `job.env` juga belum (P1-1/P1-5).
+- QA frame/scene (`qa_scene.py`) masih **belum ada** (P1-6). `labels.json` dan
+  `cek_label.py` juga belum (P1-5).
 
 ## 12. Lisensi
 
