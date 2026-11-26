@@ -67,12 +67,21 @@ cp ../../template/05-overlay/build.py.example 05-overlay/build.py
 
 Keduanya membaca `job.env` lewat `scripts/jobcfg.py` (`FPS`, `DUR`, `FRAMES`,
 `SPP`) dan mencari root repo sendiri (naik ke atas sampai menemukan
-`scripts/`), jadi bisa dijalankan dari folder mana pun di dalam repo. Mesin
-overlay (`buat_chunks`, `caption_html`, `Timeline`, `css_dasar`,
-`dokumen_html`) ada di `scripts/overlay_engine.py`; caption tetap karaoke,
-maks **6 kata / 34 karakter** per blok. Kalau produksi belum punya
-`05-overlay/build.py`, `scripts/05_build_overlay.py` memakai konten legacy
-RGB supaya produksi lama tetap bisa direproduksi.
+`scripts/`), jadi bisa dijalankan dari folder mana pun di dalam repo.
+
+Sejak **P2-7**, keduanya bertumpuk di kit bersama:
+
+| Kit | Isi |
+|---|---|
+| `scripts/scene_kit.py` | material, primitif, kamera/tracking, lampu, visibilitas shot, setup render, mode scene (`build/blend/none/still/list/anim`), dump `qa_scene.py` |
+| `scripts/overlay_kit.py` | `safe_area`, `text_card`, `chip_row`, `stat_counter`, `progress_bar`, `label_tag` di atas `overlay_engine` |
+
+Mesin overlay (`buat_chunks`, `caption_html`, `Timeline`, `label_clips`,
+`css_dasar`, `dokumen_html`) tetap di `scripts/overlay_engine.py`; kit tidak
+menyalin caption karaoke atau timeline. Caption tetap karaoke, maks **6 kata /
+34 karakter** per blok. Kalau produksi belum punya `05-overlay/build.py`,
+`scripts/05_build_overlay.py` memakai konten legacy RGB supaya produksi lama
+tetap bisa direproduksi.
 
 
 Batas keras yang tidak boleh dilanggar: durasi final **58–62 detik**

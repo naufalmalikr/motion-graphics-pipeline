@@ -290,6 +290,8 @@ motion-graphics-pipeline/
 │   ├── 04_tts_align.py
 │   ├── 05_build_overlay.py
 │   ├── 06_finalize.sh
+│   ├── scene_kit.py          # primitif/material/kamera/mode scene (P2-7)
+│   ├── overlay_kit.py        # kartu/chip/safe area di atas overlay_engine (P2-7)
 │   └── prodpaths.py          # resolver folder produksi
 │
 ├── prompts/
@@ -453,29 +455,53 @@ Ini yang bikin Kita Bedah terasa "satu sistem":
 
 Pakai warna yang sama di **semua** film. Penonton belajar kodenya.
 
-### 6.5 Script template
+### 6.5 Script scene per produksi (`scene_kit.py`)
 
-Lihat `../../scripts/01_scene_template.py` di repo ini — sudah teruji render.
+Scene film tinggal di `production/<judul>/02-blender/scene.py` dan **hanya
+berisi konten**: objek, warna, teks, kamera, dan timing cue. Primitif,
+material, kamera/tracking, visibilitas, setup render, mode, dan dump ada di
+`scripts/scene_kit.py` (P2-7). Jangan menyalin ulang helper itu ke produksi.
 
-> **P1-2:** scene akan pindah ke `production/<judul>/02-blender/scene.py`,
-> dan `run.py` tahap 3 akan memanggil file itu. Sampai perubahan itu
-> mendarat di semua branch, `scripts/01_scene_template.py` tetap fallback
-> bersama. Jangan menyalin konten film RGB ke produksi baru.
+```python
+import sys
+from pathlib import Path
 
-Jalankan dari folder produksi:
+FILE = Path(__file__).resolve()
+for induk in [FILE.parent, *FILE.parent.parents]:
+    if (induk / "scripts" / "scene_kit.py").is_file():
+        sys.path.insert(0, str(induk / "scripts"))
+        break
+from scene_kit import jalankan
+
+def bangun(kit, ktx):
+    kit.dunia((0.925, 0.905, 0.855), 0.55)
+    kit.plane(20, (0, 0, 0), kit.material("floor", (0.885, 0.865, 0.820)))
+    cam, target = kit.kamera("cam_utama", (4.5, -5.5, 3.8), (0, 0, 0.8), 6.0)
+    kit.lampu((3.0, -4.0, 6.0), 400, 5.0, (1, 1, 1), target)
+    ktx.scene.camera = cam
+    kit.setup_render(ktx.frame_end)
+
+if __name__ == "__main__":
+    jalankan(bangun, __file__)          # butuh_cues=True kalau memakai cue
+```
+
+Kit membaca `job.env` lewat `jobcfg.py` (`FPS`, `DUR`, `SPP`), jadi jangan
+menulis 60/30/16 di scene. `ktx.cues` berisi `Cues` (`ktx.cues.T`,
+`.sentence`) yang dipakai untuk batas shot, marker, dan visibilitas. Contoh
+minimal yang selalu sinkron dengan kit: `template/02-blender/scene.py.example`;
+acuan lengkap: `production/kenapa-layar-rgb-printer-cmy/02-blender/scene.py`.
+
+Jalankan dari folder produksi (mode sama seperti dulu: `build`, `blend`,
+`none`, `still`, `list`, `anim`, plus `--dump`):
 
 ```bash
 cd production/<judul>
-blender -b --python ../../scripts/01_scene_template.py
+blender -b --python 02-blender/scene.py -- none --dump /tmp/scene.json
+blender -b --python 02-blender/scene.py -- list --frames 1,100 --out-dir /tmp/stills
 ```
 
-Durasi scene otomatis mengikuti `04-audio/words.json` dan durasi
-`narasi-rapi.wav` (diambil yang paling panjang). Kalau narasi belum dibuat,
-script memakai default 8 detik dan memberi peringatan. Override manual:
-
-```bash
-blender -b --python ../../scripts/01_scene_template.py -- --duration 12.5
-```
+`scripts/01_scene_template.py` tetap ada sebagai fallback legacy; jangan
+menambah fitur baru di sana.
 
 ### 6.6 Simpan scene
 
@@ -907,7 +933,44 @@ aman sebelum uji itu selesai.
 
 Posisi pakai `left`/`top` piksel — karena kanvas 1080×1920 fixed, itu deterministik.
 
-### 9.6 Cue berbasis kata (`scripts/cues.py`)
+### 9.6 Konten overlay: `overlay_engine.py` + `overlay_kit.py`
+
+`production/<slug>/05-overlay/build.py` hanya berisi konten film: cue, teks,
+kartu, warna, dan animasi. Dua modul bersama:
+
+| Modul | Isi |
+|---|---|
+| `scripts/overlay_engine.py` | caption karaoke, label dari `labels.json`, timeline GSAP, CSS dasar, topbar, `dokumen_html`, CLI `jalankan` |
+| `scripts/overlay_kit.py` | primitif di atas engine: `safe_area`, `text_card`, `chip_row`, `stat_counter`, `progress_bar`, `label_tag` |
+
+```python
+import overlay_engine as oe
+import overlay_kit as ok
+
+def bangun(konteks):
+    total = konteks.total
+    tl = oe.Timeline()
+    dasar = ok.progress_bar(total, tl, "BEDAH WARNA")
+    kartu = ok.text_card("card-x", 2.0, 8.0, "paper", 420, 260,
+                         kicker="KICKER", title="Judul",
+                         body='<div class="note">isi</div>')
+    chips = ok.chip_row("chips-x", 2.0, 4.0, [
+        {"id": "chip-r", "letter": "R", "name": "MERAH",
+         "color": oe.HOT, "besar": True},
+    ])
+    # caption/label tetap lewat engine:
+    caps = oe.caption_clips(oe.buat_chunks(konteks.kata, 6, 34), total)
+    caption_html = oe.caption_html(caps, tl)
+```
+
+Caption karaoke dan label **tidak** disalin ke kit: tetap memakai
+`oe.buat_chunks` / `oe.caption_clips` / `oe.caption_html` dan
+`oe.label_clips` (data `01-riset/labels.json`). Kit tidak mengubah gaya,
+font, warna, atau posisi caption. `safe_area()` hanya mengembalikan angka
+(10% atas = 192 px, 20% bawah = 384 px) untuk dipakai konten/tes, bukan gate.
+Contoh minimal: `template/05-overlay/build.py.example`.
+
+### 9.7 Cue berbasis kata (`scripts/cues.py`)
 
 Jangan menulis detik absolut untuk cue scene/overlay. Anchor ke kata atau
 kalimat di `04-audio/words.json` (schema baru dengan `sid`) supaya cue ikut
@@ -943,7 +1006,7 @@ Scene produksi (`02-blender/scene.py`) memakai cue yang sama untuk batas shot,
 marker kamera, dan visibilitas objek. Durasi total tetap dari `jobcfg.DUR`,
 bukan angka hardcoded.
 
-### 9.7 SFX & musik
+### 9.8 SFX & musik
 
 ```html
 <audio src="assets/sfx/whoosh.mp3"
@@ -958,7 +1021,7 @@ npx hyperframes normalize-audio \
   --target assets/narasi.wav --write
 ```
 
-### 9.8 Cek & render
+### 9.9 Cek & render
 
 ```bash
 npx hyperframes lint .          # validasi HTML
@@ -966,7 +1029,7 @@ npx hyperframes preview         # buka studio di browser, lihat langsung
 npx hyperframes render -o ../06-output/film-silent.mp4
 ```
 
-### 9.9 Benchmark
+### 9.10 Benchmark
 
 Diukur di server tanpa GPU (screenshot capture mode):
 
