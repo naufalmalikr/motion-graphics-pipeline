@@ -51,7 +51,7 @@ diperlakukan sama dengan `--from 2` (`max(2, args.dari)`).
 | **5** | Encode plat | `03-plate/f_*.png` | `05-overlay/assets/plate.mp4`, `loop-frame.png` |
 | **6** | Build overlay | `words.json`, `naskah.txt`, `plate.mp4` (opsional, untuk durasi) | `05-overlay/index.html` |
 | **7** | Render HyperFrames | `index.html`, `plate.mp4` | `06-output/film-silent.mp4` (tanpa audio) |
-| **8** | Mux + cover + caption | `film-silent.mp4`, `narasi-rapi.wav`, `01-riset/caption.txt` (opsional) | `06-output/film-final.mp4`, `cover.jpg`, `caption.txt` |
+| **8** | Mux + cover + caption + versi | `film-silent.mp4`, `narasi-rapi.wav`, `01-riset/caption.txt` (opsional) | `06-output/film-final.mp4`, `<slug>-v<N>.mp4`, `<slug>-v<N>-phone.mp4`, `cover.jpg`, `caption.txt`, baris baru di `riwayat.md` |
 
 Catatan: audio sengaja dijalankan **sebelum** render 3D supaya panjang plat
 mengikuti narasi. `film-silent.mp4` dihapus setelah mux berhasil (kecuali
@@ -138,6 +138,10 @@ di Gate 1 dan Gate 4; `run.py` hanya menyediakan titik berhentinya.
 | `python scripts/cek_label.py --production production/<slug> [--strict]` / `labels.json` | ada (P1-5; `run.py` menjalankannya sebelum tahap 6) |
 | `python scripts/qa_scene.py --production production/<slug> [--strict]` | ada (P1-6; `run.py` Gate 2 setelah tahap 3) |
 | `python scripts/preview_cues.py --production production/<slug> [--max-stills N]` | ada (P1-6) |
+| `bash tests/selftest.sh` | ada (P1-8; pipeline 2 detik end-to-end, <5 menit) |
+| `bash scripts/06_finalize.sh` dengan `VERSION=N` | ada (P2-1; versi dipatok, idempoten) |
+| `python scripts/riwayat.py ...` / `riwayat.md` | ada (P2-1; dipanggil `06_finalize.sh`) |
+| `python run.py --list` | menampilkan versi terakhir + status output (P2-1) |
 
 Jangan menulis di laporan bahwa sebuah gate "lulus otomatis" kalau script
 pemeriksanya belum ada. Sebut sebagai "belum tersedia; diperiksa manusia".
@@ -201,8 +205,8 @@ membulatkan atau melonggarkan ambang.
 ## 11. Status repo saat dokumen ini ditulis (27 Nov 2026)
 
 - Produksi aktif: `production/kenapa-layar-rgb-printer-cmy/` — 60,13 detik,
-  1.804 frame, 124 kata, `words.json` 123 entri (schema datar lama; migrasi
-  schema bersentence menyusul P1-3).
+  1.804 frame, 124 kata, `words.json` schema bersentence (124 kata,
+  20 kalimat, `dur` 59,999) + `script.json`.
 - **Sudah mendarat:** `AGENTS.md` (P0-1), Gate/`--pause` + `waktu.json`
   (P0-2/3), `cek_naskah.py` + integrasi Gate 0 di `run.py` (P0-4),
   `AI_JURI.md` v4 (P0-5), `qa_final.py` (P0-6), loudnorm dua pass (P0-7),
@@ -210,15 +214,18 @@ membulatkan atau melonggarkan ambang.
   `job.env` + `jobcfg.py` (P1-1), scene/overlay per produksi (P1-2),
   `cues.py` + migrasi `words.json` (P1-4), `labels.json` + `cek_label.py`
   (P1-5), mode scene + `qa_scene.py` + `preview_cues.py` (P1-6),
-  resume/range + `qa_frames.py` (P1-7), `kinerja.py` (P2-2),
+  resume/range + `qa_frames.py` (P1-7), `tests/selftest.sh` (P1-8),
+  output versioning + `riwayat.md` (P2-1), `kinerja.py` (P2-2),
   `cek_rahasia.sh` (P2-6).
 - **QA final film RGB (setelah P0-7):** format h264 1080×1920 30 fps yuv420p
   bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk → PASS.
   Artefak di `06-output/qa/` (ignored): `qa-final.json`, `contact-sheet.jpg`,
   `caption-crops.jpg`, `loudness.txt`.
-- `scripts/01_scene_template.py` dan `scripts/05_build_overlay.py` masih berisi
-  konten film RGB. Produksi baru harus mengeditnya; **P1-2** memindahkan
-  scene/overlay ke folder produksi. Jangan hapus konten film lama tanpa izin.
+- Scene/overlay produksi ada di `production/<slug>/02-blender/scene.py` dan
+  `production/<slug>/05-overlay/build.py` (**P1-2**), memakai
+  `scripts/overlay_engine.py`/`scripts/cues.py`. `scripts/01_scene_template.py`,
+  `scripts/05_build_overlay.py`, dan `scripts/overlay_legacy_rgb.py` tetap ada
+  sebagai fallback lama; jangan menambah fitur baru di sana.
 - Caption dan topbar sekarang bisa dikonfigurasi lewat env `CAPTION_BOTTOM` /
   `TOPBAR_TOP` atau flag `--caption-bottom` / `--topbar-top` (default tetap
   220/54). Uji P0-8 (27 Nov 2026): caption 220/300/360 masih di dalam area UI

@@ -14,7 +14,9 @@ Repo ini menampung banyak video sekaligus:
 
 **"Kenapa layar pakai RGB, printer pakai CMY?"** — 60,13 detik, 1080×1920,
 30 fps. Produksi: `production/kenapa-layar-rgb-printer-cmy/`.
-Output: `06-output/film-final.mp4`. Laporan produksi, fakta, dan quality gate:
+Output: `06-output/kenapa-layar-rgb-printer-cmy-v1.mp4` (utama) dan
+`...-v1-phone.mp4` (720×1280). `06-output/film-final.mp4` tetap ditulis untuk
+kompatibilitas. Laporan produksi, fakta, dan quality gate:
 `production/kenapa-layar-rgb-printer-cmy/laporan.md`.
 
 ## Baca dulu
@@ -28,6 +30,21 @@ Kalau kamu agen/AI yang mengerjakan repo ini, baca **[AGENTS.md](AGENTS.md)**
 lebih dulu. Isinya peran AI vs manusia, urutan baca, peta 8 tahap dan
 6 tahap kreatif, aturan keras, serta **Gate 0–4**. README ini ringkasan untuk
 manusia; `AGENTS.md` adalah runbook operasional untuk AI.
+
+## Tiga tugas manusia
+
+Pipeline ini tidak memutuskan sendiri. Manusia yang:
+
+1. **Memilih topik dan menyetujui pertanyaan inti** sebelum naskah ditulis.
+2. **Menyetujui fakta/angka dan label sumber** (RESMI / MEDIA / DIMODELKAN).
+3. **Mendengar narasi, menonton film, lalu memutuskan tayang.** AI tidak bisa
+   mendengar atau menonton; Gate 1 dan Gate 4 wajib manusia.
+
+## Enam tahap kreatif
+
+Satu pertanyaan → hook 3 detik → sebab → mekanisme/angka → akibat/punchline →
+loop + caption. Naskah 115–135 kata, film 58–62 detik. Rincian dan larangan
+kalimat ada di [prompts/NASKAH.md](prompts/NASKAH.md).
 
 ## Struktur
 
@@ -45,16 +62,20 @@ motion-graphics-pipeline/
 │   │   ├── naskah.txt.example
 │   │   ├── fakta.md.example
 │   │   ├── caption.txt.example
+│   │   ├── labels.json.example   ← label + kata anchor (P1-5)
 │   │   └── ejaan.json
-│   ├── 02-blender/.gitkeep
+│   ├── 02-blender/
+│   │   └── scene.py.example      ← scene minimal (P1-2/P1-6)
 │   ├── 03-plate/.gitkeep
 │   ├── 04-audio/.gitkeep
 │   ├── 05-overlay/
+│   │   ├── build.py.example      ← overlay minimal (P1-2)
 │   │   ├── hyperframes.json
 │   │   └── assets/vendor/gsap.min.js
 │   ├── 06-output/.gitkeep
 │   ├── TITIK_PERIKSA.md.example  ← checklist Gate 0–4 (P0-2)
 │   ├── job.env.example           ← sumber angka (P1-1)
+│   ├── riwayat.md.example        ← tabel versi (P2-1)
 │   └── laporan.md.example
 │
 ├── production/
@@ -65,35 +86,55 @@ motion-graphics-pipeline/
 │       │   ├── caption.txt
 │       │   ├── ejaan.json
 │       │   └── labels.json        ← label + kata anchor (P1-5)
-│       ├── 02-blender/           ← ignored (scene.blend, preview)
+│       ├── 02-blender/
+│       │   ├── scene.py           ← committed (scene produksi, P1-2)
+│       │   └── scene.blend        ← ignored
 │       ├── 03-plate/             ← ignored (frame render)
 │       ├── 04-audio/
-│       │   ├── words.json        ← committed
+│       │   ├── words.json        ← committed (schema bersentence)
+│       │   ├── script.json       ← committed
 │       │   └── narasi*.wav       ← ignored
 │       ├── 05-overlay/
-│       │   ├── index.html        ← committed (script overlay)
+│       │   ├── index.html        ← committed (hasil build)
+│       │   ├── build.py          ← committed (konten produksi, P1-2)
 │       │   ├── hyperframes.json
 │       │   └── assets/           ← plate.mp4 ignored, vendor committed
 │       ├── 06-output/            ← ignored (video, cover, caption)
-│       │   ├── ...
+│       │   ├── film-final.mp4
+│       │   ├── <slug>-v1.mp4, <slug>-v1-phone.mp4   ← P2-1
 │       │   ├── waktu.json        ← waktu per tahap (P0-3)
 │       │   └── qa/               ← contact sheet, qa-final.json (P0-6)
 │       ├── 07_cover.sh           ← script cover khusus video ini
+│       ├── job.env               ← angka produksi (P1-1)
+│       ├── riwayat.md            ← versi + perubahan (P2-1)
 │       ├── TITIK_PERIKSA.md      ← checklist gate (P0-2)
 │       ├── laporan.md            ← committed
 │       └── .gitignore
 │
 ├── scripts/                     ← kode pipeline bersama
-│   ├── 01_scene_template.py     ← bangun scene Blender (fallback)
-│   ├── 02_render_plate.sh       ← render frame
+│   ├── 01_scene_template.py     ← scene lama (fallback, bukan acuan)
+│   ├── 02_render_plate.sh       ← render frame (resume/range, P1-7)
 │   ├── 03_encode_plate.sh       ← frame → MP4 + loop frame
 │   ├── 04_tts_align.py          ← TTS + timestamp per kata
-│   ├── 05_build_overlay.py      ← words.json → index.html
-│   ├── 06_finalize.sh           ← mux audio + cover + caption
+│   ├── 05_build_overlay.py      ← entry point overlay (delegasi ke build.py)
+│   ├── 06_finalize.sh           ← mux + cover + caption + versi (P2-1)
 │   ├── align_captions.py
+│   ├── cek_label.py             ← cek labels.json (P1-5)
+│   ├── cek_naskah.py            ← Gate 0 (P0-4)
+│   ├── cues.py                  ← cue berbasis kata (P1-4)
+│   ├── jobcfg.py                ← baca job.env (P1-1)
+│   ├── overlay_engine.py        ← engine overlay
+│   ├── preview_cues.py          ← preview ladder (P1-6)
 │   ├── preview_frames.py
 │   ├── prodpaths.py             ← resolver folder produksi
+│   ├── qa_final.py              ← Gate 4 (P0-6)
+│   ├── qa_frames.py             ← scan frame (P1-7)
+│   ├── qa_scene.py              ← Gate 2 (P1-6)
+│   ├── rerender_plate.sh        ← render ulang rentang (P1-7)
+│   ├── riwayat.py               ← tulis riwayat.md (P2-1)
 │   └── lib.sh
+│
+├── tests/                       ← unit test + selftest end-to-end (P1-8)
 │
 ├── prompts/
 │   ├── NASKAH.md                ← prompt riset & naskah
@@ -103,8 +144,9 @@ motion-graphics-pipeline/
 ```
 
 Penanda fase: `labels.json` (P1-5), `waktu.json` (P0-3), `qa/`,
-`TITIK_PERIKSA.md` (P0-2), dan `job.env` (P1-1) **belum ada di semua branch**.
-Jangan membuat file itu manual sebelum tugasnya mendarat.
+`TITIK_PERIKSA.md` (P0-2), `job.env` (P1-1), dan `riwayat.md` (P2-1)
+sudah ada di produksi RGB. Produksi baru mendapatkannya dari `template/`
+lewat `run.py --new`; jangan membuat file itu manual tanpa alasan.
 
 ## Mulai video baru
 
@@ -141,13 +183,13 @@ python run.py kenapa-layar-rgb-printer-cmy --skip-tts
 | 5 | Encode plat | `05-overlay/assets/plate.mp4` | — |
 | 6 | Build overlay | `05-overlay/index.html` | **Gate 3** — `hyperframes preview` / `lint`, tes 3 detik |
 | 7 | Render HyperFrames | `06-output/film-silent.mp4` | — |
-| 8 | Mux + cover + caption | `film-final.mp4`, `cover.jpg`, `caption.txt`, `waktu.json` (P0-3) | **Gate 4** — tonton 2×; `qa_final.py` (P0-6), `ebur128` |
+| 8 | Mux + cover + caption + versi | `<slug>-v<N>.mp4`, `<slug>-v<N>-phone.mp4`, `film-final.mp4`, `cover.jpg`, `caption.txt`, `riwayat.md` | **Gate 4** — tonton 2×; `qa_final.py` (P0-6), `ebur128` |
 
 Gate 0 (sebelum tahap 2) memeriksa kontrak: naskah 115–135 kata, fakta/angka,
 label, caption, ejaan, tanpa CTA. Alatnya `scripts/cek_naskah.py` (P0-4).
 Daftar lengkap gate ada di [AGENTS.md](AGENTS.md) dan TUTORIAL bagian 11.
-`run.py --pause 2,3,6,8` (P0-2) belum ada; sampai itu mendarat, berhenti dan
-minta persetujuan manusia secara manual di gate yang sama.
+`run.py --pause 2,3,6,8` (default di TTY) berhenti di gate untuk persetujuan
+manusia; `--yes` melewati semua, `--pause none` mematikannya.
 
 Audio sengaja dijalankan **sebelum** render 3D. Durasi plat diambil dari
 kata terakhir `words.json` dan durasi audio (yang paling panjang), jadi plat
@@ -159,12 +201,12 @@ Supaya repo tetap ringan dan reproducible:
 
 | Masuk git | Tidak masuk git (regenerable) |
 |---|---|
-| `01-riset/` (naskah, fakta, caption, ejaan) | `02-blender/` (scene.blend, preview) |
-| `04-audio/words.json` | `04-audio/narasi*.wav` |
-| `05-overlay/index.html` | `05-overlay/assets/plate.mp4` |
-| `05-overlay/hyperframes.json` | `05-overlay/assets/loop-frame.png` |
-| `05-overlay/assets/vendor/`, `sfx/` | `05-overlay/.hyperframes/` |
-| `laporan.md`, `TITIK_PERIKSA.md` (P0-2), `07_cover.sh` (kalau ada) | `06-output/` (film, cover, caption, `waktu.json`, `qa/`) |
+| `01-riset/` (naskah, fakta, caption, ejaan, `labels.json`) | `02-blender/` (scene.blend, preview) |
+| `02-blender/scene.py`, `05-overlay/build.py` | `04-audio/narasi*.wav` |
+| `04-audio/words.json`, `04-audio/script.json` | `05-overlay/assets/plate.mp4` |
+| `05-overlay/index.html` | `05-overlay/assets/loop-frame.png` |
+| `05-overlay/hyperframes.json` | `05-overlay/.hyperframes/` |
+| `job.env`, `riwayat.md`, `laporan.md`, `TITIK_PERIKSA.md`, `07_cover.sh` (kalau ada) | `06-output/` (film, versi, phone, cover, caption, `waktu.json`, `qa/`) |
 
 Aturan ini ada di `.gitignore` tiap produksi (disalin dari template).
 
@@ -177,6 +219,19 @@ Aturan ini ada di `.gitignore` tiap produksi (disalin dari template).
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
+
+## Uji cepat
+
+```bash
+# 21 detik di laptop ini: produksi 2 detik dari template, render, mux, QA
+bash tests/selftest.sh
+
+# unit test Python
+.venv/bin/python -m unittest discover -s tests -p "test_*.py"
+```
+
+Selftest memakai folder temp, tidak menyentuh `production/`. HyperFrames
+opsional; kalau tidak tersedia, langkah itu SKIP dan sisanya tetap diuji.
 
 ## TTS
 
