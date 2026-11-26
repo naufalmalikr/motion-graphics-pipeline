@@ -17,6 +17,7 @@ Pakai:
     python run.py <slug> --legacy            # longgarkan lint untuk film lama
     python run.py <slug> --skip-qa           # lewati QA frame sebelum encode
     python run.py <slug> --skip-cek-label    # lewati cek labels.json
+    python run.py <slug> --skip-qa-scene     # lewati QA scene (Gate 2)
     python run.py <slug> --only 4 --range 100-200   # render sebagian frame
     python run.py <slug> --tts-engine openrouter
     python run.py <slug> --pause 2,3,6,8     # berhenti di titik periksa
@@ -721,6 +722,41 @@ def cek_label_overlay(production: Path, py: str) -> None:
         sys.exit(hasil.returncode)
 
 
+def cek_qa_scene(production: Path, py: str, strict: bool) -> None:
+    """Gate 2: QA scene + preview ladder setelah tahap 3."""
+    skrip = SCRIPTS / "qa_scene.py"
+    if not skrip.exists():
+        print("⚠️  scripts/qa_scene.py tidak ada; Gate 2 dilewati.")
+        return
+
+    cmd = [py, str(skrip), "--production", str(production)]
+    if strict:
+        cmd.append("--strict")
+
+    print("")
+    print("=" * 64)
+    print("  GATE 2: QA scene + preview (sebelum render mahal)")
+    print("=" * 64)
+
+    hasil = subprocess.run(cmd, cwd=ROOT)
+    if hasil.returncode == 2:
+        print("⚠️  QA scene tidak tersedia (blender gagal/tidak ada). "
+              "Gate 2 harus diperiksa manusia; jangan anggap lulus.")
+        return
+    if hasil.returncode != 0:
+        print("❌ Gate 2 gagal: defect scene kritis. "
+              "Perbaiki scene, atau pakai --skip-qa-scene.")
+        sys.exit(hasil.returncode)
+
+    preview = SCRIPTS / "preview_cues.py"
+    if preview.exists():
+        subprocess.run(
+            [py, str(preview), "--production", str(production),
+             "--max-stills", "20"],
+            cwd=ROOT,
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -766,6 +802,14 @@ def main():
     parser.add_argument(
         "--skip-cek-label", action="store_true",
         help="lewati cek labels.json sebelum build overlay (tahap 6)",
+    )
+    parser.add_argument(
+        "--skip-qa-scene", action="store_true",
+        help="lewati QA scene + preview setelah tahap 3 (Gate 2)",
+    )
+    parser.add_argument(
+        "--strict-qa-scene", action="store_true",
+        help="jadikan warning QA scene sebagai kegagalan",
     )
     parser.add_argument(
         "--range", dest="rentang", metavar="A-B", default=None,
@@ -942,6 +986,8 @@ def main():
             cwd = production / "05-overlay" if nomor == 7 else production
             catatan = jalankan(nomor, nama, cmd, cwd=cwd, env=env,
                                rekaman=rekaman)
+            if nomor == 3 and not args.skip_qa_scene:
+                cek_qa_scene(production, py, args.strict_qa_scene)
             if nomor in daftar_pause:
                 tunggu_checkpoint(
                     nomor, nama, production, rekaman,
