@@ -491,10 +491,28 @@ class Rekaman:
         self.slug = slug
         self.started_at = sekarang()
         self.finished_at: str | None = None
-        self.stages: list[dict] = []
-        self.checkpoints: list[dict] = []
         self.path = production / "06-output" / "waktu.json"
         self.path.parent.mkdir(parents=True, exist_ok=True)
+
+        # `waktu.json` adalah catatan akumulatif: `--only N` dan render ulang
+        # tidak boleh menghapus tahap lain. Tahap dengan nomor sama diganti
+        # (hasil run terbaru), bukan diduplikasi.
+        lama_tahap: dict[int, dict] = {}
+        lama_checkpoint: dict[int, dict] = {}
+        try:
+            lama = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            lama = {}
+        for item in lama.get("stages", []):
+            if isinstance(item, dict) and isinstance(item.get("stage"), int):
+                lama_tahap[item["stage"]] = item
+        for item in lama.get("checkpoints", []):
+            if isinstance(item, dict) and isinstance(item.get("stage"), int):
+                lama_checkpoint[item["stage"]] = item
+        self.stages: list[dict] = [lama_tahap[k] for k in sorted(lama_tahap)]
+        self.checkpoints: list[dict] = [
+            lama_checkpoint[k] for k in sorted(lama_checkpoint)
+        ]
 
     def tambah_tahap(self, nomor: int, nama: str, command: list[str],
                      mulai: str, selesai: str, detik: float,
@@ -508,17 +526,23 @@ class Rekaman:
             "finished_at": selesai,
             "status": status,
         }
+        self.stages = [s for s in self.stages if s.get("stage") != nomor]
         self.stages.append(catatan)
+        self.stages.sort(key=lambda s: s.get("stage", 0))
         self.tulis()
         return catatan
 
     def tambah_checkpoint(self, nomor: int, tunggu: float,
                           keputusan: str) -> None:
+        self.checkpoints = [
+            c for c in self.checkpoints if c.get("stage") != nomor
+        ]
         self.checkpoints.append({
             "stage": nomor,
             "wait_seconds": round(tunggu, 1),
             "decision": keputusan,
         })
+        self.checkpoints.sort(key=lambda c: c.get("stage", 0))
         self.tulis()
 
     def selesai(self) -> None:

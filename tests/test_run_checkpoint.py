@@ -344,5 +344,64 @@ class UjiAlurMain(unittest.TestCase):
         self.assertEqual(data["checkpoints"], [])
 
 
+class UjiRekamanAkumulatif(unittest.TestCase):
+    """`waktu.json` tidak boleh terhapus oleh run parsial/ulang."""
+
+    def _produksi(self, tmp):
+        produksi = Path(tmp) / "production" / "uji"
+        (produksi / "06-output").mkdir(parents=True)
+        return produksi
+
+    def test_tahap_lintas_run_dipertahankan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            produksi = self._produksi(tmp)
+            run.Rekaman(produksi, "uji").tambah_tahap(
+                3, "Model 3D", ["blender"], "a", "b", 3.0,
+            )
+            run.Rekaman(produksi, "uji").tambah_tahap(
+                8, "Finalisasi", ["bash"], "c", "d", 20.0,
+            )
+
+            data = json.loads(
+                (produksi / "06-output" / "waktu.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual([s["stage"] for s in data["stages"]], [3, 8])
+            self.assertAlmostEqual(data["total_machine_seconds"], 23.0)
+
+    def test_tahap_yang_diulang_diganti_bukan_diduplikasi(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            produksi = self._produksi(tmp)
+            run.Rekaman(produksi, "uji").tambah_tahap(
+                3, "Model 3D", ["blender"], "a", "b", 3.0,
+            )
+            run.Rekaman(produksi, "uji").tambah_tahap(
+                3, "Model 3D", ["blender"], "c", "d", 9.5,
+            )
+
+            data = json.loads(
+                (produksi / "06-output" / "waktu.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(len(data["stages"]), 1)
+            self.assertAlmostEqual(data["stages"][0]["seconds"], 9.5)
+
+    def test_checkpoint_lintas_run_dipertahankan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            produksi = self._produksi(tmp)
+            run.Rekaman(produksi, "uji").tambah_checkpoint(2, 4.0, "lanjut")
+            run.Rekaman(produksi, "uji").tambah_checkpoint(8, 1.0, "lanjut")
+
+            data = json.loads(
+                (produksi / "06-output" / "waktu.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual([c["stage"] for c in data["checkpoints"]], [2, 8])
+            self.assertAlmostEqual(data["total_human_seconds"], 5.0)
+
+
 if __name__ == "__main__":
     unittest.main()
