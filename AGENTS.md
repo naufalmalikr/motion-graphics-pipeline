@@ -107,27 +107,32 @@ mendengar/menonton, jadi Gate 1 dan Gate 4 tidak boleh dilewati AI.
 
 | Gate | Kapan | Yang dicek manusia | Alat |
 |---|---|---|---|
-| **0** | Sebelum tahap 2 | Kontrak: naskah, fakta, labels, caption, ejaan. File `labels.json` baru ada di P1-5, jadi rencana label dicek manual. Tidak ada CTA; angka ada di `fakta.md`; ejaan TTS benar; naskah 115–135 kata. | `cek_naskah.py` (setelah **P0-4**) |
+| **0** | Sebelum tahap 2 | Kontrak: naskah, fakta, labels, caption, ejaan. File `labels.json` baru ada di P1-5, jadi rencana label dicek manual. Tidak ada CTA; angka ada di `fakta.md`; ejaan TTS benar; naskah 115–135 kata. | `cek_naskah.py` (ada; `run.py` menjalankannya sebagai Gate 0 sebelum tahap 2) |
 | **1** | Setelah tahap 2 | Dengarkan narasi di HP: pace, ejaan, jeda, jumlah kata `words.json` vs naskah. Setujui `words.json`. | telinga manusia |
 | **2** | Setelah tahap 3 | Buka `02-blender/preview.png` dan 3–5 still; cek komposisi, kamera, bagian yang terpotong, safe area. Setujui sebelum render mahal. | `preview_frames.py` (ada; default output `/tmp/opencode/preview`), `qa_scene.py` (setelah **P1-6**) |
 | **3** | Setelah tahap 6 | Buka overlay/preview: label muncul saat kata anchor, caption aman, tidak ada overlap, tes render 3 detik. Setujui sebelum render final. | `hyperframes preview` / `lint` |
-| **4** | Setelah tahap 8 | Tonton **dua kali**: hook, tempo, loop, angka, caption, cover. Cek loudness/format. Setujui sebelum posting. | `qa_final.py` (setelah **P0-6**), `ebur128` |
+| **4** | Setelah tahap 8 | Tonton **dua kali**: hook, tempo, loop, angka, caption, cover. Cek loudness/format. Setujui sebelum posting. | `qa_final.py` (ada), `ebur128` |
 
-`--pause 2,3,6,8` dan `template/TITIK_PERIKSA.md.example` **belum ada**;
-keduanya baru mendarat di **P0-2**. Sampai itu ada, berhenti dan minta
-persetujuan manusia secara eksplisit di gate yang sama; jangan menganggap
-`run.py` sudah berhenti sendiri.
+`--pause 2,3,6,8` dan `template/TITIK_PERIKSA.md.example` sudah ada (**P0-2**).
+Default untuk TTY interaktif adalah `2,3,6,8`; `--yes` melewati semua dan
+`--pause none` mematikannya. Di non-TTY, `--pause` eksplisit gagal — pakai
+`--yes`. Meski begitu, AI tetap harus berhenti dan meminta persetujuan manusia
+di Gate 1 dan Gate 4; `run.py` hanya menyediakan titik berhentinya.
 
 ## 7. Perintah utama
 
 | Perintah | Status |
 |---|---|
 | `python run.py --new "judul"` | ada |
-| `python run.py <slug> --pause 2,3,6,8` | **belum** — setelah **P0-2** |
+| `python run.py <slug> --pause 2,3,6,8` / `--pause all` / `--pause none` | ada |
+| `python run.py <slug> --yes` | ada |
 | `python run.py <slug> --only N` (N = 2–8) | ada |
 | `python run.py <slug> --from N`, `--list`, `--skip-tts` | ada |
-| `python scripts/cek_naskah.py --production production/<slug> --strict` | **belum** — setelah **P0-4** |
-| `python scripts/qa_final.py --production production/<slug>` | **belum** — setelah **P0-6** |
+| `python run.py <slug> --skip-cek-naskah` / `--legacy` | ada |
+| `python scripts/cek_naskah.py --production production/<slug> --strict` | ada |
+| `python scripts/qa_final.py --production production/<slug> [--sync] [--colour]` | ada |
+| `python scripts/kinerja.py` | ada (P2-2) |
+| `bash scripts/cek_rahasia.sh` | ada (P2-6) |
 | `python scripts/qa_scene.py ...` | **belum** — setelah **P1-6** |
 | `python scripts/jobcfg.py` / `job.env` | **belum** — setelah **P1-1** |
 | `python scripts/cek_label.py` / `labels.json` | **belum** — setelah **P1-5** |
@@ -165,19 +170,20 @@ referensi: `production/kenapa-layar-rgb-printer-cmy/laporan.md`). Isi wajib:
 
 1. **Hasil** — file apa yang jadi, durasi, resolusi, fps, status.
 2. **Angka terukur** — durasi, jumlah kata, frame, loudness, true peak,
-   waktu render per tahap (dari log `run.py`; `waktu.json` belum ada sampai
-   P0-3). Jangan menulis estimasi sebagai hasil.
+   waktu render per tahap (dari `06-output/waktu.json`, **P0-3**). Jangan
+   menulis estimasi sebagai hasil.
 3. **Apa yang diperiksa** — gate mana yang dijalankan, alat apa, hasilnya.
 4. **Apa yang tidak bisa diperiksa AI** — pace, rasa, ejaan, komposisi,
    timing label, loop; sebutkan bahwa manusia sudah mendengar/menonton.
 5. **Deviasi** — beda dari rencana/plan dan kenapa.
 6. **Pelajaran** — apa yang harus diubah di pipeline berikutnya.
 
-Jangan menyembunyikan kegagalan. Contoh nyata: menurut
-`production/kenapa-layar-rgb-printer-cmy/laporan.md`, film RGB saat ini
-`−16,7 LUFS` dengan true peak `−0,7 dBTP` (melewati batas ≤ −1,5 dBTP);
-perbaikan dijadwalkan di **P0-7**. Tulis apa adanya sampai QA ulang
-membuktikan lulus.
+Jangan menyembunyikan kegagalan. Contoh nyata: `laporan.md` produksi RGB lama
+mencatat `−16,7 LUFS` dengan true peak `−0,7 dBTP` (melewati batas ≤ −1,5).
+**P0-7** (27 Nov 2026) sudah memperbaikinya lewat loudnorm dua pass + limiter:
+hasil terukur `−16,2 LUFS`, true peak `−1,9 dBTP`, dan `qa_final.py`
+memberi verdict PASS. Tulis angka apa adanya; kalau QA gagal, jangan
+membulatkan atau melonggarkan ambang.
 
 ## 10. Yang tidak boleh dilakukan AI
 
@@ -190,10 +196,20 @@ membuktikan lulus.
 - Menaruh API key/kata sandi di prompt, commit, atau file tracked.
 - Mengklaim sudah mendengar/menonton, atau mengklaim gate lulus tanpa alat.
 
-## 11. Status repo saat dokumen ini ditulis (26 Nov 2026)
+## 11. Status repo saat dokumen ini ditulis (27 Nov 2026)
 
 - Produksi aktif: `production/kenapa-layar-rgb-printer-cmy/` — 60,13 detik,
-  1.804 frame, 124 kata, `words.json` 123 entri.
+  1.804 frame, 124 kata, `words.json` 123 entri (schema datar lama; migrasi
+  schema bersentence menyusul P1-3).
+- **Sudah mendarat:** `AGENTS.md` (P0-1), Gate/`--pause` + `waktu.json`
+  (P0-2/3), `cek_naskah.py` + integrasi Gate 0 di `run.py` (P0-4),
+  `AI_JURI.md` v4 (P0-5), `qa_final.py` (P0-6), loudnorm dua pass (P0-7),
+  posisi caption/topbar konfigurabel (P0-8), koreksi README/TUTORIAL (P0-9),
+  `kinerja.py` (P2-2), `cek_rahasia.sh` (P2-6).
+- **QA final film RGB (setelah P0-7):** format h264 1080×1920 30 fps yuv420p
+  bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk → PASS.
+  Artefak di `06-output/qa/` (ignored): `qa-final.json`, `contact-sheet.jpg`,
+  `caption-crops.jpg`, `loudness.txt`.
 - `scripts/01_scene_template.py` dan `scripts/05_build_overlay.py` masih berisi
   konten film RGB. Produksi baru harus mengeditnya; **P1-2** memindahkan
   scene/overlay ke folder produksi. Jangan hapus konten film lama tanpa izin.
@@ -205,8 +221,8 @@ membuktikan lulus.
   sudah aman.
 - Banyak cue label memakai detik hardcoded dan fallback senyap. **P1-4**
   menggantinya dengan cue dari kata; **P1-5** menambah `labels.json`.
-- Belum ada QA frame, contact sheet, sync check, atau `waktu.json`; semua itu
-  P0/P1.
+- QA frame/scene (`qa_scene.py`) dan resume render masih **belum ada** (P1-6/7).
+  `labels.json`, `cek_label.py`, dan `job.env` juga belum (P1-1/P1-5).
 
 ## 12. Lisensi
 

@@ -2,7 +2,9 @@
 
 Status: **selesai** — video final, cover, caption, dan laporan siap.
 Format: vertikal 1080×1920, 30 fps, **60,13 detik**, AAC 48 kHz mono,
-−16,7 LUFS (true peak −0,7 dBTP), bahasa Indonesia.
+**−16,2 LUFS** (true peak **−1,9 dBTP**), bahasa Indonesia.
+(Setelah perbaikan loudnorm dua pass **P0-7**, 27 Nov 2026. Angka lama
+−16,7 LUFS / −0,7 dBTP tidak lagi berlaku untuk file final.)
 
 Semua path di laporan ini relatif terhadap
 `production/kenapa-layar-rgb-printer-cmy/`.
@@ -89,11 +91,31 @@ posisi puncaknya.
   dirender ulang dengan hook zoom-out makro → monitor.
 - HyperFrames 0.9.38, render 1080×1920, 18,0 MB untuk render senyap.
 - Hasil final: **60,13 detik, 20,4 MB, 1080×1920, 30 fps**; audio
-  AAC 48 kHz mono, **−16,7 LUFS**, true peak **−0,7 dBTP**.
+  AAC 48 kHz mono, **−16,2 LUFS**, true peak **−1,9 dBTP**
+  (loudnorm dua pass + limiter, **P0-7**; hasil pass 2 pertama −1,4 dBTP
+  lalu retry limiter 0,79 memberi −1,9 dBTP).
 - `npx hyperframes lint .`: 0 error, 16 peringatan advisory
   (`nested_structure_needs_subcomposition` dan `timeline_track_too_dense`).
   Peringatan ini soal organisasi komposisi, bukan kesalahan render; render
   sudah diverifikasi.
+
+### QA final (P0-6, 27 Nov 2026)
+
+`python scripts/qa_final.py --production production/kenapa-layar-rgb-printer-cmy --sync`:
+
+| Pemeriksaan | Hasil |
+|---|---|
+| format | h264 1080×1920 30/1 yuv420p bt709/bt709/bt709, 60,133 dtk, 1.804 frame, AAC 48 kHz 1 ch — **ok** |
+| loudness | I −16,2 LUFS (target −16 ±1), TP −1,9 dBTP (maks −1,5) — **ok** |
+| contact sheet | 16 frame, `06-output/qa/contact-sheet.jpg` — **ok** |
+| caption crops | band `[60,1440,1020,1760]`, tidak ada suspect — **ok** |
+| sync | 123 kata, median 0,0 dtk, p95 0,04 dtk, maks 0,15 dtk — **ok** |
+| verdict | **PASS** |
+
+Artefak QA ada di `06-output/qa/` (ignored): `qa-final.json`,
+`contact-sheet.jpg`, `caption-crops.jpg`, `loudness.txt`.
+AI hanya memeriksa angka dan still; pace, ejaan, rasa, komposisi, dan loop
+tetap harus ditonton/didengar manusia (Gate 4).
 
 ### Render ulang dari nol
 
