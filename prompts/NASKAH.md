@@ -1,10 +1,36 @@
 # Prompt Naskah
 
-Prompt untuk menghasilkan naskah 95-130 kata yang mengikuti pola Kita Bedah.
+Prompt untuk menghasilkan naskah yang mengikuti pola Kita Bedah. Ada dua
+target durasi:
+
+| Film | Target kata | Hard fail | Dipakai untuk |
+|---|---|---|---|
+| **60 detik** (target sekarang) | **115–135 kata** | **>150 kata** | produksi baru |
+| 40 detik (format lama) | 95–130 kata | — | film lama, jangan dipakai untuk produksi baru |
+
+## Cek cepat sebelum TTS
+
+Jalankan dari root repo:
+
+```bash
+python scripts/cek_naskah.py --production production/<slug>
+python scripts/cek_naskah.py --production production/<slug> --strict   # produksi baru
+python scripts/cek_naskah.py --production production/<slug> --legacy   # hanya film lama
+```
+
+`--strict` menggagalkan CTA, pembuka bukan hook, dan angka bersatuan yang tidak
+ada di `fakta.md`. `--legacy` hanya untuk produksi lama saat migrasi; output-nya
+menyatakan bahwa gate dilonggarkan. Script ini tidak menilai loop; loop dicek
+manusia di Gate 4. Angka durasi di script adalah **estimasi** kata/pace, bukan
+hasil render.
 
 ---
 
 ## Prompt riset + naskah (satu tembakan)
+
+Template di bawah ditulis untuk **film 40 detik (format lama)**. Untuk film
+60 detik, ganti target kata menjadi **115–135 kata** dan durasi jawaban menjadi
+60 detik; aturan gaya tetap sama.
 
 ```
 Kamu penulis naskah video pendek edukasi berbahasa Indonesia. Gaya: padat,
@@ -21,9 +47,11 @@ TUGAS:
    - DIMODELKAN: perhitunganmu sendiri (TIDAK boleh ditulis sebagai fakta di layar)
 
 2. PILIH SATU PERTANYAAN. Bukan "segala hal tentang X". Satu pertanyaan yang
-   bisa dijawab tuntas dalam 40 detik.
+   bisa dijawab tuntas dalam durasi target (40 detik format lama, 60 detik
+   produksi baru).
 
-3. TULIS NASKAH 95-130 kata. Struktur:
+3. TULIS NASKAH 95-130 kata untuk film 40 detik, atau 115-135 kata untuk film
+   60 detik. Struktur:
    - HOOK (1-2 kalimat): momen yang pernah dialami penonton. Sebut bunyinya
      kalau ada ("klik", "ngiiing", "tes"). Bukan judul, bukan sapaan.
    - SEBAB (2-3 kalimat): kenapa ini terjadi. Satu istilah teknis per kalimat,
@@ -48,7 +76,7 @@ BALAS dengan format:
 | ... | ... | RESMI/MEDIA/DIMODELKAN | ... |
 
 ## NASKAH
-<naskah 95-130 kata, satu paragraf>
+<naskah 95-130 kata untuk 40 detik atau 115-135 kata untuk 60 detik, satu paragraf>
 
 ## EJAAN TTS
 ```json
@@ -58,7 +86,7 @@ BALAS dengan format:
 ```
 
 ## CATATAN
-- jumlah kata: <n>
+- jumlah kata: <n> (target 95-130 untuk 40 detik; 115-135 untuk 60 detik)
 - estimasi durasi: <n> detik
 - istilah teknis yang dijelaskan: <list>
 ```
@@ -68,7 +96,8 @@ BALAS dengan format:
 ## Prompt validasi naskah (setelah dapat draft)
 
 ```
-Kamu editor keras. Ini naskah video 40 detik:
+Kamu editor keras. Ini naskah video (template lama 40 detik; target sekarang
+60 detik):
 
 {naskah}
 
@@ -79,7 +108,7 @@ Periksa, dan balas dengan daftar pelanggaran SAJA (kalau tidak ada, tulis "bersi
 3. Ada kalimat > 15 kata?
 4. Ada angka tanpa satuan?
 5. Ada klaim tanpa sumber yang bisa dicek?
-6. Berapa kata? (harus 95-130)
+6. Berapa kata? (95-130 untuk 40 detik; 115-135 untuk 60 detik; hard fail >150)
 7. Apakah kalimat terakhir bisa disambung ke kalimat pertama?
 
 Format balasan:
@@ -98,7 +127,7 @@ KRITERIA tiap topik:
 - Benda yang ada di hampir semua rumah Indonesia
 - Harganya di bawah Rp500 ribu (penonton merasa ini soal dirinya)
 - Ada mekanisme internal yang menarik saat dibelah
-- Bisa dijawab dalam 40 detik
+- Bisa dijawab dalam 40-60 detik (sesuai durasi target)
 - Ada satu angka mengejutkan yang bisa dicek
 
 Untuk tiap topik, beri:
@@ -120,9 +149,13 @@ jangan yang rumit.
 
 ## Catatan
 
-- Naskah 95-130 kata ≈ 40 detik pada kecepatan bicara normal (2,5-3 kata/detik
-  untuk bahasa Indonesia).
-- Kalau naskah 130 kata tapi audionya 50 detik, kecepatan TTS-nya kurang.
-  Naikkan `speaking_rate` ke 1.1.
+- **Film 40 detik (format lama):** naskah 95-130 kata. Hitungan lama memakai
+  asumsi 2,5-3 kata/detik, jadi 130 kata bisa menjadi sekitar 50 detik. Jangan
+  memakai angka ini sebagai gate produksi baru.
+- **Film 60 detik (target sekarang):** naskah **115-135 kata**; **hard fail
+  >150 kata**. Estimasi kerja memakai pace 2,05 kata/detik + tail 0,4 detik,
+  dan tetap harus diukur ulang dari audio/render sebenarnya.
+- Kalau naskah sudah sesuai target tapi audionya terlalu panjang, kecepatan
+  TTS-nya kurang. Naikkan `speaking_rate` ke 1.1 setelah dicek manusia.
 - Simpan semua naskah yang pernah dibuat. Setelah 20 film, kamu bisa lihat
   pola mana yang performanya bagus.
