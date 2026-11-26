@@ -32,3 +32,25 @@ Format: vertikal 1080×1920, 30 fps, **{durasi} detik**, AAC 48 kHz mono,
 - [ ] Semua angka di layar cocok dengan `fakta.md`
 - [ ] Caption sudah diedit (hook + CTA + hashtag)
 - [ ] Cover sudah dicek di ukuran kecil
+
+## Waktu mesin vs manusia
+
+Sumber angka: `06-output/waktu.json` yang ditulis `run.py` setelah tiap tahap.
+Salin dari file itu; jangan mengarang atau menaksir.
+
+| Tahap | Mesin (detik) | Manusia (detik) | Catatan |
+|---|---:|---:|---|
+| 2. Suara + alignment |  |  |  |
+| 3. Model 3D |  |  |  |
+| 4. Render plat |  |  |  |
+| 5. Encode plat |  |  |  |
+| 6. Build overlay |  |  |  |
+| 7. Render final |  |  |  |
+| 8. Finalisasi |  |  |  |
+| **Total** | `total_machine_seconds` | `total_human_seconds` |  |
+
+Waktu manusia adalah lama menunggu di titik periksa (`wait_seconds` di
+`06-output/.checkpoint-N.json`): mendengar, menonton, dan memeriksa. Waktu
+mesin dan waktu manusia dijumlah terpisah; jangan membandingkan keduanya
+seolah satu satuan kerja yang sama. Kalau sebuah tahap tidak dijalankan,
+tulis "tidak dijalankan", bukan 0.

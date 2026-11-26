@@ -14,6 +14,9 @@ Pakai:
     python run.py <slug> --only 6            # cuma build overlay
     python run.py <slug> --skip-tts          # narasi sudah ada, cuma realign
     python run.py <slug> --tts-engine openrouter
+    python run.py <slug> --pause 2,3,6,8     # berhenti di titik periksa
+    python run.py <slug> --pause none        # tanpa titik periksa
+    python run.py <slug> --yes               # lewati semua titik periksa
 
 Tahap:
     1  riset & naskah     (manual / LLM — tidak otomatis)
@@ -30,12 +33,15 @@ otomatis mengikuti durasi narasi, jadi tidak ada video freeze di akhir.
 """
 
 import argparse
+import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -44,6 +50,258 @@ TEMPLATE = ROOT / "template"
 PRODUCTIONS = ROOT / "production"
 VENV_DIR = ROOT / ".venv"
 VENV_PY = VENV_DIR / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+# Tahap yang punya gate manusia (lihat template/TITIK_PERIKSA.md.example).
+PAUSE_GATE = (2, 3, 6, 8)
+GATE_UNTUK_TAHAP = {2: 1, 3: 2, 6: 3, 8: 4}
+
+# Dipakai kalau production/<slug>/TITIK_PERIKSA.md belum ada.
+CHECKLIST_BAWAAN = {
+    2: [
+        "- [ ] Dengarkan narasi di HP, bukan speaker laptop.",
+        "- [ ] Pace dan jeda terasa wajar.",
+        "- [ ] Ejaan istilah sesuai ejaan.json.",
+        "- [ ] Jumlah kata words.json cocok dengan naskah.",
+    ],
+    3: [
+        "- [ ] Buka 02-blender/preview.png dan 3–5 still.",
+        "- [ ] Komposisi dan kamera pas; tidak ada bagian terpotong.",
+        "- [ ] Label tidak masuk top 10% / bottom 20%.",
+        "- [ ] qa_scene.py sudah dijalankan (kalau tersedia).",
+    ],
+    4: [
+        "- [ ] Cek 3–5 frame 03-plate/f_*.png.",
+        "- [ ] Resolusi 1080×1920 dan tidak ada frame hitam/kosong.",
+    ],
+    5: [
+        "- [ ] plate.mp4 bisa diputar sampai akhir.",
+        "- [ ] Durasi plat cocok dengan narasi.",
+        "- [ ] loop-frame.png ada.",
+    ],
+    6: [
+        "- [ ] Buka overlay/preview di HyperFrames.",
+        "- [ ] Label muncul tepat saat kata anchor diucapkan.",
+        "- [ ] Caption maks 6 kata / 34 karakter, tidak overlap.",
+        "- [ ] Tes render 3 detik: caption dan label ikut bergerak.",
+    ],
+    7: [
+        "- [ ] film-silent.mp4 bisa diputar sampai akhir.",
+        "- [ ] Gerak overlay dan caption sinkron dengan narasi.",
+        "- [ ] Tidak ada frame hitam di akhir.",
+    ],
+    8: [
+        "- [ ] Tonton film-final.mp4 dua kali sampai habis.",
+        "- [ ] Loop: kalimat akhir menyambung ke hook.",
+        "- [ ] Loudness −16 LUFS ±1, true peak ≤ −1,5 dBTP.",
+        "- [ ] Semua angka di layar ada di fakta.md.",
+        "- [ ] Cover dan caption posting sudah dicek di ukuran kecil.",
+    ],
+}
+
+
+def sekarang() -> str:
+    """Waktu lokal sebagai ISO 8601 (contoh: 2026-11-26T10:00:00+07:00)."""
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def parse_pause(nilai: str) -> set[int]:
+    """Ubah '2,3,6,8' / 'all' / 'none' jadi himpunan nomor tahap."""
+    teks = nilai.strip().lower()
+    if teks in ("", "none"):
+        return set()
+    if teks == "all":
+        return set(range(2, 9))
+
+    hasil: set[int] = set()
+    for bagian in teks.split(","):
+        bagian = bagian.strip()
+        if not bagian:
+            raise ValueError(
+                f"--pause {nilai!r} punya bagian kosong; "
+                "contoh yang benar: 2,3,6,8"
+            )
+        if not bagian.isdigit():
+            raise ValueError(
+                f"--pause {nilai!r} bukan nomor tahap; "
+                "pakai 2,3,6,8, all, atau none"
+            )
+        nomor = int(bagian)
+        if not 2 <= nomor <= 8:
+            raise ValueError(
+                f"--pause {nilai!r}: tahap {nomor} di luar 2–8"
+            )
+        hasil.add(nomor)
+    return hasil
+
+
+def tentukan_pause(nilai: str | None, ya: bool,
+                   stdin_tty: bool) -> set[int]:
+    """Tentukan tahap yang berhenti untuk titik periksa.
+
+    Default: 2,3,6,8 kalau stdin TTY; none kalau bukan TTY. --yes menang.
+    """
+    if ya:
+        if nilai is not None:
+            try:
+                parse_pause(nilai)
+            except ValueError as e:
+                sys.exit(f"ERROR: {e}")
+        return set()
+
+    if nilai is None:
+        return set(PAUSE_GATE) if stdin_tty else set()
+
+    try:
+        daftar = parse_pause(nilai)
+    except ValueError as e:
+        sys.exit(f"ERROR: {e}")
+
+    if not stdin_tty and daftar:
+        sys.exit(
+            "ERROR: --pause butuh stdin interaktif, tapi stdin bukan TTY.\n"
+            "Untuk mode non-interaktif pakai --yes (lewati semua titik "
+            "periksa) atau --pause none."
+        )
+    return daftar
+
+
+def tulis_json_atomik(path: Path, data: dict) -> None:
+    """Tulis JSON lewat .tmp lalu os.replace, supaya file tidak setengah jadi."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sementara = path.with_name(path.name + ".tmp")
+    sementara.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    os.replace(sementara, path)
+
+
+def gate_untuk_tahap(nomor: int) -> int | None:
+    return GATE_UNTUK_TAHAP.get(nomor)
+
+
+def baca_checklist_gate(production: Path, nomor: int) -> list[str] | None:
+    """Ambil baris '- [ ]' dari bagian Gate yang cocok untuk tahap nomor.
+
+    Gate dipetakan lewat GATE_UNTUK_TAHAP (tahap 2 → Gate 1, dst). Judul yang
+    menyebut 'setelah tahap N' juga diterima, jadi file boleh diberi keterangan
+    tambahan. 'sebelum tahap N' sengaja tidak cocok (itu Gate 0).
+    """
+    path = production / "TITIK_PERIKSA.md"
+    if not path.exists():
+        return None
+
+    gate = gate_untuk_tahap(nomor)
+    teks = path.read_text(encoding="utf-8")
+    for blok in re.split(r"(?m)^##\s+", teks)[1:]:
+        judul, _, isi = blok.partition("\n")
+        cocok_judul = re.match(
+            r"Gate\s+(\d+)\b(.*)$", judul.strip(), re.IGNORECASE
+        )
+        if not cocok_judul:
+            continue
+        nomor_gate = int(cocok_judul.group(1))
+        keterangan = cocok_judul.group(2).casefold()
+        cocok = (
+            (gate is not None and nomor_gate == gate)
+            or f"setelah tahap {nomor}" in keterangan
+        )
+        if not cocok:
+            continue
+        baris: list[str] = []
+        for b in isi.splitlines():
+            bersih = b.strip()
+            if bersih.startswith(("- [ ]", "- [x]", "- [X]")):
+                baris.append(bersih)
+            elif baris and bersih and b[:1].isspace():
+                # Lanjutan bullet yang terlipat ke baris berikutnya.
+                baris[-1] += " " + bersih
+        return baris or None
+    return None
+
+
+def checklist_bawaan(nomor: int) -> list[str]:
+    return CHECKLIST_BAWAAN.get(
+        nomor,
+        [
+            f"- [ ] Periksa hasil tahap {nomor} sebelum lanjut.",
+            "- [ ] Tidak ada error di log tahap ini.",
+        ],
+    )
+
+
+def tulis_checkpoint(production: Path, nomor: int, nama: str,
+                     mulai_tahap: str, selesai: str, tunggu: float,
+                     keputusan: str, catatan: str = "") -> Path:
+    """Tulis 06-output/.checkpoint-N.json (atomik)."""
+    data = {
+        "stage": nomor,
+        "name": nama,
+        "started_at": mulai_tahap,
+        "finished_at": selesai,
+        "wait_seconds": round(tunggu, 1),
+        "decision": keputusan,
+        "note": catatan,
+    }
+    path = production / "06-output" / f".checkpoint-{nomor}.json"
+    tulis_json_atomik(path, data)
+    return path
+
+
+def tunggu_checkpoint(nomor: int, nama: str, production: Path,
+                      rekaman: "Rekaman", mulai_tahap: str,
+                      input_fn=input, cetak=print) -> None:
+    """Cetak checklist gate, tunggu keputusan manusia, tulis checkpoint."""
+    gate = gate_untuk_tahap(nomor)
+    asal = "TITIK_PERIKSA.md" if (production / "TITIK_PERIKSA.md").exists() \
+        else "checklist bawaan"
+
+    cetak("")
+    cetak("─" * 64)
+    label_gate = f"Gate {gate}" if gate is not None else f"tahap {nomor}"
+    cetak(f"  TITIK PERIKSA — {label_gate} setelah tahap {nomor}: {nama}")
+    cetak(f"  Checklist: {asal}")
+    cetak("─" * 64)
+
+    daftar = baca_checklist_gate(production, nomor) or checklist_bawaan(nomor)
+    for baris in daftar:
+        cetak(f"  {baris}")
+    cetak("")
+    cetak("  AI tidak bisa mendengar/menonton. Keputusan ada di manusia.")
+
+    mulai_tunggu = time.monotonic()
+    while True:
+        try:
+            jawab = input_fn(
+                "  Lanjut? [Enter/y = lanjut, n/q = batal] "
+            )
+        except EOFError:
+            jawab = "q"
+            cetak("  ⚠️  stdin habis; dianggap batal.")
+        jawab = jawab.strip().casefold()
+        if jawab in ("", "y", "ya", "yes"):
+            keputusan = "lanjut"
+            break
+        if jawab in ("n", "no", "tidak", "q", "quit", "batal"):
+            keputusan = "batal"
+            break
+        cetak("  ⚠️  Jawaban tidak dikenal. Ketik Enter/y, atau n/q untuk batal.")
+
+    tunggu = time.monotonic() - mulai_tunggu
+    path = tulis_checkpoint(
+        production, nomor, nama, mulai_tahap, sekarang(), tunggu, keputusan,
+    )
+    rekaman.tambah_checkpoint(nomor, tunggu, keputusan)
+
+    cetak("")
+    if keputusan == "lanjut":
+        cetak(f"  ✅ Lanjut (menunggu {tunggu:.1f} detik).")
+        cetak(f"  → Checkpoint: {path.name}")
+        return
+
+    cetak(f"  ❌ Dibatalkan di titik periksa setelah tahap {nomor}.")
+    cetak("     Tahap yang sudah selesai tetap tercatat di 06-output/waktu.json.")
+    raise SystemExit(130)
 
 
 def pakai_venv() -> None:
@@ -175,15 +433,84 @@ def pastikan_aset_overlay(production: Path) -> None:
     (overlay / "assets" / "sfx").mkdir(parents=True, exist_ok=True)
 
 
-def jalankan(nama: str, cmd: list[str], cwd: Path,
-             env: dict[str, str]) -> None:
+class Rekaman:
+    """Catatan waktu mesin + manusia untuk satu run, ditulis ke waktu.json."""
+
+    def __init__(self, production: Path, slug: str):
+        self.production = production
+        self.slug = slug
+        self.started_at = sekarang()
+        self.finished_at: str | None = None
+        self.stages: list[dict] = []
+        self.checkpoints: list[dict] = []
+        self.path = production / "06-output" / "waktu.json"
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+
+    def tambah_tahap(self, nomor: int, nama: str, command: list[str],
+                     mulai: str, selesai: str, detik: float,
+                     status: str = "selesai") -> dict:
+        catatan = {
+            "stage": nomor,
+            "name": nama,
+            "seconds": round(detik, 2),
+            "command": shlex.join(command),
+            "started_at": mulai,
+            "finished_at": selesai,
+            "status": status,
+        }
+        self.stages.append(catatan)
+        self.tulis()
+        return catatan
+
+    def tambah_checkpoint(self, nomor: int, tunggu: float,
+                          keputusan: str) -> None:
+        self.checkpoints.append({
+            "stage": nomor,
+            "wait_seconds": round(tunggu, 1),
+            "decision": keputusan,
+        })
+        self.tulis()
+
+    def selesai(self) -> None:
+        if self.finished_at is None:
+            self.finished_at = sekarang()
+
+    def data(self) -> dict:
+        return {
+            "production": self.slug,
+            "started_at": self.started_at,
+            "finished_at": self.finished_at,
+            "stages": self.stages,
+            "checkpoints": self.checkpoints,
+            "total_machine_seconds": round(
+                sum(float(s["seconds"]) for s in self.stages), 2
+            ),
+            "total_human_seconds": round(
+                sum(float(c["wait_seconds"]) for c in self.checkpoints), 1
+            ),
+        }
+
+    def tulis(self) -> None:
+        tulis_json_atomik(self.path, self.data())
+
+
+def jalankan(nomor: int, nama: str, cmd: list[str], cwd: Path,
+             env: dict[str, str], rekaman: Rekaman) -> dict:
     print("")
     print("=" * 64)
-    print(f"  TAHAP: {nama}")
+    print(f"  TAHAP {nomor}: {nama}")
     print("=" * 64)
 
-    mulai = time.time()
+    mulai_iso = sekarang()
+    mulai = time.monotonic()
     hasil = subprocess.run(cmd, cwd=cwd, env=env)
+    durasi = time.monotonic() - mulai
+    selesai_iso = sekarang()
+
+    status = "selesai" if hasil.returncode == 0 else "gagal"
+    catatan = rekaman.tambah_tahap(
+        nomor, nama, cmd, mulai_iso, selesai_iso, durasi, status=status,
+    )
 
     if hasil.returncode != 0:
         print("")
@@ -191,8 +518,8 @@ def jalankan(nama: str, cmd: list[str], cwd: Path,
         print(f"   Command: {' '.join(cmd)}")
         sys.exit(hasil.returncode)
 
-    durasi = time.time() - mulai
     print(f"✅ {nama} — {durasi:.1f} detik")
+    return catatan
 
 
 def cek_prasyarat(production: Path, urutan: list[int],
@@ -309,6 +636,16 @@ def main():
                         help="jalankan hanya tahap N")
     parser.add_argument("--skip-tts", action="store_true",
                         help="lewati TTS (narasi sudah ada), tetap realign")
+    parser.add_argument(
+        "--pause", dest="pause", metavar="N,N,...", default=None,
+        help="berhenti di titik periksa setelah tahap N "
+             "(contoh: 2,3,6,8; all = semua tahap 2–8; none = tanpa pause). "
+             "Default: 2,3,6,8 kalau stdin TTY, none kalau bukan TTY",
+    )
+    parser.add_argument(
+        "-y", "--yes", action="store_true",
+        help="lewati semua titik periksa (mode non-interaktif)",
+    )
     parser.add_argument("--tts-engine", default="edge",
                         choices=["edge", "google", "piper", "openrouter"])
     parser.add_argument("--openrouter-model",
@@ -337,6 +674,10 @@ def main():
 
     pakai_venv()
 
+    daftar_pause = tentukan_pause(
+        args.pause, args.yes, sys.stdin.isatty()
+    )
+
     production = pilih_produksi(args)
     slug = production.name
 
@@ -345,89 +686,126 @@ def main():
     else:
         urutan = list(range(max(2, args.dari), 9))
 
-    pastikan_aset_overlay(production)
-    cek_prasyarat(production, urutan, args.skip_tts)
+    if daftar_pause:
+        tidak_jalan = sorted(daftar_pause - set(urutan))
+        if tidak_jalan:
+            print(
+                "⚠️  --pause diabaikan untuk tahap yang tidak dijalankan: "
+                f"{', '.join(map(str, tidak_jalan))}"
+            )
 
-    py = str(VENV_PY) if VENV_PY.exists() else sys.executable
+    rekaman = Rekaman(production, slug)
 
-    tts_cmd = [
-        py, str(SCRIPTS / "04_tts_align.py"),
-        "--engine", args.tts_engine,
-    ]
-    if args.tts_engine == "openrouter":
-        tts_cmd += [
-            "--openrouter-model", args.openrouter_model,
-            "--openrouter-voice", args.openrouter_voice,
-            "--openrouter-key", args.openrouter_key,
+    try:
+        pastikan_aset_overlay(production)
+        cek_prasyarat(production, urutan, args.skip_tts)
+
+        py = str(VENV_PY) if VENV_PY.exists() else sys.executable
+
+        tts_cmd = [
+            py, str(SCRIPTS / "04_tts_align.py"),
+            "--engine", args.tts_engine,
         ]
-        if args.openrouter_language:
-            tts_cmd += ["--openrouter-language", args.openrouter_language]
-    if args.skip_tts:
-        tts_cmd.append("--skip-tts")
+        if args.tts_engine == "openrouter":
+            tts_cmd += [
+                "--openrouter-model", args.openrouter_model,
+                "--openrouter-voice", args.openrouter_voice,
+                "--openrouter-key", args.openrouter_key,
+            ]
+            if args.openrouter_language:
+                tts_cmd += ["--openrouter-language", args.openrouter_language]
+        if args.skip_tts:
+            tts_cmd.append("--skip-tts")
 
-    hyperframes = shutil.which("hyperframes")
-    # Render HyperFrames selalu tanpa audio; 06_finalize.sh yang menambahkan
-    # narasi. Nama "silent" supaya tidak ada yang mengira ini hasil final.
-    render_cmd = (
-        [hyperframes, "render", "-o", "../06-output/film-silent.mp4"]
-        if hyperframes else
-        ["npx", "hyperframes", "render", "-o", "../06-output/film-silent.mp4"]
-    )
+        hyperframes = shutil.which("hyperframes")
+        # Render HyperFrames selalu tanpa audio; 06_finalize.sh yang menambahkan
+        # narasi. Nama "silent" supaya tidak ada yang mengira ini hasil final.
+        render_cmd = (
+            [hyperframes, "render", "-o", "../06-output/film-silent.mp4"]
+            if hyperframes else
+            ["npx", "hyperframes", "render", "-o", "../06-output/film-silent.mp4"]
+        )
 
-    tahap = {
-        2: ("Suara + alignment", tts_cmd),
-        3: ("Model 3D", [
-            "blender", "-b", "--python",
-            str(SCRIPTS / "01_scene_template.py"),
-        ]),
-        4: ("Render plat", [
-            "bash", str(SCRIPTS / "02_render_plate.sh"),
-        ]),
-        5: ("Encode plat", [
-            "bash", str(SCRIPTS / "03_encode_plate.sh"),
-        ]),
-        6: ("Build overlay", [
-            py, str(SCRIPTS / "05_build_overlay.py"),
-        ]),
-        7: ("Render final", render_cmd),
-        8: ("Finalisasi", [
-            "bash", str(SCRIPTS / "06_finalize.sh"),
-        ]),
-    }
+        tahap = {
+            2: ("Suara + alignment", tts_cmd),
+            3: ("Model 3D", [
+                "blender", "-b", "--python",
+                str(SCRIPTS / "01_scene_template.py"),
+            ]),
+            4: ("Render plat", [
+                "bash", str(SCRIPTS / "02_render_plate.sh"),
+            ]),
+            5: ("Encode plat", [
+                "bash", str(SCRIPTS / "03_encode_plate.sh"),
+            ]),
+            6: ("Build overlay", [
+                py, str(SCRIPTS / "05_build_overlay.py"),
+            ]),
+            7: ("Render final", render_cmd),
+            8: ("Finalisasi", [
+                "bash", str(SCRIPTS / "06_finalize.sh"),
+            ]),
+        }
 
-    (production / "02-blender").mkdir(exist_ok=True)
+        (production / "02-blender").mkdir(exist_ok=True)
 
-    env = os.environ.copy()
-    env["MGP_PRODUCTION"] = str(production)
+        env = os.environ.copy()
+        env["MGP_PRODUCTION"] = str(production)
 
-    print(f"→ Produksi: {slug}")
-    print(f"→ Menjalankan tahap: {', '.join(map(str, urutan))}")
+        print(f"→ Produksi: {slug}")
+        print(f"→ Menjalankan tahap: {', '.join(map(str, urutan))}")
+        if daftar_pause:
+            aktif = sorted(daftar_pause & set(urutan))
+            if aktif:
+                print(
+                    "→ Titik periksa setelah tahap: "
+                    f"{', '.join(map(str, aktif))}"
+                )
+            else:
+                print("→ Tidak ada titik periksa di urutan ini.")
+        else:
+            print("→ Titik periksa: tidak aktif")
 
-    for nomor in urutan:
-        nama, cmd = tahap[nomor]
-        cwd = production / "05-overlay" if nomor == 7 else production
-        jalankan(f"{nomor}. {nama}", cmd, cwd=cwd, env=env)
+        for nomor in urutan:
+            nama, cmd = tahap[nomor]
+            cwd = production / "05-overlay" if nomor == 7 else production
+            catatan = jalankan(nomor, nama, cmd, cwd=cwd, env=env,
+                               rekaman=rekaman)
+            if nomor in daftar_pause:
+                tunggu_checkpoint(
+                    nomor, nama, production, rekaman,
+                    mulai_tahap=catatan["started_at"],
+                )
 
-    film_final = production / "06-output" / "film-final.mp4"
-    film_silent = production / "06-output" / "film-silent.mp4"
-    cover = production / "06-output" / "cover.jpg"
+        film_final = production / "06-output" / "film-final.mp4"
+        film_silent = production / "06-output" / "film-silent.mp4"
+        cover = production / "06-output" / "cover.jpg"
 
-    print("")
-    print("=" * 64)
-    print("  SELESAI")
-    print("=" * 64)
-    if 8 in urutan and film_final.exists():
-        print(f"  Film: {film_final.relative_to(ROOT)}  (dengan audio)")
-    elif 7 in urutan and film_silent.exists():
-        print(f"  Render senyap: {film_silent.relative_to(ROOT)}")
-        print("  Belum ada audio — jalankan tahap 8 untuk mux narasi.")
-    elif film_final.exists():
-        print(f"  Film: {film_final.relative_to(ROOT)}  (dengan audio)")
-    else:
-        print("  Belum ada film final.")
-    print(f"  Cover: {cover.relative_to(ROOT)}")
-    print("")
-    print("  Sebelum posting: tonton 2x, cek angka, minta AI juri nilai.")
+        print("")
+        print("=" * 64)
+        print("  SELESAI")
+        print("=" * 64)
+        if 8 in urutan and film_final.exists():
+            print(f"  Film: {film_final.relative_to(ROOT)}  (dengan audio)")
+        elif 7 in urutan and film_silent.exists():
+            print(f"  Render senyap: {film_silent.relative_to(ROOT)}")
+            print("  Belum ada audio — jalankan tahap 8 untuk mux narasi.")
+        elif film_final.exists():
+            print(f"  Film: {film_final.relative_to(ROOT)}  (dengan audio)")
+        else:
+            print("  Belum ada film final.")
+        print(f"  Cover: {cover.relative_to(ROOT)}")
+        print("")
+        print("  Sebelum posting: tonton 2x, cek angka, minta AI juri nilai.")
+    finally:
+        rekaman.selesai()
+        rekaman.tulis()
+        try:
+            label_waktu = rekaman.path.relative_to(ROOT)
+        except ValueError:
+            label_waktu = rekaman.path
+        print("")
+        print(f"→ Waktu mesin/manusia: {label_waktu}")
 
 
 if __name__ == "__main__":

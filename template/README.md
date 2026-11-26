@@ -51,4 +51,8 @@ File yang di-commit per produksi hanya sumber: naskah, riset, caption,
 (setelah P0-2), dan laporan. Audio, frame, `.blend`, video, cover, dan
 `06-output/` di-ignore karena bisa dibuat ulang.
 
+`TITIK_PERIKSA.md` disalin dari template dan dipakai `run.py --pause` untuk
+menampilkan checklist Gate 0–4. Isi tanda tangan setelah manusia benar-benar
+memeriksa; jangan mengklaim gate lulus tanpa manusia.
+
 Script pipeline bersama ada di `../../scripts/`, bukan di folder ini.
