@@ -126,7 +126,7 @@ motion-graphics-pipeline/
 │   ├── 02_render_plate.sh       ← render frame (resume/range, P1-7)
 │   ├── 03_encode_plate.sh       ← frame → MP4 + loop frame
 │   ├── 04_tts_align.py          ← TTS + timestamp per kata
-│   ├── 05_build_overlay.py      ← entry point overlay (delegasi ke build.py)
+│   ├── 05_build_overlay.py      ← dispatcher/fallback overlay (produksi pakai build.py)
 │   ├── 06_finalize.sh           ← mux + cover + caption + versi (P2-1)
 │   ├── align_captions.py
 │   ├── cek_label.py             ← cek labels.json (P1-5)
@@ -279,7 +279,7 @@ Semua script di repo ini **sudah dijalankan**, bukan contoh teoretis:
 | `02_render_plate.sh` | ✅ 495 frame (film lama 16,5 dtk) | Blender 4.5.16, ~2 dtk/frame |
 | `03_encode_plate.sh` | ✅ encode OK | ffmpeg 6.x |
 | `04_tts_align.py` | ✅ TTS + align OK | OpenRouter HeyGen + faster-whisper `small` (CPU) |
-| `05-overlay/build.py` produksi (lewat `05_build_overlay.py`) | ✅ 0 error, 16 warning advisory | `hyperframes lint` (film RGB; warning soal organisasi komposisi) |
+| `05-overlay/build.py` produksi (P1-2) | ✅ 0 error, 16 warning advisory | `hyperframes lint` (film RGB; warning soal organisasi komposisi) |
 | Render HyperFrames | ✅ MP4 keluar | 1080×1920, 495 frame, 28,5 dtk (film lama 16,5 dtk) |
 | `06_finalize.sh` | ✅ audio ter-mux | ffmpeg, AAC 192k, 48 kHz mono |
 

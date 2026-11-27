@@ -296,7 +296,7 @@ motion-graphics-pipeline/
 │   ├── 02_render_plate.sh    # render + resume/range (P1-7)
 │   ├── 03_encode_plate.sh
 │   ├── 04_tts_align.py
-│   ├── 05_build_overlay.py   # entry point overlay (delegasi ke build.py)
+│   ├── 05_build_overlay.py   # dispatcher/fallback; produksi pakai build.py
 │   ├── 06_finalize.sh        # mux + loudness + versi + riwayat
 │   ├── cues.py               # cue berbasis kata (P1-4)
 │   ├── musik.py              # musik.json + filter mix (P2-3)
@@ -874,11 +874,16 @@ Bentuk paling sederhana: satu blok caption per kalimat, waktu diambil dari
 
 Generator otomatis:
 
+Snippet ini ilustrasi cara mengelompokkan kata; entry produksi yang sebenarnya
+adalah `production/<slug>/05-overlay/build.py` (mesin caption ada di
+`scripts/overlay_engine.py`).
+
 ```python
-# scripts/05_build_overlay.py
+# production/<slug>/05-overlay/build.py
 import json
 
-words = json.load(open("04-audio/words.json"))
+data = json.load(open("04-audio/words.json"))
+words = data["words"] if isinstance(data, dict) else data
 
 # kelompokkan jadi potongan ~6 kata
 CHUNK = 6
@@ -1392,7 +1397,7 @@ tayang dan tidak boleh dipakai sebagai skor final di laporan.
 2. Scene Blender — durasi otomatis dari `words.json`
 3. Render plat (`02_render_plate.sh`)
 4. Encode plat (`03_encode_plate.sh`)
-5. Build overlay (`05-overlay/build.py` lewat `scripts/05_build_overlay.py`)
+5. Build overlay (`production/<slug>/05-overlay/build.py`; `scripts/05_build_overlay.py` hanya fallback lama)
 6. Render HyperFrames
 7. Mux audio + cover + caption (`06_finalize.sh`)
 

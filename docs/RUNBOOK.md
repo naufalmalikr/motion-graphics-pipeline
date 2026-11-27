@@ -178,9 +178,11 @@ bash ../../scripts/02_render_plate.sh --resume --force
 # Tahap 5: frame -> plate.mp4 + loop-frame.png
 bash ../../scripts/03_encode_plate.sh
 
-# Tahap 6: cek label lalu build overlay
+# Tahap 6: cek label lalu build overlay produksi
 ../../.venv/bin/python ../../scripts/cek_label.py --production . --strict
-../../.venv/bin/python ../../scripts/05_build_overlay.py
+../../.venv/bin/python 05-overlay/build.py --production .
+# Fallback lama hanya kalau produksi belum punya 05-overlay/build.py:
+# ../../.venv/bin/python ../../scripts/05_build_overlay.py
 
 # Tahap 7: render HyperFrames dari folder overlay (path aset relatif)
 (cd 05-overlay && npx hyperframes lint . && \
