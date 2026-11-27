@@ -69,7 +69,7 @@ Kalau `waktu.json` hanya berisi sebagian tahap (misalnya karena run terakhir
 
 | Pemeriksaan | Nilai | Status | Sumber |
 |---|---|---|---|
-| Format | {codec, resolusi, fps, pix_fmt, colour tags, audio} | PASS/WARN/FAIL | `06-output/qa/qa-final.json` |
+| Format | {codec, resolusi, fps, pix_fmt, colour tags, audio} | PASS/PASS (partial)/WARN/FAIL | `06-output/qa/qa-final.json` |
 | Durasi / frame | {detik} dtk / {n} frame | PASS/WARN/FAIL | `qa-final.json` |
 | Loudness | {I} LUFS (target −16 ±1) | PASS/WARN/FAIL | `qa-final.json`, `qa/loudness.txt` |
 | True peak | {TP} dBTP (maks −1,5) | PASS/WARN/FAIL | `qa-final.json`, `qa/loudness.txt` |
@@ -81,7 +81,8 @@ Kalau `waktu.json` hanya berisi sebagian tahap (misalnya karena run terakhir
 | Loudness `-nomusic` | {I} LUFS / {TP} dBTP | PASS/WARN/tidak dibuat | `qa/loudness-nomusic.txt` |
 
 Jangan menulis `PASS` untuk `sync` atau `colour` kalau flag `--sync` /
-`--colour` tidak dijalankan. `qa_final.py` default melewati keduanya.
+`--colour` tidak dijalankan. `qa_final.py` default melewati keduanya dan
+menulis **PASS (partial)** kalau ada check yang `skipped`.
 
 ## 5. Skor juri (rubrik 6 + 5)
 
@@ -197,7 +198,7 @@ Sumber ada di kolom. Kalau sebuah field tidak tercatat, ditulis
 | Caption | band `[60,1440,1020,1760]`; bbox y 1505–1620; 0 suspect | PASS | `qa-final.json` |
 | Colour | tidak dijalankan | **belum diukur** | `qa-final.json` |
 | Loudness `-nomusic` | tidak dibuat (tidak ada `musik.json`) | tidak dibuat | `06-output/qa/` |
-| Juri 6+5 | belum ada; laporan memakai rubrik lama 5 dimensi (rata-rata 7,4) | jangan dikonversi | `laporan.md` |
+| Juri 6+5 | konten 8,0 / teknis 8,0; putusan PERBAIKI karena `narator` 5 netral (belum ada bukti audio) | jangan dikonversi dari rubrik lama | `06-output/juri/juri-v1.json` |
 
 Deviasi nyata: `TAIL=0.134` (bukan default 0,4) karena plat sudah terlanjur
 1.804 frame; caption bottom 300 px dan topbar 54 px masih di dalam area UI
