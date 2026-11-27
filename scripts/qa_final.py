@@ -18,7 +18,10 @@ Output:
     06-output/qa/contact-sheet.jpg
     06-output/qa/caption-crops.jpg   (+ caption-suspect-*.jpg bila ada)
 
-Exit code 1 kalau ada FAIL, 0 kalau PASS/WARN.
+Exit code 1 kalau ada FAIL, 0 kalau PASS/PASS (partial)/WARN. Verdict
+``PASS (partial)`` berarti tidak ada FAIL/WARN tetapi ada check yang
+``skipped`` (mis. ``--colour``/``--sync`` tidak diminta); nama check yang
+dilewati ada di field ``checks_skipped``.
 """
 
 from __future__ import annotations
@@ -769,6 +772,34 @@ def check_colour(video: Path, root: Path, durasi: float) -> dict:
 
 
 # ---------------------------------------------------------------
+# Verdict
+# ---------------------------------------------------------------
+def checks_skipped(checks: dict) -> list[str]:
+    """Nama check yang statusnya ``skipped`` (mis. colour/sync tidak diminta)."""
+    return [nama for nama, cek in checks.items()
+            if cek.get("status") == "skipped"]
+
+
+def hitung_verdict(checks: dict) -> str:
+    """Verdict murni dari status/_fail/_warn tiap check.
+
+    - ``FAIL`` kalau ada check fail atau pesan ``_fail``.
+    - ``WARN`` kalau ada check warn atau pesan ``_warn``.
+    - ``PASS (partial)`` kalau ada check ``skipped`` tetapi sisanya ok.
+    - ``PASS`` kalau semua check ok.
+    """
+    fail = [pesan for cek in checks.values() for pesan in cek.get("_fail", [])]
+    warn = [pesan for cek in checks.values() for pesan in cek.get("_warn", [])]
+    if fail or any(cek.get("status") == "fail" for cek in checks.values()):
+        return "FAIL"
+    if warn or any(cek.get("status") == "warn" for cek in checks.values()):
+        return "WARN"
+    if checks_skipped(checks):
+        return "PASS (partial)"
+    return "PASS"
+
+
+# ---------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------
 def pilih_video(root: Path) -> Path:
@@ -855,17 +886,13 @@ def main() -> int:
             "_fail": [], "_warn": [],
         }
 
+    verdict = hitung_verdict(checks)
+    dilewati = checks_skipped(checks)
+
     fail, warn = [], []
     for nama, cek in checks.items():
         fail.extend(cek.pop("_fail", []))
         warn.extend(cek.pop("_warn", []))
-
-    if fail:
-        verdict = "FAIL"
-    elif warn:
-        verdict = "WARN"
-    else:
-        verdict = "PASS"
 
     hasil = {
         "production": rel(root),
@@ -873,6 +900,7 @@ def main() -> int:
         "generated_at": datetime.now(timezone.utc).strftime(
             "%Y-%m-%dT%H:%M:%SZ"),
         "checks": checks,
+        "checks_skipped": dilewati,
         "verdict": verdict,
         "fail": fail,
         "warn": warn,

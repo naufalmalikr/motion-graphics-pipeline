@@ -31,6 +31,12 @@ class QaFramesTest(unittest.TestCase):
         for source in sorted((FIXTURES / variant).glob("f_*.png")):
             shutil.copy2(source, self.plate / source.name)
 
+    def copy_frame_gelap(self, *names):
+        """Salin frame hitam fixture `dark` (f_0004) ke nama lain."""
+        source = FIXTURES / "dark" / "f_0004.png"
+        for name in names:
+            shutil.copy2(source, self.plate / name)
+
     def run_qa(self, *args):
         proc = subprocess.run(
             [sys.executable, str(SCRIPT), "--production", str(self.production), "--json", *args],
@@ -48,6 +54,8 @@ class QaFramesTest(unittest.TestCase):
 
         self.assertEqual(data["frame_count"], 6)
         self.assertEqual(data["suspect_count"], 0)
+        self.assertEqual(data["critical_count"], 0)
+        self.assertEqual(data["advisory_count"], 0)
         self.assertEqual(data["suspects"], [])
         self.assertEqual(data["crops"], [])
 
@@ -56,8 +64,12 @@ class QaFramesTest(unittest.TestCase):
         data = self.run_qa()
 
         self.assertEqual(data["suspect_count"], 1)
+        self.assertEqual(data["critical_count"], 1)
+        self.assertEqual(data["advisory_count"], 0)
         suspect = data["suspects"][0]
         self.assertEqual(suspect["frame"], "f_0004.png")
+        self.assertEqual(suspect["kind"], "near_black")
+        self.assertEqual(suspect["severity"], "critical")
         self.assertLess(suspect["mean"], 1.0)
         self.assertGreater(suspect["score"], data["threshold"])
         self.assertEqual(len(data["crops"]), 1)
@@ -68,7 +80,60 @@ class QaFramesTest(unittest.TestCase):
         scan = self.production / "06-output" / "qa" / "scan.json"
         self.assertTrue(scan.is_file())
         with scan.open(encoding="utf-8") as handle:
-            self.assertEqual(json.load(handle)["suspect_count"], 1)
+            laporan = json.load(handle)
+        self.assertEqual(laporan["suspect_count"], 1)
+        self.assertEqual(laporan["critical_count"], 1)
+        self.assertEqual(laporan["advisory_count"], 0)
+
+    def test_rangkaian_frame_hitam_terdeteksi(self):
+        self.copy_fixture("dark")
+        self.copy_frame_gelap("f_0003.png", "f_0005.png")
+        data = self.run_qa()
+
+        # Tiga frame hitam berurutan; tetangganya sama, jadi deteksi delta
+        # tidak mungkin menemukannya. near-black harus tetap menangkap semua.
+        self.assertEqual(data["critical_count"], 3)
+        self.assertEqual(data["advisory_count"], 0)
+        self.assertEqual(data["suspect_count"], 3)
+        frames = sorted(item["frame"] for item in data["suspects"])
+        self.assertEqual(frames, ["f_0003.png", "f_0004.png", "f_0005.png"])
+        for item in data["suspects"]:
+            self.assertEqual(item["kind"], "near_black")
+            self.assertEqual(item["severity"], "critical")
+
+    def test_frame_hitam_pertama_terdeteksi(self):
+        self.copy_fixture("normal")
+        self.copy_frame_gelap("f_0001.png")
+        data = self.run_qa()
+
+        # Frame tepi tidak punya dua tetangga, jadi hanya near-black yang bisa
+        # menangkapnya.
+        self.assertEqual(data["critical_count"], 1)
+        self.assertEqual(data["suspect_count"], 1)
+        suspect = data["suspects"][0]
+        self.assertEqual(suspect["frame"], "f_0001.png")
+        self.assertEqual(suspect["kind"], "near_black")
+        self.assertIsNone(suspect["diff_left"])
+
+    def test_delta_tetangga_hanya_advisory(self):
+        from PIL import Image  # qa_frames sendiri butuh Pillow
+
+        self.copy_fixture("normal")
+        path = self.plate / "f_0004.png"
+        with Image.open(path) as image:
+            terang = Image.eval(image.convert("L"), lambda v: min(255, v + 100))
+        terang.save(path)
+
+        data = self.run_qa()
+
+        # Cerah, bukan near-black: hanya delta tetangga yang menandai.
+        self.assertEqual(data["critical_count"], 0)
+        self.assertEqual(data["advisory_count"], 1)
+        self.assertEqual(data["suspect_count"], 1)
+        suspect = data["suspects"][0]
+        self.assertEqual(suspect["frame"], "f_0004.png")
+        self.assertEqual(suspect["kind"], "delta")
+        self.assertEqual(suspect["severity"], "advisory")
 
     def test_cache_dipakai_ulang(self):
         self.copy_fixture("normal")

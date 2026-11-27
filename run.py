@@ -738,13 +738,34 @@ def cek_qa_frame(production: Path, py: str) -> None:
         return
 
     suspect = int(data.get("suspect_count", 0))
-    if suspect:
-        print(f"❌ {suspect} frame suspect. Lihat {laporan.relative_to(ROOT)}")
-        for item in data.get("suspects", [])[:10]:
-            print(f"   - {item.get('frame')} (skor {item.get('score')})")
+    if "critical_count" in data:
+        critical = int(data.get("critical_count", 0) or 0)
+        advisory = int(data.get("advisory_count", 0) or 0)
+    else:
+        # scan.json lama belum punya severity: semua suspect dianggap kritis.
+        critical, advisory = suspect, 0
+
+    if critical:
+        print(f"❌ {critical} frame suspect kritis (near-black). "
+              f"Lihat {laporan.relative_to(ROOT)}")
+        kritis = [item for item in data.get("suspects", [])
+                  if item.get("severity", "critical") == "critical"]
+        for item in kritis[:10]:
+            print(f"   - {item.get('frame')} "
+                  f"({item.get('kind', 'delta')}, skor {item.get('score')})")
         print("   Perbaiki dengan scripts/rerender_plate.sh, "
               "atau pakai --skip-qa.")
         sys.exit(1)
+
+    if advisory:
+        print(f"⚠️  {advisory} frame beda dari tetangga (advisory, bukan "
+              f"near-black): lihat {laporan.relative_to(ROOT)}")
+        beda = [item for item in data.get("suspects", [])
+                if item.get("severity") == "advisory"]
+        for item in beda[:5]:
+            print(f"   - {item.get('frame')} (skor {item.get('score')})")
+        if len(beda) > 5:
+            print(f"   … {len(beda) - 5} lagi tidak ditampilkan")
 
     manifest = plate / "manifest.json"
     partial = False
@@ -760,7 +781,7 @@ def cek_qa_frame(production: Path, py: str) -> None:
               "plate campuran scene lama/baru. Render ulang penuh.")
         sys.exit(1)
 
-    print(f"✅ QA frame: 0 suspect, partial={partial}")
+    print(f"✅ QA frame: 0 critical, {advisory} advisory, partial={partial}")
 
 
 def cek_label_overlay(production: Path, py: str) -> None:
@@ -815,8 +836,7 @@ def cek_qa_scene(production: Path, py: str, strict: bool) -> None:
     preview = SCRIPTS / "preview_cues.py"
     if preview.exists():
         subprocess.run(
-            [py, str(preview), "--production", str(production),
-             "--max-stills", "20"],
+            [py, str(preview), "--production", str(production)],
             cwd=ROOT,
         )
 

@@ -13,8 +13,9 @@ Yang dihasilkan (default ke `production/<slug>/06-output/qa/preview/`):
    luminance.
 
 Script tidak pernah merender film penuh. Semua render memakai mode
-`list`/`still` dari `02-blender/scene.py`, dengan `--max-stills` sebagai
-pagar jumlah still cue.
+`list`/`still` dari `02-blender/scene.py`. Default `--max-stills 0` dan
+`--max-flash 0` berarti semua cue/flash dirender; nilai positif hanya
+pagar opsional kalau preview terlalu mahal.
 
 Contoh:
 
@@ -64,7 +65,11 @@ def frame_dari_detik(detik: float, frame_end: int, fps: int) -> int:
 
 def cue_penting(cues: Cues, frame_end: int, fps: int,
                 max_stills: int) -> list[dict]:
-    """Hook + tiap section + finale + loop, dibatasi `max_stills`."""
+    """Hook + tiap section + finale + loop.
+
+    ``max_stills <= 0`` berarti semua cue (tanpa pemotongan); nilai positif
+    membatasi jumlah still.
+    """
     urut = sorted(cues.sentences.items(), key=lambda kv: kv[1]["start"])
     kandidat = []
     for i, (sid, info) in enumerate(urut):
@@ -88,7 +93,7 @@ def cue_penting(cues: Cues, frame_end: int, fps: int,
             continue
         unik.append(item)
 
-    if len(unik) > max_stills:
+    if max_stills > 0 and len(unik) > max_stills:
         if max_stills <= 2:
             pilih = [unik[0], unik[-1]][:max_stills]
         else:
@@ -373,13 +378,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--production", required=True, metavar="DIR")
     p.add_argument("--out", metavar="DIR",
                    help="folder output (default 06-output/qa/preview)")
-    p.add_argument("--max-stills", type=int, default=20,
-                   help="maksimum still cue (default 20)")
+    p.add_argument("--max-stills", type=int, default=0,
+                   help="maksimum still cue; 0 = semua cue (default: 0)")
     p.add_argument("--motion-frames", type=int, default=6,
                    help="frame per motion strip, 5–7 (default 6)")
     p.add_argument("--max-motion-strips", type=int, default=3)
-    p.add_argument("--max-flash", type=int, default=8,
-                   help="maksimum peak flash full-res (default 8)")
+    p.add_argument("--max-flash", type=int, default=0,
+                   help="maksimum peak flash full-res; 0 = semua peak "
+                        "(default: 0)")
     p.add_argument("--width", type=int, default=270)
     p.add_argument("--height", type=int, default=480)
     p.add_argument("--samples", type=int, default=4)
@@ -487,7 +493,7 @@ def main(argv: list[str] | None = None) -> int:
     all_flash = []
     if laporan_qa:
         all_flash = (laporan_qa.get("flash") or {}).get("peaks") or []
-    flash_peak = all_flash[:max(0, args.max_flash)]
+    flash_peak = all_flash if args.max_flash <= 0 else all_flash[:args.max_flash]
     if flash_peak:
         flash_frames = sorted({int(p["frame"]) for p in flash_peak})
         flash_dir = out / "flash"

@@ -1,23 +1,38 @@
 #!/usr/bin/env python3
-"""qa_frames.py — cari frame plat yang menyimpang dari tetangganya.
+"""qa_frames.py — cari frame plat near-black dan yang menyimpang dari tetangganya.
 
 Alat ukur, bukan gate otomatis: script ini tidak pernah memutuskan film layak.
-Ia hanya menandai frame yang perlu dilihat manusia sebelum encode.
+Ia hanya menandai frame yang perlu dilihat manusia sebelum encode. Exit code
+tetap 0 walau ada suspect; `run.py` yang memutuskan gate-nya.
 
 Cara kerja:
 1. Scan ``03-plate/f_*.png``.
 2. Untuk setiap frame, hitung rata-rata kecerahan (grayscale, downscale
    135×240) dan rasio piksel gelap.
-3. Bandingkan frame dengan tetangga kiri dan kanannya. Frame yang menonjol
-   dari KEDUA tetangga (selisih rata-rata > ``--threshold``) dianggap suspect.
-   Frame rusak/hitam biasanya lolos cara ini; frame tepi tidak dinilai karena
-   hanya punya satu tetangga.
+3. Tandai suspect dengan dua tingkat severity:
+
+   - **critical / near_black**: frame hampir hitam total (``dark_ratio >=
+     0.98`` dan ``mean <= 16``). Diperiksa untuk SETIAP frame, termasuk frame
+     pertama dan terakhir, jadi rangkaian frame hitam yang seragam dengan
+     tetangganya tetap tertangkap. Ini yang memblokir gate di `run.py`.
+   - **advisory / delta**: frame yang menonjol dari KEDUA tetangganya
+     (selisih rata-rata > ``--threshold``). Bisa animasi/flash yang sah, jadi
+     hanya peringatan; frame tepi tidak dinilai dengan cara ini karena hanya
+     punya satu tetangga.
+
+   Satu frame hanya muncul sekali di daftar; near_black (critical) menang.
+   Daftar diurutkan critical dulu, lalu skor menurun.
 4. Simpan hasil per frame di ``03-plate/.qa-cache.json`` dengan kunci
    ``mtime`` + ``size``, jadi frame yang tidak berubah tidak dihitung ulang.
 
 Output:
    06-output/qa/scan.json              ringkasan + daftar suspect
    06-output/qa/frame-suspect-*.jpg    crop 3 suspect terkuat (kalau ada)
+
+``scan.json`` memuat ``suspect_count``, ``critical_count``, dan
+``advisory_count``. Tiap suspect punya ``kind`` (``near_black``/``delta``) dan
+``severity`` (``critical``/``advisory``). Skor near_black = ``255 - mean``
+(makin gelap makin tinggi); skor delta = selisih minimum dari kedua tetangga.
 
 Pakai dari folder produksi:
     ../../.venv/bin/python ../../scripts/qa_frames.py
@@ -42,6 +57,8 @@ THUMB = (135, 240)
 CACHE_VERSION = 1
 FRAME_RE = re.compile(r"^f_(\d+)\.png$", re.IGNORECASE)
 CROP_PREFIX = "frame-suspect-"
+NEAR_BLACK_DARK_RATIO = 0.98
+NEAR_BLACK_MEAN = 16.0
 
 
 def now_iso() -> str:
@@ -103,8 +120,63 @@ def save_json(path: Path, data: dict) -> None:
     tmp.replace(path)
 
 
+def is_near_black(row: dict) -> bool:
+    """True kalau thumbnail frame hampir hitam total."""
+    dark = row.get("dark_ratio")
+    mean = row.get("mean")
+    return (
+        dark is not None
+        and mean is not None
+        and dark >= NEAR_BLACK_DARK_RATIO
+        and mean <= NEAR_BLACK_MEAN
+    )
+
+
+def _neighbours(rows: list[dict],
+                index: int) -> tuple[dict | None, dict | None]:
+    left = rows[index - 1] if index > 0 else None
+    right = rows[index + 1] if index + 1 < len(rows) else None
+    return left, right
+
+
 def build_suspects(rows: list[dict], threshold: float) -> list[dict]:
+    """Suspect critical (near-black) + advisory (delta tetangga).
+
+    Near-black diperiksa untuk setiap frame, termasuk frame tepi, supaya
+    rangkaian frame hitam yang seragam tetap tertangkap. Delta tetangga hanya
+    untuk frame yang punya dua tetangga. Satu frame hanya muncul sekali;
+    near-black menang atas delta.
+    """
     suspects: list[dict] = []
+    sudah: set[str] = set()
+
+    def tambah(item: dict) -> None:
+        if item["frame"] in sudah:
+            return
+        sudah.add(item["frame"])
+        suspects.append(item)
+
+    for index, current in enumerate(rows):
+        if not is_near_black(current):
+            continue
+        left, right = _neighbours(rows, index)
+        diff_left = abs(current["mean"] - left["mean"]) if left else None
+        diff_right = abs(current["mean"] - right["mean"]) if right else None
+        tambah({
+            "frame": current["frame"],
+            "number": current["number"],
+            "index": index,
+            "mean": current["mean"],
+            "dark_ratio": current["dark_ratio"],
+            "left": left["frame"] if left else None,
+            "right": right["frame"] if right else None,
+            "diff_left": round(diff_left, 3) if diff_left is not None else None,
+            "diff_right": round(diff_right, 3) if diff_right is not None else None,
+            "score": round(255.0 - current["mean"], 3),
+            "kind": "near_black",
+            "severity": "critical",
+        })
+
     for index in range(1, len(rows) - 1):
         left = rows[index - 1]
         current = rows[index]
@@ -112,20 +184,27 @@ def build_suspects(rows: list[dict], threshold: float) -> list[dict]:
         diff_left = abs(current["mean"] - left["mean"])
         diff_right = abs(current["mean"] - right["mean"])
         score = min(diff_left, diff_right)
-        if score > threshold:
-            suspects.append({
-                "frame": current["frame"],
-                "number": current["number"],
-                "index": index,
-                "mean": current["mean"],
-                "dark_ratio": current["dark_ratio"],
-                "left": left["frame"],
-                "right": right["frame"],
-                "diff_left": round(diff_left, 3),
-                "diff_right": round(diff_right, 3),
-                "score": round(score, 3),
-            })
-    suspects.sort(key=lambda item: item["score"], reverse=True)
+        if score <= threshold:
+            continue
+        tambah({
+            "frame": current["frame"],
+            "number": current["number"],
+            "index": index,
+            "mean": current["mean"],
+            "dark_ratio": current["dark_ratio"],
+            "left": left["frame"],
+            "right": right["frame"],
+            "diff_left": round(diff_left, 3),
+            "diff_right": round(diff_right, 3),
+            "score": round(score, 3),
+            "kind": "delta",
+            "severity": "advisory",
+        })
+
+    suspects.sort(key=lambda item: (
+        0 if item["severity"] == "critical" else 1,
+        -item["score"],
+    ))
     return suspects
 
 
@@ -186,7 +265,10 @@ def make_crop(frame: Path, neighbours: list[Path], dest: Path) -> dict | None:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Deteksi frame plat yang menyimpang dari tetangganya.",
+        description="Cari frame near-black dan frame yang menyimpang dari "
+                    "kedua tetangganya.",
+        epilog="near-black (critical) diperiksa untuk semua frame, termasuk "
+               "frame tepi; delta tetangga hanya advisory.",
     )
     parser.add_argument(
         "--production", default=".",
@@ -253,6 +335,8 @@ def main(argv: list[str] | None = None) -> int:
 
     readable = [row for row in rows if row["mean"] is not None]
     suspects = build_suspects(readable, args.threshold)
+    critical = [item for item in suspects if item["severity"] == "critical"]
+    advisory = [item for item in suspects if item["severity"] == "advisory"]
     strongest = suspects[:3]
 
     if qa_dir.is_dir():
@@ -265,9 +349,19 @@ def main(argv: list[str] | None = None) -> int:
         neighbours = [readable[i]["path"] for i in (index - 1, index + 1)
                       if 0 <= i < len(readable)]
         dest = qa_dir / f"{CROP_PREFIX}{Path(suspect['frame']).stem}.jpg"
-        info = make_crop(readable[index]["path"], neighbours, dest)
+        try:
+            info = make_crop(readable[index]["path"], neighbours, dest)
+        except ValueError:
+            # Plate satu frame: tidak ada pembanding untuk crop.
+            info = None
         if info:
-            crops.append({"frame": suspect["frame"], "score": suspect["score"], **info})
+            crops.append({
+                "frame": suspect["frame"],
+                "score": suspect["score"],
+                "kind": suspect["kind"],
+                "severity": suspect["severity"],
+                **info,
+            })
 
     limited = suspects[: max(0, args.limit)]
     result = {
@@ -279,6 +373,8 @@ def main(argv: list[str] | None = None) -> int:
         "first_frame": rows[0]["frame"],
         "last_frame": rows[-1]["frame"],
         "suspect_count": len(suspects),
+        "critical_count": len(critical),
+        "advisory_count": len(advisory),
         "suspects": limited,
         "crops": crops,
         "errors": errors,
@@ -301,15 +397,22 @@ def main(argv: list[str] | None = None) -> int:
     if errors:
         print(f"⚠️  {len(errors)} frame tidak bisa dibaca (lihat \"errors\" di scan.json).")
     if not suspects:
-        print(f"✅ Tidak ada frame yang menonjol dari kedua tetangga (ambang {args.threshold:g}).")
+        print(f"✅ Tidak ada frame near-black atau yang menonjol dari kedua "
+              f"tetangga (ambang {args.threshold:g}).")
     else:
-        print(f"⚠️  {len(suspects)} suspect (ambang {args.threshold:g}), "
-              f"menampilkan {len(limited)}:")
-        print(f"   {'frame':<12} {'mean':>8} {'gelap':>7} {'Δkiri':>8} {'Δkanan':>8} {'skor':>8}")
+        print(f"⚠️  {len(suspects)} suspect: {len(critical)} critical "
+              f"(near-black), {len(advisory)} advisory (delta); "
+              f"ambang {args.threshold:g}, menampilkan {len(limited)}:")
+        print(f"   {'frame':<12} {'jenis':<11} {'mean':>8} {'gelap':>7} "
+              f"{'Δkiri':>8} {'Δkanan':>8} {'skor':>8}")
         for item in limited:
-            print(f"   {item['frame']:<12} {item['mean']:>8.1f} "
-                  f"{item['dark_ratio']:>7.2f} {item['diff_left']:>8.1f} "
-                  f"{item['diff_right']:>8.1f} {item['score']:>8.1f}")
+            diff_left = item.get("diff_left")
+            diff_right = item.get("diff_right")
+            kiri = f"{diff_left:>8.1f}" if diff_left is not None else f"{'-':>8}"
+            kanan = f"{diff_right:>8.1f}" if diff_right is not None else f"{'-':>8}"
+            print(f"   {item['frame']:<12} {item['kind']:<11} "
+                  f"{item['mean']:>8.1f} {item['dark_ratio']:>7.2f} "
+                  f"{kiri} {kanan} {item['score']:>8.1f}")
         if len(suspects) > len(limited):
             print(f"   … {len(suspects) - len(limited)} lagi tidak ditampilkan (--limit)")
         for crop in crops:
