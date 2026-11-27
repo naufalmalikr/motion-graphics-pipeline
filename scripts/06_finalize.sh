@@ -542,6 +542,20 @@ ffmpeg -y -v error \
   -frames:v 1 -q:v 2 \
   "$COVER"
 
+# Cover custom per produksi (mis. judul kuning + outline di RGB). Kalau
+# script ini gagal (frame sumber tidak ada/font hilang), cover generik di atas
+# tetap dipakai supaya finalisasi tidak menghasilkan output tanpa cover.
+if [[ -f "$ROOT/07_cover.sh" ]]; then
+  echo "→ Cover custom: 07_cover.sh"
+  if ! bash "$ROOT/07_cover.sh"; then
+    echo "⚠️  07_cover.sh gagal; pakai cover generik di $COVER" >&2
+  fi
+fi
+if [[ ! -s "$COVER" ]]; then
+  echo "ERROR: cover tidak terbentuk: $COVER" >&2
+  exit 1
+fi
+
 # ------------------------------------------------------------
 # 3. Caption draft
 # ------------------------------------------------------------

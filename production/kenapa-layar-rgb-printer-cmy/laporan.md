@@ -253,9 +253,10 @@ bash ../../scripts/06_finalize.sh
 bash 07_cover.sh
 ```
 
-`run.py --only 8` menjalankan `06_finalize.sh` lalu `07_cover.sh` kalau file
-itu ada, sehingga cover custom tidak tertimpa cover generik. `run.py --only 6`
-memakai `05-overlay/build.py` produksi; fallback ke `scripts/` hanya kalau file
+`06_finalize.sh` sekarang memanggil `07_cover.sh` kalau file itu ada, dan
+kembali ke cover generik kalau script custom gagal. Jadi `run.py --only 8`
+tidak menimpa cover custom dengan frame biasa. `run.py --only 6` memakai
+`05-overlay/build.py` produksi; fallback ke `scripts/` hanya kalau file
 produksi tidak ada.
 
 ## Artefak QA
