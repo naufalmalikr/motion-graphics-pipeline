@@ -193,9 +193,11 @@ referensi: `production/kenapa-layar-rgb-printer-cmy/laporan.md`). Isi wajib:
 Jangan menyembunyikan kegagalan. Contoh nyata: `laporan.md` produksi RGB lama
 mencatat `−16,7 LUFS` dengan true peak `−0,7 dBTP` (melewati batas ≤ −1,5).
 **P0-7** (27 Nov 2026) sudah memperbaikinya lewat loudnorm dua pass + limiter:
-hasil terukur `−16,2 LUFS`, true peak `−1,9 dBTP`, dan `qa_final.py`
-memberi verdict `PASS (partial)` (warna belum diperiksa). Tulis angka apa
-adanya; kalau QA gagal, jangan membulatkan atau melonggarkan ambang.
+hasil terukur `−16,2 LUFS`, true peak `−1,9 dBTP`. Run QA dengan
+`--sync --colour` kemudian mencatat `colour` **WARN** (mean diff 64,7) karena
+band tengah tertutup overlay, sehingga verdict keseluruhan **WARN** — bukan
+PASS penuh. Tulis angka apa adanya; kalau QA gagal, jangan membulatkan atau
+melonggarkan ambang.
 
 ## 10. Yang tidak boleh dilakukan AI
 
@@ -232,10 +234,13 @@ adanya; kalau QA gagal, jangan membulatkan atau melonggarkan ambang.
   (riwayat v1/v2 di `riwayat.md`). **Gate 4 belum dijalankan manusia** untuk
   v2; jangan posting sebelum itu.
 - **QA final film RGB (setelah P0-7):** format h264 1080×1920 30 fps yuv420p
-  bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk. `colour`
-  di-skip pada run itu, jadi verdict `PASS (partial)` — bukan
-  bukti warna sudah diperiksa. Artefak di `06-output/qa/` (ignored):
-  `qa-final.json`, `contact-sheet.jpg`, `caption-crops.jpg`, `loudness.txt`.
+  bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk. Run terakhir
+  memakai `--sync --colour`: verdict **WARN** karena `colour` mean diff 64,7
+  (median 78,6; min 1,2; maks 125,8) — selisih tinggi di band tengah karena
+  kartu overlay, sample tanpa overlay hanya ~1,7/255. Ini deteksi regresi,
+  bukan penilaian visual; warna tetap milik manusia. Artefak di
+  `06-output/qa/` (ignored): `qa-final.json`, `contact-sheet.jpg`,
+  `caption-crops.jpg`, `loudness.txt`.
 - **Juri:** `06-output/juri/juri-v1.json` ada (committed): rata-rata konten
   **8,0**, rata-rata teknis **8,0**, putusan **PERBAIKI** karena dimensi
   `narator` bernilai 5 netral — tidak ada bukti audio satu suara/satu rekaman.

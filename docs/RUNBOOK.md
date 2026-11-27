@@ -125,7 +125,7 @@ dicek 27 Nov 2026. Angka di bawah hanya yang punya sumber file/log.
 | Scene RGB | 84 objek, 63 mesh, 16 material, 7 kamera, 4 lampu, 321 keyframe; 0 lompatan/HUD/flash | `qa-scene.json` | terukur |
 | Kamera | step terbesar 0,001624 (cam_wide, frame 1688) | `qa-scene.json` | terukur |
 | Caption | band `[60,1440,1020,1760]`; bbox y 1505–1620 (bottom 300 px); 0 suspect | `qa-final.json` | terukur |
-| Warna final vs plat | **belum diukur** — `colour` di-skip pada run QA | `qa-final.json` | belum diukur |
+| Warna final vs plat | mean diff 64,7; median 78,6; min 1,2; maks 125,8 | `qa-final.json` | **WARN** — band tengah tertutup overlay; sample tanpa overlay ~1,7/255 |
 | Scene build (satu run tahap 3) | 3,12 dtk mesin; 0 dtk manusia | `06-output/waktu.json` | terukur, satu tahap |
 | Render plat | 1.804 frame; catatan ~2–3 dtk/frame → 60–90 menit | `laporan.md` §Catatan render; `README.md` | catatan manusia, bukan `waktu.json` |
 | Encode plat | belum diukur | — | belum diukur |
@@ -217,9 +217,10 @@ punya `musik.json`, jadi dua file itu memang tidak ada — itu bukan kegagalan.
 
 Format/loudness/sync PASS; scan frame 0 suspect; scene QA PASS; caption crops
 tidak suspect. `colour` hanya boleh ditulis PASS kalau `--colour` benar-benar
-dijalankan dan hasilnya bukan WARN/FAIL. Pada run 27 Nov 2026, `colour` masih
-**belum diukur**, jadi verdict run itu adalah **PASS (partial)**, bukan PASS
-penuh.
+dijalankan dan hasilnya bukan WARN/FAIL. Run 27 Nov 2026 memakai
+`--sync --colour` dan mendapat **WARN** pada `colour` (mean diff 64,7; maks
+125,8) karena band tengah tertutup overlay — catat WARN apa adanya, bukan
+PASS penuh.
 
 ## 7. Jebakan yang sudah terbukti
 
@@ -397,8 +398,9 @@ bash scripts/cek_rahasia.sh
 - Contact sheet dan crop adalah still, bukan playback. `qa_final.py` hanya
   mengukur kontainer, loudness, posisi caption, dan (kalau `--sync`) selisih
   kata hasil ASR.
-- `colour` pada film RGB belum diukur; jangan menulisnya PASS. Verdict tanpa
-  `--colour` adalah **PASS (partial)**, bukan bukti warna sudah diperiksa.
+- `colour` run terakhir **WARN** (mean diff 64,7; band tengah tertutup
+  overlay); jangan menulisnya PASS. Warna final tetap penilaian manusia, bukan
+  bukti otomatis bahwa plat berubah.
 - Waktu render per tahap selain scene build belum tercatat di `waktu.json`;
   angka render plat di laporan adalah catatan manusia, bukan hasil stopwatch
   pipeline.

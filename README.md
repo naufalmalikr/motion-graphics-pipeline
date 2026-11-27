@@ -21,7 +21,9 @@ dan quality gate: `production/kenapa-layar-rgb-printer-cmy/laporan.md`.
 
 Skor juri v4 ada di `06-output/juri/juri-v1.json`: rata-rata konten 8,0,
 teknis 8,0, putusan **PERBAIKI** karena dimensi `narator` belum punya bukti
-audio. Gate 4 manusia belum dijalankan; jangan posting sebelum itu.
+audio. QA final dengan `--sync --colour` memberi verdict **WARN** pada
+`colour` (mean diff 64,7; band tengah tertutup overlay), bukan PASS penuh.
+Gate 4 manusia belum dijalankan; jangan posting sebelum itu.
 
 ## Baca dulu
 
