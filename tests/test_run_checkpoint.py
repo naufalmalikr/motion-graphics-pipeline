@@ -310,6 +310,7 @@ class UjiAlurMain(unittest.TestCase):
                                   return_value=produksi), \
                 mock.patch.object(run, "pastikan_aset_overlay"), \
                 mock.patch.object(run, "cek_prasyarat"), \
+                mock.patch.object(run, "cek_label_overlay"), \
                 mock.patch.object(run, "jalankan", side_effect=jalankan_palsu), \
                 mock.patch.object(run, "tunggu_checkpoint",
                                   side_effect=tunggu_palsu), \

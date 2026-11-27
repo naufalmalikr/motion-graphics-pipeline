@@ -27,10 +27,12 @@ Pakai:
 Tahap:
     1  riset & naskah     (manual / LLM — tidak otomatis)
     2  suara + align      python 04_tts_align.py
-    3  model 3D           blender 01_scene_template.py
+    3  model 3D           blender 02-blender/scene.py
+                          (fallback scripts/01_scene_template.py kalau tidak ada)
     4  render plat        blender -a
     5  encode plat        ffmpeg
-    6  build overlay      python 05_build_overlay.py
+    6  build overlay      python 05-overlay/build.py
+                          (fallback scripts/05_build_overlay.py kalau tidak ada)
     7  render final       hyperframes render
     8  finalisasi         ffmpeg mux + cover + caption
 
@@ -407,6 +409,18 @@ def buat_produksi(nama: str) -> Path:
             continue
         file.rename(file.with_name(file.name[:-len(".example")]))
 
+    # NAME di template masih "judul-produksi". Ganti hanya baris itu supaya
+    # label film sama dengan slug; nilai job.env lain tidak boleh berubah.
+    job_env = tujuan / "job.env"
+    if job_env.exists():
+        baris = job_env.read_text(encoding="utf-8").splitlines(keepends=True)
+        for i, b in enumerate(baris):
+            if b.strip() == "NAME=judul-produksi":
+                akhir = b[len(b.rstrip("\r\n")):]
+                baris[i] = f"NAME={slug}{akhir}"
+                break
+        job_env.write_text("".join(baris), encoding="utf-8")
+
     print(f"✅ Produksi dibuat: {tujuan.relative_to(ROOT)}")
     print("")
     print("Isi dulu file sumbernya:")
@@ -597,7 +611,8 @@ def jalankan(nomor: int, nama: str, cmd: list[str], cwd: Path,
 
 
 def cek_prasyarat(production: Path, urutan: list[int],
-                  skip_tts: bool) -> None:
+                  skip_tts: bool,
+                  scene_rel: str = "02-blender/scene.py") -> None:
     """Pastikan file input & tool yang dibutuhkan tahap terpilih tersedia."""
     naskah = production / "01-riset" / "naskah.txt"
     narasi = production / "04-audio" / "narasi.wav"
@@ -624,14 +639,15 @@ def cek_prasyarat(production: Path, urutan: list[int],
                     "(atau narasi.wav)"
                 )
         elif not naskah.exists():
-            masalah.append(f"  - {naskah} (naskah 95-130 kata)")
+            masalah.append(f"  - {naskah} (naskah 115-135 kata)")
 
     if butuh(3):
         if not shutil.which("blender"):
             masalah.append("  - blender tidak ada di PATH")
         if not words_json.exists() and not narasi_rapi.exists():
             peringatan.append(
-                "  - Narasi belum ada: durasi plat jatuh ke default 8 detik.\n"
+                "  - Narasi belum ada: durasi plat memakai TARGET_DUR dari "
+                "job.env, bukan durasi narasi.\n"
                 "    Jalankan tahap 2 dulu supaya durasi ikut narasi."
             )
 
@@ -641,7 +657,7 @@ def cek_prasyarat(production: Path, urutan: list[int],
         if not scene_blend.exists() and not butuh(3):
             masalah.append(
                 f"  - {scene_blend} (jalankan tahap 3 / "
-                "blender -b --python ../../scripts/01_scene_template.py)"
+                f"blender -b --python {scene_rel}, dari folder produksi)"
             )
 
     if butuh(6):
@@ -784,13 +800,29 @@ def cek_qa_frame(production: Path, py: str) -> None:
     print(f"✅ QA frame: 0 critical, {advisory} advisory, partial={partial}")
 
 
-def cek_label_overlay(production: Path, py: str) -> None:
+def cek_label_overlay(production: Path, py: str,
+                      legacy: bool = False) -> None:
     """Pastikan label punya anchor valid sebelum overlay dibangun."""
     labels = production / "01-riset" / "labels.json"
     skrip = SCRIPTS / "cek_label.py"
-    if not skrip.exists() or not labels.exists():
-        print("⚠️  labels.json/cek_label.py tidak ada; cek label dilewati.")
+
+    if not skrip.exists():
+        print("⚠️  scripts/cek_label.py tidak ada; cek label dilewati "
+              "(alat repo hilang).")
         return
+
+    if not labels.exists():
+        if legacy:
+            print("⚠️  labels.json tidak ada; mode --legacy memakai fallback "
+                  "label.\n"
+                  "    Jangan pakai --legacy untuk produksi baru.")
+            return
+        print("❌ labels.json tidak ada: 01-riset/labels.json wajib untuk "
+              "produksi non-legacy.\n"
+              "   Buat labels.json, lalu jalankan "
+              "scripts/cek_label.py --production <slug> --strict.\n"
+              "   Produksi lama tanpa label hanya boleh memakai --legacy.")
+        sys.exit(1)
 
     print("")
     print("=" * 64)
@@ -974,7 +1006,7 @@ def main():
 
     try:
         pastikan_aset_overlay(production)
-        cek_prasyarat(production, urutan, args.skip_tts)
+        cek_prasyarat(production, urutan, args.skip_tts, scene_rel=scene_rel)
 
         py = str(VENV_PY) if VENV_PY.exists() else sys.executable
 
@@ -1005,6 +1037,15 @@ def main():
             ["npx", "hyperframes", "render", "-o", "../06-output/film-silent.mp4"]
         )
 
+        build_cmd = [
+            py,
+            str(overlay_file if overlay_file.is_file()
+                else SCRIPTS / "05_build_overlay.py"),
+        ]
+        if args.legacy:
+            # Produksi lama boleh memakai fallback label; produksi baru tidak.
+            build_cmd.append("--allow-fallback")
+
         tahap = {
             2: ("Suara + alignment", tts_cmd),
             3: ("Model 3D", [
@@ -1019,11 +1060,7 @@ def main():
             5: ("Encode plat", [
                 "bash", str(SCRIPTS / "03_encode_plate.sh"),
             ]),
-            6: ("Build overlay", [
-                py,
-                str(overlay_file if overlay_file.is_file()
-                    else SCRIPTS / "05_build_overlay.py"),
-            ]),
+            6: ("Build overlay", build_cmd),
             7: ("Render final", render_cmd),
             8: ("Finalisasi", [
                 "bash", str(SCRIPTS / "06_finalize.sh"),
@@ -1065,7 +1102,7 @@ def main():
             if nomor == 5 and not args.skip_qa:
                 cek_qa_frame(production, py)
             if nomor == 6 and not args.skip_cek_label:
-                cek_label_overlay(production, py)
+                cek_label_overlay(production, py, args.legacy)
             nama, cmd = tahap[nomor]
             cwd = production / "05-overlay" if nomor == 7 else production
             catatan = jalankan(nomor, nama, cmd, cwd=cwd, env=env,
@@ -1097,7 +1134,9 @@ def main():
             print("  Belum ada film final.")
         print(f"  Cover: {cover.relative_to(ROOT)}")
         print("")
-        print("  Sebelum posting: tonton 2x, cek angka, minta AI juri nilai.")
+        print("  Sebelum posting: tonton 2x, cek angka, simpan penilaian "
+              "juri v4, lalu Gate 4 diputuskan manusia.")
+        print("  AI tidak bisa menyetujui tayang.")
     finally:
         rekaman.selesai()
         rekaman.tulis()
