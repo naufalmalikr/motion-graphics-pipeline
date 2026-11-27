@@ -8,8 +8,9 @@ Engine memegang hal yang sama untuk semua film:
   dan `caption_html` yang menulis fade + sorot per kata;
 - label dari data: `muat_labels`, `waktu_anchor`, dan `label_clips` membaca
   `01-riset/labels.json` (teks, anchor, offset, duration, style). Tidak ada
-  mapping label hardcoded di `build.py`; fallback label lama hanya dipakai
-  dengan peringatan `labels.json belum ada`;
+  mapping label hardcoded di `build.py`; `labels.json` yang hilang gagal keras.
+  `LABEL_FALLBACK` hanya dipakai kalau pemanggil legacy meminta eksplisit
+  `fallback=True`, dan selalu dengan peringatan;
 - timeline GSAP (`Timeline.masuk`, `.keluar`, `.tambah`) dan perakitan
   dokumen HTML (`dokumen_html`);
 - pembacaan produksi: `muat_jobcfg`, `muat_konten`, `durasi_plate`,
@@ -404,13 +405,15 @@ def waktu_anchor(cues, anchor: str, total: float):
     return float(cues.phrase(teks))
 
 
-def muat_labels(judul_labels=None, produksi=None, *, fallback: bool = True):
+def muat_labels(judul_labels=None, produksi=None, *, fallback: bool = False):
     """Baca label dari path/dict/list; kembalikan dict berisi ``labels``.
 
     ``None`` berarti cari ``<produksi>/01-riset/labels.json``. Kalau file itu
-    tidak ada dan ``fallback=True``, label lama `LABEL_FALLBACK` dipakai dan
-    peringatan ``labels.json belum ada`` dicetak ke stderr. ``fallback=False``
-    dipakai `cek_label.py` supaya file yang hilang terlihat sebagai temuan.
+    tidak ada, fungsi ini **gagal keras** (``FileNotFoundError``): produksi
+    baru wajib punya ``labels.json``. ``fallback=True`` adalah jalur legacy
+    eksplisit — label lama `LABEL_FALLBACK` dipakai dan peringatan
+    ``labels.json belum ada`` dicetak ke stderr. Jangan pakai fallback untuk
+    produksi baru.
     """
     path = None
     if isinstance(judul_labels, (str, os.PathLike)):
@@ -481,7 +484,7 @@ def _label_html(clip: LabelClip, data: dict) -> str:
 
 
 def label_clips(judul_labels, cues, total, *, produksi=None,
-                id_prefix="lbl") -> LabelSet:
+                id_prefix="lbl", fallback: bool = False) -> LabelSet:
     """Bangun label overlay dari ``labels.json``.
 
     ``judul_labels`` boleh path, dict ``{"labels": [...]}``, list, atau
@@ -489,6 +492,10 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
     adalah objek `cues.Cues` (atau adaptor konten) untuk menyelesaikan
     ``anchor``/``anchor_end``; anchor yang hilang gagal keras. ``total``
     dipakai untuk anchor khusus ``END`` dan batas akhir film.
+
+    ``fallback`` default ``False``: ``labels.json`` yang hilang melempar
+    ``FileNotFoundError``. Hanya build legacy yang boleh meminta
+    ``fallback=True``; itu memakai `LABEL_FALLBACK` dengan peringatan.
 
     Skema satu label::
 
@@ -512,7 +519,7 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
         total = getattr(cues, "dur", 0.0)
     produksi = produksi or getattr(cues, "produksi", None)
 
-    data = muat_labels(judul_labels, produksi)
+    data = muat_labels(judul_labels, produksi, fallback=fallback)
     clips: list[LabelClip] = []
     bagian: list[str] = []
 
@@ -551,7 +558,7 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
                 f"label {teks!r}: isi 'anchor_end' atau 'duration'"
             )
         if akhir <= mulai:
-            # Mode legacy (tanpa script.json/labels.json, allow_fallback=True)
+            # Mode legacy (fallback=True/allow_fallback=True eksplisit)
             # sengaja memetakan anchor hilang ke 0.0. Jangan gagalkan build
             # lama; pakai durasi minimum supaya HTML tetap valid. Produksi
             # normal tetap gagal keras di sini.
@@ -605,11 +612,19 @@ def lapisan_gelap(total):
     )
 
 
-def loop_frame(overlay_dir: Path, total, tl, mulai=59.75):
-    """Tag <img> frame loop + fade-in; string kosong kalau asetnya tidak ada."""
+def loop_frame(overlay_dir: Path, total, tl, mulai=None):
+    """Tag <img> frame loop + fade-in; string kosong kalau asetnya tidak ada.
+
+    ``mulai`` default ``max(0, total - 0.25)``, yaitu ekor 0,25 dtk sebelum
+    akhir film. Jangan memakai asumsi 60 dtk: film pendek dan panjang punya
+    ``total`` berbeda. Produksi yang butuh titik lain mengisi ``mulai``
+    eksplisit (film RGB memakai ``total - 0.65``).
+    """
     path = Path(overlay_dir) / "assets" / "loop-frame.png"
     if not path.exists():
         return ""
+    if mulai is None:
+        mulai = max(0.0, float(total) - 0.25)
     tl.tambah(f'tl.to("#loop-frame", {{opacity:1, duration:0.01}}, {mulai:.2f});')
     return (
         f'<img id="loop-frame" class="clip loop-frame" src="assets/loop-frame.png" '

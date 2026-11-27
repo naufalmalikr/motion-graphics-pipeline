@@ -5,7 +5,10 @@ Jalankan dari akar repo:
 """
 
 import ast
+import base64
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -42,6 +45,13 @@ def kata_uji(jumlah=40):
         {"word": f"k{i}", "start": i * 0.4, "end": i * 0.4 + 0.35}
         for i in range(jumlah)
     ]
+
+
+# PNG 1x1 transparan; loop_frame hanya memeriksa keberadaan file.
+PNG_1X1 = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8"
+    "z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
 
 
 class TestEngineImpor(unittest.TestCase):
@@ -82,6 +92,60 @@ class TestCaption(unittest.TestCase):
         self.assertIn('data-t="', html)
         self.assertTrue(any("querySelectorAll" in baris for baris in tl.baris))
         self.assertTrue(any(oe.HL in baris for baris in tl.baris))
+
+
+class TestLabels(unittest.TestCase):
+    def test_muat_labels_default_gagal_tanpa_file(self):
+        """Tanpa fallback eksplisit, labels.json hilang harus gagal keras."""
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(FileNotFoundError):
+                oe.muat_labels(None, Path(tmp))
+
+    def test_muat_labels_fallback_eksplisit_legacy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                data = oe.muat_labels(None, Path(tmp), fallback=True)
+        self.assertTrue(data["fallback"])
+        self.assertEqual(len(data["labels"]), len(oe.LABEL_FALLBACK))
+        self.assertIn("labels.json belum ada", err.getvalue())
+
+    def test_label_clips_meneruskan_fallback(self):
+        cues = mock.Mock()
+        cues.dur = 3.0
+        with mock.patch.object(
+            oe, "muat_labels", autospec=True,
+            return_value={"labels": [], "path": None, "fallback": False},
+        ) as spy:
+            oe.label_clips(None, cues, 3.0, produksi=Path("/tmp/none"))
+            self.assertFalse(spy.call_args.kwargs["fallback"])
+            oe.label_clips(None, cues, 3.0, produksi=Path("/tmp/none"),
+                           fallback=True)
+            self.assertTrue(spy.call_args.kwargs["fallback"])
+
+
+class TestLoopFrame(unittest.TestCase):
+    def _overlay_dengan_png(self, tmp: str) -> Path:
+        overlay = Path(tmp)
+        (overlay / "assets").mkdir()
+        (overlay / "assets" / "loop-frame.png").write_bytes(PNG_1X1)
+        return overlay
+
+    def test_mulai_default_ikut_total_bukan_59_75(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            overlay = self._overlay_dengan_png(tmp)
+            tl = oe.Timeline()
+            html = oe.loop_frame(overlay, 2.2, tl)
+        self.assertIn('data-start="1.95"', html)
+        self.assertIn('data-duration="0.25"', html)
+        self.assertNotIn("59.75", html)
+        self.assertTrue(any("1.95" in baris for baris in tl.baris))
+
+    def test_mulai_eksplisit_dipakai(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            overlay = self._overlay_dengan_png(tmp)
+            html = oe.loop_frame(overlay, 60.13, oe.Timeline(),
+                                 mulai=60.13 - 0.65)
+        self.assertIn('data-start="59.48"', html)
 
 
 class TestKontenProduksiRGB(unittest.TestCase):
@@ -146,12 +210,16 @@ class TestDispatch(unittest.TestCase):
 
             env = {k: v for k, v in os.environ.items()
                    if k != "MGP_PRODUCTION"}
+            # Fallback legacy sekarang eksplisit: tanpa --allow-fallback,
+            # words.json schema lama gagal keras (bukan mode legacy diam-diam).
             hasil = subprocess.run(
-                [sys.executable, str(ENTRY), "--production", str(produk)],
+                [sys.executable, str(ENTRY), "--production", str(produk),
+                 "--allow-fallback"],
                 cwd=tmp, env=env, capture_output=True, text=True,
             )
             self.assertEqual(hasil.returncode, 0, hasil.stderr)
             self.assertIn("legacy RGB", hasil.stdout)
+            self.assertIn("allow-fallback", hasil.stderr)
             index = (produk / "05-overlay" / "index.html").read_text(
                 encoding="utf-8")
             self.assertIn("BEDAH WARNA", index)

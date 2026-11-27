@@ -13,7 +13,9 @@ Yang diperiksa:
 3. Label mulai dalam ±0,3 detik dari kata/kalimat anchor (`offset`).
 4. Durasi label > 0,3 detik; kalau ada `anchor_end` + `duration`, label tidak
    melewati cue berikutnya; label juga tidak melewati durasi film.
-5. Tidak ada dua label dengan `style` sama yang tumpang tindih > 0,05 detik.
+5. Tidak ada dua label di area yang sama yang tumpang tindih > 0,05 detik.
+   `area` opsional dan default-nya `style`; tag dan headline di area berbeda
+   boleh tampil bersamaan, tetapi dua style berbeda di `area` yang sama tidak.
 6. Angka di teks label ada di `01-riset/fakta.md`. Nomor bab di awal teks
    (`01 / LAYAR`, `08 / JAWABAN`) bukan klaim fakta dan tidak dicek.
 
@@ -29,12 +31,12 @@ hilang atau `fakta.md` tidak ada). Tanpa `--strict`, peringatan hanya dicatat.
 Skema satu label:
 
     {"text": "SUBPIKSEL", "anchor": "S12 tiga subpiksel",
-     "offset": 0.0, "duration": 1.5, "style": "tag"}
+     "offset": 0.0, "duration": 1.5, "style": "tag", "area": "tag"}
 
 `anchor` boleh SID kalimat (`S12`), `SID kata/frasa` (`S12 tiga subpiksel`),
 frasa lintas SID, atau `END` (akhir film). `anchor_end` opsional; kalau diisi,
-label berakhir di cue itu (kecuali `duration` juga diisi). Lihat
-`template/01-riset/labels.json.example`.
+label berakhir di cue itu (kecuali `duration` juga diisi). `area` opsional;
+default-nya `style`. Lihat `template/01-riset/labels.json.example`.
 
 Integrasi: `run.py` menjalankan `cek_label.py --production <dir> --strict`
 tepat sebelum tahap 6 (build overlay), setelah `words.json` siap. Gagal =
@@ -157,8 +159,9 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         checks.append(_check(
             "labels_json", "labels.json",
             "fail" if strict else "warn",
-            f"{labels_path} belum ada; build overlay memakai label hardcoded "
-            "lama (fallback). Produksi baru wajib punya labels.json.",
+            f"{labels_path} belum ada; produksi baru wajib punya labels.json. "
+            "Build overlay tanpa fallback akan gagal (fallback hanya untuk "
+            "legacy dengan --allow-fallback).",
         ))
     else:
         try:
@@ -207,6 +210,8 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         anchor_end = lab.get("anchor_end")
         anchor_end = str(anchor_end).strip() if anchor_end is not None else ""
         style = str(lab.get("style", "tag")).strip().lower()
+        # Area visual label; default-nya style supaya data lama tetap jalan.
+        area = str(lab.get("area") or style).strip() or style
 
         if not teks:
             checks.append(_check(f"label_{i}_teks", nama, "fail",
@@ -340,23 +345,25 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
                 ))
 
         valid.append({
-            "teks": teks, "style": style,
+            "teks": teks, "style": style, "area": area,
             "start": mulai, "end": akhir, "anchor": anchor,
         })
 
-    # --- overlap hanya di area/gaya yang sama ---
+    # --- overlap hanya di area yang sama ---
+    # Default area = style, jadi data lama tetap dicek per gaya. Dua style
+    # berbeda yang sengaja ditaruh di area yang sama tetap gagal.
     tumpang: list[str] = []
     for a in range(len(valid)):
         for b in range(a + 1, len(valid)):
             kiri, kanan = valid[a], valid[b]
-            if kiri["style"] != kanan["style"]:
+            if kiri["area"] != kanan["area"]:
                 continue
             lebar = min(kiri["end"], kanan["end"]) - max(kiri["start"],
                                                          kanan["start"])
             if lebar > OVERLAP_TOLERAN:
                 tumpang.append(
                     f"{kiri['teks']!r} vs {kanan['teks']!r} "
-                    f"({_fmt(lebar)} dtk, style {kiri['style']})"
+                    f"({_fmt(lebar)} dtk, area {kiri['area']})"
                 )
     if len(valid) >= 2:
         if tumpang:
@@ -368,7 +375,8 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         else:
             checks.append(_check(
                 "overlap", "Overlap label", "ok",
-                f"tidak ada overlap >{OVERLAP_TOLERAN:g} dtk pada style sama",
+                f"tidak ada overlap >{OVERLAP_TOLERAN:g} dtk pada area "
+                "yang sama",
             ))
 
     ringkasan = {"ok": 0, "warn": 0, "fail": 0, "info": 0}

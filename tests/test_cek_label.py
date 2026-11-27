@@ -119,6 +119,27 @@ class TestCekLabel(unittest.TestCase):
         ])
         self.assertEqual(laporan["verdict"], "PASS", laporan["checks"])
 
+    def test_overlap_style_beda_area_sama_fail(self):
+        laporan = self._lint([
+            label(text="A", anchor="S01 printer", duration=1.0,
+                  style="tag", area="kanan-atas"),
+            label(text="B", anchor="S01 sekarang", duration=1.0,
+                  style="headline", area="kanan-atas"),
+        ])
+        self.assertEqual(laporan["verdict"], "FAIL")
+        self.assertTrue(any(
+            c["id"] == "overlap" and c["status"] == "fail"
+            for c in laporan["checks"]))
+
+    def test_overlap_style_beda_area_beda_tidak_fail(self):
+        laporan = self._lint([
+            label(text="A", anchor="S01 printer", duration=1.0,
+                  style="tag", area="kanan-atas"),
+            label(text="B", anchor="S01 sekarang", duration=1.0,
+                  style="headline", area="tengah"),
+        ])
+        self.assertEqual(laporan["verdict"], "PASS", laporan["checks"])
+
     def test_angka_tanpa_fakta_fail(self):
         laporan = self._lint([
             label(text="6220800 SUBPIKSEL", duration=0.6),

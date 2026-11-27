@@ -169,9 +169,11 @@ def _buat_cues(konteks):
     """Muat cue dari words.json, plus script.json kalau ada.
 
     ``words.json`` schema baru sudah membawa metadata ``sentences``; kalau
-    ``script.json`` ada, isinya yang dipakai. ``--allow-fallback`` hanya untuk
-    produksi legacy: anchor yang hilang menjadi 0.0 (bukan gagal keras).
-    Produksi baru wajib lolos tanpa fallback.
+    ``script.json`` ada, isinya yang dipakai. Jalur normal selalu
+    ``allow_fallback=False``: ``words.json`` rusak atau anchor hilang harus
+    terlihat sebagai kegagalan, bukan mode legacy diam-diam.
+    ``--allow-fallback`` eksplisit adalah satu-satunya jalur legacy: anchor
+    yang hilang menjadi 0.0 dengan peringatan.
     """
     words_path = konteks.produksi / "04-audio" / "words.json"
     script_path = konteks.produksi / "04-audio" / "script.json"
@@ -181,11 +183,17 @@ def _buat_cues(konteks):
         return _CueKonten(cue_mod.Cues(
             words_path=words_path,
             script_path=script_path if script_path.exists() else None,
+            # Normal (tanpa --allow-fallback): gagal keras. Flag eksplisit
+            # tetap mengaktifkan fallback anchor legacy.
             allow_fallback=paksa_fallback,
         ))
     except ValueError:
         if not paksa_fallback:
-            print("→ Cue: script.json tidak ada; mode legacy (allow-fallback).")
+            # Jangan menutupi words.json rusak/schema tak dikenal dengan
+            # adaptor legacy. Gagal keras supaya pemanggil memperbaiki data.
+            raise
+        print("⚠️  Cue: --allow-fallback eksplisit; pakai adaptor legacy "
+              "(anchor hilang → 0.0, dengan peringatan).", file=sys.stderr)
         return _CueKonten(cue_mod.Cues(
             words_path=words_path,
             script={"sentences": [{"sid": "S01", "text": konteks.naskah}]},
@@ -237,7 +245,8 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     # Daftar tag tidak lagi hardcoded di sini: teks, urutan, dan waktunya
     # dibaca dari 01-riset/labels.json lewat engine. Anchor tetap cue kata/
     # kalimat, jadi label ikut bergeser kalau naskah di-align ulang.
-    labels = oe.label_clips(None, C, total, id_prefix="tag")
+    labels = oe.label_clips(None, C, total, id_prefix="tag",
+                            fallback=C.legacy)
     tag_html = labels.html
     for klip in labels.clips:
         js.append(f'tl.fromTo("#{klip.id}", {{opacity:0}}, {{opacity:1, duration:0.25}}, {klip.start:.2f});')

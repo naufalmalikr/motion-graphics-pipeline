@@ -6,12 +6,14 @@ label dan tambahkan kartu/animasi sesuai naskah. Mesin caption, CSS dasar,
 timeline GSAP, dan penulisan `index.html` ada di `scripts/overlay_engine.py`;
 primitif kartu/chip/topbar ada di `scripts/overlay_kit.py`.
 
-Isi contoh: topbar, satu tag, satu headline, satu kartu, satu baris chip, dan
-caption karaoke 6 kata / 34 karakter.
+Isi contoh: topbar, tag dari `labels.json`, satu headline, satu kartu, satu
+baris chip, dan caption karaoke 6 kata / 34 karakter.
 
-Contoh ini memakai `or 2.0` supaya bisa langsung dibuild tanpa naskah nyata.
-Produksi sungguhan wajib memakai `scripts/cues.py` (`C.T`/`C.sentence`) tanpa
-fallback; lihat overlay produksi RGB sebagai acuan.
+Contoh ini memakai `scripts/cues.py` dengan `allow_fallback=False` dan
+`oe.label_clips(..., fallback=False)`: `words.json` dan `labels.json` wajib
+ada, dan anchor `S01`/`S02` wajib cocok. Build berhenti dengan pesan jelas
+kalau data belum siap — tidak ada fallback senyap `or 2.0`. Lihat overlay
+produksi RGB sebagai acuan.
 
 Cara pakai:
     python production/<slug>/05-overlay/build.py --production production/<slug>
@@ -30,6 +32,7 @@ def _cari_repo(mulai: Path) -> Path:
 
 REPO_ROOT = _cari_repo(Path(__file__).resolve().parent)
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import cues as cue_mod  # noqa: E402
 import overlay_engine as oe  # noqa: E402
 import overlay_kit as ok  # noqa: E402
 
@@ -38,14 +41,17 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     kata = konteks.kata
     total = konteks.total
 
-    def frasa(teks):
-        return oe.waktu_frasa(kata, teks, konteks.produksi)
-
-    # Cue contoh: waktu kata anchor + fallback supaya build tidak berhenti
-    # kalau naskah berubah.
+    words_path = konteks.produksi / "04-audio" / "words.json"
+    script_path = konteks.produksi / "04-audio" / "script.json"
+    C = cue_mod.Cues(
+        words_path=words_path,
+        script_path=script_path if script_path.is_file() else None,
+        allow_fallback=False,
+    )
+    # Cue contoh dari data. Anchor yang hilang gagal keras; tidak ada 2.0.
     cues = {
         "hook": 0.0,
-        "label": frasa("Coba") or 2.0,
+        "label": C.sentence("S01"),
         "end": total,
     }
 
@@ -58,12 +64,15 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     # Progress bar + label kanal (topbar) dari kit.
     dasar = ok.progress_bar(total, tl, "JUDUL PRODUKSI")
 
-    # Tag chapter kanan atas.
-    tag = ok.label_tag("tag-contoh", cues["label"], total, "CONTOH")
-    tl.masuk("#tag-contoh", cues["label"], dur=0.4)
-    tl.keluar("#tag-contoh", total, dur=0.3)
+    # Tag chapter dari 01-riset/labels.json (bukan hardcoded di build.py).
+    # Anchor yang salah harus gagal; fallback=False tidak memakai label lama.
+    labels = oe.label_clips(None, C, total, id_prefix="tag", fallback=False)
+    tag_html = labels.html
+    for klip in labels.clips:
+        tl.masuk(f"#{klip.id}", klip.start, dur=0.4)
+        tl.keluar(f"#{klip.id}", klip.end, dur=0.3)
 
-    # Satu headline di atas frame.
+    # Satu headline di atas frame; waktunya ikut kalimat S01.
     headline = oe.headline("label-contoh", cues["label"], total,
                            'CONTOH <span class="hl">LABEL.</span>',
                            top=150, size=72)
@@ -103,7 +112,7 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         "",                        # tanpa loop-frame
         oe.lapisan_gelap(total),
         dasar,
-        tag,
+        tag_html,
         headline,
         kartu,
         chips,
