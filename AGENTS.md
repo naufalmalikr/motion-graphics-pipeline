@@ -26,20 +26,24 @@ Semua `python` di bawah = `.venv/bin/python` dari root repo. Path produksi = `pr
 ## 3. Peta 8 tahap
 
 ```mermaid
-flowchart LR
-  S1["1 · Riset"] --> G0{"Gate 0"}
-  G0 --> S2["2 · TTS"]
-  S2 --> G1{"Gate 1"}
-  G1 --> S3["3 · Scene"]
+flowchart TD
+  S1["1 · Riset & naskah"] --> G0{"Gate 0"}
+  G0 --> S2["2 · TTS + alignment"]
+  S2 --> G1{"Gate 1 · wajib"}
+  G1 --> S3["3 · Scene Blender"]
+  G1 --> S6["6 · Build overlay"]
+  G1 --> S8["8 · Mux + cover + caption"]
   S3 --> G2{"Gate 2"}
-  G2 --> S4["4 · Render"]
-  S4 --> S5["5 · Encode"]
-  S5 --> S6["6 · Overlay"]
+  G2 --> S4["4 · Render plat"]
+  S4 --> S5["5 · Encode plat"]
+  S5 --> S6
   S6 --> G3{"Gate 3"}
-  G3 --> S7["7 · HyperFrames"]
-  S7 --> S8["8 · Final"]
-  S8 --> G4{"Gate 4"}
+  G3 --> S7["7 · Render HyperFrames"]
+  S7 --> S8
+  S8 --> G4{"Gate 4 · wajib"}
 ```
+
+Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh melewatinya.
 
 | # | Aksi | Output |
 |---|---|---|

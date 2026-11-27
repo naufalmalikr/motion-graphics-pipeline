@@ -4,16 +4,23 @@ Pipeline explainer vertikal **1080×1920, 30 fps, Bahasa Indonesia**. Gambar dir
 
 ```mermaid
 flowchart TD
-  S1["1 · Riset & naskah"] --> S2["2 · TTS + alignment"]
-  S2 --> S3["3 · Scene Blender"]
-  S3 --> S4["4 · Render plat"]
+  S1["1 · Riset & naskah"] --> G0{"Gate 0"}
+  G0 --> S2["2 · TTS + alignment"]
+  S2 --> G1{"Gate 1 · wajib"}
+  G1 --> S3["3 · Scene Blender"]
+  G1 --> S6["6 · Build overlay"]
+  G1 --> S8["8 · Mux + cover + caption"]
+  S3 --> G2{"Gate 2"}
+  G2 --> S4["4 · Render plat"]
   S4 --> S5["5 · Encode plat"]
-  S2 --> S6["6 · Build overlay"]
   S5 --> S6
-  S6 --> S7["7 · Render HyperFrames"]
-  S7 --> S8["8 · Mux + cover + caption"]
-  S2 --> S8
+  S6 --> G3{"Gate 3"}
+  G3 --> S7["7 · Render HyperFrames"]
+  S7 --> S8
+  S8 --> G4{"Gate 4 · wajib"}
 ```
+
+Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh melewatinya.
 
 Satu video = satu folder `production/<slug>/`. Produksi baru dibuat dari `template/`.
 
