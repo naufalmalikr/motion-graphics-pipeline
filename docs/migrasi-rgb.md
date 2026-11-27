@@ -13,6 +13,7 @@ render, dan rollback. Angka di sini diukur dari git dan file, bukan estimasi.
 | Commit migrasi cue | `ef639aa` (`feat(cues): cue berbasis kata + migrasi words.json`) |
 | Film yang disetujui | v2, master `06-output/kenapa-layar-rgb-printer-cmy-v2.mp4` |
 | Baseline `words.flat.json.bak` | tidak ada di repo; penggantinya adalah blob git `8d7c98e:production/.../04-audio/words.json` |
+| Salinan film di luar repo | tidak bisa diverifikasi dari repo ini; master v2 ada di `06-output/` (ignored, tidak di-commit) |
 
 Hash sumber pada baseline `3ea3daa` (16 karakter pertama SHA-256; hash penuh bisa dihitung ulang dengan `git show 3ea3daa:<file> | sha256sum`):
 
