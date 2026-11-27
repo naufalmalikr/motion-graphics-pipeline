@@ -68,10 +68,10 @@ final dari `ffprobe`.
 > dari enam juta titik cahaya. Jadi layar menambah cahaya, printer mengurangi
 > cahaya. Dua cara, satu trik: menipu tiga sel di matamu.
 
-`cek_naskah.py --strict`: PASS; 8 ok, 1 warn, 0 fail. Warning lama untuk kata
-bilangan `Satu`/`Dua` sudah tidak muncul setelah filter angka kuantitatif
-diterapkan; keduanya bukan klaim fakta. 5 angka unik diperiksa, 0 angka
-bersatuan hilang.
+`cek_naskah.py --strict`: PASS; 8 ok, 0 warn, 2 info, 0 fail. Kata bilangan
+`Satu`/`Dua` sekarang hanya info karena tidak punya satuan/konteks
+kuantitatif; keduanya bukan klaim fakta. 5 angka unik diperiksa, 0 angka
+bersatuan/kuantitatif hilang.
 
 ## Struktur & timing
 
@@ -109,7 +109,7 @@ posisi puncaknya. Semua angka di layar ada di `01-riset/fakta.md`.
 | Loudness | I −16,2 LUFS (target −16 ±1) | PASS | `qa-final.json`, `qa/loudness.txt` |
 | True peak | −1,9 dBTP (maks −1,5) | PASS | `qa-final.json`, `qa/loudness.txt` |
 | Sync kata (`--sync`) | 123 kata; median 0,0; p95 0,04; maks 0,12 dtk | PASS | `qa-final.json` |
-| Scan frame | 1.804 frame; 0 suspect | info (bukan gate) | `06-output/qa/scan.json` |
+| Scan frame | 1.804 frame; 0 critical, 0 advisory | info (bukan gate) | `06-output/qa/scan.json` |
 | Scene QA | 84 objek; 63 mesh; 16 material; 7 kamera; 4 lampu; 321 keyframe; 0 lompatan/HUD/flash | PASS | `06-output/qa/qa-scene.json` |
 | Caption crops | band `[60,1440,1020,1760]`; bbox y 1505–1620; 0 suspect | PASS | `qa-final.json` |
 | Warna final vs plat (`--colour`) | mean diff 64,7; median 78,6; min 1,2; maks 125,8 (0–255) | **WARN** — selisih tinggi di band tengah karena overlay, bukan bukti plat berubah | `qa-final.json` |
