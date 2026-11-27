@@ -693,7 +693,7 @@ def cek_prasyarat(production: Path, urutan: list[int],
         print("❌ Prasyarat belum lengkap:")
         print("\n".join(masalah))
         print("")
-        print("Lihat TUTORIAL.md bagian 3 (Instalasi).")
+        print("Lihat TUTORIAL.md bagian 2 (Prasyarat & instalasi).")
         sys.exit(1)
 
 

@@ -13,3 +13,7 @@ tts/openrouter/api-key
 
 # Blender backup (kalau ada di luar production/)
 *.blend1
+
+# Development
+improvement-plan.md
+improvement-plan-review.md
