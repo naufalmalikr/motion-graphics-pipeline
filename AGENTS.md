@@ -230,6 +230,11 @@ melonggarkan ambang.
   musik/SFX + `-nomusic` (P2-3), `ref_teardown.py` + `prompts/REFERENSI.md`
   (P2-4), `docs/RUNBOOK.md` + production record (P2-5),
   `cek_rahasia.sh` (P2-6), `scene_kit.py` + `overlay_kit.py` (P2-7).
+- **Belum terbukti dengan data nyata (jangan klaim DoD):** P2-2 belum punya
+  angka `kinerja.md` karena film belum tayang; P2-3 belum punya aset
+  musik/SFX berlisensi dan `-nomusic` belum diuji dengan aset nyata; P2-7
+  baru dipakai satu produksi nyata (film kedua butuh topik yang disetujui
+  manusia). Template/selftest bukan film kedua.
 - **Output aktif:** `kenapa-layar-rgb-printer-cmy-v2.mp4` + `-v2-phone.mp4`
   (riwayat v1/v2 di `riwayat.md`). **Gate 4 belum dijalankan manusia** untuk
   v2; jangan posting sebelum itu.

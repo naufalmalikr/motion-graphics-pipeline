@@ -25,6 +25,13 @@ audio. QA final dengan `--sync --colour` memberi verdict **WARN** pada
 `colour` (mean diff 64,7; band tengah tertutup overlay), bukan PASS penuh.
 Gate 4 manusia belum dijalankan; jangan posting sebelum itu.
 
+Status kesiapan: kode inti P0–P2 sudah landing, dan artefak kontrak
+(`script.json`, `TITIK_PERIKSA.md`, laporan rubrik 6+5, `juri-v1.json`) sudah
+ada. Yang **belum terbukti dengan data nyata**: P2-2 (kinerja.md masih
+placeholder karena belum tayang), P2-3 (belum ada aset musik berlisensi;
+`-nomusic` belum diuji dengan aset nyata), dan P2-7 (baru satu produksi nyata
+memakai kit; film kedua butuh topik yang disetujui manusia).
+
 ## Baca dulu
 
 **[TUTORIAL.md](TUTORIAL.md)** — panduan lengkap step by step, dari install sampai posting.

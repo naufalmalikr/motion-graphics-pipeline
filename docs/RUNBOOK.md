@@ -126,7 +126,7 @@ dicek 27 Nov 2026. Angka di bawah hanya yang punya sumber file/log.
 | Kamera | step terbesar 0,001624 (cam_wide, frame 1688) | `qa-scene.json` | terukur |
 | Caption | band `[60,1440,1020,1760]`; bbox y 1505–1620 (bottom 300 px); 0 suspect | `qa-final.json` | terukur |
 | Warna final vs plat | mean diff 64,7; median 78,6; min 1,2; maks 125,8 | `qa-final.json` | **WARN** — band tengah tertutup overlay; sample tanpa overlay ~1,7/255 |
-| Scene build (satu run tahap 3) | 3,12 dtk mesin; 0 dtk manusia | `06-output/waktu.json` | terukur, satu tahap |
+| Scene build (satu run tahap 3) | 3,06 dtk mesin; 0 dtk manusia | `06-output/waktu.json` | terukur, satu tahap |
 | Render plat | 1.804 frame; catatan ~2–3 dtk/frame → 60–90 menit | `laporan.md` §Catatan render; `README.md` | catatan manusia, bukan `waktu.json` |
 | Encode plat | belum diukur | — | belum diukur |
 | Build overlay | belum diukur | — | belum diukur |
@@ -135,7 +135,7 @@ dicek 27 Nov 2026. Angka di bawah hanya yang punya sumber file/log.
 | Full pipeline 60 dtk | belum diukur | `waktu.json` hanya punya catatan tahap yang pernah dijalankan `run.py` | belum diukur |
 | HyperFrames film lama 495 frame | 28,5 dtk | `README.md` | terukur, skala lain |
 
-`waktu.json` produksi RGB saat ini berisi satu tahap (3,12 dtk) karena
+`waktu.json` produksi RGB saat ini berisi satu tahap (3,06 dtk) karena
 `run.py` terakhir hanya menjalankan tahap 3; `checkpoints` kosong dan
 `total_human_seconds` 0. Sejak perbaikan akumulatif, menjalankan tahap lain
 lewat `run.py` akan **menambahkan** catatan, bukan mengganti tahap 3.

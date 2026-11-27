@@ -70,7 +70,9 @@ visual; frame still harus dilihat manusia.
 
 - [ ] Buka `02-blender/preview.png` dan 3–5 frame still.
 - [ ] Komposisi dan kamera pas; tidak ada bagian penting terpotong.
-- [ ] Label dan teks tidak masuk top 10% / bottom 20%.
+- [ ] Label dan teks tidak masuk top 10% / bottom 20%. Untuk RGB, caption
+      300 px/topbar 54 px adalah exception yang disetujui manusia (masih di
+      area UI); cek still dan jangan klaim safe-area penuh.
 - [ ] Warna dan pencahayaan tidak membuat teks sulit dibaca.
 - [ ] `qa_scene.py --strict` lulus dan `preview_cues.py` sudah membuat still.
 

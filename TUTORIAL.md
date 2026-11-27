@@ -1203,11 +1203,11 @@ riwayat. Jangan memakai contoh ini sebagai pengganti QA loudness.
 
 ### Cover
 
-Ambil frame terbaik, atau bikin terpisah:
-
-```bash
-ffmpeg -i 06-output/film-final.mp4 -ss 00:00:01.5 -frames:v 1 -q:v 2 06-output/cover.jpg
-```
+`06_finalize.sh` membuat cover generik dari frame 1,5 dtk, lalu memanggil
+`production/<slug>/07_cover.sh` kalau file itu ada. Kalau script custom gagal,
+cover generik tetap dipakai. Jangan menjalankan `ffmpeg` manual setelah
+finalisasi untuk menimpa `cover.jpg`; itu bisa menghapus cover yang sudah
+disetujui.
 
 Cover Kita Bedah punya pola konsisten: **teks kuning tebal + outline hitam**,
 pertanyaan besar di tengah atas, badge kecil (harga/angka) di kanan bawah.

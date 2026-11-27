@@ -198,7 +198,7 @@ hanya sebagai jejak sejarah.
 | `script.json` lahir dari TTS | Dibuat ulang dari naskah dengan `04_tts_align.py --script-only` | TTS tidak diulang; naskah sudah disetujui | Ya; tidak mengubah audio/words timing |
 | Satu produksi memakai kit P2-7 | Baru film RGB yang memakai kit | Film kedua butuh topik yang disetujui manusia | Belum; jangan klaim DoD P2-7 |
 | Musik/SFX nyata + `-nomusic` | Tidak ada aset musik | Repo sengaja tanpa aset tanpa lisensi | Belum; menunggu keputusan manusia |
-| Analitik `kinerja.py` dari data nyata | Belum ada `production/*/kinerja.md` | Film belum diposting | Belum; bukan bug |
+| Analitik `kinerja.py` dari data nyata | `kinerja.md` ada, tetapi belum berisi angka karena film belum diposting | Film belum melewati Gate 4/posting | Belum; bukan bug |
 
 ## Yang tidak bisa diperiksa AI
 
@@ -254,8 +254,7 @@ bash ../../scripts/03_encode_plate.sh   # sekaligus membuat loop-frame.png
 python ../../scripts/04_tts_align.py --script-only   # hanya kalau script.json hilang
 python 05-overlay/build.py
 cd 05-overlay && npx hyperframes render -o ../06-output/film-silent.mp4 && cd ..
-bash ../../scripts/06_finalize.sh
-bash 07_cover.sh
+bash ../../scripts/06_finalize.sh   # juga memanggil 07_cover.sh kalau ada
 ```
 
 `06_finalize.sh` sekarang memanggil `07_cover.sh` kalau file itu ada, dan
