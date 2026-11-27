@@ -47,7 +47,7 @@ Semua path relatif terhadap `production/kenapa-layar-rgb-printer-cmy/`.
 | Ukuran master | 20.117.513 byte | `qa-final.json` / `ls -l` |
 | Ukuran phone | 4.284.414 byte | `ls -l` |
 | Loudness | I −16,2 LUFS; TP −1,9 dBTP | `qa/loudness.txt` |
-| Verdict QA | **PASS (partial)** — `sync` dijalankan, `colour` skipped | `qa-final.json` |
+| Verdict QA | **WARN** — format/loudness/sync/caption PASS; `colour` WARN (mean diff 64,7) | `qa-final.json` |
 
 ## Naskah (124 kata, 20 kalimat, 60,133 detik)
 
@@ -112,13 +112,17 @@ posisi puncaknya. Semua angka di layar ada di `01-riset/fakta.md`.
 | Scan frame | 1.804 frame; 0 suspect | info (bukan gate) | `06-output/qa/scan.json` |
 | Scene QA | 84 objek; 63 mesh; 16 material; 7 kamera; 4 lampu; 321 keyframe; 0 lompatan/HUD/flash | PASS | `06-output/qa/qa-scene.json` |
 | Caption crops | band `[60,1440,1020,1760]`; bbox y 1505–1620; 0 suspect | PASS | `qa-final.json` |
-| Warna final vs plat (`--colour`) | tidak dijalankan | **belum diukur** / skipped | `qa-final.json` |
+| Warna final vs plat (`--colour`) | mean diff 64,7; median 78,6; min 1,2; maks 125,8 (0–255) | **WARN** — selisih tinggi di band tengah karena overlay, bukan bukti plat berubah | `qa-final.json` |
 | Loudness `-nomusic` | tidak dibuat (tidak ada `musik.json`) | tidak dibuat | `06-output/qa/` |
 | Secrets | 112 file diperiksa | bersih | `scripts/cek_rahasia.sh` |
 
 Catatan: `qa_final.py` sekarang menulis verdict **PASS (partial)** kalau ada
-check yang `skipped`. PASS tanpa `--sync` bukan bukti sinkron kata; PASS tanpa
-`--colour` bukan bukti warna final sama dengan plat.
+check yang `skipped`. Run terakhir memakai `--sync --colour`, jadi tidak ada
+check yang skipped; verdict **WARN** berasal dari `colour`. PASS tanpa `--sync`
+bukan bukti sinkron kata; PASS tanpa `--colour` bukan bukti warna final sama
+dengan plat. WARN `colour` di sini adalah deteksi regresi, bukan penilaian
+visual: sample 2,51/7,52 dtk hanya beda 1,7/255; selisih besar muncul saat
+kartu overlay menutup band tengah (maks 125,8).
 
 ## Waktu mesin vs manusia
 
@@ -189,7 +193,7 @@ hanya sebagai jejak sejarah.
 |---|---|---|---|
 | TAIL 0,4 (template) | `job.env` TAIL=0,134; `words.tail` diselaraskan ke 0,134 | Plat sudah terlanjur 1.804 frame (60,133 dtk), sedangkan `words.dur=59,999`; TAIL 0,134 membuat DUR cocok | Ya, tercatat di `job.env` |
 | Caption bottom ≥384 px (keluar bottom 20%) | Caption 300 px, topbar 54 px | 300 px tidak menutupi kartu dan lebih aman dari 220 px; topbar 120/150 menabrak headline. Masih di area UI bawah | Ya, manusia 27 Nov 2026 (exception) |
-| QA `--colour` dijalankan | `colour` skipped; verdict PASS (partial) | Tidak diminta saat QA terakhir | Belum; warna belum diukur |
+| QA `--colour` bersih | `colour` WARN: mean diff 64,7 (maks 125,8, min 1,2) | Band tengah tertutup overlay; sample tanpa overlay hanya beda 1,7/255 | Diukur; WARN dicatat, bukan dianggap lulus |
 | Semua tahap tercatat di `waktu.json` | Hanya tahap 3 (3,06 dtk) | Run terakhir `--only 3`; `waktu.json` akumulatif tapi tahap lain belum pernah diukur | Bukan kegagalan; dicatat apa adanya |
 | `script.json` lahir dari TTS | Dibuat ulang dari naskah dengan `04_tts_align.py --script-only` | TTS tidak diulang; naskah sudah disetujui | Ya; tidak mengubah audio/words timing |
 | Satu produksi memakai kit P2-7 | Baru film RGB yang memakai kit | Film kedua butuh topik yang disetujui manusia | Belum; jangan klaim DoD P2-7 |
@@ -203,7 +207,8 @@ hanya sebagai jejak sejarah.
       untuk v2.
 - [ ] Angka di layar — belum dicek manusia terhadap `fakta.md` di playback.
 - [ ] Cover dan caption posting — belum dicek manusia di ukuran kecil.
-- [ ] Warna final vs plat — `--colour` belum dijalankan.
+- [ ] Warna final vs plat — sudah diukur sebagai regresi (WARN 64,7); penilaian
+      visual warna tetap milik manusia.
 
 AI hanya bisa memeriksa file, angka, still/contact sheet, dan log. Contact
 sheet bukan playback; AI juri bukan kebenaran. Jangan posting sebelum Gate 4.

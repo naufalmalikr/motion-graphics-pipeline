@@ -108,5 +108,8 @@ blender -b --python production/kenapa-layar-rgb-printer-cmy/02-blender/scene.py 
 
 - Baseline frame/plate lama pra-migrasi tidak tersimpan; yang tersedia adalah
   perbandingan scene saat ini vs plat v2 (bagian 3), bukan piksel lama vs baru.
-- Warna final vs plat belum diukur (`qa_final.py --colour` skipped).
+- Warna final vs plat sudah diukur dengan `qa_final.py --colour`: WARN
+  (mean diff 64,7; maks 125,8; min 1,2). Selisih tinggi berasal dari overlay di
+  band tengah; sample tanpa overlay hanya beda ~1,7/255. Ini deteksi regresi,
+  bukan penilaian visual.
 - Gate 1 dan Gate 4 manusia belum dijalankan untuk v2.

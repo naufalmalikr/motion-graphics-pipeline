@@ -196,7 +196,7 @@ Sumber ada di kolom. Kalau sebuah field tidak tercatat, ditulis
 | Scan frame | 1.804 frame; 0 suspect | info | `scan.json` |
 | Scene | 84 objek; 63 mesh; 16 material; 7 kamera; 321 keyframe; 0 lompatan/HUD/flash | PASS | `qa-scene.json` |
 | Caption | band `[60,1440,1020,1760]`; bbox y 1505–1620; 0 suspect | PASS | `qa-final.json` |
-| Colour | tidak dijalankan | **belum diukur** | `qa-final.json` |
+| Colour | mean diff 64,7; median 78,6; min 1,2; maks 125,8 | **WARN** (overlay di band tengah) | `qa-final.json` |
 | Loudness `-nomusic` | tidak dibuat (tidak ada `musik.json`) | tidak dibuat | `06-output/qa/` |
 | Juri 6+5 | konten 8,0 / teknis 8,0; putusan PERBAIKI karena `narator` 5 netral (belum ada bukti audio) | jangan dikonversi dari rubrik lama | `06-output/juri/juri-v1.json` |
 

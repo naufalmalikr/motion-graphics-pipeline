@@ -18,7 +18,7 @@
     "narator: tidak ada bukti audio satu suara/satu rekaman di data yang dikirim; skor 5 adalah penanda netral 'tidak dinilai', bukan penilaian lulus.",
     "hook: situasi konkret 'Coba dekatkan mata ke layar' muncul sebelum detik 3, tetapi tidak ada bukti bunyi/SFX; klaim bunyi tidak boleh dikarang.",
     "visual: penilaian hanya dari contact sheet 16 frame dan caption crops, bukan playback; detail gerak, timing label, dan rasa tidak bisa dinilai.",
-    "warna final vs plat belum diukur (qa_final.py --colour skipped); verdict QA adalah PASS (partial), bukan bukti warna identik dengan plat.",
+    "warna final vs plat sudah diukur dengan qa_final.py --colour: mean diff 64,7, maks 125,8, min 1,2; verdict WARN karena band tengah tertutup overlay, bukan bukti plat berubah.",
     "caption bottom 300 px masih berada di area UI bawah 20% (butuh >=384 px); ini exception yang disetujui manusia, bukan safe-area penuh.",
     "counter 6.220.800 terlihat masih bergerak pada still 51,75 dtk; contact sheet tidak membuktikan nilai akhir sempat terbaca.",
     "tidak ada bukti musik/SFX berlisensi; versi -nomusic belum diuji dengan aset nyata."
