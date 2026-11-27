@@ -1,0 +1,49 @@
+{
+  "konten": {
+    "hook": 8,
+    "satu_pertanyaan": 9,
+    "narator": 5,
+    "kepadatan": 9,
+    "gambar_mengikuti_kata": 8,
+    "keterkaitan": 9
+  },
+  "teknis": {
+    "tempo": 8,
+    "kejelasan": 8,
+    "akurasi": 9,
+    "loop": 8,
+    "visual": 7
+  },
+  "masalah": [
+    "narator: tidak ada bukti audio satu suara/satu rekaman di data yang dikirim; skor 5 adalah penanda netral 'tidak dinilai', bukan penilaian lulus.",
+    "hook: situasi konkret 'Coba dekatkan mata ke layar' muncul sebelum detik 3, tetapi tidak ada bukti bunyi/SFX; klaim bunyi tidak boleh dikarang.",
+    "visual: penilaian hanya dari contact sheet 16 frame dan caption crops, bukan playback; detail gerak, timing label, dan rasa tidak bisa dinilai.",
+    "warna final vs plat belum diukur (qa_final.py --colour skipped); verdict QA adalah PASS (partial), bukan bukti warna identik dengan plat.",
+    "caption bottom 300 px masih berada di area UI bawah 20% (butuh >=384 px); ini exception yang disetujui manusia, bukan safe-area penuh.",
+    "counter 6.220.800 terlihat masih bergerak pada still 51,75 dtk; contact sheet tidak membuktikan nilai akhir sempat terbaca.",
+    "tidak ada bukti musik/SFX berlisensi; versi -nomusic belum diuji dengan aset nyata."
+  ],
+  "saran": [
+    {
+      "detik": 0.0,
+      "masalah": "Hook visual kuat, tetapi belum ada bukti bunyi konkret.",
+      "perbaikan": "Saat Gate 4, cek apakah ada bunyi klik/ngiiing yang memperkuat hook; kalau tidak ada, jangan klaim hook berbunyi."
+    },
+    {
+      "detik": 8.45,
+      "masalah": "Still 8,45 dtk menampilkan chip C dan M; kata 'hitam' diucapkan kemudian.",
+      "perbaikan": "Pastikan chip K muncul tepat saat kata 'hitam' diucapkan, bukan sebelumnya; cek playback di Gate 3/4."
+    },
+    {
+      "detik": 51.75,
+      "masalah": "Counter masih di 6.201.506 pada still 51,75 dtk.",
+      "perbaikan": "Pastikan animasi berhenti di 6.220.800 dan angka final sempat terbaca sebelum kartu finale."
+    },
+    {
+      "detik": 0.0,
+      "masalah": "Narator belum dinilai karena tidak ada bukti audio.",
+      "perbaikan": "Manusia mendengarkan narasi utuh di Gate 1/4; setelah bukti satu suara dan satu rekaman ada, nilai ulang dimensi narator."
+    }
+  ],
+  "putusan": "PERBAIKI"
+}

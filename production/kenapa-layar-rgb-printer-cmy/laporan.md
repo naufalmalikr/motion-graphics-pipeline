@@ -1,32 +1,60 @@
 # Laporan Produksi — "Kenapa layar pakai RGB, printer pakai CMY?"
 
-Status: **siap tayang setelah Gate 4 manusia** — video final, cover, caption,
-dan laporan sudah jadi; AI belum mendengar/menonton, jadi tayang menunggu
-keputusan manusia.
-Format: vertikal 1080×1920, 30 fps, **60,13 detik**, AAC 48 kHz mono,
-**−16,2 LUFS** (true peak **−1,9 dBTP**), bahasa Indonesia.
-(Setelah perbaikan loudnorm dua pass **P0-7**, 27 Nov 2026. Angka lama
-−16,7 LUFS / −0,7 dBTP tidak lagi berlaku untuk file final.)
+Status: **final v2 sudah dirender; belum disetujui tayang.**
+Gate 4 manusia belum dijalankan untuk v2. AI juri v4 (rubrik 6+5) memberi
+putusan **PERBAIKI** karena dimensi `narator` belum punya bukti audio; skor
+lama 5 dimensi (rata-rata 7,4) **tidak dikonversi** dan tidak boleh dipakai
+sebagai dasar posting.
 
-Semua path di laporan ini relatif terhadap
-`production/kenapa-layar-rgb-printer-cmy/`.
+Versi: **v2** (27 Nov 2026)
+Format: vertikal 1080×1920, 30 fps, **60,133 detik**, AAC 48 kHz mono,
+**−16,2 LUFS**, true peak **−1,9 dBTP**, bahasa Indonesia.
+
+Semua angka di laporan ini berasal dari file/log yang disebut. Angka yang
+belum diukur ditulis **belum diukur**, bukan 0 atau taksiran.
+
+Semua path relatif terhadap `production/kenapa-layar-rgb-printer-cmy/`.
 
 ## Deliverables
 
 | File | Isi |
 |---|---|
-| `06-output/kenapa-layar-rgb-printer-cmy-v2.mp4` | video final 60,13 dtk, 20.117.513 byte, 1080×1920, narasi (P2-1) |
+| `06-output/kenapa-layar-rgb-printer-cmy-v2.mp4` | master final 60,133 dtk, 20.117.513 byte, 1080×1920 |
 | `06-output/kenapa-layar-rgb-printer-cmy-v2-phone.mp4` | 720×1280, CRF 23, AAC 128k, 4.284.414 byte |
 | `06-output/film-final.mp4` | hardlink dari v2, nama lama untuk kompatibilitas |
 | `06-output/cover.jpg` | cover vertikal 1080×1920, 115.471 byte |
 | `06-output/caption.txt` | caption + hashtag siap posting |
-| `06-output/waktu.json` | waktu mesin per tahap (`run.py`) |
-| `riwayat.md` | riwayat versi v1/v2 + perubahan |
+| `06-output/waktu.json` | waktu mesin per tahap (`run.py`); hanya tahap 3 terisi |
+| `06-output/juri/juri-v1.json` | penilaian juri v4 6+5 (committed) |
+| `riwayat.md` | riwayat versi v1/v2 + skor juri v2 |
 | `01-riset/fakta.md` | fakta + label sumber |
 | `01-riset/naskah.txt` | naskah 124 kata |
+| `01-riset/labels.json` | 8 label + anchor kata |
+| `01-riset/caption.txt` | caption posting |
 | `04-audio/words.json` | timestamp per kata (schema bersentence) |
+| `04-audio/script.json` | kalimat + SID (committed; dibuat ulang dari naskah) |
+| `TITIK_PERIKSA.md` | checklist Gate 0–4 produksi ini |
+| `02-blender/scene.py`, `05-overlay/build.py` | scene/overlay produksi (P1-2) |
 
-## Naskah (124 kata, 60,0 detik)
+## Hasil dan format
+
+| Item | Nilai | Sumber |
+|---|---|---|
+| Durasi final | 60,133 dtk | `ffprobe` / `qa-final.json` |
+| Frame | 1.804 | `qa-final.json` |
+| Video | h264 1080×1920 30/1 yuv420p bt709/bt709/bt709 | `qa-final.json` |
+| Audio | AAC 48 kHz 1 ch | `qa-final.json` |
+| Ukuran master | 20.117.513 byte | `qa-final.json` / `ls -l` |
+| Ukuran phone | 4.284.414 byte | `ls -l` |
+| Loudness | I −16,2 LUFS; TP −1,9 dBTP | `qa/loudness.txt` |
+| Verdict QA | **PASS (partial)** — `sync` dijalankan, `colour` skipped | `qa-final.json` |
+
+## Naskah (124 kata, 20 kalimat, 60,133 detik)
+
+Pace: **2,06 kata/detik** dan **4,44 suku kata/detik** (kata ÷ durasi film).
+Sumber: `01-riset/naskah.txt`, `04-audio/words.json`, `ffprobe`, dan
+`cek_naskah.py --json`. `cek_naskah.py` hanya memberi estimasi durasi; angka
+final dari `ffprobe`.
 
 > Coba dekatkan mata ke layar. Titiknya cuma merah, hijau, biru. Buka printer:
 > tintanya cyan, magenta, kuning, plus hitam. Kok bisa beda? Layar memancarkan
@@ -39,6 +67,11 @@ Semua path di laporan ini relatif terhadap
 > menambah hitam, si K. Satu piksel berisi tiga subpiksel. Full HD berarti lebih
 > dari enam juta titik cahaya. Jadi layar menambah cahaya, printer mengurangi
 > cahaya. Dua cara, satu trik: menipu tiga sel di matamu.
+
+`cek_naskah.py --strict`: PASS; 8 ok, 1 warn, 0 fail. Warning lama untuk kata
+bilangan `Satu`/`Dua` sudah tidak muncul setelah filter angka kuantitatif
+diterapkan; keduanya bukan klaim fakta. 5 angka unik diperiksa, 0 angka
+bersatuan hilang.
 
 ## Struktur & timing
 
@@ -53,7 +86,7 @@ Semua path di laporan ini relatif terhadap
 | 46,4–52,4 | Subpiksel | makro layar, 1 piksel = 3 subpiksel, counter 6.220.800 |
 | 52,4–60,1 | Jawaban | layar + cahaya, printer − cahaya, loop ke makro subpiksel |
 
-## Fakta & sumber
+## Fakta & sumber (ringkas)
 
 | Klaim di film | Angka | Label | Sumber |
 |---|---|---|---|
@@ -64,184 +97,170 @@ Semua path di laporan ini relatif terhadap
 | CMYK + K untuk hitam pekat, teks, hemat tinta | 4 tinta | MEDIA | Wikipedia "CMYK color model"; Kipphan (2001), hlm. 87 |
 | Subpiksel layar Full HD | 1920×1080×3 = 6.220.800 | DIMODELKAN | Aritmetika; ditampilkan bersama rumusnya di layar |
 
-Catatan: angka 6.220.800 diberi label **"HITUNGAN · BUKAN SPESIFIKASI PABRIK"**
-di layar. Kurva kerucut adalah bentuk yang disederhanakan; yang akurat adalah
-posisi puncaknya.
+Angka 6.220.800 diberi label **"HITUNGAN · BUKAN SPESIFIKASI PABRIK"** di
+layar. Kurva kerucut adalah bentuk yang disederhanakan; yang akurat adalah
+posisi puncaknya. Semua angka di layar ada di `01-riset/fakta.md`.
 
-## Perubahan pada pipeline
+## QA terukur
 
-1. **`scripts/01_scene_template.py`** — scene diganti dari meteran air ke
-   monitor + printer. Tiga set kamera (monitor, printer, wide), marker kamera
-   mengikuti waktu narasi, dan visibility keyframe supaya objek lain tidak
-   masuk frame close-up. Hook memakai zoom-out dari makro subpiksel ke monitor.
-2. **`scripts/05_build_overlay.py`** — overlay diperluas: caption karaoke,
-   kartu diagram, kurva SVG, counter animasi, finale, dan loop frame terakhir.
-   Caption semula dipindah ke bottom 220px (saat itu dianggap area aman;
-   lihat bagian "Safe area caption & topbar" di bawah).
-3. **`scripts/align_captions.py`** — modul baru untuk menyelaraskan naskah
-   tertulis dengan `words.json`, supaya caption menampilkan "cyan", "piksel",
-   "sel", dan angka yang benar (Whisper sering menulis "sian", "pixel",
-   "cel", atau digit).
-4. **`scripts/06_finalize.sh`** — narasi dinormalisasi ke −16 LUFS
-   (true peak −1,5 dBTP) saat mux; caption memakai `01-riset/caption.txt`
-   kalau ada.
-5. **`07_cover.sh`** (khusus produksi ini) — cover: judul kuning + outline
-   hitam di atas frame wide shot.
-6. **`scripts/04_tts_align.py`** — peringatan jumlah kata disesuaikan untuk
-   film 40 dtk maupun 60 dtk.
+| Pemeriksaan | Nilai | Status | Sumber |
+|---|---|---|---|
+| Format | h264 1080×1920 30/1 yuv420p bt709; AAC 48 kHz 1 ch; 1.804 frame | PASS | `06-output/qa/qa-final.json` |
+| Loudness | I −16,2 LUFS (target −16 ±1) | PASS | `qa-final.json`, `qa/loudness.txt` |
+| True peak | −1,9 dBTP (maks −1,5) | PASS | `qa-final.json`, `qa/loudness.txt` |
+| Sync kata (`--sync`) | 123 kata; median 0,0; p95 0,04; maks 0,12 dtk | PASS | `qa-final.json` |
+| Scan frame | 1.804 frame; 0 suspect | info (bukan gate) | `06-output/qa/scan.json` |
+| Scene QA | 84 objek; 63 mesh; 16 material; 7 kamera; 4 lampu; 321 keyframe; 0 lompatan/HUD/flash | PASS | `06-output/qa/qa-scene.json` |
+| Caption crops | band `[60,1440,1020,1760]`; bbox y 1505–1620; 0 suspect | PASS | `qa-final.json` |
+| Warna final vs plat (`--colour`) | tidak dijalankan | **belum diukur** / skipped | `qa-final.json` |
+| Loudness `-nomusic` | tidak dibuat (tidak ada `musik.json`) | tidak dibuat | `06-output/qa/` |
+| Secrets | 112 file diperiksa | bersih | `scripts/cek_rahasia.sh` |
 
-## Catatan render
+Catatan: `qa_final.py` sekarang menulis verdict **PASS (partial)** kalau ada
+check yang `skipped`. PASS tanpa `--sync` bukan bukti sinkron kata; PASS tanpa
+`--colour` bukan bukti warna final sama dengan plat.
 
-- Blender 4.5.16 LTS, EEVEE Next, 1080×1920, 16 samples, 30 fps.
-- 1.804 frame plat; ~3 detik/frame di laptop ini. 150 frame pertama
-  dirender ulang dengan hook zoom-out makro → monitor.
-- HyperFrames 0.9.38, render 1080×1920, 18,0 MB untuk render senyap.
-- Hasil final: **60,13 detik, 20,4 MB, 1080×1920, 30 fps**; audio
-  AAC 48 kHz mono, **−16,2 LUFS**, true peak **−1,9 dBTP**
-  (loudnorm dua pass + limiter, **P0-7**; hasil pass 2 pertama −1,4 dBTP
-  lalu retry limiter 0,79 memberi −1,9 dBTP).
-- `npx hyperframes lint .`: 0 error, 16 peringatan advisory
-  (`nested_structure_needs_subcomposition` dan `timeline_track_too_dense`).
-  Peringatan ini soal organisasi komposisi, bukan kesalahan render; render
-  sudah diverifikasi.
+## Waktu mesin vs manusia
 
-### QA final (P0-6, 27 Nov 2026)
+Sumber: `06-output/waktu.json`. File ini hanya berisi tahap 3 karena run
+terakhir yang tercatat adalah `--only 3`. Tahap lain **belum diukur**; jangan
+mengisi 0 atau estimasi.
 
-`python scripts/qa_final.py --production production/kenapa-layar-rgb-printer-cmy --sync`:
+| Tahap | Mesin (detik) | Manusia (detik) | Catatan |
+|---|---:|---:|---|
+| 1. Riset & naskah | tidak dijalankan `run.py` | belum diukur | manual/LLM + persetujuan topik |
+| 2. Suara + alignment | belum diukur | belum diukur | Gate 1 |
+| 3. Model 3D | 3,06 | belum diukur | Gate 2; `waktu.json` |
+| 4. Render plat | belum diukur | belum diukur | catatan manusia di laporan lama: ~3 dtk/frame, bukan stopwatch |
+| 5. Encode plat | belum diukur | belum diukur | — |
+| 6. Build overlay | belum diukur | belum diukur | Gate 3 |
+| 7. Render HyperFrames | belum diukur | belum diukur | — |
+| 8. Finalisasi | belum diukur | belum diukur | Gate 4 belum dijalankan |
+| **Total** | `total_machine_seconds` 3,06 | `total_human_seconds` 0 | checkpoint kosong |
 
-| Pemeriksaan | Hasil |
-|---|---|
-| format | h264 1080×1920 30/1 yuv420p bt709/bt709/bt709, 60,133 dtk, 1.804 frame, AAC 48 kHz 1 ch — **ok** |
-| loudness | I −16,2 LUFS (target −16 ±1), TP −1,9 dBTP (maks −1,5) — **ok** |
-| contact sheet | 16 frame, `06-output/qa/contact-sheet.jpg` — **ok** |
-| caption crops | band `[60,1440,1020,1760]`, tidak ada suspect — **ok** |
-| sync | 123 kata, median 0,0 dtk, p95 0,04 dtk, maks 0,15 dtk — **ok** |
-| verdict | **PASS** |
+## Quality gate
 
-Artefak QA ada di `06-output/qa/` (ignored): `qa-final.json`,
-`contact-sheet.jpg`, `caption-crops.jpg`, `loudness.txt`.
-AI hanya memeriksa angka dan still; pace, ejaan, rasa, komposisi, dan loop
-tetap harus ditonton/didengar manusia (Gate 4).
+### Gate manusia
 
-### Render ulang dari nol
+- [ ] Tonton `film-final.mp4` sampai habis, dua kali.
+- [ ] Semua angka di layar cocok dengan `fakta.md`.
+- [ ] Loudness −16 LUFS ±1 dan true peak ≤ −1,5 dBTP.
+- [ ] Caption sudah diedit (hook + penjelasan + pertanyaan + hashtag).
+- [ ] Cover sudah dicek di ukuran kecil.
+- [ ] Manusia sudah mendengar narasi dan menonton playback, bukan hanya still.
 
-Jalankan dari `production/kenapa-layar-rgb-printer-cmy/`:
+**Status: belum dijalankan untuk v2.** Gate 1/4 tidak boleh diklaim lulus oleh
+AI. `TITIK_PERIKSA.md` sudah tersedia untuk mencatat keputusan manusia.
+
+### Skor juri (rubrik 6+5)
+
+Sumber: `06-output/juri/juri-v1.json`. Rubrik: `prompts/AI_JURI.md` Versi 4.
+Juri hanya menilai dari naskah, timeline kata, labels, fakta, contact sheet,
+dan caption crops; bukan dari menonton/mendengar.
+
+| Konten | Skor | Teknis | Skor |
+|---|---:|---|---:|
+| hook | 8 | tempo | 8 |
+| satu_pertanyaan | 9 | kejelasan | 8 |
+| narator | 5 | akurasi | 9 |
+| kepadatan | 9 | loop | 8 |
+| gambar_mengikuti_kata | 8 | visual | 7 |
+| keterkaitan | 9 | | |
+| **Rata-rata konten** | **8,0** | **Rata-rata teknis** | **8,0** |
+
+Putusan: **PERBAIKI**.
+
+Alasannya bukan rata-rata: `narator` diisi **5 netral** karena tidak ada bukti
+audio satu suara/satu rekaman. Rubrik v4 menganggap dimensi konten 5 sebagai
+belum lolos, jadi TAYANG tidak boleh diberikan. `hook` juga tidak punya bukti
+bunyi; `visual` hanya dari contact sheet, bukan playback. Skor ini harus
+dinilai ulang oleh manusia setelah Gate 1/4.
+
+### Catatan historis rubrik lama
+
+Laporan lama memakai rubrik 5 dimensi: Hook 7, Tempo 8, Kejelasan 7, Akurasi 8,
+Loop 7, rata-rata **7,4**, putusan TAYANG. Angka itu **tidak dikonversi** ke
+rubrik 6+5 dan tidak boleh dipakai untuk posting. Tabel lama dipertahankan
+hanya sebagai jejak sejarah.
+
+## Deviasi dari rencana
+
+| Rencana | Yang terjadi | Alasan | Disetujui |
+|---|---|---|---|
+| TAIL 0,4 (template) | `job.env` TAIL=0,134; `words.tail` diselaraskan ke 0,134 | Plat sudah terlanjur 1.804 frame (60,133 dtk), sedangkan `words.dur=59,999`; TAIL 0,134 membuat DUR cocok | Ya, tercatat di `job.env` |
+| Caption bottom ≥384 px (keluar bottom 20%) | Caption 300 px, topbar 54 px | 300 px tidak menutupi kartu dan lebih aman dari 220 px; topbar 120/150 menabrak headline. Masih di area UI bawah | Ya, manusia 27 Nov 2026 (exception) |
+| QA `--colour` dijalankan | `colour` skipped; verdict PASS (partial) | Tidak diminta saat QA terakhir | Belum; warna belum diukur |
+| Semua tahap tercatat di `waktu.json` | Hanya tahap 3 (3,06 dtk) | Run terakhir `--only 3`; `waktu.json` akumulatif tapi tahap lain belum pernah diukur | Bukan kegagalan; dicatat apa adanya |
+| `script.json` lahir dari TTS | Dibuat ulang dari naskah dengan `04_tts_align.py --script-only` | TTS tidak diulang; naskah sudah disetujui | Ya; tidak mengubah audio/words timing |
+| Satu produksi memakai kit P2-7 | Baru film RGB yang memakai kit | Film kedua butuh topik yang disetujui manusia | Belum; jangan klaim DoD P2-7 |
+| Musik/SFX nyata + `-nomusic` | Tidak ada aset musik | Repo sengaja tanpa aset tanpa lisensi | Belum; menunggu keputusan manusia |
+| Analitik `kinerja.py` dari data nyata | Belum ada `production/*/kinerja.md` | Film belum diposting | Belum; bukan bug |
+
+## Yang tidak bisa diperiksa AI
+
+- [ ] Pace, ejaan, dan jeda — belum didengar manusia untuk v2.
+- [ ] Hook, tempo, komposisi, timing label, dan loop — belum ditonton manusia
+      untuk v2.
+- [ ] Angka di layar — belum dicek manusia terhadap `fakta.md` di playback.
+- [ ] Cover dan caption posting — belum dicek manusia di ukuran kecil.
+- [ ] Warna final vs plat — `--colour` belum dijalankan.
+
+AI hanya bisa memeriksa file, angka, still/contact sheet, dan log. Contact
+sheet bukan playback; AI juri bukan kebenaran. Jangan posting sebelum Gate 4.
+
+## Pelajaran
+
+1. **`script.json` harus ikut di-commit.** Tambahkan pengecualian
+   `!04-audio/script.json` di `.gitignore` produksi/template. Kalau TTS tidak
+   diulang, regenerate dengan `04_tts_align.py --script-only`.
+2. **Satu sumber TAIL.** `words.tail` dan `job.env TAIL` harus sama; kalau plat
+   sudah terlanjur, catat deviasi dan selaraskan metadata, jangan diamkan dua
+   angka berbeda.
+3. **Jangan konversi skor lama.** Rubrik 5 dimensi (7,4) bukan rubrik 6+5.
+   Jalankan juri v4, simpan `06-output/juri/juri-v1.json`, dan isi kolom skor
+   `riwayat.md`.
+4. **Ukur waktu satu run penuh.** `--only` membuat `waktu.json` parsial; jalankan
+   run penuh atau catat "belum diukur" untuk tahap lain.
+5. **Reproduksi memakai file produksi**, bukan `scripts/01_scene_template.py`
+   atau `scripts/05_build_overlay.py`; keduanya hanya fallback legacy.
+6. **Cek playback untuk chip K dan counter.** Still 8,45 dtk belum menunjukkan
+   chip K; still 51,75 dtk masih menangkap counter bergerak. Pastikan keduanya
+   benar saat diucapkan/dibaca.
+7. **HyperFrames bisa berbeda versi.** Render tercatat 0.9.38; lingkungan review
+   memakai 0.9.100. Jangan menganggap output identik tanpa membandingkan frame.
+
+## Reproduksi
+
+Dari root repo, satu perintah untuk seluruh tahap:
 
 ```bash
-# 1. scene + plat (1.804 frame; skrip scene sudah termasuk hook zoom-out)
-PLATE_WIDTH=1080 PLATE_HEIGHT=1920 PLATE_SAMPLES=16 \
-  blender -b --python ../../scripts/01_scene_template.py
-bash ../../scripts/02_render_plate.sh
+python run.py --production kenapa-layar-rgb-printer-cmy
+```
+
+Dari folder produksi, setara manual:
+
+```bash
+# 1. scene + plat (1.804 frame; scene produksi, bukan template lama)
+blender -b --python 02-blender/scene.py
+bash ../../scripts/02_render_plate.sh --resume --force
 
 # 2. encode + overlay + render + final
 bash ../../scripts/03_encode_plate.sh   # sekaligus membuat loop-frame.png
-../../.venv/bin/python ../../scripts/05_build_overlay.py
+python ../../scripts/04_tts_align.py --script-only   # hanya kalau script.json hilang
+python 05-overlay/build.py --production .
 cd 05-overlay && npx hyperframes render -o ../06-output/film-silent.mp4 && cd ..
 bash ../../scripts/06_finalize.sh
 bash 07_cover.sh
 ```
 
-Atau cukup `python run.py --production kenapa-layar-rgb-printer-cmy` dari root
-repo untuk seluruh tahap otomatis.
+`run.py --only 8` menjalankan `06_finalize.sh` lalu `07_cover.sh` kalau file
+itu ada, sehingga cover custom tidak tertimpa cover generik. `run.py --only 6`
+memakai `05-overlay/build.py` produksi; fallback ke `scripts/` hanya kalau file
+produksi tidak ada.
 
-## Safe area caption & topbar
+## Artefak QA
 
-Diuji 27 November 2026 (P0-8). Gaya caption tidak diubah: font, warna, ukuran,
-dan karaoke per kata tetap; yang diuji hanya posisi.
-
-### Nilai yang diuji
-
-| Varian | `CAPTION_BOTTOM` | `TOPBAR_TOP` |
-|---|---|---|
-| Baseline (default) | 220 px | 54 px |
-| Naik | 300 px | 120 px |
-| Lebih naik | 360 px | 150 px |
-
-Geometri frame 1080×1920: area UI vertikal diperkirakan **10% atas = 192 px**
-dan **20% bawah = 384 px**. Artinya:
-
-| Nilai | Posisi dari tepi | Status geometri |
-|---|---|---|
-| bottom 220 px | 11,5% dari bawah | di dalam area UI bawah |
-| bottom 300 px | 15,6% dari bawah | di dalam area UI bawah |
-| bottom 360 px | 18,8% dari bawah | masih di dalam; butuh ≥384 px untuk keluar |
-| top 54 px | 2,8% dari atas | di dalam area UI atas |
-| top 120 px | 6,3% dari atas | di dalam area UI atas |
-| top 150 px | 7,8% dari atas | di dalam area UI atas |
-
-### Metode
-
-- `npx hyperframes snapshot` (npx memasang 0.9.100) pada detik **2, 30, 54**,
-  render Chrome 1080×1920, tiga still per varian.
-- Hasil disimpan di luar repo:
-  `/home/malik/Projects/mgp-wt/p0-8-safe-area/01-baseline-220-54/`,
-  `02-naik-300-120/`, `03-lebih-naik-360-150/`.
-- Tiga varian dibangun dengan flag baru `--caption-bottom` / `--topbar-top`;
-  `index.html` produksi dikembalikan ke HEAD setelah pengujian.
-- Frame 2 dtk belum menampilkan caption (blok pertama mulai setelah detik 2),
-  jadi penilaian caption memakai frame 30 dan 54 dtk.
-- Keterbatasan: ini still, bukan tontonan; AI tidak bisa menilai pace, rasa,
-  atau loop. Overlay UI TikTok/Reels hanya perkiraan, bukan tangkapan layar
-  platform.
-
-### Temuan
-
-1. **Topbar 120 px dan 150 px menabrak headline.** Headline dimulai di
-   `top: 135–150 px`, sedangkan topbar setinggi ±25 px. Pada 120 px eyebrow
-   "BEDAH WARNA" menempel dan memotong bagian atas huruf "TITIKNYA"/"DUA
-   CARA"; pada 150 px label masuk ke tengah headline "TINTA MENGURANGI".
-   Ini cacat visual, bukan sekadar preferensi.
-2. **Topbar 54 px bersih** di ketiga frame: berada di atas headline tanpa
-   tumpang tindih. Konsekuensinya label tetap di area UI atas 10%.
-3. **Headline sendiri sudah masuk top 10%** (`top: 135–150 px` < 192 px).
-   Menaikkan topbar saja tidak akan menyelesaikan safe zone atas; seluruh
-   komposisi atas harus digeser, dan itu perubahan desain terpisah.
-4. **Caption 300 px** memberi jarak lebih besar dari tepi bawah daripada 220
-   px dan tidak menutupi kartu diagram mana pun. Di frame 30 dtk tepi atas
-   caption menyentuh ujung bawah kertas printer (objek pendukung, bukan objek
-   utama); di 54 dtk masih ada jarak ke kartu finale.
-5. **Caption 360 px** masih di dalam 20% bawah, memotong kertas printer lebih
-   banyak, dan mendekat ke kartu finale. Tidak ada keuntungan safe-zone yang
-   sepadan dibanding 300 px.
-
-### Keputusan & exception
-
-- **Rekomendasi AI: caption 300 px, topbar 54 px.** Caption 300 px adalah
-  kompromi terbaik dari tiga nilai yang diuji; topbar 120 px ditolak karena
-  terbukti menabrak headline.
-- **Diputuskan manusia 27 Nov 2026: caption 300 px, topbar 54 px.** Nilai itu
-  sekarang menjadi default produksi (`job.env`) dan default template.
-  Overlay dibangun ulang dan film finalisasi ulang sebagai **v2**.
-- Caption pada 220/300/360 px **masih di dalam area UI bawah 20%** (384 px).
-  Keputusan 300 px diterima sebagai kompromi visual: tidak menutupi kartu,
-  memberi jarak lebih dari tepi bawah. Ini tetap keterbatasan, bukan klaim
-  "sudah aman". Kalau ingin benar-benar keluar, bottom harus ≥384 px dan
-  komposisi headline/kartu perlu ditinjau ulang.
-- **Exception yang berlaku:** caption bottom 300 px dan topbar 54 px, sehingga
-  teks kritis masih berada di area UI platform. Dicatat di sini dan di
-  `riwayat.md` (v2).
-
-## Quality gate
-
-AI juri (rubrik `prompts/AI_JURI.md`) menilai empat putaran:
-
-| Putaran | Hook | Tempo | Kejelasan | Akurasi | Loop | Rata-rata | Putusan |
-|---|---|---|---|---|---|---|---|
-| Awal | 6 | 6 | 6 | 7 | 6 | 6,5 | PERBAIKI |
-| Setelah fix overlay | 6 | 7 | 7 | 8 | 6 | 6,9 | PERBAIKI |
-| Final pra-render | 7 | 8 | 7 | 8 | 6 | 7,3 | PERBAIKI* |
-| **Final (video jadi)** | **7** | **8** | **7** | **8** | **7** | **7,4** | **TAYANG** |
-
-Skor visual final: hierarki 8, keterbacaan 7, konsistensi 7, kepadatan 7,
-daya tarik 8.
-
-\*Catatan yang tersisa sudah ditangani sebelum render final: frame loop
-memakai makro subpiksel yang sama dengan frame 0, tint CMY dicerahkan supaya
-"keruh → pekat" terlihat, badge K digeser ke titik irisan, kontras merah
-headline/tag dinaikkan, label C/M/Y muncul bersama lingkarannya, dan latar
-diagram piksel digelapkan.
-
-Catatan juri yang **tidak** diubah: caption karaoke tetap memakai kalimat
-naskah sampai detik 55,4; empat detik terakhir memakai hero line besar
-sebagai teks aksesibilitas pengganti. Visual loop memakai still frame makro,
-bukan render ulang.
+Artefak QA ada di `06-output/qa/` (ignored, regenerable):
+`qa-final.json`, `contact-sheet.jpg`, `caption-crops.jpg`, `loudness.txt`,
+`qa-scene.json`, `scan.json`, `preview/`. Hasil juri ada di
+`06-output/juri/juri-v1.json` (committed karena keputusan, bukan render).
