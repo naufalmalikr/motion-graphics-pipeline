@@ -13,6 +13,15 @@ Contoh:
 
 Exit 1 kalau ada FAIL, 0 kalau PASS (termasuk WARN). `--legacy` hanya untuk
 film lama saat migrasi: CTA, pembuka, dan angka dilonggarkan jadi info.
+
+TAIL estimasi durasi dibaca dari `production/<slug>/job.env` lewat
+`scripts/jobcfg.py` kalau `--tail` tidak diberikan, supaya angka di sini sama
+dengan yang dipakai TTS/render. `--tail` eksplisit tetap menang.
+
+Untuk angka: kata bilangan tanpa satuan (mis. "Satu", "Dua") dan digit
+kecil/tahun tanpa satuan hanya dilaporkan sebagai info. Yang bisa jadi WARN
+(dan FAIL di `--strict`) adalah angka bersatuan/kuantitatif atau digit yang
+bukan angka kecil/tahun — itulah klaim fakta yang harus ada di `fakta.md`.
 """
 
 from __future__ import annotations
@@ -24,8 +33,9 @@ import sys
 from pathlib import Path
 
 try:  # diimpor sebagai `scripts.cek_naskah` (unit test)
-    from scripts import prodpaths
+    from scripts import jobcfg, prodpaths
 except ImportError:  # dijalankan langsung: python scripts/cek_naskah.py
+    import jobcfg
     import prodpaths
 
 # --- Batas aturan (satu tempat, gampang dicek) -----------------------------
@@ -227,6 +237,19 @@ def _angka_ada_di_fakta(token: str, fakta: str, jenis: str) -> bool:
     return re.search(pola, fakta.casefold()) is not None
 
 
+def _angka_penting(n: dict) -> bool:
+    """True kalau angka yang hilang layak jadi peringatan/fail.
+
+    Kata bilangan tanpa satuan ("Satu piksel") sering bukan klaim fakta,
+    begitu juga digit kecil/tahun tanpa satuan. Yang penting: angka dengan
+    satuan/konteks kuantitatif ("500 watt", "60 detik") atau digit yang bukan
+    angka kecil/tahun.
+    """
+    if n["satuan"]:
+        return True
+    return n["jenis"] == "digit" and not _angka_kecil_atau_tahun(n["teks"])
+
+
 def cari_cta(text: str) -> list[str]:
     ketemu: list[str] = []
     for pola, nama in CTA_PATTERNS:
@@ -425,23 +448,26 @@ def lint_text(
         terlihat.add(kunci)
         if not _angka_ada_di_fakta(n["teks"], fakta, n["jenis"]):
             hilang.append(n)
+    hilang_penting = [n for n in hilang if _angka_penting(n)]
     hilang_bersatuan = [
         n
         for n in hilang
         if n["satuan"] and not _angka_kecil_atau_tahun(n["teks"])
     ]
     teks_hilang = [n["teks"] for n in hilang]
+    teks_penting = [n["teks"] for n in hilang_penting]
     teks_bersatuan = [n["teks"] for n in hilang_bersatuan]
+    teks_diabaikan = [n["teks"] for n in hilang if not _angka_penting(n)]
 
     if not fakta:
-        if mode == "strict" and hilang_bersatuan:
+        if mode == "strict" and hilang_penting:
             checks.append(
                 _check(
                     "angka",
                     "Angka & fakta",
                     "fail",
-                    "fakta.md tidak ditemukan; angka bersatuan tidak bisa "
-                    "diverifikasi: " + _potong_daftar(teks_bersatuan),
+                    "fakta.md tidak ditemukan; angka yang perlu sumber "
+                    "tidak bisa diverifikasi: " + _potong_daftar(teks_penting),
                 )
             )
         else:
@@ -466,14 +492,14 @@ def lint_text(
                 f"{len(terlihat)} angka unik, semua ditemukan di fakta.md",
             )
         )
-    elif mode == "strict" and hilang_bersatuan:
+    elif mode == "strict" and hilang_penting:
         checks.append(
             _check(
                 "angka",
                 "Angka & fakta",
                 "fail",
-                "angka bersatuan tidak ada di fakta.md: "
-                + _potong_daftar(teks_bersatuan),
+                "angka bersatuan/kuantitatif tidak ada di fakta.md: "
+                + _potong_daftar(teks_penting),
             )
         )
     elif mode == "legacy":
@@ -487,16 +513,27 @@ def lint_text(
                 + "), tidak digagalkan",
             )
         )
-    else:
+    elif not hilang_penting:
         checks.append(
             _check(
                 "angka",
                 "Angka & fakta",
-                "warn",
-                "angka tidak ditemukan di fakta.md: "
-                + _potong_daftar(teks_hilang),
+                "info",
+                "angka tanpa satuan/konteks kuantitatif tidak dicek: "
+                + _potong_daftar(teks_diabaikan),
             )
         )
+    else:
+        detail = (
+            "angka tidak ditemukan di fakta.md: "
+            + _potong_daftar(teks_penting)
+        )
+        if teks_diabaikan:
+            detail += (
+                f" ({len(teks_diabaikan)} kata bilangan/angka kecil tanpa "
+                "satuan diabaikan)"
+            )
+        checks.append(_check("angka", "Angka & fakta", "warn", detail))
 
     # 8. Pertanyaan
     if pertanyaan == 0:
@@ -583,10 +620,14 @@ def lint_text(
             "pertanyaan": pertanyaan,
             "angka_diperiksa": len(terlihat),
             "angka_hilang": len(hilang),
+            "angka_penting_hilang": len(teks_penting),
+            "angka_diabaikan": len(teks_diabaikan),
             "angka_bersatuan_hilang": len(teks_bersatuan),
             "kata_terpanjang": max((len(kata_list(k)) for k in kalimat), default=0),
         },
         "angka_hilang": teks_hilang,
+        "angka_penting_hilang": teks_penting,
+        "angka_diabaikan": teks_diabaikan,
         "angka_bersatuan_hilang": teks_bersatuan,
         "label_baris": baris_label,
         "checks": checks,
@@ -618,6 +659,24 @@ def resolve_production(explicit: str | None) -> Path:
                 "Cek --production production/<slug>."
             )
         raise
+
+
+def tail_dari_jobcfg(production: Path) -> float:
+    """TAIL dari job.env lewat jobcfg; fallback DEFAULT_TAIL kalau gagal.
+
+    Dipakai hanya kalau `--tail` tidak diberikan. Environment tetap menang
+    atas file karena jobcfg membaca environment lebih dulu.
+    """
+    try:
+        return float(jobcfg.muat(production)["TAIL"])
+    except (Exception, SystemExit) as exc:
+        pesan = str(exc).strip() or exc.__class__.__name__
+        print(
+            f"⚠️  jobcfg gagal membaca TAIL ({pesan}); memakai default "
+            f"{_fmt_angka(DEFAULT_TAIL)} dtk.",
+            file=sys.stderr,
+        )
+        return DEFAULT_TAIL
 
 
 def analyze(
@@ -723,18 +782,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--tail",
         type=float,
-        default=DEFAULT_TAIL,
-        help=f"Tail audio detik (default {DEFAULT_TAIL})",
+        default=None,
+        help=(
+            "Tail audio detik (default: TAIL dari job.env lewat jobcfg.py; "
+            f"fallback {DEFAULT_TAIL})"
+        ),
     )
     args = parser.parse_args(argv)
     if args.pace <= 0:
         parser.error("--pace harus > 0")
-    if args.tail < 0:
+    if args.tail is not None and args.tail < 0:
         parser.error("--tail tidak boleh negatif")
 
     mode = "strict" if args.strict else "legacy" if args.legacy else "normal"
     production = resolve_production(args.production)
-    laporan = analyze(production, mode=mode, pace=args.pace, tail=args.tail)
+    tail = args.tail
+    if tail is None:
+        tail = tail_dari_jobcfg(production)
+    laporan = analyze(production, mode=mode, pace=args.pace, tail=tail)
 
     if args.json:
         print(json.dumps(laporan, ensure_ascii=False, indent=2))

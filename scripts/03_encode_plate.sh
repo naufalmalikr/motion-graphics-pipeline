@@ -15,7 +15,14 @@ ROOT="$(production_root)"
 SRC="$ROOT/03-plate"
 DEST_DIR="$ROOT/05-overlay/assets"
 DEST="$DEST_DIR/plate.mp4"
-FPS="${FPS:-30}"
+
+# Angka dari job.env lewat scripts/jobcfg.py; jangan hardcode FPS di sini.
+# Environment tetap menang karena jobcfg membaca environment lebih dulu.
+PY="${PY:-python3}"
+if [[ -x "$SCRIPT_DIR/../.venv/bin/python" ]]; then
+  PY="$SCRIPT_DIR/../.venv/bin/python"
+fi
+FPS="$("$PY" "$SCRIPT_DIR/jobcfg.py" --production "$ROOT" --key FPS)"
 
 if [[ ! -d "$SRC" ]]; then
   echo "ERROR: folder $SRC tidak ada." >&2

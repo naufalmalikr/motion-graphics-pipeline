@@ -41,17 +41,20 @@ Output:
 
 Environment:
     TARGET_DUR   target durasi narasi dalam detik (default 60)
-    AUDIO_PREP=1 aktifkan prep baru: pangkas jeda ke 0.12/0.30 dtk,
-                 atempo maks 1.10x kalau > TARGET_DUR, lalu loudnorm
-                 satu pass ke -16 LUFS. Default mati (perilaku lama).
+    AUDIO_PREP   default aktif (1): pangkas jeda ke 0.12/0.30 dtk, atempo
+                 maks 1.10x kalau > TARGET_DUR, lalu loudnorm satu pass ke
+                 -16 LUFS. Set AUDIO_PREP=0/false/no/off untuk perilaku
+                 lama: pangkas jeda 0.15/0.4 tanpa atempo/loudnorm prep.
                  Kalau setelah prep masih >65 dtk, script berhenti dan
                  meminta manusia memangkas naskah — tempo tidak dipaksa.
     OFFSET       metadata offset di words.json (default 0.0)
     TAIL         metadata tail di words.json (default 0.4)
 
-    TARGET_DUR/OFFSET/TAIL dibaca dari job.env lewat `scripts/jobcfg.py`;
-    environment menang atas file. Default di atas hanya kalau job.env tidak
-    ada.
+    AUDIO_PREP/TARGET_DUR/OFFSET/TAIL dibaca dari job.env lewat
+    `scripts/jobcfg.py`; environment menang atas file. `run.py` meneruskan
+    nilai job.env yang sudah digabung ke environment script tahap, jadi
+    menjalankan script langsung dan lewat `run.py` memakai angka yang sama.
+    Default di atas hanya kalau job.env tidak ada.
 
     Catatan loudness: prep ini satu pass. Finalisasi tahap 8 tetap dua
     pass (lihat scripts/06_finalize.sh); jangan menganggap satu pass di
@@ -500,10 +503,36 @@ def normalisasi_loudness(path: Path, i_lufs: float = -16.0,
     sementara.replace(path)
 
 
-def audio_prep_aktif() -> bool:
-    return os.environ.get("AUDIO_PREP", "").strip().lower() in {
-        "1", "true", "yes", "on",
-    }
+NILAI_PREP_MATI = {"0", "false", "no", "off"}
+
+
+def prep_aktif(nilai: str | None) -> bool:
+    """True kalau satu nilai AUDIO_PREP berarti aktif.
+
+    Murni string, tanpa membaca environment/job.env: mudah diuji. Nilai
+    kosong/None dianggap default aktif; hanya 0/false/no/off yang mematikan.
+    """
+    teks = "" if nilai is None else str(nilai).strip().lower()
+    return teks not in NILAI_PREP_MATI
+
+
+def audio_prep_aktif(nilai: str | None = None) -> bool:
+    """AUDIO_PREP efektif; tanpa nilai eksplisit baca job.env lewat jobcfg.
+
+    Environment tetap menang atas job.env karena `jobcfg.muat()` membaca
+    environment lebih dulu. Default (job.env tidak menulis AUDIO_PREP) aktif.
+    Kalau jobcfg gagal, jangan gagalkan TTS hanya karena saklar prep: pakai
+    default aktif dengan pesan yang jelas.
+    """
+    if nilai is not None:
+        return prep_aktif(nilai)
+    try:
+        nilai_job = muat_jobcfg(ROOT).get("AUDIO_PREP", "1")
+    except (Exception, SystemExit) as exc:
+        print(f"⚠️  jobcfg gagal membaca AUDIO_PREP ({exc}); "
+              "memakai default aktif (1).", file=sys.stderr)
+        return True
+    return prep_aktif(nilai_job)
 
 
 def faktor_atempo(durasi: float, target: float) -> float:

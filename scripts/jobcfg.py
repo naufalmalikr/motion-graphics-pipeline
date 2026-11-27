@@ -17,6 +17,12 @@ Schema baru (`{dur, offset, tail, sentences, words}`): `words.dur` = `dur`.
 Kalau `words.json` belum ada, `DUR = TARGET_DUR` dan `words` bernilai `null`
 (bukan error).
 
+`AUDIO_PREP` adalah saklar prep audio di `scripts/04_tts_align.py` dan
+disimpan sebagai string, bukan INT/FLOAT: `1` (default) memakai pangkas jeda
+0.12/0.30 dtk + atempo maks 1.10x + loudnorm prep; `0` memakai perilaku lama
+(0.15/0.4 tanpa atempo/loudnorm). `run.py` meneruskan nilai ini apa adanya ke
+script tahap lewat environment.
+
 Cara pakai:
 
     python scripts/jobcfg.py --production production/<slug>        # JSON
@@ -56,6 +62,8 @@ DEFAULTS = {
     "OFFSET": "0.0",
     "TAIL": "0.4",
     "TARGET_DUR": "60",
+    # String, bukan INT/FLOAT: nilai diteruskan apa adanya ke 04_tts_align.py.
+    "AUDIO_PREP": "1",
     "CAPTION_STYLE": "karaoke",
     "CAPTION_MAX_WORDS": "6",
     "CAPTION_MAX_CHARS": "34",

@@ -1,5 +1,8 @@
 """Unit test untuk scripts/cek_naskah.py (tanpa dependensi baru)."""
 
+import json
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -9,6 +12,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import cek_naskah  # noqa: E402
 
+RGB = ROOT / "production" / "kenapa-layar-rgb-printer-cmy"
 RGB_NASKAH = (
     ROOT
     / "production"
@@ -108,6 +112,66 @@ class TestCekNaskah(unittest.TestCase):
 
         self.assertTrue(prefix)
         self.assertEqual(cek_naskah.kata_list(teks), ["Satu", "dua", "tiga", "Empat", "lima"])
+
+    def test_cli_tail_dibaca_dari_job_env(self):
+        env = {
+            kunci: nilai
+            for kunci, nilai in os.environ.items()
+            if kunci not in ("TAIL", "MGP_PRODUCTION")
+        }
+        hasil = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "cek_naskah.py"),
+                "--production",
+                str(RGB),
+                "--json",
+            ],
+            capture_output=True,
+            text=True,
+            cwd=str(ROOT),
+            env=env,
+        )
+
+        self.assertEqual(hasil.returncode, 0, hasil.stderr)
+        laporan = json.loads(hasil.stdout)
+        self.assertEqual(laporan["metrik"]["tail_detik"], 0.134)
+
+    def test_kata_bilangan_tanpa_satuan_bukan_warning(self):
+        laporan = cek_naskah.lint_text(
+            "Satu piksel berisi tiga subpiksel.",
+            fakta="Tidak ada angka di fakta ini.",
+            mode="normal",
+        )
+
+        self.assertEqual(check(laporan, "angka")["status"], "info")
+        self.assertEqual(laporan["verdict"], "PASS")
+        self.assertEqual(laporan["metrik"]["angka_penting_hilang"], 0)
+        self.assertEqual(laporan["angka_penting_hilang"], [])
+
+    def test_angka_500_watt_tanpa_sumber_fail_di_strict(self):
+        laporan = cek_naskah.lint_text(
+            "Daya lampu 500 watt.",
+            fakta="Tidak ada angka.",
+            mode="strict",
+        )
+
+        self.assertEqual(check(laporan, "angka")["status"], "fail")
+        self.assertEqual(laporan["verdict"], "FAIL")
+        self.assertEqual(laporan["exit_code"], 1)
+
+    def test_warning_hanya_menyebut_angka_penting(self):
+        laporan = cek_naskah.lint_text(
+            "Satu piksel, daya 500 watt.",
+            fakta="Tidak ada angka.",
+            mode="normal",
+        )
+        detail = check(laporan, "angka")["detail"]
+
+        self.assertEqual(check(laporan, "angka")["status"], "warn")
+        self.assertIn("500", detail)
+        self.assertNotIn("Satu", detail)
+        self.assertEqual(laporan["metrik"]["angka_penting_hilang"], 1)
 
 
 if __name__ == "__main__":

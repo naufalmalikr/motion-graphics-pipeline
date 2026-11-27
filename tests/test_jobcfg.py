@@ -76,6 +76,16 @@ class TestPrioritas(BasisJobCfg):
         # Yang tidak ada di file tetap default.
         self.assertEqual(cfg["CAPTION_MAX_CHARS"], 34)
 
+    def test_audio_prep_ada_di_urutan_dan_default_aktif(self):
+        self.assertIn("AUDIO_PREP", jobcfg.URUTAN)
+        self.assertEqual(jobcfg.DEFAULTS["AUDIO_PREP"], "1")
+
+        # Temp production tanpa job.env: default harus tetap aktif.
+        cfg = jobcfg.muat(self.dir)
+
+        self.assertEqual(cfg["AUDIO_PREP"], "1")
+        self.assertIsInstance(cfg["AUDIO_PREP"], str)
+
     def test_komentar_dan_kutip_diabaikan(self):
         (self.dir / "job.env").write_text(
             "# komentar\n"
@@ -219,7 +229,17 @@ class TestProduksiRgb(unittest.TestCase):
         self.assertEqual(cfg["CAPTION_BOTTOM"], 300)
         self.assertEqual(cfg["TOPBAR_TOP"], 54)
         self.assertEqual(cfg["SPP"], 16)
+        self.assertEqual(cfg["AUDIO_PREP"], "1")
         self.assertEqual(cfg["words"]["count"], 124)
+
+    def test_tail_words_json_selaras_job_env(self):
+        cfg = jobcfg.muat(RGB)
+        words = json.loads(
+            (RGB / "04-audio" / "words.json").read_text(encoding="utf-8")
+        )
+
+        self.assertAlmostEqual(words["tail"], cfg["TAIL"])
+        self.assertAlmostEqual(words["tail"], 0.134)
 
 
 if __name__ == "__main__":
