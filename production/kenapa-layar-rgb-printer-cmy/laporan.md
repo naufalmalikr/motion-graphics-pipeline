@@ -1,6 +1,8 @@
 # Laporan Produksi — "Kenapa layar pakai RGB, printer pakai CMY?"
 
-Status: **selesai** — video final, cover, caption, dan laporan siap.
+Status: **siap tayang setelah Gate 4 manusia** — video final, cover, caption,
+dan laporan sudah jadi; AI belum mendengar/menonton, jadi tayang menunggu
+keputusan manusia.
 Format: vertikal 1080×1920, 30 fps, **60,13 detik**, AAC 48 kHz mono,
 **−16,2 LUFS** (true peak **−1,9 dBTP**), bahasa Indonesia.
 (Setelah perbaikan loudnorm dua pass **P0-7**, 27 Nov 2026. Angka lama
@@ -13,12 +15,16 @@ Semua path di laporan ini relatif terhadap
 
 | File | Isi |
 |---|---|
-| `06-output/film-final.mp4` | video final 60,13 dtk, 20,4 MB, 1080×1920, dengan narasi |
-| `06-output/cover.jpg` | cover vertikal 1080×1920, 208 KB |
+| `06-output/kenapa-layar-rgb-printer-cmy-v2.mp4` | video final 60,13 dtk, 20.117.513 byte, 1080×1920, narasi (P2-1) |
+| `06-output/kenapa-layar-rgb-printer-cmy-v2-phone.mp4` | 720×1280, CRF 23, AAC 128k, 4.284.414 byte |
+| `06-output/film-final.mp4` | hardlink dari v2, nama lama untuk kompatibilitas |
+| `06-output/cover.jpg` | cover vertikal 1080×1920, 115.471 byte |
 | `06-output/caption.txt` | caption + hashtag siap posting |
+| `06-output/waktu.json` | waktu mesin per tahap (`run.py`) |
+| `riwayat.md` | riwayat versi v1/v2 + perubahan |
 | `01-riset/fakta.md` | fakta + label sumber |
 | `01-riset/naskah.txt` | naskah 124 kata |
-| `04-audio/words.json` | timestamp per kata |
+| `04-audio/words.json` | timestamp per kata (schema bersentence) |
 
 ## Naskah (124 kata, 60,0 detik)
 
