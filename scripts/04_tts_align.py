@@ -22,6 +22,9 @@ Format naskah (01-riset/naskah.txt):
         {"sentences": [{"sid": "S01", "text": "..."}], "text": "..."}
     ``text`` adalah gabungan tanpa ID yang dipakai untuk TTS (sudah
     melewati ejaan.json). Pakai --no-script-json untuk melewatinya.
+    Pakai --script-only untuk hanya menulis script.json dari naskah (mis.
+    produksi lama yang words.json-nya sudah disetujui); narasi dan
+    words.json tidak disentuh.
 
 Output:
     04-audio/narasi.wav
@@ -852,7 +855,15 @@ def main():
         "--no-script-json", action="store_true",
         help="Jangan tulis 04-audio/script.json",
     )
+    parser.add_argument(
+        "--script-only", action="store_true",
+        help="Hanya tulis 04-audio/script.json dari naskah, lalu keluar. "
+             "Tidak menyentuh narasi/words.json.",
+    )
     args = parser.parse_args()
+
+    if args.script_only and args.no_script_json:
+        parser.error("--script-only dan --no-script-json tidak bisa digabung")
 
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -860,6 +871,10 @@ def main():
     teks_ucap = terapkan_ejaan(script["text"])
     if not args.no_script_json:
         tulis_script_json(script, teks_ucap)
+
+    if args.script_only:
+        print("✅ script.json selesai (narasi/words.json tidak disentuh).")
+        return
 
     prep = audio_prep_aktif()
     kfg = muat_jobcfg(ROOT)
