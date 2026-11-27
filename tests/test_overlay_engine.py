@@ -5,7 +5,6 @@ Jalankan dari akar repo:
 """
 
 import ast
-import base64
 import contextlib
 import importlib.util
 import io
@@ -17,6 +16,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
@@ -47,11 +48,11 @@ def kata_uji(jumlah=40):
     ]
 
 
-# PNG 1x1 transparan; loop_frame hanya memeriksa keberadaan file.
-PNG_1X1 = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8"
-    "z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-)
+def png_1x1() -> bytes:
+    """PNG 1x1 transparan; loop_frame hanya memeriksa keberadaan file."""
+    buf = io.BytesIO()
+    Image.new("RGBA", (1, 1), (0, 0, 0, 0)).save(buf, "PNG")
+    return buf.getvalue()
 
 
 class TestEngineImpor(unittest.TestCase):
@@ -127,7 +128,7 @@ class TestLoopFrame(unittest.TestCase):
     def _overlay_dengan_png(self, tmp: str) -> Path:
         overlay = Path(tmp)
         (overlay / "assets").mkdir()
-        (overlay / "assets" / "loop-frame.png").write_bytes(PNG_1X1)
+        (overlay / "assets" / "loop-frame.png").write_bytes(png_1x1())
         return overlay
 
     def test_mulai_default_ikut_total_bukan_59_75(self):

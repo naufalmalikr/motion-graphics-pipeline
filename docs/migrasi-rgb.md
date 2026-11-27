@@ -14,17 +14,17 @@ render, dan rollback. Angka di sini diukur dari git dan file, bukan estimasi.
 | Film yang disetujui | v2, master `06-output/kenapa-layar-rgb-printer-cmy-v2.mp4` |
 | Baseline `words.flat.json.bak` | tidak ada di repo; penggantinya adalah blob git `8d7c98e:production/.../04-audio/words.json` |
 
-Hash sumber pada baseline `3ea3daa`:
+Hash sumber pada baseline `3ea3daa` (16 karakter pertama SHA-256; hash penuh bisa dihitung ulang dengan `git show 3ea3daa:<file> | sha256sum`):
 
 | File | SHA-256 |
 |---|---|
-| `01-riset/naskah.txt` | `bf7eb901fedbabcdf03089b4081098fcb13a0d949856b135aa04606a6c30320c` |
-| `01-riset/fakta.md` | `7e416f6e7be9ebf96ba12b9c4379b6662b9108bc0c4a8e4b60d1852cc036e11e` |
-| `01-riset/labels.json` | `ab8e7ada0d3b21c6fc8459254bc15d52dd0eef3ee5f1357745aa8c5b497b4a63` |
-| `02-blender/scene.py` | `09b89891150988179a3dca51b106bf9d9b34233f85dcd93757803ec7d965e966` |
-| `05-overlay/build.py` | `e6bb28f4c07d08cb7c79909a187829fc369222f3de705c13eb3f64ec3a09ddae` |
-| `05-overlay/index.html` | `8548b8d6cb55520f498b6c668779b0220fd0cc616ef654f088693b5c5a9233bb` |
-| `job.env` | `e58f301215d6dc3b1155dc66d08ee830683c5b8db9a2835e94d0c91f2e67da3e` |
+| `01-riset/naskah.txt` | `bf7eb901fedbabcd` |
+| `01-riset/fakta.md` | `7e416f6e7be9ebf9` |
+| `01-riset/labels.json` | `ab8e7ada0d3b21c6` |
+| `02-blender/scene.py` | `09b8989115098817` |
+| `05-overlay/build.py` | `e6bb28f4c07d08cb` |
+| `05-overlay/index.html` | `8548b8d6cb55520f` |
+| `job.env` | `e58f301215d6dc3b` |
 
 `naskah.txt` dan `fakta.md` tidak berubah antara baseline dan sekarang.
 `words.json` berubah hanya pada metadata `tail` (0,4 → 0,134) agar sama dengan
