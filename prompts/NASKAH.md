@@ -145,6 +145,20 @@ Balas sebagai tabel markdown.
 Pilih yang **kesulitan 3D rendah tapi skor viral tinggi**. Film pertama
 jangan yang rumit.
 
+### Kalau sudah ada data tayang
+
+Kalau `production/*/kinerja.md` ada, jalankan dulu:
+
+```bash
+python scripts/kinerja.py
+```
+
+Pakai ranking **retensi** dan **average watch** sebagai masukan: bandingkan
+film pada umur tayang yang sama, bukan angka absolut. Topik yang polanya mirip
+dengan film beretensi tinggi boleh diprioritaskan; topik yang mirip film
+beretensi rendah jangan diulang tanpa alasan baru. Data ini masukan, bukan
+jaminan — jangan menjanjikan views di naskah atau caption.
+
 ---
 
 ## Catatan

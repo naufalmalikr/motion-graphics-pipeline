@@ -40,10 +40,12 @@ diperlakukan sama dengan `--from 2`.
 Catatan:
 
 - `film-silent.mp4` dihapus setelah mux berhasil (kecuali `KEEP_SILENT=1`).
-- `waktu.json` ditulis ulang `run.py` setiap kali satu tahap selesai atau satu
-  titik periksa ditutup; `finished_at` baru terisi di akhir. Isinya hanya tahap
-  yang dijalankan pada run itu, bukan riwayat semua run. Run yang berhenti di
-  tengah tetap menyimpan tahap yang sudah selesai.
+- `waktu.json` ditulis `run.py` setiap kali satu tahap selesai atau satu
+  titik periksa ditutup; `finished_at` baru terisi di akhir. Sejak perbaikan
+  akumulatif, isinya **gabungan lintas run**: tahap/checkpoint dengan nomor
+  sama diganti hasil terbaru, nomor lain dipertahankan, dan
+  `total_machine_seconds` menjumlahkan semua tahap yang tercatat. Jadi
+  `--only N` tidak menghapus catatan tahap sebelumnya.
 - Output bertipe `<slug>-vN.mp4` adalah hardlink dari `film-final.mp4` (tanpa
   re-encode). Versi phone 720×1280, H.264 CRF 23, AAC 128k, `+faststart`.
 - `-nomusic.mp4` hanya dibuat kalau ada **music bed** di
@@ -62,7 +64,7 @@ Catatan:
 | True peak | **≤ −1,5 dBTP** | Di atas −1,5 = FAIL. | `qa_final.py` |
 | Frame rate | **30 fps** | Selain 30/1 = FAIL. | `qa_final.py` |
 | Resolusi | **1080×1920** | Selain itu = FAIL. | `qa_final.py` |
-| Safe area | top 10% = 192 px; bottom 20% = 384 px | Teks kritis jangan di area UI platform. | `AGENTS.md`, `overlay_kit.py` |
+| Safe area | top 10% = 192 px; bottom 20% = 384 px | Teks kritis jangan di area UI platform. | `AGENTS.md`, `overlay_engine.py` (dipakai `overlay_kit`) |
 | Exception caption | `CAPTION_BOTTOM=300`, `TOPBAR_TOP=54` | **Masih di dalam area UI** (caption 15,6% dari bawah; topbar 2,8% dari atas). Ini kompromi yang disetujui manusia 27 Nov 2026, bukan klaim aman. | `job.env`, `laporan.md` RGB |
 | Musik | opsional, opt-in lewat `05-overlay/musik.json` | Tanpa file itu tidak ada musik; RGB tidak punya. `music.gain_db` maks **−18 dB**; aset audio tidak di-commit; anchor SFX yang hilang = gagal keras. Jangan menambah musik tanpa keputusan manusia. | `scripts/musik.py`, `AGENTS.md` |
 | Narator | satu suara, satu request TTS | Maks 2 take tanpa persetujuan manusia. | `AGENTS.md` |
@@ -130,12 +132,13 @@ dicek 27 Nov 2026. Angka di bawah hanya yang punya sumber file/log.
 | Build overlay | belum diukur | — | belum diukur |
 | Render HyperFrames 60 dtk | belum diukur | — | belum diukur |
 | Finalisasi | belum diukur | — | belum diukur |
-| Full pipeline 60 dtk | belum diukur | `waktu.json` hanya mencatat tahap 3 | belum diukur |
+| Full pipeline 60 dtk | belum diukur | `waktu.json` hanya punya catatan tahap yang pernah dijalankan `run.py` | belum diukur |
 | HyperFrames film lama 495 frame | 28,5 dtk | `README.md` | terukur, skala lain |
 
-`waktu.json` produksi RGB saat ini berisi satu tahap (3,12 dtk) karena run
-terakhir hanya menjalankan tahap 3; `checkpoints` kosong dan
-`total_human_seconds` 0.
+`waktu.json` produksi RGB saat ini berisi satu tahap (3,12 dtk) karena
+`run.py` terakhir hanya menjalankan tahap 3; `checkpoints` kosong dan
+`total_human_seconds` 0. Sejak perbaikan akumulatif, menjalankan tahap lain
+lewat `run.py` akan **menambahkan** catatan, bukan mengganti tahap 3.
 Itu berarti tidak ada titik periksa pada run itu, **bukan** berarti tidak ada
 kerja manusia.
 

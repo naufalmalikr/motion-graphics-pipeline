@@ -218,12 +218,17 @@ membulatkan atau melonggarkan ambang.
   `AI_JURI.md` v4 (P0-5), `qa_final.py` (P0-6), loudnorm dua pass (P0-7),
   posisi caption/topbar konfigurabel (P0-8), koreksi README/TUTORIAL (P0-9),
   `job.env` + `jobcfg.py` (P1-1), scene/overlay per produksi (P1-2),
+  schema `words.json` bersentence + `script.json` (P1-3),
   `cues.py` + migrasi `words.json` (P1-4), `labels.json` + `cek_label.py`
   (P1-5), mode scene + `qa_scene.py` + `preview_cues.py` (P1-6),
   resume/range + `qa_frames.py` (P1-7), `tests/selftest.sh` (P1-8),
   output versioning + `riwayat.md` (P2-1), `kinerja.py` (P2-2),
-  musik/SFX + `-nomusic` (P2-3), `docs/RUNBOOK.md` + production record
-  (P2-5), `cek_rahasia.sh` (P2-6), `scene_kit.py` + `overlay_kit.py` (P2-7).
+  musik/SFX + `-nomusic` (P2-3), `ref_teardown.py` + `prompts/REFERENSI.md`
+  (P2-4), `docs/RUNBOOK.md` + production record (P2-5),
+  `cek_rahasia.sh` (P2-6), `scene_kit.py` + `overlay_kit.py` (P2-7).
+- **Output aktif:** `kenapa-layar-rgb-printer-cmy-v2.mp4` + `-v2-phone.mp4`
+  (riwayat v1/v2 di `riwayat.md`). **Gate 4 belum dijalankan manusia** untuk
+  v2; jangan posting sebelum itu.
 - **QA final film RGB (setelah P0-7):** format h264 1080×1920 30 fps yuv420p
   bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk → PASS.
   Artefak di `06-output/qa/` (ignored): `qa-final.json`, `contact-sheet.jpg`,
