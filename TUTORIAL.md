@@ -1351,8 +1351,10 @@ mean saturation, serta rentang luminance. Angka itu untuk deteksi regresi
 warna, **bukan** penilaian komposisi. Manusia tetap yang melihat contact
 sheet dan memutuskan Gate 2.
 
-`--max-stills`, `--max-motion-strips`, dan `--max-flash` membatasi jumlah
-render; script tidak pernah merender film penuh.
+`--max-stills 0` dan `--max-flash 0` (default) merender **semua** cue/flash;
+nilai positif adalah pagar opsional kalau preview terlalu mahal.
+`--max-motion-strips` tetap membatasi motion strip. Script tidak pernah
+merender film penuh.
 
 
 ## 12. AI juri (quality gate)

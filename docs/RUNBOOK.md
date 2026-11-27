@@ -100,7 +100,7 @@ tetapi itu patokan penilaian, bukan hard fail pipeline.
 | `cek_naskah.py` | PASS (WARN tetap 0) | ada FAIL | — |
 | `qa_scene.py` | lulus | defect kritis (atau WARN dengan `--strict`) | Blender/dump gagal |
 | `cek_label.py` | lulus | ada FAIL | — |
-| `qa_frames.py` | selesai (suspect boleh ada) | input frame tidak ada | — |
+| `qa_frames.py` | selesai (suspect boleh ada; `run.py` memblokir critical) | input frame tidak ada | — |
 | `qa_final.py` | PASS, PASS (partial), atau WARN | FAIL | — |
 
 `qa_final.py` **tidak** menjalankan `--sync` dan `--colour` secara default.
@@ -280,11 +280,15 @@ memang tidak berubah; frame lama diarsipkan ke `03-plate.old/`, bukan dihapus.
 ### 7.5 `--resume` tidak memeriksa isi frame
 
 Manifest memeriksa scene dan metadata, bukan piksel. Frame yang ada tetapi
-rusak/hitam tetap dianggap "sudah ada". Karena itu jalankan `qa_frames.py`
-sebelum encode dan lihat `scan.json`/crop suspect. Untuk memperbaiki rentang
-tertentu, pakai `rerender_plate.sh --range A-B`; script itu merender ulang
-control frame A−1 dan B+1 dan memberi exit 2 kalau scene berubah di luar
-rentang.
+rusak tetap dianggap "sudah ada". Karena itu jalankan `qa_frames.py` sebelum
+encode dan lihat `scan.json`/crop suspect. Sejak P1-7 diperketat,
+`qa_frames.py` memeriksa **setiap** frame untuk near-black
+(`dark_ratio >= 0.98` dan `mean <= 16`), termasuk rangkaian frame hitam yang
+seragam dengan tetangganya; near-black = `critical` dan memblokir encode,
+sedangkan perbedaan tetangga = `advisory` dan hanya diperingatkan. Untuk
+memperbaiki rentang tertentu, pakai `rerender_plate.sh --range A-B`; script
+itu merender ulang control frame A−1 dan B+1 dan memberi exit 2 kalau scene
+berubah di luar rentang.
 
 ### 7.6 File sementara dan `.venv` symlink
 
