@@ -204,6 +204,21 @@ class TestSchemaWords(BasisJobCfg):
         self.assertEqual(cfg["FRAMES"], 76)
 
 
+class TestNilaiCaptionDisetujui(unittest.TestCase):
+    """Selftest dan template harus memakai 300/54 yang disetujui manusia."""
+
+    def test_caption_bottom_dan_topbar_300_54(self):
+        berkas = (
+            ROOT / "tests" / "fixtures" / "selftest" / "job.env",
+            ROOT / "template" / "job.env.example",
+        )
+        for path in berkas:
+            with self.subTest(path=str(path.relative_to(ROOT))):
+                nilai = jobcfg.baca_env_file(path)
+                self.assertEqual(nilai["CAPTION_BOTTOM"], "300")
+                self.assertEqual(nilai["TOPBAR_TOP"], "54")
+
+
 class TestProduksiRgb(unittest.TestCase):
     def setUp(self):
         self.patch_env = mock.patch.dict(os.environ, {}, clear=False)

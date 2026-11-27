@@ -109,6 +109,12 @@ BATAS_KERAS_DUR = 65.0
 MIN_DURASI_KATA = 0.04
 GAP_MAKS = 0.12
 
+# Kontrak naskah untuk film ~60 dtk (AGENTS.md). Peringatan di bawah hanya
+# informasi untuk manusia; script tidak menghentikan TTS karena jumlah kata.
+TARGET_KATA_MIN = 115
+TARGET_KATA_MAX = 135
+BATAS_KERAS_KATA = 150
+
 # Istilah yang wajar digabung/dipecah Whisper. Selisih kata hanya dari
 # istilah ini dianggap INFO, bukan kegagalan.
 ALLOWLIST_GABUNG = {
@@ -196,6 +202,38 @@ def parse_naskah(teks: str) -> list[dict]:
     return kalimat
 
 
+def pesan_jumlah_kata(jumlah: int) -> tuple[str, str]:
+    """Level + pesan jumlah kata naskah; sengaja non-fatal.
+
+    Kontrak film ~60 dtk: target 115–135 kata, hard fail >150. Manusia yang
+    memutuskan; script hanya memberi peringatan/informasi.
+    """
+    if jumlah < TARGET_KATA_MIN:
+        return (
+            "warn",
+            f"{jumlah} kata — di bawah target {TARGET_KATA_MIN}–"
+            f"{TARGET_KATA_MAX} kata (60 dtk).",
+        )
+    if jumlah > BATAS_KERAS_KATA:
+        return (
+            "warn",
+            f"{jumlah} kata — di atas hard fail {BATAS_KERAS_KATA} kata; "
+            "jangan lanjut tanpa persetujuan manusia.",
+        )
+    if jumlah > TARGET_KATA_MAX:
+        return (
+            "info",
+            f"{jumlah} kata — di atas target {TARGET_KATA_MIN}–"
+            f"{TARGET_KATA_MAX} kata, masih di bawah hard fail "
+            f"{BATAS_KERAS_KATA}.",
+        )
+    return (
+        "info",
+        f"{jumlah} kata — di dalam target {TARGET_KATA_MIN}–"
+        f"{TARGET_KATA_MAX} kata (60 dtk).",
+    )
+
+
 def baca_script() -> dict:
     """Baca naskah, kembalikan {"sentences", "text"} (teks asli)."""
     if not NASKAH.exists():
@@ -212,13 +250,9 @@ def baca_script() -> dict:
         if len(pecah_kalimat(k["text"])) > 1:
             print(f"  ⚠️  {k['sid']} berisi lebih dari satu kalimat; "
                   "pecah jadi baris sendiri kalau ingin cue terpisah.")
-    if jumlah_kata < 80:
-        print("  ⚠️  Kurang dari 80 kata — mungkin terlalu pendek.")
-    elif jumlah_kata > 180:
-        print("  ⚠️  Lebih dari 180 kata — mungkin terlalu panjang.")
-    else:
-        print("  i️  Target 60 dtk: 115–135 kata. Durasi final tetap "
-              "ditentukan audio, bukan hitungan kata.")
+    level, pesan = pesan_jumlah_kata(jumlah_kata)
+    ikon = "⚠️" if level == "warn" else "i️"
+    print(f"  {ikon}  {pesan}")
 
     return {"sentences": kalimat, "text": teks}
 

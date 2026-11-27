@@ -52,6 +52,27 @@ class TestAudioPrep(unittest.TestCase):
         self.assertTrue(self.modul.prep_aktif(" TRUE "))
         self.assertFalse(self.modul.prep_aktif(" Off "))
 
+    def test_pesan_jumlah_kata(self):
+        pesan = self.modul.pesan_jumlah_kata
+
+        level, teks = pesan(114)
+        self.assertEqual(level, "warn")
+        self.assertIn("di bawah target 115", teks)
+
+        level, teks = pesan(135)
+        self.assertEqual(level, "info")
+        self.assertIn("di dalam target", teks)
+
+        level, teks = pesan(150)
+        self.assertEqual(level, "info")
+        self.assertIn("di atas target", teks)
+        self.assertIn("hard fail 150", teks)
+
+        level, teks = pesan(151)
+        self.assertEqual(level, "warn")
+        self.assertIn("hard fail 150", teks)
+        self.assertIn("persetujuan manusia", teks)
+
     def test_default_baca_job_env(self):
         # Tanpa override environment, AUDIO_PREP=1 di job.env produksi RGB
         # yang dipakai lewat jobcfg.
