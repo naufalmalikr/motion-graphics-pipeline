@@ -62,7 +62,7 @@ echo "✅ Plate: $DEST ($SIZE)"
 echo ""
 echo "Langkah berikutnya:"
 if [[ -f "$ROOT/05-overlay/build.py" ]]; then
-  echo "  python 05-overlay/build.py --production ."
+  echo "  python 05-overlay/build.py"
 else
   echo "  ../../.venv/bin/python ../../scripts/05_build_overlay.py"
 fi

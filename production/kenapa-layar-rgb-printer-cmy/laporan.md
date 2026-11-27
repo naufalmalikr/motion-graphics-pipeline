@@ -252,7 +252,7 @@ bash ../../scripts/02_render_plate.sh --resume --force
 # 2. encode + overlay + render + final
 bash ../../scripts/03_encode_plate.sh   # sekaligus membuat loop-frame.png
 python ../../scripts/04_tts_align.py --script-only   # hanya kalau script.json hilang
-python 05-overlay/build.py --production .
+python 05-overlay/build.py
 cd 05-overlay && npx hyperframes render -o ../06-output/film-silent.mp4 && cd ..
 bash ../../scripts/06_finalize.sh
 bash 07_cover.sh

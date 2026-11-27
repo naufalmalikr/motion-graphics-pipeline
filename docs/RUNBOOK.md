@@ -180,7 +180,7 @@ bash ../../scripts/03_encode_plate.sh
 
 # Tahap 6: cek label lalu build overlay produksi
 ../../.venv/bin/python ../../scripts/cek_label.py --production . --strict
-../../.venv/bin/python 05-overlay/build.py --production .
+../../.venv/bin/python 05-overlay/build.py
 # Fallback lama hanya kalau produksi belum punya 05-overlay/build.py:
 # ../../.venv/bin/python ../../scripts/05_build_overlay.py
 
@@ -308,10 +308,14 @@ rentang.
 
 - `scripts/qa_scene.py` dan `scripts/qa_frames.py` me-resolve `--production`
   terhadap **cwd**, jadi `--production .` dari folder produksi benar.
-- `scripts/cek_label.py`, `05_build_overlay.py`, `qa_final.py`, dan
-  `prodpaths.py` me-resolve argumen non-absolut terhadap **root repo**, lalu
-  jatuh ke pencarian cwd. `--production .` dari folder produksi tetap berhasil,
-  tetapi `--production .` dari root repo akan gagal.
+- `scripts/cek_label.py` dan `qa_final.py` memakai `prodpaths.production_root()`:
+  argumen non-absolut dicoba terhadap root repo lebih dulu, lalu jatuh ke cwd.
+  `--production .` dari folder produksi berhasil karena fallback cwd.
+- `scripts/overlay_engine.py` (dipakai `05-overlay/build.py` dan
+  `scripts/05_build_overlay.py`) me-resolve argumen non-absolut terhadap
+  **root repo saja**. Jangan pakai `--production .` dari folder produksi;
+  jalankan tanpa `--production` dari folder produksi, atau pakai
+  `--production production/<slug>` dari root repo.
 - Cara paling aman: jalankan dari folder produksi tanpa `--production` (script
   mencari sendiri), atau dari root repo dengan
   `--production production/<slug>`. Jangan mencampur keduanya.
