@@ -114,7 +114,7 @@ posisi puncaknya. Semua angka di layar ada di `01-riset/fakta.md`.
 | Caption crops | band `[60,1440,1020,1760]`; bbox y 1505–1620; 0 suspect | PASS | `qa-final.json` |
 | Warna final vs plat (`--colour`) | mean diff 64,7; median 78,6; min 1,2; maks 125,8 (0–255) | **WARN** — selisih tinggi di band tengah karena overlay, bukan bukti plat berubah | `qa-final.json` |
 | Loudness `-nomusic` | tidak dibuat (tidak ada `musik.json`) | tidak dibuat | `06-output/qa/` |
-| Secrets | 112 file diperiksa | bersih | `scripts/cek_rahasia.sh` |
+| Secrets | 121 file diperiksa | bersih | `scripts/cek_rahasia.sh` |
 
 Catatan: `qa_final.py` sekarang menulis verdict **PASS (partial)** kalau ada
 check yang `skipped`. Run terakhir memakai `--sync --colour`, jadi tidak ada
