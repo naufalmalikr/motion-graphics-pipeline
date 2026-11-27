@@ -36,10 +36,10 @@ frasa lintas SID, atau `END` (akhir film). `anchor_end` opsional; kalau diisi,
 label berakhir di cue itu (kecuali `duration` juga diisi). Lihat
 `template/01-riset/labels.json.example`.
 
-Integrasi yang disarankan (belum diubah di `run.py`): jalankan
-`cek_label.py --production <dir> --strict` setelah tahap 2 (words.json ada)
-dan sebelum tahap 6/7, atau sebagai bagian Gate 0 lanjutan. Gagal = jangan
-build overlay.
+Integrasi: `run.py` menjalankan `cek_label.py --production <dir> --strict`
+tepat sebelum tahap 6 (build overlay), setelah `words.json` siap. Gagal =
+jangan build overlay. Script ini juga bisa dijalankan manual dari root repo
+dengan `--production` atau dari folder produksi tanpa argumen.
 """
 
 from __future__ import annotations

@@ -1,22 +1,29 @@
 # Template produksi
 
 Folder ini adalah kerangka satu video. Jangan diedit langsung kalau hanya
-mau membuat video baru — salin dulu lewat:
+mau membuat video baru — pakai:
 
 ```bash
 python run.py --new "judul video baru"
 ```
 
-Atau salin manual:
+`run.py --new` menyalin `template/` ke `production/<slug>/`, mengganti akhiran
+`.example` menjadi nama file sebenarnya (kecuali `musik.json.example`), lalu
+langsung menghasilkan file kontrak yang dipakai pipeline: `TITIK_PERIKSA.md`,
+`laporan.md`, `job.env`, `02-blender/scene.py`, `05-overlay/build.py`,
+`01-riset/labels.json`, `01-riset/ejaan.json`, dan `riwayat.md`. Isi
+naskah/fakta/caption dulu; jangan menjalankan tahap 2 sebelum Gate 0.
+
+Kalau produksi sudah ada dan file kontraknya hilang atau rusak, salin ulang
+dari template sebagai **perbaikan manual** (bukan cara normal membuat produksi
+baru). Contoh dari folder produksi:
 
 ```bash
-cp -r template production/judul-video-baru
-cd production/judul-video-baru/01-riset
-mv naskah.txt.example naskah.txt
-mv fakta.md.example fakta.md
-mv caption.txt.example caption.txt
-mv ../../laporan.md.example ../../laporan.md 2>/dev/null || true
-# setelah P0-2: mv ../../TITIK_PERIKSA.md.example ../../TITIK_PERIKSA.md
+cp ../../template/TITIK_PERIKSA.md.example TITIK_PERIKSA.md
+cp ../../template/job.env.example job.env
+cp ../../template/laporan.md.example laporan.md
+cp ../../template/02-blender/scene.py.example 02-blender/scene.py
+cp ../../template/05-overlay/build.py.example 05-overlay/build.py
 ```
 
 Yang perlu diisi sebelum menjalankan pipeline:
@@ -28,16 +35,16 @@ Yang perlu diisi sebelum menjalankan pipeline:
 | `01-riset/ejaan.json` | istilah yang sering salah dibaca TTS |
 | `01-riset/caption.txt` | caption + hashtag untuk posting |
 
-## File wajib setelah P0
+## File kontrak produksi (dibuat `run.py --new`)
 
-Setelah semua branch P0 digabung, `python run.py --new "judul"` juga
-menghasilkan file kontrak berikut:
-
-| File | Isi | Fase |
+| File | Isi | Sumber |
 |---|---|---|
-| `TITIK_PERIKSA.md` | checklist Gate 0–4 untuk produksi ini | **P0-2** |
-| `laporan.md` | laporan produksi dari `laporan.md.example` | ada |
-| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `SPP` | **P1-1** — dari `job.env.example` |
+| `TITIK_PERIKSA.md` | checklist Gate 0–4 untuk produksi ini | `template/TITIK_PERIKSA.md.example` |
+| `laporan.md` | laporan produksi | `template/laporan.md.example` |
+| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `SPP` | `template/job.env.example` |
+| `02-blender/scene.py` | scene minimal produksi | `template/02-blender/scene.py.example` |
+| `05-overlay/build.py` | konten overlay minimal | `template/05-overlay/build.py.example` |
+| `01-riset/labels.json` | label + kata anchor | `template/01-riset/labels.json.example` |
 
 `job.env` disalin dari `template/job.env.example` saat `python run.py --new`,
 lalu dibaca `scripts/jobcfg.py`. Ubah angka di file itu, bukan di kode tahap.
@@ -88,10 +95,11 @@ Batas keras yang tidak boleh dilanggar: durasi final **58–62 detik**
 (hard fail >65 detik) dan naskah **115–135 kata** (hard fail >150 kata).
 
 File yang di-commit per produksi hanya sumber: naskah, riset, caption,
-`words.json`, scene (`02-blender/scene.py`), konten overlay
-(`05-overlay/build.py`), hasil `05-overlay/index.html`, `TITIK_PERIKSA.md`
-(setelah P0-2), dan laporan. Audio, frame, `.blend`, video, cover, dan
-`06-output/` di-ignore karena bisa dibuat ulang.
+`words.json`, `script.json`, scene (`02-blender/scene.py`), konten overlay
+(`05-overlay/build.py`), hasil `05-overlay/index.html`, `TITIK_PERIKSA.md`,
+dan laporan. Audio, frame, `.blend`, video, cover, dan `06-output/` di-ignore
+karena bisa dibuat ulang; `06-output/juri/*.json` tetap di-commit sebagai
+artefak keputusan kalau ada.
 
 `TITIK_PERIKSA.md` disalin dari template dan dipakai `run.py --pause` untuk
 menampilkan checklist Gate 0–4. Isi tanda tangan setelah manusia benar-benar

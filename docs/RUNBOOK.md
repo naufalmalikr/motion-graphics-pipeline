@@ -29,7 +29,7 @@ diperlakukan sama dengan `--from 2`.
 | Tahap | Aksi | Input nyata | Output nyata | Gate / alat |
 |---|---|---|---|---|
 | **1** | Riset & naskah (manual/LLM) | topik yang disetujui manusia | `01-riset/naskah.txt`, `fakta.md`, `caption.txt`, `ejaan.json` | **Gate 0** — `cek_naskah.py` |
-| **2** | TTS + alignment | `naskah.txt`, `ejaan.json` | `04-audio/narasi.wav`, `narasi-rapi.wav`, `words.json`, `script.json` (opsional) | **Gate 1** — telinga manusia |
+| **2** | TTS + alignment | `naskah.txt`, `ejaan.json` | `04-audio/narasi.wav`, `narasi-rapi.wav`, `words.json`, `script.json` (ditulis default; `--no-script-json` untuk melewati) | **Gate 1** — telinga manusia |
 | **3** | Scene Blender | `words.json`, `narasi-rapi.wav` | `02-blender/scene.blend`, `preview.png` | **Gate 2** — `qa_scene.py`, `preview_cues.py` |
 | **4** | Render plat | `scene.blend` | `03-plate/f_0001.png` … `f_1804.png`, `manifest.json` | `qa_frames.py` sebelum encode |
 | **5** | Encode plat | `03-plate/f_*.png` | `05-overlay/assets/plate.mp4`, `loop-frame.png` | — |
@@ -101,11 +101,11 @@ tetapi itu patokan penilaian, bukan hard fail pipeline.
 | `qa_scene.py` | lulus | defect kritis (atau WARN dengan `--strict`) | Blender/dump gagal |
 | `cek_label.py` | lulus | ada FAIL | — |
 | `qa_frames.py` | selesai (suspect boleh ada) | input frame tidak ada | — |
-| `qa_final.py` | PASS atau WARN | FAIL | — |
+| `qa_final.py` | PASS, PASS (partial), atau WARN | FAIL | — |
 
 `qa_final.py` **tidak** menjalankan `--sync` dan `--colour` secara default.
-PASS tanpa `--sync` berarti sinkron kata belum diperiksa; tulis "belum
-diperiksa", bukan "lulus".
+Verdict tanpa salah satunya adalah **PASS (partial)**: sinkron kata dan/atau
+warna belum diperiksa. Tulis "belum diperiksa", bukan "lulus".
 
 ## 5. Benchmark terukur
 
@@ -190,13 +190,11 @@ bash ../../scripts/03_encode_plate.sh
 # Ganti N; jangan menimpa versi yang sudah disetujui.
 VERSION=3 bash ../../scripts/06_finalize.sh
 
-# QA final dari root repo
+# QA final (Gate 4) dari root repo; jalankan --sync dan --colour
 cd ../..
 .venv/bin/python scripts/qa_final.py \
-  --production production/kenapa-layar-rgb-printer-cmy --sync
-# Opsional, dan catat hasilnya apa adanya:
-# .venv/bin/python scripts/qa_final.py \
-#   --production production/kenapa-layar-rgb-printer-cmy --colour
+  --production production/kenapa-layar-rgb-printer-cmy --sync --colour
+# Tanpa --colour/--sync, verdict PASS (partial): ada check yang dilewati.
 ```
 
 Alternatif orkestrasi (untuk reproduksi teknis; gate manusia tetap harus
@@ -220,7 +218,8 @@ punya `musik.json`, jadi dua file itu memang tidak ada — itu bukan kegagalan.
 Format/loudness/sync PASS; scan frame 0 suspect; scene QA PASS; caption crops
 tidak suspect. `colour` hanya boleh ditulis PASS kalau `--colour` benar-benar
 dijalankan dan hasilnya bukan WARN/FAIL. Pada run 27 Nov 2026, `colour` masih
-**belum diukur**.
+**belum diukur**, jadi verdict run itu adalah **PASS (partial)**, bukan PASS
+penuh.
 
 ## 7. Jebakan yang sudah terbukti
 
@@ -381,8 +380,8 @@ rentang.
 # Musik/SFX (opsional; --allow-missing untuk cek schema tanpa aset)
 .venv/bin/python scripts/musik.py validasi --production production/<slug>
 
-# Final (Gate 4); tambah --sync / --colour kalau ingin benar-benar diperiksa
-.venv/bin/python scripts/qa_final.py --production production/<slug> --sync
+# Final (Gate 4): jalankan --sync dan --colour sekaligus
+.venv/bin/python scripts/qa_final.py --production production/<slug> --sync --colour
 
 # Selftest end-to-end 2 detik di folder temp
 bash tests/selftest.sh
@@ -398,7 +397,8 @@ bash scripts/cek_rahasia.sh
 - Contact sheet dan crop adalah still, bukan playback. `qa_final.py` hanya
   mengukur kontainer, loudness, posisi caption, dan (kalau `--sync`) selisih
   kata hasil ASR.
-- `colour` pada film RGB belum diukur; jangan menulisnya PASS.
+- `colour` pada film RGB belum diukur; jangan menulisnya PASS. Verdict tanpa
+  `--colour` adalah **PASS (partial)**, bukan bukti warna sudah diperiksa.
 - Waktu render per tahap selain scene build belum tercatat di `waktu.json`;
   angka render plat di laporan adalah catatan manusia, bukan hasil stopwatch
   pipeline.

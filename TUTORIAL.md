@@ -923,12 +923,15 @@ document.querySelectorAll(".caption span").forEach(el => {
 });
 ```
 
-**Safe area caption (belum final).** Default sekarang `bottom: 220px` dan
-topbar `top: 54px`. Batas aman yang dipakai: jangan taruh teks kritis di
-**top 10%** (0–192 px) dan **bottom 20%** (1536–1920 px) frame 1080×1920.
-Posisi 220 px masih masuk bottom 20%; keputusan pindah/tidak menunggu uji
-3 frame di **P0-8** dan persetujuan manusia. Jangan mengklaim caption sudah
-aman sebelum uji itu selesai.
+**Safe area caption (keputusan 27 Nov 2026).** Default `bottom: 300px` dan
+topbar `top: 54px`, diatur lewat `CAPTION_BOTTOM` / `TOPBAR_TOP` atau flag
+`--caption-bottom` / `--topbar-top`. Batas aman yang dipakai: jangan taruh
+teks kritis di **top 10%** (0–192 px) dan **bottom 20%** (1536–1920 px) frame
+1080×1920. Caption 300 px masih masuk bottom 20% — butuh ≥384 px dari bawah
+untuk benar-benar di luar area UI. Jadi **300/54 adalah exception yang
+disetujui manusia**, bukan safe-area penuh. Uji P0-8: caption 220/300/360
+semuanya masih di area UI bawah; topbar 120/150 menabrak headline. Jangan
+mengubah 300/54 tanpa persetujuan manusia dan tanpa meninjau still.
 
 ### 9.5 Label & panah
 
@@ -1000,7 +1003,7 @@ from cues import Cues
 
 C = Cues(
     words_path="04-audio/words.json",
-    script_path="04-audio/script.json",  # opsional; words.json sudah punya SID
+    script_path="04-audio/script.json",  # default ditulis tahap 2; words.json sudah punya SID
 )
 
 C.sentence("S02")                 # awal kalimat S02
@@ -1171,7 +1174,8 @@ Nomor versi ditentukan saat finalisasi:
 
 `riwayat.md` ada di root produksi dan **di-commit**. Satu baris per versi:
 tanggal lokal, durasi terukur, jumlah kata `words.json`, perubahan, skor juri
-dari `06-output/juri/juri-v*.json` terbaru (kosong kalau belum dinilai),
+dari `06-output/juri/juri-v*.json` terbaru (mis. `juri-v1.json` di produksi
+RGB; kosong kalau belum dinilai),
 daftar output, dan catatan loudness/phone. Formatnya ada di
 `template/riwayat.md.example`. `python run.py --list` menampilkan versi
 terakhir dan output yang tersedia untuk tiap produksi.
@@ -1348,27 +1352,35 @@ render; script tidak pernah merender film penuh.
 
 ## 12. AI juri (quality gate)
 
-Sebelum posting, minta LLM menilai. Ini yang dipakai Kita Bedah
-("AI juri ngasih nilai, kamu bandingin dua versi").
+Sebelum posting, minta LLM menilai. Untuk keputusan tayang final, pakai
+**[`prompts/AI_JURI.md`](prompts/AI_JURI.md) Versi 4** — rubrik **6 konten +
+5 teknis (6+5)**. Versi 1–3 di file itu hanya untuk cek cepat dan pembanding,
+bukan angka final di laporan.
 
-Prompt:
+Ringkasan Versi 4:
 
-```
-Kamu juri video pendek. Tonton transkrip + metadata ini dan beri nilai 1-10
-untuk tiap dimensi. Balas HANYA JSON.
+| Konten (6) | Teknis (5) |
+|---|---|
+| `hook`, `satu_pertanyaan`, `narator`, `kepadatan`, `gambar_mengikuti_kata`, `keterkaitan` | `tempo`, `kejelasan`, `akurasi`, `loop`, `visual` |
 
-Dimensi:
-- hook: 3 detik pertama bikin berhenti scroll?
-- tempo: ada detik yang membosankan?
-- kejelasan: tiap istilah dijelaskan?
-- akurasi: angka punya sumber?
-- loop: akhir nyambung ke awal?
+Ambang putusan:
 
-Data:
-[naskah + timestamp + durasi]
-```
+- **TAYANG** — rata-rata konten ≥8, semua dimensi konten ≥6, dan rata-rata
+  teknis ≥7,5.
+- **PERBAIKI** — rata-rata konten 7 sampai <8, atau ada dimensi konten 5
+  sampai <6, atau konten memenuhi syarat TAYANG tetapi teknis <7,5.
+- **TOLAK** — rata-rata konten <7 atau ada dimensi konten <5.
+- **Tie-break** — kalau dua aturan bertemu, ambil yang lebih ketat:
+  **TOLAK > PERBAIKI > TAYANG**.
 
-Threshold: kalau rata-rata < 7, perbaiki sebelum posting.
+Simpan jawaban LLM di `06-output/juri/juri-v<N>.json` (`N` = urutan
+penilaian, bukan versi rubrik) dan ringkas tabel 6+5 + putusan di
+`laporan.md`. Jangan menimpa hasil putaran sebelumnya.
+
+**Cek cepat legacy (bukan penilaian final).** Rubrik 5 dimensi lama — hook,
+tempo, kejelasan, akurasi, loop — setara Versi 1 dan hanya untuk indikator
+kasar sebelum render. Ambang lamanya (rata-rata di bawah 7) bukan syarat
+tayang dan tidak boleh dipakai sebagai skor final di laporan.
 
 ---
 
@@ -1380,7 +1392,7 @@ Threshold: kalau rata-rata < 7, perbaiki sebelum posting.
 2. Scene Blender — durasi otomatis dari `words.json`
 3. Render plat (`02_render_plate.sh`)
 4. Encode plat (`03_encode_plate.sh`)
-5. Build overlay (`05_build_overlay.py`)
+5. Build overlay (`05-overlay/build.py` lewat `scripts/05_build_overlay.py`)
 6. Render HyperFrames
 7. Mux audio + cover + caption (`06_finalize.sh`)
 
@@ -1513,7 +1525,10 @@ Kita Bedah nyaris tidak pakai itu semua.
 
 **Hari 1:**
 1. Install Blender 4.5 LTS + aktifkan CUDA/OptiX
-2. Jalankan `../../scripts/01_scene_template.py` dari folder produksi, render 1 frame
+2. Jalankan scene produksi dari folder produksi:
+   `blender -b --python 02-blender/scene.py -- still --time 1.0`, lalu render 1 frame.
+   `scripts/01_scene_template.py` hanya fallback lama untuk produksi yang
+   belum punya `02-blender/scene.py`.
 3. Ukur waktu render 10 frame → hitung proyeksi
 
 **Hari 2:**

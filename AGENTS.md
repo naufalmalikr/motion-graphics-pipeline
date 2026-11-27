@@ -97,10 +97,11 @@ ajakan follow/like di dalam naskah.
 | Render | Lokal, **satu proses**, EEVEE, GTX 1050 Ti. Tanpa Cycles, GPU rental, atau render 3 proses. |
 | Arsitektur | Jangan merombak arsitektur render yang sudah terbukti; lihat bagian 10. |
 
-Catatan jujur: `prompts/NASKAH.md` dan `TUTORIAL.md` masih menulis 95–130
-kata untuk film 40 detik. Untuk film 60 detik, target kerja adalah 115–135
-kata sesuai plan. `scripts/04_tts_align.py` masih memperingatkan di <80 dan
->180 kata, jadi jangan mengandalkan peringatan script sebagai gate.
+Catatan jujur: `prompts/NASKAH.md` masih memuat angka lama **95–130 kata
+untuk film 40 detik** sebagai format lama. Untuk film 60 detik, target kerja
+adalah **115–135 kata**; jangan memakai angka 40 detik untuk produksi baru.
+`scripts/04_tts_align.py` masih memperingatkan di <80 dan >180 kata, jadi
+jangan mengandalkan peringatan script sebagai gate.
 
 ## 6. Gate manusia
 
@@ -193,8 +194,8 @@ Jangan menyembunyikan kegagalan. Contoh nyata: `laporan.md` produksi RGB lama
 mencatat `−16,7 LUFS` dengan true peak `−0,7 dBTP` (melewati batas ≤ −1,5).
 **P0-7** (27 Nov 2026) sudah memperbaikinya lewat loudnorm dua pass + limiter:
 hasil terukur `−16,2 LUFS`, true peak `−1,9 dBTP`, dan `qa_final.py`
-memberi verdict PASS. Tulis angka apa adanya; kalau QA gagal, jangan
-membulatkan atau melonggarkan ambang.
+memberi verdict `PASS (partial)` (warna belum diperiksa). Tulis angka apa
+adanya; kalau QA gagal, jangan membulatkan atau melonggarkan ambang.
 
 ## 10. Yang tidak boleh dilakukan AI
 
@@ -212,7 +213,8 @@ membulatkan atau melonggarkan ambang.
 
 - Produksi aktif: `production/kenapa-layar-rgb-printer-cmy/` — 60,13 detik,
   1.804 frame, 124 kata, `words.json` schema bersentence (124 kata,
-  20 kalimat, `dur` 59,999) + `script.json`.
+  20 kalimat, `dur` 59,999) + `script.json` (committed, kalimat + SID;
+  ditulis default oleh tahap 2). `TITIK_PERIKSA.md` produksi ada (P0-2).
 - **Sudah mendarat:** `AGENTS.md` (P0-1), Gate/`--pause` + `waktu.json`
   (P0-2/3), `cek_naskah.py` + integrasi Gate 0 di `run.py` (P0-4),
   `AI_JURI.md` v4 (P0-5), `qa_final.py` (P0-6), loudnorm dua pass (P0-7),
@@ -230,9 +232,16 @@ membulatkan atau melonggarkan ambang.
   (riwayat v1/v2 di `riwayat.md`). **Gate 4 belum dijalankan manusia** untuk
   v2; jangan posting sebelum itu.
 - **QA final film RGB (setelah P0-7):** format h264 1080×1920 30 fps yuv420p
-  bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk → PASS.
-  Artefak di `06-output/qa/` (ignored): `qa-final.json`, `contact-sheet.jpg`,
-  `caption-crops.jpg`, `loudness.txt`.
+  bt709, `−16,2 LUFS`, true peak `−1,9 dBTP`, sync p95 0,04 dtk. `colour`
+  di-skip pada run itu, jadi verdict `PASS (partial)` — bukan
+  bukti warna sudah diperiksa. Artefak di `06-output/qa/` (ignored):
+  `qa-final.json`, `contact-sheet.jpg`, `caption-crops.jpg`, `loudness.txt`.
+- **Juri:** `06-output/juri/juri-v1.json` ada (committed): rata-rata konten
+  **8,0**, rata-rata teknis **8,0**, putusan **PERBAIKI** karena dimensi
+  `narator` bernilai 5 netral — tidak ada bukti audio satu suara/satu rekaman.
+  `hook` hanya dinilai dari naskah dan `visual` hanya dari contact sheet, jadi
+  narator/hook/visual tetap butuh bukti manusia/audio. **Gate 4 masih
+  pending**; jangan posting sebelum itu.
 - Scene/overlay produksi ada di `production/<slug>/02-blender/scene.py` dan
   `production/<slug>/05-overlay/build.py` (**P1-2**), memakai
   `scripts/overlay_engine.py`/`scripts/cues.py`. `scripts/01_scene_template.py`,

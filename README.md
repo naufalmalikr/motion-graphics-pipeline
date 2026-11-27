@@ -19,6 +19,10 @@ Output terbaru: `06-output/kenapa-layar-rgb-printer-cmy-v2.mp4` (utama) dan
 kompatibilitas; riwayat versi ada di `riwayat.md`. Laporan produksi, fakta,
 dan quality gate: `production/kenapa-layar-rgb-printer-cmy/laporan.md`.
 
+Skor juri v4 ada di `06-output/juri/juri-v1.json`: rata-rata konten 8,0,
+teknis 8,0, putusan **PERBAIKI** karena dimensi `narator` belum punya bukti
+audio. Gate 4 manusia belum dijalankan; jangan posting sebelum itu.
+
 ## Baca dulu
 
 **[TUTORIAL.md](TUTORIAL.md)** — panduan lengkap step by step, dari install sampai posting.
@@ -106,6 +110,7 @@ motion-graphics-pipeline/
 │       │   ├── film-final.mp4
 │       │   ├── <slug>-v2.mp4, <slug>-v2-phone.mp4   ← P2-1
 │       │   ├── waktu.json        ← waktu per tahap (P0-3)
+│       │   ├── juri/juri-v1.json ← committed (hasil juri 6+5, P0-5)
 │       │   └── qa/               ← contact sheet, qa-final.json (P0-6)
 │       ├── 07_cover.sh           ← script cover khusus video ini
 │       ├── job.env               ← angka produksi (P1-1)
@@ -150,8 +155,8 @@ motion-graphics-pipeline/
 └── tts/openrouter/              ← dokumentasi + API key OpenRouter
 ```
 
-Penanda fase: `labels.json` (P1-5), `waktu.json` (P0-3), `qa/`,
-`TITIK_PERIKSA.md` (P0-2), `job.env` (P1-1), dan `riwayat.md` (P2-1)
+Penanda fase: `labels.json` (P1-5), `script.json` (P1-3), `waktu.json` (P0-3),
+`qa/`, `TITIK_PERIKSA.md` (P0-2), `job.env` (P1-1), dan `riwayat.md` (P2-1)
 sudah ada di produksi RGB. Produksi baru mendapatkannya dari `template/`
 lewat `run.py --new`; jangan membuat file itu manual tanpa alasan.
 
@@ -214,9 +219,11 @@ Supaya repo tetap ringan dan reproducible:
 | `05-overlay/index.html` | `05-overlay/assets/loop-frame.png` |
 | `05-overlay/hyperframes.json` | `05-overlay/.hyperframes/` |
 | `05-overlay/musik.json` (opsional, data) | `05-overlay/assets/music/*`, `assets/sfx/*` (aset berlisensi) |
-| `job.env`, `riwayat.md`, `laporan.md`, `TITIK_PERIKSA.md`, `07_cover.sh` (kalau ada) | `06-output/` (film, versi, phone, cover, caption, `waktu.json`, `qa/`) |
+| `job.env`, `riwayat.md`, `laporan.md`, `TITIK_PERIKSA.md`, `07_cover.sh` (kalau ada), `06-output/juri/*.json` (hasil juri 6+5) | `06-output/` (film, versi, phone, cover, caption, `waktu.json`, `qa/`) |
 
 Aturan ini ada di `.gitignore` tiap produksi (disalin dari template).
+`06-output/` di-ignore, tetapi `06-output/juri/*.json` adalah pengecualian:
+hasil juri adalah artefak keputusan, bukan output regenerable.
 
 ## Instalasi
 
@@ -265,11 +272,12 @@ Semua script di repo ini **sudah dijalankan**, bukan contoh teoretis:
 
 | Komponen | Status | Diuji dengan |
 |---|---|---|
-| `01_scene_template.py` | ✅ render OK | Blender 4.5.16 & 5.3.0, EEVEE, 1080×1920 |
+| `02-blender/scene.py` produksi (P1-2) | ✅ render OK (film RGB) | Blender 4.5.16 & 5.3.0, EEVEE, 1080×1920 |
+| `01_scene_template.py` | ✅ render OK (fallback lama) | Blender 4.5.16 & 5.3.0, EEVEE, 1080×1920 |
 | `02_render_plate.sh` | ✅ 495 frame (film lama 16,5 dtk) | Blender 4.5.16, ~2 dtk/frame |
 | `03_encode_plate.sh` | ✅ encode OK | ffmpeg 6.x |
 | `04_tts_align.py` | ✅ TTS + align OK | OpenRouter HeyGen + faster-whisper `small` (CPU) |
-| `05_build_overlay.py` | ✅ 0 error, 16 warning advisory | `hyperframes lint` (film RGB; warning soal organisasi komposisi) |
+| `05-overlay/build.py` produksi (lewat `05_build_overlay.py`) | ✅ 0 error, 16 warning advisory | `hyperframes lint` (film RGB; warning soal organisasi komposisi) |
 | Render HyperFrames | ✅ MP4 keluar | 1080×1920, 495 frame, 28,5 dtk (film lama 16,5 dtk) |
 | `06_finalize.sh` | ✅ audio ter-mux | ffmpeg, AAC 192k, 48 kHz mono |
 
@@ -296,11 +304,11 @@ Benchmark lama (pembanding, bukan target):
 
 ## Yang perlu disesuaikan
 
-1. **Scene per produksi** — ke depan, scene tiap film ada di
-   `production/<judul>/02-blender/scene.py` (P1-2). Sampai itu mendarat,
-   `run.py` tahap 3 masih memakai `scripts/01_scene_template.py` sebagai
-   fallback. Ubah `build_object()` dan `build_internals()` di sana untuk benda
-   yang berbeda. Template lamanya contoh meteran air.
+1. **Scene per produksi** — scene tiap film ada di
+   `production/<judul>/02-blender/scene.py` (P1-2). `run.py` tahap 3 memakai
+   file itu; `scripts/01_scene_template.py` hanya fallback kalau produksi
+   belum punya scene. Ubah `build_object()` dan `build_internals()` di file
+   produksi untuk benda yang berbeda. Template lamanya contoh meteran air.
 2. **`ORTHO_SCALE`** — kalau benda kepotong atau terlalu kecil.
 3. **`prompts/NASKAH.md`** — sesuaikan gaya bahasa.
 4. **`tts/openrouter/api-key`** — key kamu sendiri (jangan di-commit).

@@ -35,9 +35,11 @@ tahap 2. Kalau ada yang berubah setelah Gate 0, ulangi pemeriksaan ini.
 - [ ] `01-riset/caption.txt` memakai pola hook → penjelasan → pertanyaan →
       hashtag, tanpa ajakan follow/like.
 - [ ] `01-riset/ejaan.json` sudah memuat istilah yang sering salah dibaca TTS.
-- [ ] `cek_naskah.py` sudah dijalankan (kalau tersedia).
+- [ ] `cek_naskah.py --strict` sudah dijalankan dan FAIL/WARN-nya dibaca.
 
-Alat: `cek_naskah.py` (kalau tersedia), `wc -w`, mata manusia.
+Alat (dari root repo):
+`.venv/bin/python scripts/cek_naskah.py --production production/<slug> --strict`,
+`wc -w`, mata manusia. FAIL = jangan lanjut ke TTS; WARN tidak otomatis aman.
 
 | Tanggal | Inisial | Catatan |
 |---|---|---|
@@ -70,9 +72,16 @@ visual; frame still harus dilihat manusia.
 - [ ] Komposisi dan kamera pas; tidak ada bagian penting terpotong.
 - [ ] Label dan teks tidak masuk top 10% / bottom 20%.
 - [ ] Warna dan pencahayaan tidak membuat teks sulit dibaca.
-- [ ] `qa_scene.py` sudah dijalankan (kalau tersedia).
+- [ ] `qa_scene.py --strict` lulus dan `preview_cues.py` sudah membuat still.
 
-Alat: `preview_frames.py`, `qa_scene.py` (kalau tersedia), mata manusia.
+Alat (dari root repo):
+`.venv/bin/python scripts/qa_scene.py --production production/<slug> --strict`,
+`.venv/bin/python scripts/preview_cues.py --production production/<slug>`,
+`preview_frames.py`, mata manusia.
+
+Sebelum tahap 5 (encode), `run.py` menjalankan `qa_frames.py`. Periksa
+`06-output/qa/scan.json`; suspect harus diselesaikan sebelum encode:
+`.venv/bin/python scripts/qa_frames.py --production production/<slug>`.
 
 | Tanggal | Inisial | Catatan |
 |---|---|---|
@@ -83,6 +92,7 @@ Alat: `preview_frames.py`, `qa_scene.py` (kalau tersedia), mata manusia.
 Periksa overlay sebelum render final. Waktu label harus ikut kata anchor, bukan
 detik hardcoded.
 
+- [ ] `cek_label.py --strict` sudah lulus (run.py menjalankannya sebelum build overlay).
 - [ ] Buka overlay/preview di HyperFrames.
 - [ ] Label muncul tepat saat kata anchor diucapkan, tidak lebih awal.
 - [ ] Caption maksimal 6 kata / 34 karakter per blok.
@@ -90,7 +100,9 @@ detik hardcoded.
 - [ ] Tes render 3 detik: caption dan label ikut bergerak.
 - [ ] `hyperframes lint` tidak melaporkan error.
 
-Alat: `hyperframes preview`, `hyperframes lint`, tes render 3 detik.
+Alat (dari root repo):
+`.venv/bin/python scripts/cek_label.py --production production/<slug> --strict`,
+`hyperframes preview`, `hyperframes lint`, tes render 3 detik.
 
 | Tanggal | Inisial | Catatan |
 |---|---|---|
@@ -107,9 +119,15 @@ caption, dan cover.
 - [ ] Loudness −16 LUFS ±1 dan true peak ≤ −1,5 dBTP.
 - [ ] Semua angka di layar ada di `01-riset/fakta.md` dengan label sumber.
 - [ ] Cover dan caption posting sudah dicek di ukuran kecil.
-- [ ] `qa_final.py` sudah dijalankan (kalau tersedia).
+- [ ] `qa_final.py --sync --colour` sudah dijalankan dan hasilnya dibaca.
 
-Alat: telinga dan mata manusia, `ebur128`, `qa_final.py` (kalau tersedia).
+Alat (dari root repo):
+`.venv/bin/python scripts/qa_final.py --production production/<slug> --sync --colour`,
+`ebur128`, telinga dan mata manusia.
+
+Tanpa `--colour` atau `--sync`, `qa_final.py` mencetak **PASS (partial)** —
+warna final vs plat dan/atau sinkron kata belum diperiksa. Jangan menulis PASS
+penuh atau menganggap warna sudah dicek.
 
 | Tanggal | Inisial | Catatan |
 |---|---|---|
