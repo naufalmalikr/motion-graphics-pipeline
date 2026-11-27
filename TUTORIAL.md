@@ -492,4 +492,4 @@ Waktu kreatif (scene baru, overlay, iterasi naskah) bisa menambah beberapa jam. 
 
 Tanpa transisi berlebihan, partikel, motion blur, atau musik dramatis.
 
-Alat pendukung: `scripts/ref_teardown.py` + `prompts/REFERENSI.md` (bedah referensi), `scripts/kinerja.py` (metrik), `docs/production-record.md.example` (catatan per film).
+Alat pendukung: `scripts/ref_teardown.py` + `prompts/REFERENSI.md`, `scripts/kinerja.py` (metrik), `docs/production-record.md.example` (catatan per film).

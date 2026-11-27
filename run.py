@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-run.py — orkestrator pipeline bedah produk (multi-produksi).
+run.py — orkestrator pipeline (multi-produksi).
 
 Satu video = satu folder di production/<judul>/. Script pipeline bersama
 ada di scripts/, kerangka video baru ada di template/.

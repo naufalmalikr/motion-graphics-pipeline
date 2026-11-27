@@ -120,7 +120,7 @@ Format balasan:
 ## Prompt pemilihan topik (kalau belum ada ide)
 
 ```
-Kamu produser konten edukasi. Usulkan 5 topik video "bedah benda" untuk
+Kamu produser konten edukasi. Usulkan 5 topik video "how it works" untuk
 audiens Indonesia.
 
 KRITERIA tiap topik:

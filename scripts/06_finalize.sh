@@ -568,9 +568,9 @@ elif [[ -f "$NASKAH" ]]; then
     cat "$NASKAH"
     echo
     echo
-    echo "Mau dibedah apa lagi? 👇"
+    echo "Mau bahas apa lagi? 👇"
     echo
-    echo "#kitabedah #bedahproduk #fyp"
+    echo "#fyp"
   } > "$CAPTION"
   echo "→ Caption draft: $CAPTION (edit dulu sebelum posting)"
 fi

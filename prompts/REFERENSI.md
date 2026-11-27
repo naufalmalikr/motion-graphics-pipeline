@@ -1,6 +1,6 @@
 # Prompt Analisa Referensi
 
-Prompt untuk membedah video referensi menjadi **angka dan grammar format**,
+Prompt untuk membahas video referensi menjadi **angka dan grammar format**,
 lalu memutuskan apa yang layak ditiru secara struktur. Bukan untuk menyalin
 isi.
 
@@ -77,7 +77,7 @@ diverifikasi telinga manusia.
 ## Prompt
 
 ```
-Kamu analis format video pendek vertikal. Tugasmu membedah REFERENSI dan
+Kamu analis format video pendek vertikal. Tugasmu membahas REFERENSI dan
 menghasilkan dokumen analisa terukur untuk produksi BARU. Kamu tidak menilai
 rasa, tidak mendengar audio, dan tidak menonton video.
 
