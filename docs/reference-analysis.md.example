@@ -143,7 +143,7 @@ Tidak ada bukti loop/ending karena video berhenti di tengah kalimat.
 2. Uji hierarki tag bab + headline dua baris di dalam safe area repo
    (top 10% = 192 px, bottom 20% = 384 px) sebelum render penuh.
 3. Jangan memakai 112 kata/menit sebagai target; produksi 60 s tetap
-   115–135 kata dan diukur ulang dari `words.json`.
+   150–158 kata dan diukur ulang dari `words.json`.
 4. Saat transisi bab, pertimbangkan jeda audio ±0,3–0,5 s dan verifikasi
    dengan silencedetect, bukan dengan perasaan.
 5. Sebelum mengadopsi metrik caption, cek still pada posisi 300/54 (default

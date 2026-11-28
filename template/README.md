@@ -31,7 +31,7 @@ Yang perlu diisi sebelum menjalankan pipeline:
 
 | File | Isi |
 |---|---|
-| `01-riset/naskah.txt` | naskah **115–135 kata** (hard fail >150) |
+| `01-riset/naskah.txt` | naskah **150–158 kata** (hard fail >165) |
 | `01-riset/fakta.md` | fakta + sumber + label |
 | `01-riset/models.json` | model 3D open source + lisensi + sumber |
 | `01-riset/ejaan.json` | istilah yang sering salah dibaca TTS |
@@ -117,7 +117,7 @@ tetap bisa direproduksi.
 
 
 Batas keras yang tidak boleh dilanggar: durasi final **58–62 detik**
-(hard fail >65 detik) dan naskah **115–135 kata** (hard fail >150 kata).
+(hard fail >65 detik) dan naskah **150–158 kata** (hard fail >165 kata).
 
 File yang di-commit per produksi hanya sumber: naskah, riset, caption,
 `words.json`, `script.json`, scene (`02-blender/scene.py`), konten overlay

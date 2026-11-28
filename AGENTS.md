@@ -81,7 +81,7 @@ Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget";
 | Aturan | Nilai |
 |---|---|
 | Durasi final | **58–62 dtk**. **>65 dtk = gagal**; perbaiki, jangan tayangkan. |
-| Naskah | **115–135 kata**. **>150 kata = gagal**. |
+| Naskah | **150–158 kata**. **>165 kata = gagal**. |
 | Kata brand | **Kata "bedah" dan turunannya dilarang** di naskah, caption, label overlay, cover, dan teks 3D untuk produksi baru (`BRAND_GUARD=1`). Pakai kata netral: dibongkar, dibuka, dijelaskan. Produksi lama yang sudah tayang tidak diubah tanpa izin. |
 | Model 3D | Benda utama wajib dari model open source (CC0/CC BY/Public Domain) kalau tersedia; primitif hanya untuk set, teks, dan grafis. Metadata di `01-riset/models.json`; kredit otomatis di caption. |
 | Caption karaoke | Maks **6 kata / 34 karakter per blok**. Jangan ganti style (`cards`/`phrases` dilarang). |
@@ -100,7 +100,7 @@ Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget";
 
 Default `CAPTION_BOTTOM=300`/`TOPBAR_TOP=54` adalah exception yang disetujui manusia; jangan ubah tanpa persetujuan dan tinjauan still.
 
-`prompts/NASKAH.md` masih memuat angka lama 95–130 kata untuk format 40 detik; untuk produksi baru pakai 115–135. `cek_naskah.py` memakai ambang lebih longgar dari kontrak, jadi jangan jadikan satu-satunya gate.
+Naskah produksi **150–158 kata**. Pace target ~154 WPM: edge-tts `--rate +15%` (diukur 150 kata = 58,3 dtk). `cek_naskah.py` memakai ambang yang sama dengan kontrak; bukan satu-satunya gate.
 
 ## 6. Gate manusia
 
@@ -108,7 +108,7 @@ AI menyiapkan bahan dan pengukuran; manusia menyetujui. Gate 1 dan Gate 4 tidak 
 
 | Gate | Kapan | Yang dicek manusia | Alat |
 |---|---|---|---|
-| **0** | Sebelum tahap 2 | Naskah 115–135 kata; fakta/angka; rencana label + anchor; caption; ejaan; tanpa CTA. | `cek_naskah.py`, `TITIK_PERIKSA.md` |
+| **0** | Sebelum tahap 2 | Naskah 150–158 kata; fakta/angka; rencana label + anchor; caption; ejaan; tanpa CTA. | `cek_naskah.py`, `TITIK_PERIKSA.md` |
 | **1** | Setelah tahap 2 | Dengar narasi di HP: pace, ejaan, jeda; jumlah kata `words.json` vs naskah. Setujui `words.json`. | telinga manusia |
 | **2** | Setelah tahap 3 | `preview.png` + 3–5 still: komposisi, kamera, bagian terpotong, safe area. | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` |
 | **3** | Setelah tahap 6 | Label muncul saat anchor, caption aman/tidak overlap, tes render 3 detik. | `cek_label.py --strict`, `hyperframes lint/preview` |

@@ -162,7 +162,7 @@ class UjiCekPrasyarat(unittest.TestCase):
             self.assertIn("job.env", pesan)
             self.assertNotIn("8 detik", pesan)
 
-    def test_pesan_tahap_2_pakai_115_135_kata(self):
+    def test_pesan_tahap_2_pakai_150_158_kata(self):
         with tempfile.TemporaryDirectory() as tmp:
             produksi = self._produksi(tmp)
             keluaran = io.StringIO()
@@ -173,7 +173,7 @@ class UjiCekPrasyarat(unittest.TestCase):
                     run.cek_prasyarat(produksi, [2], False)
 
             pesan = keluaran.getvalue()
-            self.assertIn("115-135 kata", pesan)
+            self.assertIn("150-158 kata", pesan)
             self.assertNotIn("95-130", pesan)
 
 

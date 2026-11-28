@@ -111,9 +111,14 @@ GAP_MAKS = 0.12
 
 # Kontrak naskah untuk film ~60 dtk (AGENTS.md). Peringatan di bawah hanya
 # informasi untuk manusia; script tidak menghentikan TTS karena jumlah kata.
-TARGET_KATA_MIN = 115
-TARGET_KATA_MAX = 135
-BATAS_KERAS_KATA = 150
+TARGET_KATA_MIN = 150
+TARGET_KATA_MAX = 158
+BATAS_KERAS_KATA = 165
+
+# Pace 154 WPM diukur pada naskah contoh 150 kata: 58,34 dtk. Kalau terlalu
+# cepat setelah Gate 1, turunkan ke +10% dan ukur ulang; jangan menambah take.
+EDGE_RATE = "+15%"
+GOOGLE_SPEAKING_RATE = 1.15
 
 # Istilah yang wajar digabung/dipecah Whisper. Selisih kata hanya dari
 # istilah ini dianggap INFO, bukan kegagalan.
@@ -205,7 +210,7 @@ def parse_naskah(teks: str) -> list[dict]:
 def pesan_jumlah_kata(jumlah: int) -> tuple[str, str]:
     """Level + pesan jumlah kata naskah; sengaja non-fatal.
 
-    Kontrak film ~60 dtk: target 115–135 kata, hard fail >150. Manusia yang
+    Kontrak film ~60 dtk: target 150–158 kata, hard fail >165. Manusia yang
     memutuskan; script hanya memberi peringatan/informasi.
     """
     if jumlah < TARGET_KATA_MIN:
@@ -238,7 +243,7 @@ def baca_script() -> dict:
     """Baca naskah, kembalikan {"sentences", "text"} (teks asli)."""
     if not NASKAH.exists():
         sys.exit(
-            f"ERROR: {NASKAH} tidak ada. Tulis naskah 115-135 kata dulu."
+            f"ERROR: {NASKAH} tidak ada. Tulis naskah 150-158 kata dulu."
         )
 
     kalimat = parse_naskah(NASKAH.read_text(encoding="utf-8"))
@@ -305,7 +310,7 @@ def tts_edge(teks: str) -> None:
         [
             sys.executable, "-m", "edge_tts",
             "--voice", "id-ID-ArdiNeural",
-            "--rate", "+5%",
+            "--rate", EDGE_RATE,
             "--pitch", "-2Hz",
             "--text", teks,
             "--write-media", str(mp3),
@@ -444,7 +449,7 @@ def tts_google(teks: str) -> None:
         audio_config=texttospeech.AudioConfig(
             audio_encoding=texttospeech.AudioEncoding.LINEAR16,
             sample_rate_hertz=48000,
-            speaking_rate=1.05,
+            speaking_rate=GOOGLE_SPEAKING_RATE,
             pitch=-1.0,
         ),
     )

@@ -87,7 +87,7 @@ Flag:
 
 | Path | Isi | Commit |
 |---|---|---|
-| `01-riset/naskah.txt` | naskah 115–135 kata | ya |
+| `01-riset/naskah.txt` | naskah 150–158 kata | ya |
 | `01-riset/fakta.md` | fakta + angka + label + sumber | ya |
 | `01-riset/caption.txt` | caption posting + hashtag | ya |
 | `01-riset/models.json` | metadata model 3D open source + lisensi | ya |
@@ -126,7 +126,7 @@ Tabel fakta minimal: `| Fakta | Angka | Label | Sumber |`.
 
 Naskah:
 
-- 115–135 kata; hard fail >150.
+- 150–158 kata; hard fail >165.
 - Satu kalimat per baris, prefix `S01|`, `S02|`, …; `#` komentar diabaikan. Tanpa prefix, SID dibuat otomatis dari `. ? !`.
 - Satu pertanyaan; hook 3 detik; sebab; mekanisme/angka; akibat; loop.
 - Kalimat pendek, satu istilah teknis per kalimat.
@@ -456,7 +456,7 @@ Tanpa `--sync`/`--colour`, verdict `PASS (partial)` — tulis "belum diperiksa",
 | 3 | `hyperframes lint/preview`, `cek_label.py` | Manual + lint. |
 | 4 | `qa_final.py`, `ebur128` | 0 PASS/partial/WARN; 1 FAIL. |
 
-`qa_frames.py`: 0 selesai (suspect boleh ada; `run.py` memblokir critical); 1 input frame tidak ada. `cek_naskah.py`: hard fail kata >150 dan estimasi durasi >70 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 58–62 dtk dan 115–135 kata. `qa_final.py` memakai batas final: 58–62, hard fail >65.
+`qa_frames.py`: 0 selesai (suspect boleh ada; `run.py` memblokir critical); 1 input frame tidak ada. `cek_naskah.py`: hard fail kata >165 dan estimasi durasi >65 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 58–62 dtk dan 150–158 kata. `qa_final.py` memakai batas final: 58–62, hard fail >65.
 
 AI tidak bisa menilai pace, rasa, ejaan, komposisi, timing label, atau loop. Contact sheet/crop adalah still, bukan playback.
 

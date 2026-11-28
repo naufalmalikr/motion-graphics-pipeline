@@ -669,7 +669,7 @@ def cek_prasyarat(production: Path, urutan: list[int],
                     "(atau narasi.wav)"
                 )
         elif not naskah.exists():
-            masalah.append(f"  - {naskah} (naskah 115-135 kata)")
+            masalah.append(f"  - {naskah} (naskah 150-158 kata)")
 
     if butuh(3):
         if not shutil.which("blender"):

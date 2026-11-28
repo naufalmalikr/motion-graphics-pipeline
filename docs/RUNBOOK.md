@@ -53,7 +53,7 @@ flowchart LR
 | Item | Target | Gagal / catatan |
 |---|---|---|
 | Durasi final | **58–62 dtk** | **>65 dtk = FAIL**. 62–65 = WARN, bukan PASS. |
-| Naskah | **115–135 kata** | **>150 = FAIL**; 141–150 = WARN di `cek_naskah.py` tetapi tetap di luar target. |
+| Naskah | **150–158 kata** | **>165 = FAIL**; 140–149 dan 159–165 = WARN di `cek_naskah.py` tetapi tetap di luar target. |
 | Caption karaoke | maks **6 kata / 34 karakter** | Dicek saat build dan Gate 3, bukan gate angka terpisah. |
 | Loudness | **−16 LUFS ±1** | `qa_final.py` ±1 LU; `06_finalize.sh` lebih ketat ±0,5 LU. |
 | True peak | **≤ −1,5 dBTP** | Di atas batas = FAIL; perbaiki sumber, jangan naikkan ambang. |
@@ -64,7 +64,7 @@ flowchart LR
 | Musik | opt-in `05-overlay/musik.json` | `music.gain_db` maks **−18 dB**; aset tidak di-commit; anchor SFX hilang = gagal keras. |
 | Narator | satu suara, satu request | Maks 2 take tanpa persetujuan. |
 
-Catatan: `cek_naskah.py` hard fail kata >150 dan estimasi durasi >70 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 115–135 kata dan 58–62 dtk; jangan memakai ambang script sebagai izin.
+Catatan: `cek_naskah.py` hard fail kata >165 dan estimasi durasi >65 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 150–158 kata dan 58–62 dtk; jangan memakai ambang script sebagai izin. Pace target ~154 WPM (edge-tts `--rate +15%`).
 
 ## 4. Gate dan exit code
 

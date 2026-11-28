@@ -62,7 +62,7 @@ python3 -m venv .venv
 | Aturan | Nilai |
 |---|---|
 | Durasi final | 58–62 dtk; **>65 dtk gagal** |
-| Naskah | 115–135 kata; **>150 kata gagal** |
+| Naskah | 150–158 kata; **>165 kata gagal** |
 | Format | 1080×1920, 30 fps, H.264, audio AAC 48 kHz |
 | Loudness | −16 LUFS ±1; true peak ≤ −1,5 dBTP |
 | Caption | karaoke, maks 6 kata / 34 karakter per blok |
@@ -127,7 +127,7 @@ default `0` supaya output yang sudah disetujui tetap bisa direproduksi.
 | `template/` | kerangka produksi baru |
 | `production/<slug>/` | naskah, scene, overlay, output satu film |
 | `scripts/` | mesin pipeline bersama |
-| `prompts/` | `NASKAH.md`, `AI_JURI.md` |
+| `prompts/` | `NASKAH.md`, `GAYA_NASKAH.md`, `AI_JURI.md` |
 | `docs/` | `RUNBOOK.md`, `MODEL3D.md`, template catatan produksi |
 | `tests/` | unit test + selftest |
 

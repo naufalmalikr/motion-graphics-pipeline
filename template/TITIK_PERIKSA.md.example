@@ -25,7 +25,7 @@ dipicu `run.py`; periksa manual sebelum menjalankan tahap 2.
 Gate ini tidak dipicu `run.py --pause`; periksa manual sebelum menjalankan
 tahap 2. Kalau ada yang berubah setelah Gate 0, ulangi pemeriksaan ini.
 
-- [ ] Naskah 115–135 kata dan satu pertanyaan inti yang disetujui manusia.
+- [ ] Naskah 150–158 kata dan satu pertanyaan inti yang disetujui manusia.
 - [ ] Semua angka di naskah ada di `01-riset/fakta.md` dengan label
       RESMI / MEDIA / DIMODELKAN.
 - [ ] Rencana label on-screen sudah ditulis dan punya kata anchor.

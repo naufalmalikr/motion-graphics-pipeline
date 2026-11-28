@@ -37,7 +37,7 @@
 | Durasi film (`ffprobe`) | {detik} dtk | `ffprobe` / `qa-final.json` |
 | Kata per detik | {kata} /dtk | kata ÷ durasi film |
 | Suku kata per detik | {suku} /dtk | suku kata ÷ durasi film |
-| Target naskah | 115–135 kata | `AGENTS.md` |
+| Target naskah | 150–158 kata | `AGENTS.md` |
 | Target durasi | 58–62 dtk | `AGENTS.md` |
 
 Catatan: `cek_naskah.py` memberi **estimasi** durasi dari pace 2,05 kata/dtk +

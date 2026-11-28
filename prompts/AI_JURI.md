@@ -231,11 +231,11 @@ RUBRIK KONTEN — nilai 1-10 untuk tiap dimensi
 RUBRIK TEKNIS — nilai 1-10 untuk tiap dimensi
 
 1. tempo — tidak ada bagian yang membosankan.
-   Patokan: tidak ada jeda >0,8 detik tanpa kejadian; pace 4,0-4,6 suku
-   kata/detik.
+   Patokan: tidak ada jeda >0,8 detik tanpa kejadian; pace 5,3-5,8 suku
+   kata/detik (~154 WPM).
 2. kejelasan — tiap istilah teknis dijelaskan dan caption kebaca.
    Patokan: istilah asing dijelaskan di kalimat yang sama; caption >=28pt dan
-   kalimat <=15 kata.
+   kalimat <=18 kata.
 3. akurasi — angka punya sumber jelas.
    Patokan: tiap angka ada di fakta.md dan berlabel RESMI/MEDIA/DIMODELKAN.
 4. loop — akhir nyambung ke awal.

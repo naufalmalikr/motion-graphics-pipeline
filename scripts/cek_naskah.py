@@ -42,20 +42,23 @@ except ImportError:  # dijalankan langsung: python scripts/cek_naskah.py
 
 # --- Batas aturan (satu tempat, gampang dicek) -----------------------------
 
-TARGET_MIN_KATA = 115
-TARGET_MAX_KATA = 135
-WARN_MIN_KATA = 100
-WARN_MAX_KATA = 140
-FAIL_MAX_KATA = 150
+TARGET_MIN_KATA = 150
+TARGET_MAX_KATA = 158
+WARN_MIN_KATA = 140
+WARN_MAX_KATA = 165
+FAIL_MAX_KATA = 165
 
-DEFAULT_PACE = 2.05  # kata/detik
+# 2,57 kata/dtk = 154 WPM. Diukur dari edge-tts id-ID-ArdiNeural --rate +15%
+# pada naskah contoh 150 kata: 58,34 dtk. Lihat
+# prompts/GAYA_NASKAH.md.
+DEFAULT_PACE = 2.57  # kata/detik
 DEFAULT_TAIL = 0.4  # detik
-DURASI_WARN_MIN = 55.0
-DURASI_WARN_MAX = 65.0
-DURASI_FAIL_MAX = 70.0
+DURASI_WARN_MIN = 58.0
+DURASI_WARN_MAX = 62.0
+DURASI_FAIL_MAX = 65.0
 
-SUKU_KATA_WARN = 270
-MAKS_KATA_KALIMAT = 15
+SUKU_KATA_WARN = 345
+MAKS_KATA_KALIMAT = 18
 PEMBUKA_KATA = 12
 
 # --- Pola -----------------------------------------------------------------
@@ -335,10 +338,11 @@ def lint_text(
         status = "ok"
         detail = f"{jumlah_kata} kata (target {TARGET_MIN_KATA}-{TARGET_MAX_KATA})"
     else:
-        status = "ok"
+        status = "warn"
         detail = (
             f"{jumlah_kata} kata; di luar target "
-            f"{TARGET_MIN_KATA}-{TARGET_MAX_KATA}, masih dalam toleransi"
+            f"{TARGET_MIN_KATA}-{TARGET_MAX_KATA}, masih di bawah hard fail "
+            f"{FAIL_MAX_KATA}"
         )
     checks.append(_check("jumlah_kata", "Jumlah kata", status, detail))
 

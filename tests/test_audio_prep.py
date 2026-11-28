@@ -55,22 +55,22 @@ class TestAudioPrep(unittest.TestCase):
     def test_pesan_jumlah_kata(self):
         pesan = self.modul.pesan_jumlah_kata
 
-        level, teks = pesan(114)
+        level, teks = pesan(149)
         self.assertEqual(level, "warn")
-        self.assertIn("di bawah target 115", teks)
+        self.assertIn("di bawah target 150", teks)
 
-        level, teks = pesan(135)
+        level, teks = pesan(158)
         self.assertEqual(level, "info")
         self.assertIn("di dalam target", teks)
 
-        level, teks = pesan(150)
+        level, teks = pesan(160)
         self.assertEqual(level, "info")
         self.assertIn("di atas target", teks)
-        self.assertIn("hard fail 150", teks)
+        self.assertIn("hard fail 165", teks)
 
-        level, teks = pesan(151)
+        level, teks = pesan(166)
         self.assertEqual(level, "warn")
-        self.assertIn("hard fail 150", teks)
+        self.assertIn("hard fail 165", teks)
         self.assertIn("persetujuan manusia", teks)
 
     def test_default_baca_job_env(self):

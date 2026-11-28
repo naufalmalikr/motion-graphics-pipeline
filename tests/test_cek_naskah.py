@@ -45,14 +45,31 @@ class TestCekNaskah(unittest.TestCase):
         self.assertNotEqual(laporan["exit_code"], 1)
         self.assertNotEqual(check(laporan, "jumlah_kata")["status"], "fail")
 
-    def test_naskah_lebih_150_kata_fail(self):
-        teks = " ".join(["kata"] * 155)
+    def test_naskah_lebih_165_kata_fail(self):
+        teks = " ".join(["kata"] * 180)
         laporan = cek_naskah.lint_text(teks, mode="strict")
 
-        self.assertEqual(laporan["metrik"]["kata"], 155)
+        self.assertEqual(laporan["metrik"]["kata"], 180)
         self.assertEqual(check(laporan, "jumlah_kata")["status"], "fail")
         self.assertEqual(laporan["verdict"], "FAIL")
         self.assertEqual(laporan["exit_code"], 1)
+
+    def test_batas_kata_baru_150_sampai_158(self):
+        for n in (150, 158):
+            with self.subTest(n=n):
+                laporan = cek_naskah.lint_text(
+                    " ".join(["kata"] * n), mode="normal"
+                )
+                self.assertEqual(
+                    check(laporan, "jumlah_kata")["status"], "ok"
+                )
+
+        laporan = cek_naskah.lint_text(
+            " ".join(["kata"] * 159), mode="normal"
+        )
+        self.assertEqual(
+            check(laporan, "jumlah_kata")["status"], "warn"
+        )
 
     def test_cta_dan_pembuka_fail_di_strict(self):
         teks = (

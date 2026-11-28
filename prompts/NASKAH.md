@@ -1,11 +1,10 @@
 # Prompt Naskah
 
-Prompt untuk menghasilkan naskah explainer 60 detik. Ada dua target durasi:
+Prompt untuk menghasilkan naskah explainer 60 detik.
 
-| Film | Target kata | Hard fail | Dipakai untuk |
-|---|---|---|---|
-| **60 detik** (target sekarang) | **115–135 kata** | **>150 kata** | produksi baru |
-| 40 detik (format lama) | 95–130 kata | — | film lama, jangan dipakai untuk produksi baru |
+| Film | Target kata | Hard fail |
+|---|---|---|
+| **60 detik** | **150–158 kata** | **>165 kata** |
 
 ## Cek cepat sebelum TTS
 
@@ -27,9 +26,8 @@ hasil render.
 
 ## Prompt riset + naskah (satu tembakan)
 
-Template di bawah ditulis untuk **film 40 detik (format lama)**. Untuk film
-60 detik, ganti target kata menjadi **115–135 kata** dan durasi jawaban menjadi
-60 detik; aturan gaya tetap sama.
+Target: **film 60 detik, 150–158 kata**. Pace target ~154 WPM (edge-tts
+`--rate +15%`).
 
 ```
 Kamu penulis naskah video pendek edukasi berbahasa Indonesia. Gaya: padat,
@@ -46,28 +44,37 @@ TUGAS:
    - DIMODELKAN: perhitunganmu sendiri (TIDAK boleh ditulis sebagai fakta di layar)
 
 2. PILIH SATU PERTANYAAN. Bukan "segala hal tentang X". Satu pertanyaan yang
-   bisa dijawab tuntas dalam durasi target (40 detik format lama, 60 detik
-   produksi baru).
+   bisa dijawab tuntas dalam 60 detik.
 
-3. TULIS NASKAH 95-130 kata untuk film 40 detik, atau 115-135 kata untuk film
-   60 detik. Struktur:
-   - HOOK (1-2 kalimat): momen yang pernah dialami penonton. Sebut bunyinya
-     kalau ada ("klik", "ngiiing", "tes"). Bukan judul, bukan sapaan.
+3. TULIS NASKAH 150-158 kata untuk film 60 detik. Struktur:
+   - HOOK (1-2 kalimat, maksimal 8 kata pertama): pilih satu dari
+     (a) pertanyaan "kok bisa / kenapa / gimana caranya" tentang benda konkret,
+     (b) pengalaman yang pernah dialami penonton, (c) "bayangkan jika ...".
+     Bukan judul, bukan sapaan.
    - SEBAB (2-3 kalimat): kenapa ini terjadi. Satu istilah teknis per kalimat,
      langsung dijelaskan.
-   - MEKANISME (2-3 kalimat): bagaimana bagian-bagiannya bekerja. Sebut angka
-     asli dan nama bagian asli.
+   - MEKANISME (2-3 kalimat): bagaimana bagian-bagiannya bekerja. Sebut nama
+     bagian asli dan angka asli kalau ada.
    - AKIBAT (1 kalimat): hasil akhirnya.
-   - LOOP (1 kalimat): harus bisa disambung mulus ke kalimat pertama.
+   - LOOP (1 kalimat): reframe "bukan X, tapi Y", lalu kaitkan ke objek di
+     hook. Harus bisa disambung mulus ke kalimat pertama.
+
+GAYA:
+- Satu objek, satu mekanisme. Jangan membuat daftar fakta.
+- Ritme pendek-panjang: setiap 2-3 kalimat penjelas, sisipkan satu kalimat
+  pendek (<=8 kata). Kalimat penjelas umumnya 10-15 kata, maksimal 18 kata.
+- Kata sambung sebab-akibat: karena, ketika/saat, sehingga, tapi.
+- Nama bagian asli lebih penting daripada angka. Maksimal 1-2 angka per
+  naskah, dan hanya kalau angka itu mengejutkan atau menjelaskan skala.
+- Tone impersonal, percaya diri. Tanpa "sangat", "banget", "sekali".
 
 ATURAN KERAS:
 - Tanpa "hai guys", "jadi gini", "oke", "nah". Langsung.
-- Tanpa kata "sangat", "sekali", "banget". Pakai angka.
 - Tanpa kata "bedah" dan turunannya (dibedah, membedah, bedahwarna),
   tanpa nama brand. Pakai kata netral: dibongkar, dibuka, dijelaskan.
 - Setiap istilah teknis dijelaskan di kalimat yang sama.
 - Tidak ada ajakan follow/like di dalam naskah.
-- Kata kerja aktif. Kalimat pendek (maks ~12 kata).
+- Kata kerja aktif, kalimat utuh.
 
 BALAS dengan format:
 
@@ -77,7 +84,7 @@ BALAS dengan format:
 | ... | ... | RESMI/MEDIA/DIMODELKAN | ... |
 
 ## NASKAH
-<naskah 95-130 kata untuk 40 detik atau 115-135 kata untuk 60 detik, satu paragraf>
+<naskah 150-158 kata untuk 60 detik, satu paragraf>
 
 ## EJAAN TTS
 ```json
@@ -87,7 +94,7 @@ BALAS dengan format:
 ```
 
 ## CATATAN
-- jumlah kata: <n> (target 95-130 untuk 40 detik; 115-135 untuk 60 detik)
+- jumlah kata: <n> (target 150-158 untuk 60 detik)
 - estimasi durasi: <n> detik
 - istilah teknis yang dijelaskan: <list>
 ```
@@ -97,19 +104,18 @@ BALAS dengan format:
 ## Prompt validasi naskah (setelah dapat draft)
 
 ```
-Kamu editor keras. Ini naskah video (template lama 40 detik; target sekarang
-60 detik):
+Kamu editor keras. Ini naskah video 60 detik:
 
 {naskah}
 
 Periksa, dan balas dengan daftar pelanggaran SAJA (kalau tidak ada, tulis "bersih"):
 
-1. Ada kata pengisi? (jadi, nah, oke, guys, sangat, banget)
+1. Ada kata pengisi? (jadi gini, nah, oke, guys, sangat, banget, sekali)
 2. Ada istilah teknis yang TIDAK dijelaskan di kalimat yang sama?
-3. Ada kalimat > 15 kata?
+3. Ada kalimat > 18 kata?
 4. Ada angka tanpa satuan?
 5. Ada klaim tanpa sumber yang bisa dicek?
-6. Berapa kata? (95-130 untuk 40 detik; 115-135 untuk 60 detik; hard fail >150)
+6. Berapa kata? (150-158 untuk 60 detik; hard fail >165)
 7. Apakah kalimat terakhir bisa disambung ke kalimat pertama?
 
 Format balasan:
@@ -128,7 +134,7 @@ KRITERIA tiap topik:
 - Benda yang ada di hampir semua rumah Indonesia
 - Harganya di bawah Rp500 ribu (penonton merasa ini soal dirinya)
 - Ada mekanisme internal yang menarik saat dibongkar
-- Bisa dijawab dalam 40-60 detik (sesuai durasi target)
+- Bisa dijawab dalam 60 detik
 - Ada satu angka mengejutkan yang bisa dicek
 
 Untuk tiap topik, beri:
@@ -164,13 +170,12 @@ jaminan — jangan menjanjikan views di naskah atau caption.
 
 ## Catatan
 
-- **Film 40 detik (format lama):** naskah 95-130 kata. Hitungan lama memakai
-  asumsi 2,5-3 kata/detik, jadi 130 kata bisa menjadi sekitar 50 detik. Jangan
-  memakai angka ini sebagai gate produksi baru.
-- **Film 60 detik (target sekarang):** naskah **115-135 kata**; **hard fail
-  >150 kata**. Estimasi kerja memakai pace 2,05 kata/detik + tail 0,4 detik,
-  dan tetap harus diukur ulang dari audio/render sebenarnya.
-- Kalau naskah sudah sesuai target tapi audionya terlalu panjang, kecepatan
-  TTS-nya kurang. Naikkan `speaking_rate` ke 1.1 setelah dicek manusia.
+- **Film 60 detik:** naskah **150-158 kata**; **hard fail >165 kata**. Estimasi
+  kerja memakai pace **2,57 kata/detik** (154 WPM) + tail 0,4 detik, dan tetap
+  harus diukur ulang dari audio/render sebenarnya.
+- Pace 154 WPM diukur dari edge-tts `id-ID-ArdiNeural --rate +15%`: 150 kata
+  menjadi 58,34 detik. Kalau audionya masih terlalu panjang, cek dulu jumlah
+  kata dan `ejaan.json`; jangan langsung menaikkan tempo. Kalau terlalu
+  pendek, turunkan `--rate` ke +10% setelah dicek manusia.
 - Simpan semua naskah yang pernah dibuat. Setelah 20 film, kamu bisa lihat
   pola mana yang performanya bagus.
