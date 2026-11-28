@@ -188,6 +188,7 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 | Naskah lolos kata tapi durasi aneh | `cek_naskah.py --json`; pace hanya estimasi; durasi final dari `ffprobe`. |
 | Caption telat/awal | `words.json`, `script.json`/`sentences`, anchor `labels.json`, `cek_label.py --strict`. |
 | Caption terpotong | `qa-final.json` → `caption_crops`; `CAPTION_BOTTOM`; still manusia. |
+| `caption_crops` WARN `setelah-hilang` | Cek kata terakhir `words.json`; heuristik `durasi−2,8 dtk` bisa false positive kalau narasi berjalan sampai akhir. Jangan ubah ambang; jelaskan di laporan. |
 | Loudness gagal | `qa/loudness.txt`: TP sumber, mode, limiter, hasil. |
 | True peak > −1,5 dBTP | Retry limiter di log; perbaiki sumber, bukan ambang. |
 | Frame hitam/suspect | `qa_frames.py`, `scan.json`, crop; lalu `rerender_plate.sh --range`. |

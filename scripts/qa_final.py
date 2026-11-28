@@ -450,6 +450,12 @@ def check_caption_crops(video: Path, durasi: float, qa_dir: Path) -> dict:
                 "_warn": ["caption_crops: 0 frame diambil"],
             }
 
+        # extract_frames mengembalikan file terurut nomor frame, sedangkan
+        # `titik` tidak selalu urut (ada titik acak). Petakan ulang supaya
+        # label waktu tidak tertukar dengan frame.
+        peta = dict(zip(sorted(set(nomor)), file))
+        file = [peta[n] for n in nomor if n in peta]
+
         info_frame, catatan, suspect = [], [], []
         gap = 8
         strip = Image.new(
