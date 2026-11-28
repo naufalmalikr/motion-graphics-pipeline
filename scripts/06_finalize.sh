@@ -14,7 +14,7 @@
 #   04-audio/words.json         (jumlah kata + anchor SFX + interval ducking)
 #   01-riset/models.json        (opsional: model 3D open source + lisensi)
 #   05-overlay/musik.json       (opsional, P2-3: musik bed + SFX)
-#   05-overlay/assets/{music,sfx}/*  (aset berlisensi; tidak ada di repo)
+#   05-overlay/assets/{music,sfx}/*  (aset berlisensi; tidak di-commit)
 #
 # Output:
 #   06-output/film-final.mp4            (nama lama dipertahankan: QA + laporan)
@@ -46,7 +46,9 @@
 #   - Ada music bed  → film-final + <slug>-v<N> (dengan musik) dan
 #     <slug>-v<N>-nomusic (narasi + SFX). Keduanya wajib berbeda.
 #   - Hanya SFX      → campuran tetap dipakai, -nomusic tidak dibuat.
-#   - Tanpa musik.json → perilaku lama: narasi saja, tanpa -nomusic.
+#   - Tanpa musik.json + SFX_DEFAULT=1 → cue default (tick label + thump
+#     punchline) ditulis dulu oleh scripts/sfx_default.py.
+#   - Tanpa musik.json + SFX_DEFAULT=0 → narasi saja, tanpa -nomusic.
 #   Ducking memakai volume automation dari interval kalimat, bukan
 #   sidechaincompress (lihat docstring scripts/musik.py).
 #   Aset audio TIDAK di-commit: lisensi wajib dicatat di laporan.md.
@@ -104,6 +106,7 @@ CFG_FPS="$(jobcfg_key FPS)"
 CFG_DUR="$(jobcfg_key DUR)"
 CFG_FRAMES="$(jobcfg_key FRAMES)"
 CFG_BRAND_GUARD="$(jobcfg_key BRAND_GUARD)"
+CFG_SFX_DEFAULT="$(jobcfg_key SFX_DEFAULT)"
 echo "→ job.env: FPS ${CFG_FPS}, DUR ${CFG_DUR}s, ${CFG_FRAMES} frame"
 
 # Versi untuk finalisasi ini: VERSION (env/job.env) atau riwayat terakhir + 1.
@@ -265,8 +268,15 @@ fi
 # Musik/SFX (P2-3): satu file data di 05-overlay/musik.json. `musik_ada()`
 # di scripts/musik.py adalah definisi tunggal "ada music bed"; mode `sfx`
 # berarti hanya SFX, jadi -nomusic tidak dibuat (versi utama sudah tanpa
-# musik). Tanpa musik.json, jalur di bawah sama seperti sebelumnya.
+# musik). Produksi baru (SFX_DEFAULT=1) mendapat cue default tick label +
+# thump punchline kalau musik.json belum ada. Tanpa musik.json dan tanpa
+# SFX default, jalur di bawah sama seperti sebelumnya: narasi saja.
 MUSIK_JSON="$ROOT/05-overlay/musik.json"
+if [[ "$CFG_SFX_DEFAULT" == "1" && ! -f "$MUSIK_JSON" ]]; then
+  if ! "$PYTHON" "$SCRIPT_DIR/sfx_default.py" --production "$ROOT"; then
+    echo "⚠️  SFX default gagal dibuat; lanjut tanpa SFX." >&2
+  fi
+fi
 MUSIK_MODE="tidak"
 if [[ -f "$MUSIK_JSON" ]]; then
   MUSIK_MODE="$("$PYTHON" "$SCRIPT_DIR/musik.py" mode --production "$ROOT")"

@@ -26,6 +26,10 @@
 !05-overlay/assets/music/.gitkeep
 05-overlay/assets/sfx/*
 !05-overlay/assets/sfx/.gitkeep
+# README + manifest berisi provenance/lisensi kit; file audionya tetap
+# tidak di-commit.
+!05-overlay/assets/sfx/README.md
+!05-overlay/assets/sfx/manifest.json
 
 06-output/*
 !06-output/.gitkeep

@@ -102,6 +102,8 @@ detik hardcoded.
 - [ ] Caption maksimal 6 kata / 34 karakter per blok.
 - [ ] Tidak ada caption atau label yang saling menimpa.
 - [ ] Tes render 3 detik: caption dan label ikut bergerak.
+- [ ] Dengar SFX default di `05-overlay/musik.json`: tick label tidak
+      menabrak narasi, thump punchline tidak terlalu keras.
 - [ ] `hyperframes lint` tidak melaporkan error.
 
 Alat (dari root repo):
@@ -120,6 +122,7 @@ caption, dan cover.
 - [ ] Tonton `06-output/film-final.mp4` dua kali sampai habis.
 - [ ] Hook 3 detik terasa, bukan judul atau sapaan.
 - [ ] Loop: kalimat akhir menyambung ke kalimat pertama.
+- [ ] SFX tidak menutupi konsonan dan tidak ada bunyi yang salah tempat.
 - [ ] Loudness −16 LUFS ±1 dan true peak ≤ −1,5 dBTP.
 - [ ] Semua angka di layar ada di `01-riset/fakta.md` dengan label sumber.
 - [ ] Cover dan caption posting sudah dicek di ukuran kecil.

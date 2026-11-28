@@ -1,8 +1,9 @@
 {
   "_catatan": [
     "Contoh schema musik.json (P2-3). Salin ke production/<slug>/05-overlay/musik.json",
-    "HANYA kalau produksi ini memang memakai musik/SFX; tanpa file ini film",
-    "tetap narasi saja dan -nomusic tidak dibuat.",
+    "Produksi baru (SFX_DEFAULT=1) mendapat file musik.json otomatis berisi",
+    "tick label + thump punchline. Contoh ini untuk menambah/mengganti cue;",
+    "tanpa file ini dan SFX_DEFAULT=0, film narasi saja.",
     "",
     "ATURAN ASET: file audio TIDAK boleh di-commit ke repo. Simpan di",
     "05-overlay/assets/music/ dan 05-overlay/assets/sfx/ (di-ignore), pakai",
@@ -11,8 +12,9 @@
     "",
     "music.file relatif ke 05-overlay/. gain_db maksimal -18 dB (narasi harus",
     "dominan); ducking_db negatif = berapa dB musik turun saat narasi bicara.",
-    "SFX memakai tepat satu dari 'at' (detik absolut) atau 'anchor' (\"SID kata\",",
-    "dicari lewat scripts/cues.py; anchor yang hilang = gagal keras).",
+    "SFX memakai tepat satu dari 'at' (detik absolut) atau 'anchor' (\"SID\"",
+    "untuk awal kalimat, atau \"SID kata\"; dicari lewat scripts/cues.py;",
+    "anchor yang hilang = gagal keras).",
     "",
     "Uji schema saja tanpa aset: python scripts/musik.py validasi \\",
     "  --production production/<slug> --allow-missing"

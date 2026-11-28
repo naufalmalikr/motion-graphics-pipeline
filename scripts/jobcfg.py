@@ -75,6 +75,9 @@ DEFAULTS = {
     # 1 = cek kata brand terlarang sebelum render/finalisasi. Produksi lama
     # default 0 supaya tetap bisa direproduksi; template baru memakai 1.
     "BRAND_GUARD": "0",
+    # 1 = buat musik.json default (tick label + thump punchline) kalau file
+    # itu belum ada. Produksi lama default 0; template baru memakai 1.
+    "SFX_DEFAULT": "0",
     "SPP": "16",
 }
 

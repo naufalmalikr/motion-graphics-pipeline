@@ -80,6 +80,8 @@ class TestPrioritas(BasisJobCfg):
         # Produksi lama harus tetap bisa direproduksi; template baru set 1.
         self.assertIn("BRAND_GUARD", jobcfg.URUTAN)
         self.assertEqual(jobcfg.DEFAULTS["BRAND_GUARD"], "0")
+        self.assertIn("SFX_DEFAULT", jobcfg.URUTAN)
+        self.assertEqual(jobcfg.DEFAULTS["SFX_DEFAULT"], "0")
         self.assertEqual(jobcfg.DEFAULTS["TOPBAR_LABEL"], "SAINS")
 
     def test_audio_prep_ada_di_urutan_dan_default_aktif(self):

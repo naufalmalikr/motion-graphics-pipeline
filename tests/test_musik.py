@@ -186,6 +186,14 @@ class TestResolusiSfx(unittest.TestCase):
         self.assertAlmostEqual(hasil[0]["start"], 0.4)
         self.assertAlmostEqual(hasil[1]["start"], 0.75)  # 0.5 + offset 0.25
 
+    def test_anchor_sid_kalimat(self):
+        # Anchor tanpa kata memakai awal kalimat; dipakai SFX label default.
+        data = musik.validasi({
+            "sfx": [{"file": "assets/sfx/klik.wav", "anchor": "S02"}],
+        }, self.root)
+        hasil = musik.resolusi_sfx(data, _cues())
+        self.assertAlmostEqual(hasil[0]["start"], 2.2)
+
     def test_anchor_hilang_gagal_keras(self):
         data = musik.validasi({
             "sfx": [{"file": "assets/sfx/klik.wav", "anchor": "S09 hantu"}],

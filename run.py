@@ -65,6 +65,7 @@ from jobcfg import URUTAN as URUTAN_JOBCFG  # noqa: E402
 from jobcfg import muat as muat_jobcfg  # noqa: E402
 from jobcfg import versi_terakhir  # noqa: E402
 from model_kit import ModelError, siapkan as siapkan_model_3d  # noqa: E402
+import sfx_default  # noqa: E402
 
 # Tahap yang punya gate manusia (lihat template/TITIK_PERIKSA.md.example).
 PAUSE_GATE = (2, 3, 6, 8)
@@ -435,6 +436,11 @@ def buat_produksi(nama: str) -> Path:
     print(f"  python scripts/model_kit.py -p {tujuan.relative_to(ROOT)} "
           "tambah-polyhaven <slug> --id <id>")
     print("")
+    print("Audio: tanpa musik, SFX default aktif (tick label + thump "
+          "punchline).")
+    print("Ubah cue di 05-overlay/musik.json; SFX_DEFAULT=0 mencegah "
+          "pembuatan otomatis.")
+    print("")
     print("Lalu jalankan:")
     print(f"  python run.py --production {slug}")
     return tujuan
@@ -502,6 +508,27 @@ def pastikan_aset_overlay(production: Path) -> None:
 
     (overlay / "assets" / "sfx").mkdir(parents=True, exist_ok=True)
     (overlay / "assets" / "music").mkdir(parents=True, exist_ok=True)
+
+
+def siapkan_sfx_default(production: Path, cfg: dict) -> None:
+    """Tulis musik.json default (tick label + thump punchline) sekali.
+
+    Dipanggil setelah tahap 2 (words.json siap) dan sebelum build overlay
+    supaya preview HyperFrames ikut memuat SFX. Kalau musik.json sudah ada,
+    cue manusia tidak pernah ditimpa. Kegagalan di sini tidak menghentikan
+    render: SFX adalah lapisan tambahan, bukan prasyarat.
+    """
+    if str(cfg.get("SFX_DEFAULT", "0")) != "1":
+        return
+    musik = production / "05-overlay" / "musik.json"
+    if musik.exists():
+        return
+    try:
+        cue = sfx_default.buat_cue(production)
+        if cue:
+            sfx_default.tulis(production, cue)
+    except (OSError, ValueError, KeyError, SystemExit) as e:
+        print(f"⚠️  SFX default gagal dibuat: {e}. Lanjut tanpa SFX.")
 
 
 class Rekaman:
@@ -1078,7 +1105,6 @@ def main():
                 else SCRIPTS / "05_build_overlay.py"),
         ]
         if args.legacy:
-            # Produksi lama boleh memakai fallback label; produksi baru tidak.
             build_cmd.append("--allow-fallback")
 
         tahap = {
@@ -1134,6 +1160,10 @@ def main():
             print("→ Titik periksa: tidak aktif")
 
         for nomor in urutan:
+            # Preview HyperFrames (tahap 6) membaca musik.json saat build;
+            # buat cue default sebelum build kalau --only 6 melewati tahap 2.
+            if nomor == 6:
+                siapkan_sfx_default(production, cfg)
             if nomor == 5 and not args.skip_qa:
                 cek_qa_frame(production, py)
             if nomor == 6 and not args.skip_cek_label:
@@ -1142,6 +1172,8 @@ def main():
             cwd = production / "05-overlay" if nomor == 7 else production
             catatan = jalankan(nomor, nama, cmd, cwd=cwd, env=env,
                                rekaman=rekaman)
+            if nomor == 2:
+                siapkan_sfx_default(production, cfg)
             if nomor == 3 and not args.skip_qa_scene:
                 cek_qa_scene(production, py, args.strict_qa_scene)
             if nomor in daftar_pause:

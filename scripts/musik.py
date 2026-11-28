@@ -26,8 +26,9 @@ Data: `production/<slug>/05-overlay/musik.json`
 - `ducking_db` ≤ 0: berapa dB musik turun saat narasi bicara (default -8).
 - `sfx` opsional. Tiap cue punya **tepat satu** dari:
     * `at`   — detik absolut dari awal film,
-    * `anchor` — `"SID kata"` (mis. `"S01 printer"`), diselesaikan lewat
-      `scripts/cues.py`; anchor yang hilang **gagal keras** (CueError).
+    * `anchor` — `"SID"` (mulai kalimat, mis. `"S01"`) atau `"SID kata"`
+      (mis. `"S01 printer"`), diselesaikan lewat `scripts/cues.py`; anchor
+      yang hilang **gagal keras** (CueError).
   `offset` (detik) ditambahkan ke hasil anchor, `gain_db` default -6.
 
 Ducking memakai **volume automation deterministik**, bukan
@@ -301,7 +302,7 @@ def validasi(data: dict, root, *, allow_missing: bool = False) -> dict:
         if punya_at == punya_anchor:
             raise MusikError(
                 f"{nama} harus punya tepat satu dari 'at' (detik) atau "
-                f"'anchor' (\"SID kata\"); dapat "
+                f"'anchor' (\"SID\" atau \"SID kata\"); dapat "
                 f"{'keduanya' if punya_at else 'tidak ada'}."
             )
 
@@ -313,18 +314,24 @@ def validasi(data: dict, root, *, allow_missing: bool = False) -> dict:
             teks = entri["anchor"]
             if not isinstance(teks, str) or not teks.strip():
                 raise MusikError(
-                    f"{nama}.anchor harus string \"SID kata\", bukan {teks!r}."
+                    f"{nama}.anchor harus string \"SID\" atau \"SID kata\", "
+                    f"bukan {teks!r}."
                 )
             bagian = teks.strip().split(None, 1)
-            if len(bagian) != 2 or not bagian[0].lower().startswith("s"):
+            if not bagian or not bagian[0].lower().startswith("s"):
                 raise MusikError(
-                    f"{nama}.anchor={teks!r} harus berbentuk \"SID kata\", "
-                    "contoh \"S01 printer\"."
+                    f"{nama}.anchor={teks!r} harus berbentuk \"SID\" atau "
+                    "\"SID kata\", contoh \"S01\" atau \"S01 printer\"."
                 )
-            sid, kata = bagian[0].upper(), bagian[1].strip()
+            sid = bagian[0].upper()
+            kata = bagian[1].strip() if len(bagian) == 2 else None
             if not sid[1:].isdigit():
                 raise MusikError(
                     f"{nama}.anchor={teks!r}: SID harus S + angka, contoh S01."
+                )
+            if kata is not None and not kata:
+                raise MusikError(
+                    f"{nama}.anchor={teks!r}: kata setelah SID kosong."
                 )
             anchor = (sid, kata)
 
@@ -375,7 +382,8 @@ def resolusi_sfx(data: dict, cues=None, durasi: float | None = None) -> list[dic
                     "(04-audio/words.json) tidak tersedia."
                 )
             sid, kata = anchor
-            start = float(cues.T(sid, kata)) + float(entri.get("offset", 0.0))
+            waktu = cues.T(sid, kata) if kata else cues.sentence(sid)
+            start = float(waktu) + float(entri.get("offset", 0.0))
         if start < 0:
             raise MusikError(
                 f"sfx[{i}] ({entri['file']}) mulai negatif ({start:.3f}s). "
@@ -657,8 +665,12 @@ def main(argv=None) -> int:
                       f"ducking {musik['ducking_db']:g} dB, "
                       f"loop={str(musik['loop']).lower()}")
             for entri in norm["sfx"]:
-                cue = (f"at {entri['at']}s" if entri["at"] is not None
-                       else f"anchor {entri['anchor'][0]} {entri['anchor'][1]!r}")
+                if entri["at"] is not None:
+                    cue = f"at {entri['at']}s"
+                elif entri["anchor"][1]:
+                    cue = f"anchor {entri['anchor'][0]} {entri['anchor'][1]!r}"
+                else:
+                    cue = f"anchor {entri['anchor'][0]}"
                 print(f"  sfx: {entri['file']} {cue} "
                       f"gain {entri['gain_db']:g} dB")
         elif args.cmd == "graph":

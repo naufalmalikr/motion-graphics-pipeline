@@ -61,7 +61,7 @@ flowchart LR
 | Resolusi | **1080×1920** | Selain itu = FAIL. |
 | Safe area | top 10% = 192 px; bottom 20% = 384 px | Teks kritis jangan di area UI platform. |
 | Caption default | `CAPTION_BOTTOM=300`, `TOPBAR_TOP=54` | Masih di area UI (caption 15,6% dari bawah; topbar 2,8% dari atas). Exception disetujui manusia, bukan safe-area penuh. |
-| Musik | opt-in `05-overlay/musik.json` | `music.gain_db` maks **−18 dB**; aset tidak di-commit; anchor SFX hilang = gagal keras. |
+| Audio | default: tanpa musik, SFX label + punchline (`SFX_DEFAULT=1`); musik opt-in | `music.gain_db` maks **−18 dB**; aset tidak di-commit; anchor SFX hilang = gagal keras. |
 | Narator | satu suara, satu request | Maks 2 take tanpa persetujuan. |
 
 Catatan: `cek_naskah.py` hard fail kata >165 dan estimasi durasi >65 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 150–158 kata dan 58–62 dtk; jangan memakai ambang script sebagai izin. Pace target ~154 WPM (edge-tts `--rate +15%`).
@@ -176,9 +176,18 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 ### 6.9 Musik dan SFX
 
-- Tanpa `05-overlay/musik.json`, tidak ada musik dan `-nomusic` tidak dibuat.
-- Aset di `assets/music/` dan `assets/sfx/` tidak di-commit (lisensi).
-- `sfx[].anchor` lewat `scripts/cues.py`; anchor hilang = gagal keras.
+- Produksi baru (`SFX_DEFAULT=1`) tanpa musik, tetapi punya SFX default:
+  tick di setiap label + thump di kalimat terakhir. Cue ditulis ke
+  `05-overlay/musik.json` oleh `scripts/sfx_default.py` kalau file itu belum
+  ada; edit file itu untuk mengubah/mematikan cue.
+- `SFX_DEFAULT=0` mencegah cue default dibuat. Hapus `musik.json` (dan set
+  `SFX_DEFAULT=0`) untuk narasi saja; `-nomusic` tidak dibuat.
+- Aset di `assets/music/` dan `assets/sfx/` tidak di-commit (lisensi). Kit
+  lokal ada di `template/05-overlay/assets/sfx/` (gitignored); provenance-nya
+  ada di README folder itu. Jangan menyalin kit ke repo publik: lisensi Mixkit
+  melarang redistribusi sebagai template/stok.
+- `sfx[].anchor` menerima `"SID"` (awal kalimat) atau `"SID kata"`; lewat
+  `scripts/cues.py`; anchor hilang = gagal keras.
 - Loudness diukur pada campuran; `-nomusic` diukur sendiri. Jika identik dengan master, finalisasi ERROR.
 
 ### 6.10 Model 3D dan lisensi
@@ -225,7 +234,7 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 | `?? .venv` | Symlink worktree; jangan commit. |
 | Temuan `cek_rahasia.sh` | Hapus key dari file tracked; pindah ke `tts/openrouter/api-key`/env. |
 | Folder produksi tidak ditemukan | cwd salah atau `--production` relatif; jalankan dari produksi atau root. |
-| Musik/SFX tidak terdengar | `musik.json`, file aset, anchor SFX, `qa/loudness-nomusic.txt`. |
+| Musik/SFX tidak terdengar | `musik.json`, `SFX_DEFAULT`, file aset di `assets/sfx/`, anchor SFX, `qa/loudness-nomusic.txt`. |
 
 ## 8. Anggaran waktu
 

@@ -118,6 +118,16 @@ Produksi baru memakai `BRAND_GUARD=1` di `job.env`: kata **bedah** dan
 turunannya ditolak di naskah, caption, label, cover, dan teks 3D. Produksi lama
 default `0` supaya output yang sudah disetujui tetap bisa direproduksi.
 
+## Audio
+
+Default produksi: **tanpa musik, dengan SFX** (`SFX_DEFAULT=1`). Kalau
+`05-overlay/musik.json` belum ada, `06_finalize.sh` memanggil
+`scripts/sfx_default.py` untuk menulis tick halus di setiap label dan thump
+rendah di kalimat terakhir. Edit `musik.json` untuk mengganti cue. Set
+`SFX_DEFAULT=0` untuk mencegah cue default dibuat; hapus `musik.json` kalau
+ingin narasi saja. Aset audio tidak di-commit; kit lokal dan provenance-nya
+ada di `template/05-overlay/assets/sfx/README.md`.
+
 ## Struktur
 
 | Path | Isi |

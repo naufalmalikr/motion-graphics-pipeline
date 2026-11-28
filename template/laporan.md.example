@@ -71,6 +71,16 @@ Sumber: `01-riset/models.json` dan `06-output/kredit-model.txt`. Blok kredit
 wajib ada di caption final; CC BY wajib menyebut penulis, lisensi, sumber, dan
 perubahan.
 
+## Aset audio
+
+| File | Sumber | Lisensi | Dipakai di |
+|---|---|---|---|
+|  |  | Mixkit SFX Free License / CC0 |  |
+
+Kit default dan provenance lengkap ada di
+`template/05-overlay/assets/sfx/README.md` + `manifest.json`. Catat hanya file
+yang benar-benar dipakai; jangan menyalin kit ke repo publik.
+
 ## QA terukur
 
 | Pemeriksaan | Nilai | Status | Sumber |

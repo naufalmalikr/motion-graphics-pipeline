@@ -50,7 +50,18 @@ class UjiBuatProduksi(unittest.TestCase):
             self.assertIn("TARGET_DUR=60", job_env)
             self.assertIn("AUDIO_PREP=1", job_env)
             self.assertIn("BRAND_GUARD=1", job_env)
+            self.assertIn("SFX_DEFAULT=1", job_env)
             self.assertIn("TOPBAR_LABEL=SAINS", job_env)
+
+            # Kit SFX lokal ikut tersalin; cue musik.json baru dibuat nanti.
+            self.assertTrue(
+                (tujuan / "05-overlay" / "assets" / "sfx"
+                 / "tick-label.wav").is_file()
+            )
+            self.assertTrue(
+                (tujuan / "05-overlay" / "assets" / "sfx"
+                 / "thump-punch.wav").is_file()
+            )
 
             # musik.json.example tetap contoh, tidak di-rename jadi musik.json.
             self.assertTrue(

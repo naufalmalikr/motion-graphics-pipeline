@@ -55,7 +55,7 @@ Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh me
 | **5** | Encode plat | `05-overlay/assets/plate.mp4`, `loop-frame.png` |
 | **6** | Build overlay | `05-overlay/index.html` |
 | **7** | Render HyperFrames | `06-output/film-silent.mp4` (tanpa audio) |
-| **8** | Mux + cover + caption + versi | `film-final.mp4`, `<slug>-vN.mp4`, `-phone.mp4`, `-nomusic.mp4` (opsional), `cover.jpg`, `caption.txt`, baris `riwayat.md` |
+| **8** | Mux + cover + caption + versi | `film-final.mp4`, `<slug>-vN.mp4`, `-phone.mp4`, `-nomusic.mp4` (opsional), `cover.jpg`, `caption.txt`, baris `riwayat.md`; SFX default (tick label + thump punchline) untuk produksi |
 
 `run.py` mulai dari tahap 2; tahap 1 manual. `--from 1` = `--from 2`.
 Audio sengaja sebelum render 3D: durasi plat = `words.json` + audio, jadi tidak ada freeze di akhir.
@@ -82,7 +82,7 @@ Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget";
 |---|---|
 | Durasi final | **58–62 dtk**. **>65 dtk = gagal**; perbaiki, jangan tayangkan. |
 | Naskah | **150–158 kata**. **>165 kata = gagal**. |
-| Kata brand | **Kata "bedah" dan turunannya dilarang** di naskah, caption, label overlay, cover, dan teks 3D untuk produksi baru (`BRAND_GUARD=1`). Pakai kata netral: dibongkar, dibuka, dijelaskan. Produksi lama yang sudah tayang tidak diubah tanpa izin. |
+| Kata brand | **Kata "bedah" dan turunannya dilarang** di naskah, caption, label overlay, cover, dan teks 3D untuk produksi (`BRAND_GUARD=1`). Pakai kata netral: dibongkar, dibuka, dijelaskan. Produksi lama yang sudah tayang tidak diubah tanpa izin. |
 | Model 3D | Benda utama wajib dari model open source (CC0/CC BY/Public Domain) kalau tersedia; primitif hanya untuk set, teks, dan grafis. Metadata di `01-riset/models.json`; kredit otomatis di caption. |
 | Caption karaoke | Maks **6 kata / 34 karakter per blok**. Jangan ganti style (`cards`/`phrases` dilarang). |
 | Narator | **Satu narator, satu request TTS**. Maks **2 take** tanpa persetujuan manusia. |
@@ -91,7 +91,7 @@ Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget";
 | Label on-screen | Muncul hanya saat kata anchor diucapkan; tidak lebih awal atau terlambat. |
 | Loudness | **−16 LUFS ±1**; true peak **≤ −1,5 dBTP**. |
 | Area aman | Top 10% dan bottom 20% bukan tempat teks kritis. |
-| Musik | Tanpa aset musik/SFX di repo. Jangan menambah aset tanpa lisensi jelas dan keputusan manusia. |
+| Audio | Default produksi: **tanpa musik, dengan SFX** tick label + thump punchline (`SFX_DEFAULT=1`). Aset audio **tidak di-commit**; kit lokal ada di `template/05-overlay/assets/sfx/` (gitignored) dengan provenance/lisensi di README-nya. Jangan menambah aset tanpa lisensi jelas dan keputusan manusia. |
 | Frame rate | **30 fps**. Jangan ubah ke 24 fps. |
 | Rahasia | API key/kata sandi tidak boleh di prompt, commit, atau file tracked. `tts/openrouter/api-key` di-ignore. |
 | Posting | **Tidak ada auto-post.** Manusia yang memposting. |
@@ -140,6 +140,7 @@ AI menyiapkan bahan dan pengukuran; manusia menyetujui. Gate 1 dan Gate 4 tidak 
 | `python scripts/model_kit.py -p production/<slug> kredit --caption 06-output/caption.txt` | Tulis kredit model ke caption. |
 | `python scripts/cek_brand.py -p production/<slug>` | Cek kata brand terlarang. |
 | `python scripts/musik.py validasi --production production/<slug> [--allow-missing]` | Validasi `musik.json`. |
+| `python scripts/sfx_default.py --production production/<slug>` | Tulis cue SFX default (tick label + thump punchline) kalau `musik.json` belum ada. |
 | `cd production/<slug> && VERSION=N bash ../../scripts/06_finalize.sh` | Finalisasi versi tertentu (idempoten). |
 | `bash scripts/cek_rahasia.sh` | Scan API key/token. |
 | `bash tests/selftest.sh` | Pipeline 2 detik end-to-end. |
@@ -171,7 +172,7 @@ Satu pertanyaan bagus lebih murah daripada render 1.804 frame yang salah.
 1. **Hasil** — file jadi, durasi, resolusi, fps, status.
 2. **Angka terukur** — durasi, kata, frame, loudness, true peak, waktu per tahap dari `06-output/waktu.json`.
 3. **Apa yang diperiksa** — gate, alat, hasil.
-4. **Aset 3D** — model, penulis, lisensi, sumber, dan perubahan; cocokkan dengan blok kredit di caption.
+4. **Aset 3D dan audio** — model, penulis, lisensi, sumber, dan perubahan; cocokkan dengan blok kredit di caption. Untuk audio: file SFX/musik yang dipakai, sumber, lisensi (Mixkit/CC0), dan catatan bahwa aset tidak di-commit.
 5. **Apa yang tidak bisa diperiksa AI** — pace, rasa, ejaan, komposisi, timing label, loop; sebut bahwa manusia sudah mendengar/menonton.
 6. **Deviasi** — beda dari rencana dan alasannya.
 7. **Pelajaran** — yang harus diubah di pipeline berikutnya.

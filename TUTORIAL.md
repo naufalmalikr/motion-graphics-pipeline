@@ -359,7 +359,7 @@ Caption:
 
 Label: `cek_label.py --strict` sebelum build; anchor hilang = FAIL, bukan label diam-diam.
 
-Musik/SFX opsional lewat `05-overlay/musik.json`; tanpa file itu film narasi saja dan `-nomusic` tidak dibuat. Aset tidak di-commit; lisensi wajib dicatat di `laporan.md`.
+Default produksi: **tanpa musik, dengan SFX** (`SFX_DEFAULT=1` di `job.env`). `06_finalize.sh` memanggil `scripts/sfx_default.py` kalau `musik.json` belum ada; skrip itu menulis tick halus di setiap label dan thump rendah di kalimat terakhir. Cue bisa diedit/dihapus di `musik.json`. Set `SFX_DEFAULT=0` untuk mencegah cue default dibuat; hapus `musik.json` kalau ingin narasi saja. Aset tidak di-commit; kit lokal + lisensi ada di `template/05-overlay/assets/sfx/README.md`, dan lisensi yang dipakai wajib dicatat di `laporan.md`.
 
 ```json
 {
@@ -377,7 +377,7 @@ Musik/SFX opsional lewat `05-overlay/musik.json`; tanpa file itu film narasi saj
 | `music.fade_in/out` | Detik; `fade_out` dari akhir film. |
 | `music.loop` | `true` = ulang lalu potong ke durasi film. |
 | `sfx.at` | Detik absolut. |
-| `sfx.anchor` | `"SID kata"`, diselesaikan `cues.py`; hilang = gagal keras. |
+| `sfx.anchor` | `"SID"` (awal kalimat) atau `"SID kata"`, diselesaikan `cues.py`; hilang = gagal keras. |
 | `sfx.offset` | Geser dari anchor/at. |
 | `sfx.gain_db` | Default −6; tidak boleh positif. |
 

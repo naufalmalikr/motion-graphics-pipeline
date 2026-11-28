@@ -43,10 +43,15 @@ Yang perlu diisi sebelum menjalankan pipeline:
 |---|---|---|
 | `TITIK_PERIKSA.md` | checklist Gate 0–4 untuk produksi ini | `template/TITIK_PERIKSA.md.example` |
 | `laporan.md` | laporan produksi | `template/laporan.md.example` |
-| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `TOPBAR_LABEL`, `BRAND_GUARD`, `SPP` | `template/job.env.example` |
+| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `TOPBAR_LABEL`, `BRAND_GUARD`, `SFX_DEFAULT`, `SPP` | `template/job.env.example` |
 | `02-blender/scene.py` | scene minimal produksi | `template/02-blender/scene.py.example` |
 | `05-overlay/build.py` | konten overlay minimal | `template/05-overlay/build.py.example` |
 | `01-riset/labels.json` | label + kata anchor | `template/01-riset/labels.json.example` |
+
+`SFX_DEFAULT=1` berarti finalisasi menulis `05-overlay/musik.json` berisi
+tick label + thump punchline kalau file itu belum ada. Aset SFX disalin dari
+`template/05-overlay/assets/sfx/` (lokal, gitignored); lisensi dan sumbernya
+ada di README folder itu.
 
 `job.env` disalin dari `template/job.env.example` saat `python run.py --new`,
 lalu dibaca `scripts/jobcfg.py`. Ubah angka di file itu, bukan di kode tahap.
