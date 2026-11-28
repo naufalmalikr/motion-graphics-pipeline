@@ -76,6 +76,12 @@ class TestPrioritas(BasisJobCfg):
         # Yang tidak ada di file tetap default.
         self.assertEqual(cfg["CAPTION_MAX_CHARS"], 34)
 
+    def test_brand_guard_default_lama_nonaktif(self):
+        # Produksi lama harus tetap bisa direproduksi; template baru set 1.
+        self.assertIn("BRAND_GUARD", jobcfg.URUTAN)
+        self.assertEqual(jobcfg.DEFAULTS["BRAND_GUARD"], "0")
+        self.assertEqual(jobcfg.DEFAULTS["TOPBAR_LABEL"], "SAINS")
+
     def test_audio_prep_ada_di_urutan_dan_default_aktif(self):
         self.assertIn("AUDIO_PREP", jobcfg.URUTAN)
         self.assertEqual(jobcfg.DEFAULTS["AUDIO_PREP"], "1")

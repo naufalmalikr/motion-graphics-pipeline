@@ -594,8 +594,12 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
     )
 
 
-def topbar(total, teks="BEDAH WARNA"):
-    """Progress bar + label kanal di atas frame."""
+def topbar(total, teks="SAINS"):
+    """Progress bar + label kanal di atas frame.
+
+    Default netral untuk produksi baru. Produksi lama boleh tetap memakai
+    label lamanya; `cek_brand.py` yang memeriksa produksi baru.
+    """
     return (
         f'<div id="progress" class="progress"><div id="progress-fill"></div></div>'
         f'<div class="clip topbar" data-start="0" data-duration="{total:.2f}" data-track-index="20">'

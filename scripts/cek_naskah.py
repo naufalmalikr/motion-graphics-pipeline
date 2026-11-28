@@ -3,7 +3,8 @@
 
 Memeriksa naskah produksi terhadap aturan di AGENTS.md: jumlah kata, estimasi
 durasi, suku kata, CTA, pembuka, kalimat panjang, angka vs fakta.md, pertanyaan,
-dan label sumber. Loop TIDAK diperiksa otomatis; itu tugas manusia di Gate 4.
+label sumber, dan kata brand terlarang. Caption ikut diperiksa kalau
+`BRAND_GUARD=1`. Loop TIDAK diperiksa otomatis; itu tugas manusia di Gate 4.
 
 Contoh:
     python scripts/cek_naskah.py --production production/<slug>
@@ -33,8 +34,9 @@ import sys
 from pathlib import Path
 
 try:  # diimpor sebagai `scripts.cek_naskah` (unit test)
-    from scripts import jobcfg, prodpaths
+    from scripts import brand_guard, jobcfg, prodpaths
 except ImportError:  # dijalankan langsung: python scripts/cek_naskah.py
+    import brand_guard
     import jobcfg
     import prodpaths
 
@@ -275,6 +277,13 @@ def _check(cek_id: str, nama: str, status: str, detail: str) -> dict:
     return {"id": cek_id, "nama": nama, "status": status, "detail": detail}
 
 
+def _ringkasan(checks: list[dict]) -> dict:
+    ringkasan = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
+    for c in checks:
+        ringkasan[c["status"]] = ringkasan.get(c["status"], 0) + 1
+    return ringkasan
+
+
 def _potong_daftar(items: list[str], maks: int = 8) -> str:
     if len(items) <= maks:
         return ", ".join(items)
@@ -389,6 +398,26 @@ def lint_text(
         status = "ok"
         detail = "tidak ada CTA (follow/like/subscribe/share/komen/link)"
     checks.append(_check("cta", "CTA", status, detail))
+
+    # 4b. Kata brand terlarang. Produksi baru (normal/strict) FAIL; mode
+    # legacy hanya info supaya naskah film lama tidak dipaksa ditulis ulang.
+    brand = brand_guard.temukan(text)
+    if brand:
+        status = "info" if mode == "legacy" else "fail"
+        detail = (
+            f"kata terlarang: {_potong_daftar(brand)}. "
+            "Ganti dengan kata netral (mis. dibongkar, dibuka)."
+        )
+        if mode == "legacy":
+            detail = "mode legacy: " + detail
+        checks.append(
+            _check("brand", "Kata brand terlarang", status, detail)
+        )
+    else:
+        checks.append(
+            _check("brand", "Kata brand terlarang", "ok",
+                   "tidak ada kata 'bedah'")
+        )
 
     # 5. Pembuka bukan hook
     pembuka = cari_pembuka(text)
@@ -708,6 +737,34 @@ def analyze(
     laporan["production"] = str(production)
     laporan["naskah_path"] = str(naskah_path)
     laporan["fakta_path"] = str(fakta_path) if fakta_path.is_file() else None
+
+    # Caption posting juga diperiksa untuk produksi baru (BRAND_GUARD=1).
+    # Produksi lama default 0 supaya caption lamanya tetap bisa diverifikasi
+    # tanpa mengubah output yang sudah disetujui.
+    try:
+        brand_guard_aktif = jobcfg.muat(production).get("BRAND_GUARD", "0")
+    except (Exception, SystemExit):
+        brand_guard_aktif = "0"
+    caption_path = production / "01-riset" / "caption.txt"
+    if brand_guard_aktif == "1" and caption_path.is_file():
+        caption = caption_path.read_text(encoding="utf-8-sig")
+        brand = brand_guard.temukan(caption)
+        laporan["checks"].append(
+            _check(
+                "brand_caption",
+                "Kata brand di caption",
+                "fail" if brand else "ok",
+                ("kata terlarang: " + _potong_daftar(brand))
+                if brand else "tidak ada kata 'bedah'",
+            )
+        )
+        laporan["caption_path"] = str(caption_path)
+        laporan["ringkasan"] = _ringkasan(laporan["checks"])
+        laporan["verdict"] = (
+            "FAIL" if laporan["ringkasan"]["fail"] else "PASS"
+        )
+        laporan["exit_code"] = 1 if laporan["ringkasan"]["fail"] else 0
+
     if mode == "legacy":
         laporan["catatan_mode"] = (
             "mode legacy: gate dilonggarkan, jangan dipakai untuk produksi baru"

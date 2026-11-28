@@ -69,6 +69,12 @@ DEFAULTS = {
     "CAPTION_MAX_CHARS": "34",
     "CAPTION_BOTTOM": "300",
     "TOPBAR_TOP": "54",
+    # Label kanal di topbar/cover. Jangan memakai nama brand; isi kata netral
+    # seperti "SAINS", "SAINS WARNA", atau "SAINS DAPUR".
+    "TOPBAR_LABEL": "SAINS",
+    # 1 = cek kata brand terlarang sebelum render/finalisasi. Produksi lama
+    # default 0 supaya tetap bisa direproduksi; template baru memakai 1.
+    "BRAND_GUARD": "0",
     "SPP": "16",
 }
 

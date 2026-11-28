@@ -60,9 +60,11 @@ VENV_DIR = ROOT / ".venv"
 VENV_PY = VENV_DIR / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 sys.path.insert(0, str(SCRIPTS))
+from cek_brand import periksa as periksa_brand  # noqa: E402
 from jobcfg import URUTAN as URUTAN_JOBCFG  # noqa: E402
 from jobcfg import muat as muat_jobcfg  # noqa: E402
 from jobcfg import versi_terakhir  # noqa: E402
+from model_kit import ModelError, siapkan as siapkan_model_3d  # noqa: E402
 
 # Tahap yang punya gate manusia (lihat template/TITIK_PERIKSA.md.example).
 PAUSE_GATE = (2, 3, 6, 8)
@@ -427,6 +429,11 @@ def buat_produksi(nama: str) -> Path:
     print(f"  {tujuan.relative_to(ROOT)}/01-riset/naskah.txt")
     print(f"  {tujuan.relative_to(ROOT)}/01-riset/fakta.md")
     print(f"  {tujuan.relative_to(ROOT)}/01-riset/caption.txt")
+    print(f"  {tujuan.relative_to(ROOT)}/01-riset/models.json")
+    print("")
+    print("Tambahkan model 3D open source (opsional, tapi utamakan):")
+    print(f"  python scripts/model_kit.py -p {tujuan.relative_to(ROOT)} "
+          "tambah-polyhaven <slug> --id <id>")
     print("")
     print("Lalu jalankan:")
     print(f"  python run.py --production {slug}")
@@ -608,6 +615,29 @@ def jalankan(nomor: int, nama: str, cmd: list[str], cwd: Path,
 
     print(f"✅ {nama} — {durasi:.1f} detik")
     return catatan
+
+
+def cek_brand_produksi(production: Path) -> None:
+    """Hentikan produksi baru kalau ada kata brand terlarang di konten."""
+    temuan = periksa_brand(production)
+    if not temuan:
+        print("→ Brand guard: bersih")
+        return
+    print("❌ Kata brand terlarang ditemukan:")
+    for item in temuan:
+        print(f"   {item['path']}:{item['line']}: {item['text']}")
+    sys.exit(
+        "ERROR: ganti kata terlarang dengan kata netral "
+        "(mis. dibongkar, dibuka, dijelaskan)."
+    )
+
+
+def siapkan_model_produksi(production: Path) -> None:
+    """Unduh model 3D open source sebelum scene Blender dijalankan."""
+    try:
+        siapkan_model_3d(production)
+    except ModelError as err:
+        sys.exit(f"ERROR: model 3D: {err}")
 
 
 def cek_prasyarat(production: Path, urutan: list[int],
@@ -1007,11 +1037,16 @@ def main():
     try:
         pastikan_aset_overlay(production)
         cek_prasyarat(production, urutan, args.skip_tts, scene_rel=scene_rel)
+        if str(cfg.get("BRAND_GUARD", "0")) == "1":
+            cek_brand_produksi(production)
 
         py = str(VENV_PY) if VENV_PY.exists() else sys.executable
 
         if 2 in urutan and not args.skip_cek_naskah:
             jalankan_cek_naskah(production, py, args.legacy)
+
+        if 3 in urutan:
+            siapkan_model_produksi(production)
 
         tts_cmd = [
             py, str(SCRIPTS / "04_tts_align.py"),

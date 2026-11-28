@@ -111,7 +111,7 @@ Balas JSON:
 
 ## Versi 3 — Perbandingan dua versi (A/B)
 
-Ini yang dipakai Kita Bedah: bandingkan dua versi, bukan nilai absolut.
+Yang dipakai pipeline ini: bandingkan dua versi, bukan nilai absolut.
 
 ```
 Ini dua versi film yang sama. Tugasmu: pilih mana yang lebih baik, dan

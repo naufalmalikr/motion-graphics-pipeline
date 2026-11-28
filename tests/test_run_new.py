@@ -37,6 +37,7 @@ class UjiBuatProduksi(unittest.TestCase):
                 "02-blender/scene.py",
                 "05-overlay/build.py",
                 "01-riset/labels.json",
+                "01-riset/models.json",
             ):
                 with self.subTest(rel=rel):
                     self.assertTrue((tujuan / rel).is_file(), rel)
@@ -48,6 +49,8 @@ class UjiBuatProduksi(unittest.TestCase):
             self.assertIn("SCENE=02-blender/scene.py", job_env)
             self.assertIn("TARGET_DUR=60", job_env)
             self.assertIn("AUDIO_PREP=1", job_env)
+            self.assertIn("BRAND_GUARD=1", job_env)
+            self.assertIn("TOPBAR_LABEL=SAINS", job_env)
 
             # musik.json.example tetap contoh, tidak di-rename jadi musik.json.
             self.assertTrue(

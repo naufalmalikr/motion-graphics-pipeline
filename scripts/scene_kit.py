@@ -64,6 +64,32 @@ def _butuh_bpy() -> None:
         )
 
 
+def _impor_berkas_model(path: Path) -> None:
+    """Impor satu file model ke scene aktif (GLB/glTF diutamakan)."""
+    _butuh_bpy()
+    ext = path.suffix.lower()
+    if ext in (".glb", ".gltf"):
+        bpy.ops.import_scene.gltf(filepath=str(path))
+    elif ext == ".obj":
+        if hasattr(bpy.ops.wm, "obj_import"):
+            bpy.ops.wm.obj_import(filepath=str(path))
+        else:  # Blender < 4.0
+            bpy.ops.import_scene.obj(filepath=str(path))
+    elif ext == ".fbx":
+        bpy.ops.import_scene.fbx(filepath=str(path))
+    elif ext == ".stl":
+        if hasattr(bpy.ops.wm, "stl_import"):
+            bpy.ops.wm.stl_import(filepath=str(path))
+        else:  # Blender < 4.0
+            bpy.ops.import_mesh.stl(filepath=str(path))
+    elif ext in (".usd", ".usdz"):
+        bpy.ops.wm.usd_import(filepath=str(path))
+    else:
+        raise SystemExit(
+            f"ERROR: format model {ext or '(kosong)'} tidak didukung: {path}"
+        )
+
+
 def cari_repo(mulai: Path) -> Path:
     """Naik sampai menemukan `scripts/jobcfg.py` (root repo)."""
     for p in [Path(mulai), *Path(mulai).parents]:
@@ -207,6 +233,25 @@ class Konteks:
     cues: object | None
 
 
+@dataclass(frozen=True)
+class ModelRef:
+    """Hasil `Kit.model()`: root kosong + objek impor + metadata lisensi."""
+
+    root: object
+    objects: tuple
+    model: object
+    path: Path
+
+    @property
+    def id(self) -> str:
+        return self.model.id
+
+    @property
+    def semua(self) -> tuple:
+        """Root + objek, siap dipakai `visibilitas()`."""
+        return (self.root, *self.objects)
+
+
 class Kit:
     """Satu scene produksi: konfigurasi, path, dan primitif Blender.
 
@@ -239,6 +284,7 @@ class Kit:
         self.words_json = self.root / "04-audio" / "words.json"
         self.script_json = self.root / "04-audio" / "script.json"
         self.narasi_rapi = self.root / "04-audio" / "narasi-rapi.wav"
+        self.models_used: list[dict] = []
 
         self.konfigurasi = muat_jobcfg(self.root)
         self.cli = parser_scene().parse_args(argumen_skrip(argv))
@@ -260,6 +306,135 @@ class Kit:
     def path_aset(self, *bagian) -> Path:
         """Path relatif ke folder produksi (`.../04-audio/words.json`)."""
         return self.root.joinpath(*bagian)
+
+    # ------------------------------------------------------------
+    # Model 3D open source
+    # ------------------------------------------------------------
+    def daftar_model(self):
+        """Semua model dari `01-riset/models.json` (bisa kosong)."""
+        import model_kit
+        return model_kit.muat(self.root)
+
+    def ada_model(self, model_id: str) -> bool:
+        """True kalau model terdaftar di manifest produksi."""
+        return any(m.id == model_id for m in self.daftar_model())
+
+    def model(self, model_id: str, location=(0, 0, 0), size=1.0,
+              scale=1.0, rotation=(0, 0, 0), name=None, material=None,
+              align="base", center=True) -> ModelRef:
+        """Impor model open source dari cache, normalisasi, dan tempatkan.
+
+        `size` adalah panjang sisi terpanjang setelah diskalakan (scalar),
+        atau tuple `(x, y, z)` untuk skala non-seragam. `align`:
+        `base` (alas di z=0), `center` (pusat di z=0), atau `none`.
+        `rotation` dalam radian (Euler XYZ). Material asli dipertahankan
+        kecuali `material` diberikan.
+
+        Model harus sudah disiapkan:
+            python scripts/model_kit.py -p production/<slug> siapkan
+        """
+        _butuh_bpy()
+        import model_kit
+
+        entri = model_kit.cari(self.root, model_id)
+        path = entri.path(self.root)
+        if not path.is_file():
+            raise SystemExit(
+                f"ERROR: model {model_id!r} belum ada di cache: {path}\n"
+                "       Jalankan: python scripts/model_kit.py "
+                f"-p {self.root} siapkan"
+            )
+
+        sebelum = set(bpy.data.objects)
+        bpy.ops.object.select_all(action="DESELECT")
+        _impor_berkas_model(path)
+        bpy.context.view_layer.update()
+
+        baru = [o for o in bpy.data.objects if o not in sebelum]
+        # Kamera/lampu dari model tidak boleh mengubah lighting produksi.
+        for obj in list(baru):
+            if obj.type in {"CAMERA", "LIGHT"}:
+                bpy.data.objects.remove(obj, do_unlink=True)
+        baru = [o for o in baru if o.name in bpy.data.objects]
+        mesh = [o for o in baru if o.type == "MESH"]
+        if not mesh:
+            raise SystemExit(
+                f"ERROR: model {model_id!r} tidak menghasilkan mesh: {path}"
+            )
+
+        from mathutils import Vector
+
+        minimum = [float("inf")] * 3
+        maksimum = [float("-inf")] * 3
+        for obj in mesh:
+            for sudut in obj.bound_box:
+                titik = obj.matrix_world @ Vector(sudut)
+                for i in range(3):
+                    minimum[i] = min(minimum[i], titik[i])
+                    maksimum[i] = max(maksimum[i], titik[i])
+        dimensi = [maksimum[i] - minimum[i] for i in range(3)]
+        if any(d <= 0 for d in dimensi):
+            raise SystemExit(
+                f"ERROR: bounding box model {model_id!r} tidak valid: {dimensi}"
+            )
+
+        if isinstance(size, (tuple, list)):
+            if len(size) != 3:
+                raise SystemExit("ERROR: size tuple harus (x, y, z).")
+            faktor = tuple(float(size[i]) / dimensi[i] for i in range(3))
+        else:
+            faktor = (float(size) / max(dimensi),) * 3
+        if scale != 1.0:
+            faktor = tuple(f * float(scale) for f in faktor)
+
+        if align not in ("base", "center", "none"):
+            raise SystemExit("ERROR: align harus base, center, atau none.")
+        offset = [0.0, 0.0, 0.0]
+        if center:
+            offset[0] = -(minimum[0] + maksimum[0]) / 2
+            offset[1] = -(minimum[1] + maksimum[1]) / 2
+        if align == "base":
+            offset[2] = -minimum[2]
+        elif align == "center":
+            offset[2] = -(minimum[2] + maksimum[2]) / 2
+
+        # Geser objek level atas sebelum parenting; anak-anaknya ikut.
+        level_atas = [o for o in baru if o.parent not in baru]
+        for obj in level_atas:
+            obj.location.x += offset[0]
+            obj.location.y += offset[1]
+            obj.location.z += offset[2]
+
+        root = self.empty(name or f"model_{model_id}")
+        for obj in level_atas:
+            obj.parent = root
+        root.scale = faktor
+        root.rotation_euler = rotation
+        root.location = location
+
+        if material is not None:
+            for obj in mesh:
+                obj.data.materials.clear()
+                obj.data.materials.append(material)
+
+        meta = entri.meta()
+        root["model_id"] = entri.id
+        root["model_title"] = entri.title
+        root["model_author"] = entri.author
+        root["model_license"] = entri.license
+        root["model_source"] = entri.source
+        root["model_credit"] = entri.credit
+        if not any(m.get("id") == entri.id for m in self.models_used):
+            self.models_used.append(meta)
+        bpy.context.scene["models_used_json"] = json.dumps(
+            self.models_used, ensure_ascii=False
+        )
+        bpy.context.view_layer.update()
+        print(
+            f"[OK] model 3D: {entri.id} — {entri.title} "
+            f"({entri.license_name})"
+        )
+        return ModelRef(root=root, objects=tuple(baru), model=entri, path=path)
 
     # ------------------------------------------------------------
     # Durasi + cues
@@ -866,6 +1041,15 @@ def tulis_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
             "camera": m.camera.name if m.camera else None,
         })
 
+    models_used = []
+    try:
+        mentah_model = scene.get("models_used_json", "[]")
+        models_used = (json.loads(mentah_model)
+                       if isinstance(mentah_model, str)
+                       else list(mentah_model))
+    except (TypeError, ValueError):
+        print(f"[!] models_used_json tidak valid: {mentah_model!r}")
+
     registri = []
     mentah = scene.get("flash_peaks_json", "[]")
     try:
@@ -892,10 +1076,12 @@ def tulis_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
             "keyframes": _jumlah_keyframe(),
             "animated_objects": len([o for o in bpy.data.objects
                                      if getattr(o, "animation_data", None)]),
+            "models_used": len(models_used),
         },
         "cameras": [data_kam[c.name] for c in kams],
         "objects": objek,
         "markers": markers,
+        "models": models_used,
         "flash_peaks_registered": registri,
     }
 

@@ -61,8 +61,10 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
 
     tl = oe.Timeline()
 
-    # Progress bar + label kanal (topbar) dari kit.
-    dasar = ok.progress_bar(total, tl, "JUDUL PRODUKSI")
+    # Progress bar + label kanal (topbar). Label diambil dari job.env
+    # TOPBAR_LABEL supaya tidak di-hardcode dan tidak memuat nama brand.
+    label_kanal = konteks.konfigurasi.get("TOPBAR_LABEL", "SAINS")
+    dasar = ok.progress_bar(total, tl, label_kanal)
 
     # Tag chapter dari 01-riset/labels.json (bukan hardcoded di build.py).
     # Anchor yang salah harus gagal; fallback=False tidak memakai label lama.

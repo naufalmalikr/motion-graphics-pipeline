@@ -115,14 +115,17 @@ class TestProduksiMemakaiKit(unittest.TestCase):
         sumber = SCENE_TPL.read_text(encoding="utf-8")
         self.assertIn("from scene_kit import", sumber)
         self.assertIn("jalankan(bangun", sumber)
+        self.assertIn("kit.model(", sumber)
         self.assertNotIn("primitive_cube_add", sumber)
         self.assertNotIn("read_factory_settings", sumber)
 
     def test_kit_bisa_diimpor_tanpa_bpy(self):
         # Modul sudah diimpor di atas; pastikan permukaan publik ada.
         for nama in ("Kit", "jalankan", "jadwal_visibilitas", "tulis_dump",
-                     "parser_scene", "MODE_SCENE"):
+                     "parser_scene", "MODE_SCENE", "ModelRef"):
             self.assertTrue(hasattr(sk, nama), nama)
+        for nama in ("model", "ada_model", "daftar_model"):
+            self.assertTrue(hasattr(sk.Kit, nama), nama)
 
 
 if __name__ == "__main__":

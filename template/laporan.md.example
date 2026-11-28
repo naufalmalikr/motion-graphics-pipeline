@@ -61,6 +61,16 @@ Angka **DIMODELKAN** hanya boleh tampil sebagai hasil hitungan yang rumusnya
 terlihat di layar, bukan sebagai spesifikasi pabrikan. Semua angka di layar
 harus ada di `01-riset/fakta.md`.
 
+## Aset 3D
+
+| Model | Penulis | Lisensi | Sumber | Perubahan |
+|---|---|---|---|---|
+|  |  | CC0 / CC BY / Public Domain |  |  |
+
+Sumber: `01-riset/models.json` dan `06-output/kredit-model.txt`. Blok kredit
+wajib ada di caption final; CC BY wajib menyebut penulis, lisensi, sumber, dan
+perubahan.
+
 ## QA terukur
 
 | Pemeriksaan | Nilai | Status | Sumber |

@@ -12,6 +12,7 @@
 #   06-output/film-final.mp4    (untuk finalisasi ulang tanpa render)
 #   04-audio/narasi-rapi.wav
 #   04-audio/words.json         (jumlah kata + anchor SFX + interval ducking)
+#   01-riset/models.json        (opsional: model 3D open source + lisensi)
 #   05-overlay/musik.json       (opsional, P2-3: musik bed + SFX)
 #   05-overlay/assets/{music,sfx}/*  (aset berlisensi; tidak ada di repo)
 #
@@ -21,7 +22,8 @@
 #   06-output/<slug>-v<N>-phone.mp4     720×1280, H.264 CRF 23, AAC 128k, faststart
 #   06-output/<slug>-v<N>-nomusic.mp4   hanya kalau ada music bed (narasi + SFX)
 #   06-output/cover.jpg                 1080×1920
-#   06-output/caption.txt               (draft, edit sebelum posting)
+#   06-output/caption.txt               (draft + kredit model 3D, edit sebelum posting)
+#   06-output/kredit-model.txt          (salinan audit kredit model 3D)
 #   06-output/qa/loudness.txt           (ringkasan loudness: target, pass 1, hasil)
 #   06-output/qa/loudness-nomusic.txt   (kalau -nomusic dibuat)
 #   riwayat.md                          satu baris versi (production root)
@@ -101,6 +103,7 @@ jobcfg_key() {
 CFG_FPS="$(jobcfg_key FPS)"
 CFG_DUR="$(jobcfg_key DUR)"
 CFG_FRAMES="$(jobcfg_key FRAMES)"
+CFG_BRAND_GUARD="$(jobcfg_key BRAND_GUARD)"
 echo "→ job.env: FPS ${CFG_FPS}, DUR ${CFG_DUR}s, ${CFG_FRAMES} frame"
 
 # Versi untuk finalisasi ini: VERSION (env/job.env) atau riwayat terakhir + 1.
@@ -573,6 +576,24 @@ elif [[ -f "$NASKAH" ]]; then
     echo "#fyp"
   } > "$CAPTION"
   echo "→ Caption draft: $CAPTION (edit dulu sebelum posting)"
+fi
+
+# Kredit model 3D open source. Metadata ada di 01-riset/models.json; blok
+# kredit disisipkan sebelum hashtag supaya hashtag tetap di akhir caption.
+if ! "$PYTHON" "$SCRIPT_DIR/model_kit.py" --production "$ROOT" \
+     kredit --caption "$CAPTION"; then
+  echo "ERROR: gagal menulis kredit model 3D ke caption." >&2
+  exit 1
+fi
+
+# Produksi baru menolak kata brand terlarang di caption final. Produksi lama
+# (BRAND_GUARD=0) tetap bisa direproduksi tanpa perubahan output.
+if [[ "$CFG_BRAND_GUARD" == "1" ]]; then
+  if ! "$PYTHON" "$SCRIPT_DIR/cek_brand.py" --production "$ROOT" \
+       --caption "$CAPTION"; then
+    echo "ERROR: caption/konten memuat kata brand terlarang." >&2
+    exit 1
+  fi
 fi
 
 # ------------------------------------------------------------

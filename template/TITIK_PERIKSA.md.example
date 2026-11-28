@@ -31,11 +31,16 @@ tahap 2. Kalau ada yang berubah setelah Gate 0, ulangi pemeriksaan ini.
 - [ ] Rencana label on-screen sudah ditulis dan punya kata anchor.
 - [ ] `01-riset/caption.txt` memakai pola hook → penjelasan → pertanyaan →
       hashtag, tanpa ajakan follow/like.
+- [ ] Tidak ada kata brand terlarang di naskah, caption, label, cover.
+- [ ] Model 3D open source sudah tercatat di `01-riset/models.json` (lisensi,
+      penulis, sumber, perubahan) atau scene memang hanya memakai primitif set.
 - [ ] `01-riset/ejaan.json` sudah memuat istilah yang sering salah dibaca TTS.
 - [ ] `cek_naskah.py --strict` sudah dijalankan dan FAIL/WARN-nya dibaca.
 
 Alat (dari root repo):
 `.venv/bin/python scripts/cek_naskah.py --production production/<slug> --strict`,
+`.venv/bin/python scripts/model_kit.py -p production/<slug> validasi`,
+`.venv/bin/python scripts/cek_brand.py -p production/<slug>`,
 `wc -w`, mata manusia. FAIL = jangan lanjut ke TTS; WARN tidak otomatis aman.
 
 | Tanggal | Inisial | Catatan |

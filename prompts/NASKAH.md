@@ -1,7 +1,6 @@
 # Prompt Naskah
 
-Prompt untuk menghasilkan naskah yang mengikuti pola Kita Bedah. Ada dua
-target durasi:
+Prompt untuk menghasilkan naskah explainer 60 detik. Ada dua target durasi:
 
 | Film | Target kata | Hard fail | Dipakai untuk |
 |---|---|---|---|
@@ -64,6 +63,8 @@ TUGAS:
 ATURAN KERAS:
 - Tanpa "hai guys", "jadi gini", "oke", "nah". Langsung.
 - Tanpa kata "sangat", "sekali", "banget". Pakai angka.
+- Tanpa kata "bedah" dan turunannya (dibedah, membedah, bedahwarna),
+  tanpa nama brand. Pakai kata netral: dibongkar, dibuka, dijelaskan.
 - Setiap istilah teknis dijelaskan di kalimat yang sama.
 - Tidak ada ajakan follow/like di dalam naskah.
 - Kata kerja aktif. Kalimat pendek (maks ~12 kata).
@@ -126,7 +127,7 @@ audiens Indonesia.
 KRITERIA tiap topik:
 - Benda yang ada di hampir semua rumah Indonesia
 - Harganya di bawah Rp500 ribu (penonton merasa ini soal dirinya)
-- Ada mekanisme internal yang menarik saat dibelah
+- Ada mekanisme internal yang menarik saat dibongkar
 - Bisa dijawab dalam 40-60 detik (sesuai durasi target)
 - Ada satu angka mengejutkan yang bisa dicek
 
@@ -134,7 +135,7 @@ Untuk tiap topik, beri:
 - Judul (bentuk pertanyaan, maks 8 kata)
 - Pertanyaan inti (satu kalimat)
 - 3 fakta kunci + label sumber
-- Tingkat kesulitan model 3D (1-5, 1 = cuma 3 primitif)
+- Tingkat kesulitan model 3D (1-5, 1 = model open source sederhana sudah ada)
 - Skor potensi viral (1-10) + alasan singkat
 
 Urutkan dari yang paling mudah dibuat tapi paling besar potensinya.

@@ -6,7 +6,8 @@ Untuk AI operator. Aturan keras: `AGENTS.md`. Batas angka dan pitfall: `docs/RUN
 
 ## 1. Model pipeline
 
-- Deterministik: frame dari kode scene + data, bukan video generator.
+- Deterministik: frame dari kode scene + data, bukan video generator. Model 3D
+  open source di-cache lokal dan diverifikasi checksum sebelum render.
 - Audio dulu: tahap 2 sebelum 3–4; durasi scene/plat dari `words.json`.
 - Plat dan overlay dipisah: salah caption → render overlay saja.
 - Satu proses render di GTX 1050 Ti; EEVEE, bukan Cycles.
@@ -66,7 +67,7 @@ python scripts/cek_naskah.py --production production/<slug> --strict
 python run.py <slug> --tts-engine openrouter
 ```
 
-`run.py --new` menyalin `template/`, mengganti akhiran `.example` (kecuali `musik.json.example`), dan membuat `job.env`, `TITIK_PERIKSA.md`, `laporan.md`, `riwayat.md`, `scene.py`, `build.py`, `labels.json`.
+`run.py --new` menyalin `template/`, mengganti akhiran `.example` (kecuali `musik.json.example`), dan membuat `job.env`, `TITIK_PERIKSA.md`, `laporan.md`, `riwayat.md`, `scene.py`, `build.py`, `labels.json`, `models.json`.
 
 Flag:
 
@@ -89,9 +90,11 @@ Flag:
 | `01-riset/naskah.txt` | naskah 115–135 kata | ya |
 | `01-riset/fakta.md` | fakta + angka + label + sumber | ya |
 | `01-riset/caption.txt` | caption posting + hashtag | ya |
+| `01-riset/models.json` | metadata model 3D open source + lisensi | ya |
 | `01-riset/ejaan.json` | koreksi baca TTS | ya |
 | `01-riset/labels.json` | label + anchor kata | ya |
 | `02-blender/scene.py` | konten scene produksi | ya |
+| `02-blender/assets/models/<id>/` | cache model 3D (diunduh) | tidak |
 | `02-blender/scene.blend` | hasil build | tidak |
 | `03-plate/f_*.png` | frame render + `manifest.json` | tidak |
 | `04-audio/words.json` | timestamp kata + `sentences` | ya |
@@ -176,6 +179,25 @@ Gate 1: manusia mendengar di HP dan menyetujui `words.json`.
 
 `02-blender/scene.py` hanya berisi konten; helper ada di `scripts/scene_kit.py`.
 
+Benda utama diambil dari model open source, bukan primitif. Alurnya:
+
+```bash
+# 1. Tambah model (contoh Poly Haven, CC0) ke 01-riset/models.json
+python scripts/model_kit.py -p production/<slug> \
+  tambah-polyhaven vintage_electric_kettle --id kettle
+
+# 2. Unduh + verifikasi ke 02-blender/assets/models/kettle/
+python scripts/model_kit.py -p production/<slug> siapkan
+
+# 3. Pakai di scene.py
+#    ref = kit.model("kettle", location=(0, 0, 0), size=2.0)
+```
+
+`run.py` menjalankan `siapkan` otomatis sebelum tahap 3. Format GLB/glTF
+diutamakan; `includes` wajib untuk glTF Poly Haven (`.bin` + tekstur). Lisensi
+yang diterima hanya CC0, CC BY, dan Public Domain. Detail schema, sumber, dan
+jebakan: `docs/MODEL3D.md`.
+
 ```python
 import sys
 from pathlib import Path
@@ -199,7 +221,7 @@ if __name__ == "__main__":
     jalankan(bangun, __file__)  # butuh_cues=True kalau memakai cue
 ```
 
-Kit menyediakan `dunia`, `material`, `emission`, `cube`, `plane`, `cylinder`, `torus`, `sphere`, `text`, `empty`, `kamera`, `lampu`, `marker`, `visibilitas`, `skala_kunci`, `fade`, `pop`, `geser_berulang`, `setup_render`, `tulis_dump`, `simpan_blend`, `render_frame`. Durasi, FPS, SPP dari `job.env` lewat `jobcfg.py`; jangan hardcode 60/30/16.
+Kit menyediakan `dunia`, `material`, `emission`, `cube`, `plane`, `cylinder`, `torus`, `sphere`, `text`, `empty`, `model`, `ada_model`, `daftar_model`, `kamera`, `lampu`, `marker`, `visibilitas`, `skala_kunci`, `fade`, `pop`, `geser_berulang`, `setup_render`, `tulis_dump`, `simpan_blend`, `render_frame`. Durasi, FPS, SPP dari `job.env` lewat `jobcfg.py`; jangan hardcode 60/30/16.
 
 Mode (argumen setelah `--`):
 
@@ -399,11 +421,14 @@ Output:
 | `<slug>-vN-phone.mp4` | 720×1280, CRF 23, AAC 128k, faststart. |
 | `<slug>-vN-nomusic.mp4` | Hanya bila ada music bed; narasi + SFX. |
 | `cover.jpg` | 1080×1920; generik frame 1,5 dtk, lalu `07_cover.sh` bila ada. |
-| `caption.txt` | Draft caption + hashtag; edit sebelum posting. |
+| `caption.txt` | Draft caption + hashtag + kredit model 3D; edit sebelum posting. |
+| `kredit-model.txt` | Salinan audit blok kredit model 3D (kalau ada model). |
 | `qa/loudness.txt` | Target, pass 1, mode, hasil. |
 | `riwayat.md` | Baris versi baru. |
 
 Loudness: loudnorm dua pass + `alimiter`; target **−16 LUFS**, TP **≤ −1,5 dBTP**. Jika TP sumber terlalu tinggi, loudnorm jatuh ke mode Dynamic dan skrip mencoba limiter lebih ketat (0,84 lalu 0,79 + koreksi volume). Masih gagal = exit 1; jangan longgarkan ambang.
+
+Kredit model 3D ditulis otomatis dari `01-riset/models.json` sebelum hashtag. CC BY wajib menyebut penulis, lisensi, sumber, dan perubahan; CC0 tetap dicantumkan. Jangan menghapus blok kredit dari caption final.
 
 Versi:
 
@@ -425,7 +450,7 @@ Tanpa `--sync`/`--colour`, verdict `PASS (partial)` — tulis "belum diperiksa",
 
 | Gate | Alat | Exit / arti |
 |---|---|---|
-| 0 | `cek_naskah.py` | 0 PASS/WARN; 1 FAIL. |
+| 0 | `cek_naskah.py`, `cek_brand.py`, `model_kit.py validasi` | 0 PASS/WARN; 1 FAIL. |
 | 1 | telinga manusia | Persetujuan `words.json`. |
 | 2 | `qa_scene.py` | 0 lulus; 1 defect kritis; 2 Blender/dump gagal. |
 | 3 | `hyperframes lint/preview`, `cek_label.py` | Manual + lint. |
@@ -448,6 +473,10 @@ AI tidak bisa menilai pace, rasa, ejaan, komposisi, timing label, atau loop. Con
 | Aset tidak tampil | Jalankan dari `05-overlay/`; path relatif ke `index.html`. |
 | Caption telat/awal | `words.json`, `script.json`/`sentences`, anchor `labels.json`; `cek_label.py --strict`. |
 | Caption terpotong | `qa-final.json` → `caption_crops`; `CAPTION_BOTTOM`; still manusia. |
+| Model 3D hilang/tekstur pink | `model_kit.py siapkan`; cek `includes` glTF; checksum di `models.json`. |
+| Model raksasa/miring | `kit.model(size=...)`; `rotation` radian; cek bounding box di preview. |
+| Kredit model tidak muncul | `models.json` kosong/`credit: false`; cek `06-output/kredit-model.txt`. |
+| Brand guard menolak | Ganti kata `bedah` dengan dibongkar/dibuka/dijelaskan; jalankan `cek_brand.py --json`. |
 | Loudness gagal | `qa/loudness.txt`: TP sumber, mode, limiter. Jangan longgarkan target. |
 | Frame hitam/suspect | `qa_frames.py`, `scan.json`, crop; lalu `rerender_plate.sh --range`. |
 | `--resume` menolak | Hash scene berubah; cek still lalu `--force` (arsip) atau `--range`. |

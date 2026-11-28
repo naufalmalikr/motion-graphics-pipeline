@@ -11,8 +11,9 @@ python run.py --new "judul video baru"
 `.example` menjadi nama file sebenarnya (kecuali `musik.json.example`), lalu
 langsung menghasilkan file kontrak yang dipakai pipeline: `TITIK_PERIKSA.md`,
 `laporan.md`, `job.env`, `02-blender/scene.py`, `05-overlay/build.py`,
-`01-riset/labels.json`, `01-riset/ejaan.json`, dan `riwayat.md`. Isi
-naskah/fakta/caption dulu; jangan menjalankan tahap 2 sebelum Gate 0.
+`01-riset/labels.json`, `01-riset/ejaan.json`, `01-riset/models.json`, dan
+`riwayat.md`. Isi naskah/fakta/caption/model dulu; jangan menjalankan tahap 2
+sebelum Gate 0.
 
 Kalau produksi sudah ada dan file kontraknya hilang atau rusak, salin ulang
 dari template sebagai **perbaikan manual** (bukan cara normal membuat produksi
@@ -32,6 +33,7 @@ Yang perlu diisi sebelum menjalankan pipeline:
 |---|---|
 | `01-riset/naskah.txt` | naskah **115–135 kata** (hard fail >150) |
 | `01-riset/fakta.md` | fakta + sumber + label |
+| `01-riset/models.json` | model 3D open source + lisensi + sumber |
 | `01-riset/ejaan.json` | istilah yang sering salah dibaca TTS |
 | `01-riset/caption.txt` | caption + hashtag untuk posting |
 
@@ -41,7 +43,7 @@ Yang perlu diisi sebelum menjalankan pipeline:
 |---|---|---|
 | `TITIK_PERIKSA.md` | checklist Gate 0–4 untuk produksi ini | `template/TITIK_PERIKSA.md.example` |
 | `laporan.md` | laporan produksi | `template/laporan.md.example` |
-| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `SPP` | `template/job.env.example` |
+| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `TOPBAR_LABEL`, `BRAND_GUARD`, `SPP` | `template/job.env.example` |
 | `02-blender/scene.py` | scene minimal produksi | `template/02-blender/scene.py.example` |
 | `05-overlay/build.py` | konten overlay minimal | `template/05-overlay/build.py.example` |
 | `01-riset/labels.json` | label + kata anchor | `template/01-riset/labels.json.example` |
@@ -75,6 +77,29 @@ cp ../../template/05-overlay/build.py.example 05-overlay/build.py
 Keduanya membaca `job.env` lewat `scripts/jobcfg.py` (`FPS`, `DUR`, `FRAMES`,
 `SPP`) dan mencari root repo sendiri (naik ke atas sampai menemukan
 `scripts/`), jadi bisa dijalankan dari folder mana pun di dalam repo.
+
+## Model 3D open source
+
+`01-riset/models.json` sudah ada (kosong) di produksi baru. Isi dengan model
+open source sebelum menulis scene; file diunduh ke
+`02-blender/assets/models/<id>/` dan tidak di-commit.
+
+```bash
+python scripts/model_kit.py -p production/<slug> \
+  tambah-polyhaven vintage_electric_kettle --id kettle
+python scripts/model_kit.py -p production/<slug> siapkan
+```
+
+Di `02-blender/scene.py`:
+
+```python
+ref = kit.model("kettle", location=(0, 0, 0), size=2.0)
+```
+
+Lisensi yang diterima: CC0, CC BY, Public Domain. Caption final otomatis
+mendapat blok kredit. Detail: `docs/MODEL3D.md`. Jangan memakai kata brand
+terlarang di naskah, caption, label, dan cover; template baru memakai
+`BRAND_GUARD=1` untuk menolaknya.
 
 Sejak **P2-7**, keduanya bertumpuk di kit bersama:
 

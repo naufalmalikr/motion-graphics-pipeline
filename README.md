@@ -1,4 +1,4 @@
-# Pipeline Video "Bedah Produk"
+# Pipeline Video Explainer 3D
 
 Pipeline explainer vertikal **1080×1920, 30 fps, Bahasa Indonesia**. Gambar dirender lokal dari kode scene Blender, narasi dari TTS, overlay dari HyperFrames, finalisasi dengan ffmpeg. Tanpa video generator, render cloud, atau auto-post.
 
@@ -51,6 +51,8 @@ python3 -m venv .venv
 | Daftar produksi | `... --list` |
 | Narasi sudah ada | `... <slug> --skip-tts` |
 | Render sebagian | `... <slug> --only 4 --range 100-200` |
+| Unduh model 3D | `python scripts/model_kit.py -p production/<slug> siapkan` |
+| Cek kata brand | `python scripts/cek_brand.py -p production/<slug>` |
 | Uji pipeline 2 detik | `bash tests/selftest.sh` |
 
 `...` = `.venv/bin/python run.py`. Tahap 1 manual. `--from 1` diperlakukan sama dengan `--from 2`.
@@ -65,7 +67,56 @@ python3 -m venv .venv
 | Loudness | −16 LUFS ±1; true peak ≤ −1,5 dBTP |
 | Caption | karaoke, maks 6 kata / 34 karakter per blok |
 | Angka di layar | semua ada di `fakta.md` dengan label RESMI / MEDIA / DIMODELKAN |
+| Model 3D | benda utama dari aset CC0/CC BY/Public Domain; kredit di caption |
+| Kata brand | "bedah" dan turunannya dilarang di naskah, caption, label, cover |
 | CTA | tanpa follow/like/subscribe di naskah dan film |
+
+## Model 3D open source
+
+Benda utama (produk, alat, komponen) diambil dari model open source, bukan
+digambar ulang dari primitif. Primitif tetap dipakai untuk lantai, meja,
+bidang, teks 3D, dan elemen grafis yang memang bukan benda nyata.
+
+Metadata model ada di `01-riset/models.json`; file model diunduh ke
+`02-blender/assets/models/<id>/` (tidak di-commit). Format yang didukung:
+GLB/glTF (diutamakan), OBJ, FBX, STL, USD/USDZ.
+
+```bash
+# Tambah aset Poly Haven (CC0) lalu unduh
+python scripts/model_kit.py -p production/<slug> \
+  tambah-polyhaven vintage_electric_kettle --id kettle
+python scripts/model_kit.py -p production/<slug> siapkan
+
+# Validasi manifest / lihat daftar / tulis kredit ke caption
+python scripts/model_kit.py -p production/<slug> validasi
+python scripts/model_kit.py -p production/<slug> daftar
+python scripts/model_kit.py -p production/<slug> kredit \
+  --caption production/<slug>/06-output/caption.txt
+```
+
+Di scene:
+
+```python
+ref = kit.model("kettle", location=(0, 0, 0), size=2.0)
+kit.visibilitas(ref.semua, [(0.0, 12.0)], ktx.frame_end, ktx.durasi)
+```
+
+Lisensi yang diterima: **CC0 1.0**, **CC BY 4.0/3.0/2.5**, dan **Public
+Domain**. NC/ND/SA ditolak karena kanal bisa dimonetisasi dan model diubah
+(skala, material, potongan). Sumber yang lazim: Poly Haven (CC0), ambientCG
+(CC0), Kenney (CC0), Quaternius (CC0), Poly Pizza (CC0/CC BY), Smithsonian
+Open Access (CC0), NASA 3D Resources (public domain), Google Scanned Objects
+(CC BY 4.0). Tetap cek lisensi di halaman aset sebelum memakai.
+
+Finalisasi otomatis menambahkan blok **Kredit model 3D** ke
+`06-output/caption.txt` sebelum hashtag. CC0 tidak mewajibkan atribusi, tetapi
+pipeline tetap mencantumkannya; CC BY wajib menyebut penulis, lisensi, sumber,
+dan perubahan. Kalau metadata tidak lengkap atau lisensinya tidak diizinkan,
+`model_kit.py` berhenti dan finalisasi tidak jalan.
+
+Produksi baru memakai `BRAND_GUARD=1` di `job.env`: kata **bedah** dan
+turunannya ditolak di naskah, caption, label, cover, dan teks 3D. Produksi lama
+default `0` supaya output yang sudah disetujui tetap bisa direproduksi.
 
 ## Struktur
 
@@ -77,14 +128,14 @@ python3 -m venv .venv
 | `production/<slug>/` | naskah, scene, overlay, output satu film |
 | `scripts/` | mesin pipeline bersama |
 | `prompts/` | `NASKAH.md`, `AI_JURI.md` |
-| `docs/` | `RUNBOOK.md`, template catatan produksi |
+| `docs/` | `RUNBOOK.md`, `MODEL3D.md`, template catatan produksi |
 | `tests/` | unit test + selftest |
 
 ## Yang di-commit
 
 | Masuk git | Tidak masuk git |
 |---|---|
-| `01-riset/` (naskah, fakta, caption, ejaan, labels) | `02-blender/` (`scene.blend`, `preview.png`) |
+| `01-riset/` (naskah, fakta, caption, ejaan, labels, `models.json`) | `02-blender/` (`scene.blend`, `preview.png`, `assets/models/`) |
 | `02-blender/scene.py`, `05-overlay/build.py` | `03-plate/` (frame + `manifest.json`) |
 | `04-audio/words.json`, `script.json` | `04-audio/narasi*.wav` |
 | `05-overlay/index.html`, `hyperframes.json` | `05-overlay/assets/plate.mp4`, aset musik/SFX |
@@ -102,4 +153,4 @@ Aturan operasi: `AGENTS.md`. Langkah teknis: `TUTORIAL.md`. Batas angka dan pitf
 
 ## Lisensi
 
-Kode ditulis ulang dari pengamatan kanal publik `@KitaBedah`; tidak ada aset mereka yang dipakai. Referensi berlisensi GPL dipakai sebagai pola, bukan disalin. Aset pihak ketiga wajib mencantumkan atribusi di `laporan.md`.
+Kode ditulis ulang dari pengamatan kanal referensi; tidak ada aset mereka yang dipakai. Referensi berlisensi GPL dipakai sebagai pola, bukan disalin. Aset pihak ketiga (model 3D, audio, tekstur) wajib mencantumkan lisensi dan atribusi di caption serta `laporan.md`.

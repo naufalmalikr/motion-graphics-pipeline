@@ -1,0 +1,5 @@
+{
+  "schema": 1,
+  "_catatan": "Daftar model 3D open source untuk produksi ini. Isi lewat `python scripts/model_kit.py -p production/<slug> tambah-polyhaven <slug>`, atau tulis manual. File model diunduh ke 02-blender/assets/models/ dan tidak di-commit. Lisensi yang diterima: CC0-1.0, CC-BY-4.0, CC-BY-3.0, CC-BY-2.5, PUBLIC-DOMAIN. Lihat docs/MODEL3D.md.",
+  "models": []
+}

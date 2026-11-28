@@ -19,7 +19,7 @@ memanggil engine untuk caption/label:
 
     import overlay_kit as ok
 
-    dasar = ok.progress_bar(total, tl, "BEDAH WARNA")
+    dasar = ok.progress_bar(total, tl, "SAINS")
     kartu = ok.text_card("card-x", start, end, "dark", 320, 640,
                          kicker="JUDUL", title="Isi", body=isi)
     chips = ok.chip_row("hook-chips", start, durasi, [
@@ -169,8 +169,12 @@ def stat_counter_js(angka_id, nilai, mulai, durasi, *, variabel="hitung",
 # ------------------------------------------------------------
 # Topbar + tag
 # ------------------------------------------------------------
-def progress_bar(total, tl=None, label="BEDAH WARNA", mulai=0):
-    """Progress bar + label kanal; tween-nya ditambahkan ke `tl` kalau ada."""
+def progress_bar(total, tl=None, label="SAINS", mulai=0):
+    """Progress bar + label kanal; tween ditambahkan ke `tl` kalau ada.
+
+    Label produksi baru tidak boleh memuat nama brand; `cek_brand.py` yang
+    memeriksa, bukan fungsi ini.
+    """
     if tl is not None:
         posisi = "0" if not mulai else f"{mulai:.2f}"
         tl.tambah(

@@ -14,6 +14,7 @@ Untuk AI operator. Aturan operasi: `AGENTS.md`. Langkah per tahap: `TUTORIAL.md`
 | **Satu sumber angka** | `job.env` + `words.json` lewat `scripts/jobcfg.py`; jangan hardcode FPS/durasi/frame. |
 | **Tanpa auto-post** | Hanya file final yang disetujui manusia yang diposting. |
 | **Tanpa CTA di film** | Tanpa follow/like/subscribe di naskah/film; caption posting boleh bertanya. |
+| **Model open source** | Benda utama dari CC0/CC BY/Public Domain; cache lokal + checksum, bukan render cloud. Kredit masuk caption. |
 
 ## 2. Alur data
 
@@ -180,6 +181,22 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 - `sfx[].anchor` lewat `scripts/cues.py`; anchor hilang = gagal keras.
 - Loudness diukur pada campuran; `-nomusic` diukur sendiri. Jika identik dengan master, finalisasi ERROR.
 
+### 6.10 Model 3D dan lisensi
+
+- Metadata wajib di `01-riset/models.json`; cache di `02-blender/assets/models/<id>/` tidak di-commit.
+- Lisensi yang diterima: CC0, CC BY 4.0/3.0/2.5, Public Domain. NC/ND/SA ditolak.
+- glTF Poly Haven butuh `includes` (`.bin` + tekstur); kalau tidak, tekstur hilang/pink.
+- `kit.model()` menormalkan skala dan alas ke z=0. `size` = sisi terpanjang, bukan skala mentah.
+- Checksum (`sha256`/`md5`) dianjurkan; file berubah = `siapkan` gagal.
+- Finalisasi menulis `06-output/kredit-model.txt` dan blok kredit di caption sebelum hashtag. Jangan hapus.
+
+### 6.11 Kata brand
+
+- Kata `bedah` dan turunannya dilarang di naskah, caption, label, cover, dan teks 3D.
+- Produksi baru punya `BRAND_GUARD=1`; `run.py` dan `06_finalize.sh` menolak kata itu.
+- Produksi lama default `BRAND_GUARD=0` supaya output lama tetap bisa direproduksi.
+- `cek_brand.py -p production/<slug>` bisa dijalankan manual; `laporan.md`/`riwayat.md` tidak dipindai karena historis.
+
 ## 7. Gejala → cek
 
 | Gejala | Cek dulu |
@@ -192,6 +209,10 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 | Loudness gagal | `qa/loudness.txt`: TP sumber, mode, limiter, hasil. |
 | True peak > −1,5 dBTP | Retry limiter di log; perbaiki sumber, bukan ambang. |
 | Frame hitam/suspect | `qa_frames.py`, `scan.json`, crop; lalu `rerender_plate.sh --range`. |
+| Model 3D hilang/tekstur pink | `model_kit.py siapkan`; cek `includes` glTF; `sha256`/`md5`. |
+| Model raksasa/miring | `kit.model(size=...)`; `rotation` radian; cek bounding box. |
+| Caption tidak ada kredit model | `models.json` kosong, `credit: false`, atau blok sudah ada; cek `kredit-model.txt`. |
+| Brand guard menolak | Ganti kata `bedah` dengan dibongkar/dibuka/dijelaskan; cek `cek_brand.py --json`. |
 | `--resume` melompati frame rusak | Manifest hanya cek keberadaan; scan + render ulang. |
 | `--resume` menolak | Hash berubah; cek still, lalu `--force`/`--range`. |
 | Overlay hitam total | `tl.seek(0)`, `paused: true`, `hyperframes lint`. |

@@ -22,6 +22,7 @@ Semua `python` di bawah = `.venv/bin/python` dari root repo. Path produksi = `pr
 3. `production/<slug>/01-riset/` — naskah, fakta, caption, ejaan, labels.
 4. `TUTORIAL.md` — cara kerja tiap tahap.
 5. `docs/RUNBOOK.md` — batas angka, gate, pitfall, troubleshooting.
+6. `docs/MODEL3D.md` — schema `models.json`, lisensi, impor model, kredit caption.
 
 ## 3. Peta 8 tahap
 
@@ -47,7 +48,7 @@ Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh me
 
 | # | Aksi | Output |
 |---|---|---|
-| **1** | Riset & naskah (manual/LLM, tidak otomatis) | `01-riset/naskah.txt`, `fakta.md`, `caption.txt`, `ejaan.json`, `labels.json` |
+| **1** | Riset & naskah (manual/LLM, tidak otomatis) | `01-riset/naskah.txt`, `fakta.md`, `caption.txt`, `ejaan.json`, `labels.json`, `models.json` |
 | **2** | TTS + alignment | `04-audio/narasi.wav`, `narasi-rapi.wav`, `words.json`, `script.json` |
 | **3** | Scene Blender; durasi ikut narasi | `02-blender/scene.blend`, `preview.png` |
 | **4** | Render plat | `03-plate/f_0001.png` … 1080×1920, `manifest.json` |
@@ -81,6 +82,8 @@ Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget";
 |---|---|
 | Durasi final | **58–62 dtk**. **>65 dtk = gagal**; perbaiki, jangan tayangkan. |
 | Naskah | **115–135 kata**. **>150 kata = gagal**. |
+| Kata brand | **Kata "bedah" dan turunannya dilarang** di naskah, caption, label overlay, cover, dan teks 3D untuk produksi baru (`BRAND_GUARD=1`). Pakai kata netral: dibongkar, dibuka, dijelaskan. Produksi lama yang sudah tayang tidak diubah tanpa izin. |
+| Model 3D | Benda utama wajib dari model open source (CC0/CC BY/Public Domain) kalau tersedia; primitif hanya untuk set, teks, dan grafis. Metadata di `01-riset/models.json`; kredit otomatis di caption. |
 | Caption karaoke | Maks **6 kata / 34 karakter per blok**. Jangan ganti style (`cards`/`phrases` dilarang). |
 | Narator | **Satu narator, satu request TTS**. Maks **2 take** tanpa persetujuan manusia. |
 | CTA | Tanpa follow/like/subscribe di naskah dan film; tanpa kartu logo di akhir. |
@@ -133,6 +136,9 @@ AI menyiapkan bahan dan pengukuran; manusia menyetujui. Gate 1 dan Gate 4 tidak 
 | `python scripts/qa_frames.py --production production/<slug>` | Scan frame sebelum encode. |
 | `python scripts/qa_final.py --production production/<slug> --sync --colour` | Gate 4 lengkap. |
 | `python scripts/jobcfg.py --production production/<slug> --key DUR` / `--key FRAMES` | Angka kontrak produksi. |
+| `python scripts/model_kit.py -p production/<slug> siapkan` | Unduh model 3D + verifikasi checksum. |
+| `python scripts/model_kit.py -p production/<slug> kredit --caption 06-output/caption.txt` | Tulis kredit model ke caption. |
+| `python scripts/cek_brand.py -p production/<slug>` | Cek kata brand terlarang. |
 | `python scripts/musik.py validasi --production production/<slug> [--allow-missing]` | Validasi `musik.json`. |
 | `cd production/<slug> && VERSION=N bash ../../scripts/06_finalize.sh` | Finalisasi versi tertentu (idempoten). |
 | `bash scripts/cek_rahasia.sh` | Scan API key/token. |
@@ -149,6 +155,7 @@ Berhenti, tulis pertanyaan jelas, tunggu manusia bila:
 - Perlu render penuh ulang karena naskah, durasi, atau scene berubah.
 - Durasi di luar 58–62 dtk setelah render, atau melewati 65 dtk.
 - Ada angka di layar yang tidak ada di `fakta.md`, atau label sumber tidak cocok.
+- Lisensi model 3D tidak jelas, NC/ND/SA, atau atribusi tidak lengkap.
 - Perlu mengubah gaya caption, font, warna, atau arsitektur render.
 - Perlu menghapus/menimpa produksi lama atau output yang sudah disetujui.
 - Perlu posting atau menyentuh akun/platform.
@@ -164,9 +171,10 @@ Satu pertanyaan bagus lebih murah daripada render 1.804 frame yang salah.
 1. **Hasil** — file jadi, durasi, resolusi, fps, status.
 2. **Angka terukur** — durasi, kata, frame, loudness, true peak, waktu per tahap dari `06-output/waktu.json`.
 3. **Apa yang diperiksa** — gate, alat, hasil.
-4. **Apa yang tidak bisa diperiksa AI** — pace, rasa, ejaan, komposisi, timing label, loop; sebut bahwa manusia sudah mendengar/menonton.
-5. **Deviasi** — beda dari rencana dan alasannya.
-6. **Pelajaran** — yang harus diubah di pipeline berikutnya.
+4. **Aset 3D** — model, penulis, lisensi, sumber, dan perubahan; cocokkan dengan blok kredit di caption.
+5. **Apa yang tidak bisa diperiksa AI** — pace, rasa, ejaan, komposisi, timing label, loop; sebut bahwa manusia sudah mendengar/menonton.
+6. **Deviasi** — beda dari rencana dan alasannya.
+7. **Pelajaran** — yang harus diubah di pipeline berikutnya.
 
 Tulis angka apa adanya. QA `WARN` bukan `PASS`; jangan membulatkan atau melonggarkan ambang.
 
@@ -174,6 +182,8 @@ Tulis angka apa adanya. QA `WARN` bukan `PASS`; jangan membulatkan atau melongga
 
 - Memilih topik tanpa persetujuan manusia.
 - Mengubah fakta, angka, atau label sumber.
+- Memakai model 3D tanpa lisensi jelas atau menghapus kredit model dari caption.
+- Memakai kata "bedah" di naskah, caption, label, cover, atau teks 3D.
 - Memposting ke platform mana pun.
 - Menghapus/menimpa produksi lama tanpa izin.
 - Mengubah caption style, font, warna, atau mekanisme karaoke.

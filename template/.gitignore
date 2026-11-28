@@ -3,6 +3,8 @@
 !02-blender/.gitkeep
 !02-blender/scene.py
 !02-blender/scene.py.example
+# Cache model 3D open source: regenerable lewat scripts/model_kit.py.
+02-blender/assets/models/*
 
 03-plate/*
 !03-plate/.gitkeep
