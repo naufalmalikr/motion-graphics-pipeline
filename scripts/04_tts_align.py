@@ -279,17 +279,17 @@ def apply_spelling(text: str) -> str:
     if not SPELLING_FILE.exists():
         return text
 
-    peta = json.loads(SPELLING_FILE.read_text(encoding="utf-8"))
-    for ditulis, diucap in peta.items():
+    mapping = json.loads(SPELLING_FILE.read_text(encoding="utf-8"))
+    for written, spoken in mapping.items():
         # case-insensitive, whole-word
         text = re.sub(
-            rf"\b{re.escape(ditulis)}\b",
-            diucap,
+            rf"\b{re.escape(written)}\b",
+            spoken,
             text,
             flags=re.IGNORECASE,
         )
 
-    print(f"→ Spelling: {len(peta)} terms replaced")
+    print(f"→ Spelling: {len(mapping)} terms replaced")
     return text
 
 
@@ -646,31 +646,31 @@ def _block_allow(tokens: list[str]) -> bool:
 def print_diff(narration_text: str, whisper_words: list[dict],
                limit: int = 20) -> dict:
     """Compare narration words vs Whisper (after normalization)."""
-    asli = narration_text.split()
+    original = narration_text.split()
     trans = transcript_tokens(whisper_words)
-    a = [normalize(w) for w in asli]
+    a = [normalize(w) for w in original]
     b = [normalize(w["word"]) for w in trans]
     sm = SequenceMatcher(None, a, b, autojunk=False)
 
     allowed = 0
     tidak_allowed = 0
-    dicetak = 0
+    printed = 0
 
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == "equal":
             continue
-        block_narration = asli[i1:i2]
+        block_narration = original[i1:i2]
         block_whisper = [w["word"] for w in trans[j1:j2]]
         if _block_allow(block_narration):
             allowed += 1
             continue
         tidak_allowed += 1
-        if dicetak < limit:
-            dicetak += 1
+        if printed < limit:
+            printed += 1
             print(f"  {tag:9} narration={block_narration!r} "
                   f"whisper={block_whisper!r}")
 
-    diff = len(asli) - len(trans)
+    diff = len(original) - len(trans)
     if tidak_allowed == 0 and diff:
         print(f"  i️  A difference of {diff:+d} words is explained by the "
               "allowlist (numbers/acronyms); not a failure.")

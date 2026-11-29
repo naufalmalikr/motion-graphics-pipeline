@@ -375,8 +375,8 @@ def analyze_hud(objects: list[dict], frame_end: int,
         vis = obj.get("visibility")
         if vis is None:
             vis = [True] * max(1, frame_end)
-        rentang = _range_visibilitas(vis)
-        comes_back = len(rentang) > 1
+        span = _range_visibilitas(vis)
+        comes_back = len(span) > 1
         stays = bool(vis) and bool(vis[-1])
         never = not any(vis)
         result.append({
@@ -388,7 +388,7 @@ def analyze_hud(objects: list[dict], frame_end: int,
                     "start_time": _time(r["start"], fps),
                     "end_time": _time(r["end"], fps),
                 }
-                for r in rentang
+                for r in span
             ],
             "COMES_BACK": comes_back,
             "STAYS_TO_END": stays,
@@ -770,14 +770,14 @@ def print_human_report(report: dict) -> None:
           f"COMES BACK {len(hud['comes_back'])}; "
           f"STAYS TO END {len(hud['stays_to_end'])}")
     for o in hud["objects"]:
-        rentang = ", ".join(
+        span = ", ".join(
             f"{r['start']}–{r['end']}" for r in o["ranges"]) or "not visible"
         flag = []
         if o["COMES_BACK"]:
             flag.append("COMES BACK")
         if o["STAYS_TO_END"]:
             flag.append("STAYS TO END")
-        print(f"  {o['name']}: {rentang}"
+        print(f"  {o['name']}: {span}"
               + (f" [{', '.join(flag)}]" if flag else ""))
 
     flash = report["flash"]

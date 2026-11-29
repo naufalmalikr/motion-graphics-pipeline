@@ -453,8 +453,8 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
         # extract_frames returns files ordered by frame number, while
         # `point` is not always ordered (it has random points). Remap it so
         # the time labels are not swapped between frames.
-        peta = dict(zip(sorted(set(number_2)), file))
-        file = [peta[n] for n in number_2 if n in peta]
+        mapping = dict(zip(sorted(set(number_2)), file))
+        file = [mapping[n] for n in number_2 if n in mapping]
 
         info_frame, note, suspect = [], [], []
         gap = 8
@@ -628,27 +628,27 @@ def check_sync(video: Path, root: Path) -> dict:
 
     word_contract = align(narration, words_json)
     word_asr = align(narration, asr_words)
-    asli = narration_tokens(narration)
+    original = narration_tokens(narration)
 
     # Only compare words that actually match on both sides, so interpolated
     # words do not add noise.
     def index_cocok(word: list[dict]) -> set[int]:
-        a = [normalize(w) for w in asli]
+        a = [normalize(w) for w in original]
         b = [normalize(w.get("word", "")) for w in word]
         return {i for i, _ in align_pairs(a, b)}
 
-    cocok = index_cocok(words_json) & index_cocok(asr_words)
-    if len(cocok) < 20:
-        cocok = set(range(len(asli)))
+    matches = index_cocok(words_json) & index_cocok(asr_words)
+    if len(matches) < 20:
+        matches = set(range(len(original)))
 
     diff = []
-    for i in sorted(cocok):
+    for i in sorted(matches):
         if i >= len(word_contract) or i >= len(word_asr):
             continue
         asr = word_asr[i]["start"]
         contract = word_contract[i]["start"]
         diff.append({
-            "word": asli[i],
+            "word": original[i],
             "words_json_start": round(contract, 3),
             "asr_start": round(asr, 3),
             "diff": round(asr - contract, 3),

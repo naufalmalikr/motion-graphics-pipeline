@@ -298,9 +298,9 @@ class Cues:
         items = self._words_by_sid.get(sid)
         if items:
             stream = _norm_list_word([str(w["word"]) for w in items])
-            rentang = _find_order(stream, _norm_tokens(word))
-            if rentang:
-                start, akhir = rentang
+            span = _find_order(stream, _norm_tokens(word))
+            if span:
+                start, akhir = span
                 return float(items[akhir]["end"] if end
                              else items[start]["start"])
         return self._missing(sid, word)
@@ -319,9 +319,9 @@ class Cues:
         if not target:
             raise ValueError("cue phrase must not be empty")
 
-        rentang = _find_order(self._stream, target)
-        if rentang:
-            start, akhir = rentang
+        span = _find_order(self._stream, target)
+        if span:
+            start, akhir = span
             return float(self.words[akhir]["end"] if end
                          else self.words[start]["start"])
 

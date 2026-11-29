@@ -97,12 +97,12 @@ def align_pairs(a: list[str], b: list[str]) -> list[tuple[int, int]]:
     for i in range(1, n + 1):
         for j in range(1, m + 1):
             s = similarity_score(a[i - 1], b[j - 1])
-            cocok = score[i - 1][j - 1] + (2.2 if s >= 0.62 else -1.2)
+            matches = score[i - 1][j - 1] + (2.2 if s >= 0.62 else -1.2)
             top = score[i - 1][j] + gap
             left = score[i][j - 1] + gap
 
-            if cocok >= top and cocok >= left:
-                score[i][j] = cocok
+            if matches >= top and matches >= left:
+                score[i][j] = matches
                 jejak[i][j] = "diagonal"
             elif top >= left:
                 score[i][j] = top
@@ -134,24 +134,24 @@ def align(narration: str, words: list[dict],
     ``sids`` is optional: one sentence ID per narration token. When given,
     every result (including interpolated words) carries ``sid``.
     """
-    asli = narration_tokens(narration)
+    original = narration_tokens(narration)
     trans = transcript_tokens(words)
 
-    if sids is not None and len(sids) != len(asli):
+    if sids is not None and len(sids) != len(original):
         raise ValueError(
-            f"number of SIDs ({len(sids)}) != number of narration words ({len(asli)})"
+            f"number of SIDs ({len(sids)}) != number of narration words ({len(original)})"
         )
 
-    a = [normalize(w) for w in asli]
+    a = [normalize(w) for w in original]
     b = [normalize(w["word"]) for w in trans]
 
     pasangan = align_pairs(a, b)
 
-    result = [None] * len(asli)
+    result = [None] * len(original)
     for i, j in pasangan:
         result[i] = {
-            "word": asli[i],
-            "display": asli[i],
+            "word": original[i],
+            "display": original[i],
             "start": trans[j]["start"],
             "end": trans[j]["end"],
         }
@@ -176,8 +176,8 @@ def align(narration: str, words: list[dict],
         else:
             start, end = 0.0, 0.25
         result[i] = {
-            "word": asli[i],
-            "display": asli[i],
+            "word": original[i],
+            "display": original[i],
             "start": start,
             "end": max(end, start + 0.08),
         }
