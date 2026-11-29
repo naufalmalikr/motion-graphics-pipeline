@@ -1,174 +1,161 @@
-# Pipeline Video Explainer 3D
+# 3D Explainer Video Pipeline
 
-Pipeline explainer vertikal **1080×1920, 30 fps, Bahasa Indonesia**. Gambar dirender lokal dari kode scene Blender, narasi dari TTS, overlay dari HyperFrames, finalisasi dengan ffmpeg. Tanpa video generator, render cloud, atau auto-post.
+Vertical explainer pipeline **1080×1920, 30 fps, Bahasa Indonesia**. Images are rendered locally from Blender scene code, narration from TTS, overlay from HyperFrames, finalized with ffmpeg. No video generator, no cloud render, no auto-post.
 
 ```mermaid
 flowchart TD
-  S1["1 · Riset & naskah<br/>naskah · fakta · caption · ejaan · labels"] --> A["storyboard.md<br/>rencana beat — bagian tahap 1"]
-  S1 --> G0{"Gate 0<br/>cek_naskah · cek_adegan"}
+  S1["1 · Research & narration<br/>narration · facts · caption · spelling · labels"] --> A["storyboard.md<br/>beat plan — part of stage 1"]
+  S1 --> G0{"Gate 0<br/>check_narration · check_storyboard"}
   A --> G0
   G0 --> S2["2 · TTS + alignment"]
-  S2 --> G1{"Gate 1 · wajib"}
-  G1 --> S3["3 · Scene Blender"]
+  S2 --> G1{"Gate 1 · mandatory"}
+  G1 --> S3["3 · Blender scene"]
   G1 --> S6["6 · Build overlay"]
   G1 --> S8["8 · Mux + cover + caption"]
-  A -->|acuan menulis scene.py| S3
+  A -->|reference for writing scene.py| S3
   S3 --> G2{"Gate 2"}
-  G2 --> S4["4 · Render plat"]
-  S4 --> S5["5 · Encode plat"]
+  G2 --> S4["4 · Render plate"]
+  S4 --> S5["5 · Encode plate"]
   S5 --> S6
   S6 --> G3{"Gate 3"}
   G3 --> S7["7 · Render HyperFrames"]
   S7 --> S8
-  S8 --> G4{"Gate 4 · wajib"}
+  S8 --> G4{"Gate 4 · mandatory"}
 ```
 
-Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh melewatinya. `storyboard.md` disetujui di Gate 0 dan jadi acuan menulis `scene.py` di tahap 3 (tidak dibaca otomatis oleh renderer); seam loop diukur alat (`qa_scene.py`, `check_loop.py`) dan rasanya dinilai manusia di Gate 2 (still) dan Gate 4 (film).
+A gate is a human approval point; **mandatory** means AI must not skip it. `storyboard.md` is approved at Gate 0 and becomes the reference for writing `scene.py` at stage 3 (it is not read automatically by the renderer); the loop seam is measured by tools (`qa_scene.py`, `check_loop.py`) and its feel is judged by the human at Gate 2 (stills) and Gate 4 (film).
 
-Scene merender **N+1 frame**: frame `1..N` masuk video, frame `N+1` adalah guard yang harus identik dengan frame 1 dan tidak diencode. Tidak ada still frame pengganti; langkah N→1 adalah langkah gerak normal.
+The scene renders **N+1 frames**: frames `1..N` go into the video, frame `N+1` is a guard that must be identical to frame 1 and is not encoded. There is no replacement still frame; the N→1 step is a normal motion step.
 
-Satu video = satu folder `production/<slug>/`. Produksi baru dibuat dari `template/`.
+One video = one folder `production/<slug>/`. A new production is created from `template/`.
 
-## Mulai
+## Getting started
 
-Prasyarat: Blender 4.5 LTS (5.3 juga didukung), Python 3.11+, Node 22+, FFmpeg 6+, GPU 4 GB. Render memakai EEVEE, satu proses.
+Prerequisites: Blender 4.5 LTS (5.3 is also supported), Python 3.11+, Node 22+, FFmpeg 6+, 4 GB GPU. Rendering uses EEVEE, one process.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
 .venv/bin/python run.py --new "judul video"
-# isi production/<slug>/01-research/narration.txt, facts.md, caption.txt, spelling.json
+# fill production/<slug>/01-research/narration.txt, facts.md, caption.txt, spelling.json
 .venv/bin/python run.py <slug>
 ```
 
-`run.py` berhenti setelah tahap 2, 3, 6, dan 8 saat berjalan di TTY. `--yes` melewati titik berhenti; Gate 1 dan Gate 4 tetap wajib disetujui manusia.
+`run.py` stops after stages 2, 3, 6, and 8 when running on a TTY. `--yes` skips the stop points; Gate 1 and Gate 4 still require human approval.
 
-## Perintah
+## Commands
 
-| Tujuan | Perintah |
+| Purpose | Command |
 |---|---|
-| Buat produksi | `.venv/bin/python run.py --new "judul"` |
-| Jalankan semua tahap | `.venv/bin/python run.py <slug>` |
-| Mulai dari tahap N | `... <slug> --from N` |
-| Hanya satu tahap | `... <slug> --only N` |
-| Pilih produksi | `... --production <slug>` |
-| Daftar produksi | `... --list` |
-| Narasi sudah ada | `... <slug> --skip-tts` |
-| Render sebagian | `... <slug> --only 4 --range 100-200` |
-| Unduh model 3D | `python scripts/model_kit.py -p production/<slug> siapkan` |
-| Cek kata brand | `python scripts/check_brand.py -p production/<slug>` |
-| Cek rencana adegan | `python scripts/check_storyboard.py -p production/<slug> --strict` |
-| Cek seam plat | `python scripts/check_loop.py -p production/<slug>` |
-| Uji pipeline 2 detik | `bash tests/selftest.sh` |
+| Create a production | `.venv/bin/python run.py --new "judul"` |
+| Run all stages | `.venv/bin/python run.py <slug>` |
+| Start at stage N | `... <slug> --from N` |
+| Only one stage | `... <slug> --only N` |
+| Select a production | `... --production <slug>` |
+| List productions | `... --list` |
+| Narration already exists | `... <slug> --skip-tts` |
+| Render part of the range | `... <slug> --only 4 --range 100-200` |
+| Download 3D models | `python scripts/model_kit.py -p production/<slug> prepare` |
+| Check brand words | `python scripts/check_brand.py -p production/<slug>` |
+| Check storyboard | `python scripts/check_storyboard.py -p production/<slug> --strict` |
+| Check plate seam | `python scripts/check_loop.py -p production/<slug>` |
+| 2-second pipeline test | `bash tests/selftest.sh` |
 
-`...` = `.venv/bin/python run.py`. Tahap 1 manual. `--from 1` diperlakukan sama dengan `--from 2`.
+`...` = `.venv/bin/python run.py`. Stage 1 is manual. `--from 1` is treated the same as `--from 2`.
 
-## Kontrak produksi
+## Production contract
 
-| Aturan | Nilai |
+| Rule | Value |
 |---|---|
-| Durasi final | 58–62 dtk; **>65 dtk gagal** |
-| Naskah | 150–158 kata; **>165 kata gagal** |
-| Format | 1080×1920, 30 fps, H.264, audio AAC 48 kHz |
-| Loudness | −16 LUFS ±1; true peak ≤ −1,5 dBTP |
-| Caption | karaoke, maks 6 kata / 34 karakter per blok |
-| Angka di layar | semua ada di `facts.md` dengan label RESMI / MEDIA / DIMODELKAN |
-| Rencana adegan | `01-research/storyboard.md`; tiap beat detail (benda, gerak, ilustrasi, kamera, sekitar); objek hook muncul lagi di beat terakhir; beat terakhir menyebut pose kembali ke frame pertama; dicek `check_storyboard.py --strict` |
-| Loop | scene render N+1 frame; frame N+1 = guard, identik frame 1, tidak diencode; `plate.mp4` tepat N frame |
-| Model 3D | benda utama dari aset CC0/CC BY/Public Domain; kredit di caption |
-| Kata brand | "bedah" dan turunannya dilarang di naskah, caption, label, cover |
-| CTA | tanpa follow/like/subscribe di naskah dan film |
+| Final duration | 58–62 s; **>65 s fails** |
+| Narration | 150–158 words; **>165 words fails** |
+| Format | 1080×1920, 30 fps, H.264, AAC audio 48 kHz |
+| Loudness | −16 LUFS ±1; true peak ≤ −1.5 dBTP |
+| Caption | karaoke, max 6 words / 34 characters per block |
+| On-screen numbers | all in `facts.md` with the label RESMI / MEDIA / DIMODELKAN |
+| Storyboard | `01-research/storyboard.md`; every beat detailed (objects, motion, illustration, camera, surroundings); the hook object returns in the last beat; the last beat mentions the pose returning to the first frame; checked by `check_storyboard.py --strict` |
+| Loop | the scene renders N+1 frames; frame N+1 = guard, identical to frame 1, not encoded; `plate.mp4` is exactly N frames |
+| 3D model | the main object comes from a CC0/CC BY/Public Domain asset; credit in the caption |
+| Brand word | "bedah" and its derivatives are forbidden in the narration, caption, labels, cover |
+| CTA | no follow/like/subscribe in the narration and film |
 
-## Model 3D open source
+## Open-source 3D models
 
-Benda utama (produk, alat, komponen) diambil dari model open source, bukan
-digambar ulang dari primitif. Primitif tetap dipakai untuk lantai, meja,
-bidang, teks 3D, dan elemen grafis yang memang bukan benda nyata.
+The main object (product, tool, component) comes from an open-source model, not redrawn from primitives. Primitives are still used for the floor, table, planes, 3D text, and graphic elements that are not real objects.
 
-Metadata model ada di `01-research/models.json`; file model diunduh ke
-`02-blender/assets/models/<id>/` (tidak di-commit). Format yang didukung:
-GLB/glTF (diutamakan), OBJ, FBX, STL, USD/USDZ.
+Model metadata is in `01-research/models.json`; model files are downloaded to
+`02-blender/assets/models/<id>/` (not committed). Supported formats:
+GLB/glTF (preferred), OBJ, FBX, STL, USD/USDZ.
 
 ```bash
-# Tambah aset Poly Haven (CC0) lalu unduh
+# Add a Poly Haven asset (CC0) then download it
 python scripts/model_kit.py -p production/<slug> \
-  tambah-polyhaven vintage_electric_kettle --id kettle
-python scripts/model_kit.py -p production/<slug> siapkan
+  add-polyhaven vintage_electric_kettle --id kettle
+python scripts/model_kit.py -p production/<slug> prepare
 
-# Validasi manifest / lihat daftar / tulis kredit ke caption
-python scripts/model_kit.py -p production/<slug> validasi
-python scripts/model_kit.py -p production/<slug> daftar
-python scripts/model_kit.py -p production/<slug> kredit \
+# Validate the manifest / list models / write credit to the caption
+python scripts/model_kit.py -p production/<slug> validate
+python scripts/model_kit.py -p production/<slug> list
+python scripts/model_kit.py -p production/<slug> credit \
   --caption production/<slug>/06-output/caption.txt
 ```
 
-Di scene:
+In the scene:
 
 ```python
 ref = kit.model("kettle", location=(0, 0, 0), size=2.0)
-kit.visibilitas(ref.semua, [(0.0, 12.0)], ktx.frame_end, ktx.durasi)
+kit.visibility(ref.all, [(0.0, 12.0)], ktx.frame_end, ktx.duration)
 ```
 
-Lisensi yang diterima: **CC0 1.0**, **CC BY 4.0/3.0/2.5**, dan **Public
-Domain**. NC/ND/SA ditolak karena kanal bisa dimonetisasi dan model diubah
-(skala, material, potongan). Sumber yang lazim: Poly Haven (CC0), ambientCG
-(CC0), Kenney (CC0), Quaternius (CC0), Poly Pizza (CC0/CC BY), Smithsonian
-Open Access (CC0), NASA 3D Resources (public domain), Google Scanned Objects
-(CC BY 4.0). Tetap cek lisensi di halaman aset sebelum memakai.
+Accepted licenses: **CC0 1.0**, **CC BY 4.0/3.0/2.5**, and **Public
+Domain**. NC/ND/SA are rejected because the channel can be monetized and models are modified (scale, material, cut). Common sources: Poly Haven (CC0), ambientCG (CC0), Kenney (CC0), Quaternius (CC0), Poly Pizza (CC0/CC BY), Smithsonian Open Access (CC0), NASA 3D Resources (public domain), Google Scanned Objects (CC BY 4.0). Still check the license on the asset page before using it.
 
-Finalisasi otomatis menambahkan blok **Kredit model 3D** ke
-`06-output/caption.txt` sebelum hashtag. CC0 tidak mewajibkan atribusi, tetapi
-pipeline tetap mencantumkannya; CC BY wajib menyebut penulis, lisensi, sumber,
-dan perubahan. Kalau metadata tidak lengkap atau lisensinya tidak diizinkan,
-`model_kit.py` berhenti dan finalisasi tidak jalan.
+Finalization automatically adds a **3D model credit** block to
+`06-output/caption.txt` before the hashtags. CC0 does not require attribution, but the pipeline still includes it; CC BY must name the author, license, source, and changes. If the metadata is incomplete or the license is not allowed, `model_kit.py` stops and finalization does not run.
 
-Semua produksi memakai `BRAND_GUARD=1` di `job.env`: kata **bedah** dan
-turunannya ditolak di naskah, caption, label, cover, dan teks 3D.
+Every production uses `BRAND_GUARD=1` in `job.env`: the word **bedah** and its derivatives are rejected in the narration, caption, labels, cover, and 3D text.
 
 ## Audio
 
-Default produksi: **tanpa musik, dengan SFX** (`SFX_DEFAULT=1`). Kalau
-`05-overlay/music.json` belum ada, `06_finalize.sh` memanggil
-`scripts/sfx_default.py` untuk menulis tick halus di setiap label dan thump
-rendah di kalimat terakhir. Edit `music.json` untuk mengganti cue. Set
-`SFX_DEFAULT=0` untuk mencegah cue default dibuat; hapus `music.json` kalau
-ingin narasi saja. Aset audio tidak di-commit; kit lokal dan provenance-nya
-ada di `template/05-overlay/assets/sfx/README.md`.
+Production default: **no music, with SFX** (`SFX_DEFAULT=1`). If
+`05-overlay/music.json` does not exist yet, `06_finalize.sh` calls
+`scripts/sfx_default.py` to write a soft tick at every label and a low thump on the last sentence. Edit `music.json` to change the cues. Set
+`SFX_DEFAULT=0` to prevent default cues from being created; delete `music.json` if you want narration only. Audio assets are not committed; the local kit and its provenance are in `template/05-overlay/assets/sfx/README.md`.
 
-## Struktur
+## Structure
 
-| Path | Isi |
+| Path | Contents |
 |---|---|
-| `README.md`, `AGENTS.md`, `TUTORIAL.md` | overview, runbook AI, langkah teknis |
-| `run.py` | orkestrator 8 tahap |
-| `template/` | kerangka produksi baru |
-| `production/<slug>/` | naskah, scene, overlay, output satu film |
-| `scripts/` | mesin pipeline bersama |
+| `README.md`, `AGENTS.md`, `TUTORIAL.md` | overview, AI runbook, technical steps |
+| `run.py` | 8-stage orchestrator |
+| `template/` | new production skeleton |
+| `production/<slug>/` | narration, scene, overlay, output for one film |
+| `scripts/` | shared pipeline engine |
 | `prompts/` | `NASKAH.md`, `GAYA_NASKAH.md`, `AI_JURI.md` |
-| `docs/` | `RUNBOOK.md`, `MODEL3D.md`, template catatan produksi |
-| `tests/` | unit test + selftest |
+| `docs/` | `RUNBOOK.md`, `MODEL3D.md`, production note templates |
+| `tests/` | unit tests + selftest |
 
-## Yang di-commit
+## What is committed
 
-| Masuk git | Tidak masuk git |
+| In git | Not in git |
 |---|---|
-| `01-research/` (naskah, fakta, adegan, caption, ejaan, labels, `models.json`) | `02-blender/` (`scene.blend`, `preview.png`, `assets/models/`) |
-| `02-blender/scene.py`, `05-overlay/build.py` | `03-plate/` (frame + `manifest.json`) |
+| `01-research/` (narration, facts, storyboard, caption, spelling, labels, `models.json`) | `02-blender/` (`scene.blend`, `preview.png`, `assets/models/`) |
+| `02-blender/scene.py`, `05-overlay/build.py` | `03-plate/` (frames + `manifest.json`) |
 | `04-audio/words.json`, `script.json` | `04-audio/narration*.wav` |
-| `05-overlay/index.html`, `hyperframes.json` | `05-overlay/assets/plate.mp4`, aset musik/SFX |
+| `05-overlay/index.html`, `hyperframes.json` | `05-overlay/assets/plate.mp4`, music/SFX assets |
 | `job.env`, `CHECKPOINTS.md`, `report.md`, `history.md`, `07_cover.sh` | `06-output/` (film, cover, caption, `timing.json`, `qa/`) |
 
-`06-output/judge/*.json` adalah pengecualian: hasil penilaian ikut di-commit.
+`06-output/judge/*.json` is the exception: scoring results are committed too.
 
 ## TTS
 
-Default `--tts-engine edge` (gratis, butuh internet). OpenRouter/HeyGen butuh key di `tts/openrouter/api-key` atau `OPENROUTER_API_KEY`; pakai `--tts-engine openrouter`. Pilihan lain: `google`, `piper`.
+The default is `--tts-engine edge` (free, needs internet). OpenRouter/HeyGen needs a key in `tts/openrouter/api-key` or `OPENROUTER_API_KEY`; use `--tts-engine openrouter`. Other choices: `google`, `piper`.
 
-## Dokumentasi agen
+## Agent documentation
 
-Aturan operasi: `AGENTS.md`. Langkah teknis: `TUTORIAL.md`. Batas angka dan pitfall: `docs/RUNBOOK.md`.
+Operating rules: `AGENTS.md`. Technical steps: `TUTORIAL.md`. Numeric limits and pitfalls: `docs/RUNBOOK.md`.
 
-## Lisensi
+## License
 
-Kode ditulis ulang dari pengamatan kanal referensi; tidak ada aset mereka yang dipakai. Referensi berlisensi GPL dipakai sebagai pola, bukan disalin. Aset pihak ketiga (model 3D, audio, tekstur) wajib mencantumkan lisensi dan atribusi di caption serta `report.md`.
+The code is written from scratch based on observing reference channels; none of their assets are used. GPL-licensed references are used as patterns, not copied. Third-party assets (3D models, audio, textures) must include the license and attribution in the caption and `report.md`.

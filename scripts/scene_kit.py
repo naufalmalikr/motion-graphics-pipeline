@@ -90,9 +90,9 @@ def _impor_file_model(path: Path) -> None:
         )
 
 
-def find_repo(mulai: Path) -> Path:
+def find_repo(start_2: Path) -> Path:
     """Naik sampai menemukan `scripts/jobcfg.py` (root repo)."""
-    for p in [Path(mulai), *Path(mulai).parents]:
+    for p in [Path(start_2), *Path(start_2).parents]:
         if (p / "scripts" / "jobcfg.py").is_file():
             return p
     raise SystemExit(
@@ -147,38 +147,38 @@ def scene_parser() -> argparse.ArgumentParser:
     return p
 
 
-def frame_from_time(detik: float, fps: int, frame_end: int) -> int:
+def frame_from_time(seconds: float, fps: int, frame_end: int) -> int:
     """Detik narasi → frame scene (frame 1 = detik 0, pola cue yang sama)."""
-    return max(1, min(frame_end, round(float(detik) * fps)))
+    return max(1, min(frame_end, round(float(seconds) * fps)))
 
 
-def frame_list(teks: str, frame_end: int) -> list[int]:
+def frame_list(text_2: str, frame_end: int) -> list[int]:
     """Parse `1,20,40` / `1-5,20` menjadi daftar frame unik dan terurut."""
-    hasil: list[int] = []
-    for bagian in str(teks).split(","):
-        bagian = bagian.strip()
-        if not bagian:
+    result: list[int] = []
+    for part in str(text_2).split(","):
+        part = part.strip()
+        if not part:
             continue
-        if "-" in bagian[1:]:
-            awal, akhir = bagian.split("-", 1)
-            a = int(awal)
-            b = int(akhir)
+        if "-" in part[1:]:
+            start_2, end_2 = part.split("-", 1)
+            a = int(start_2)
+            b = int(end_2)
             if b < a:
                 a, b = b, a
-            hasil.extend(range(a, b + 1))
+            result.extend(range(a, b + 1))
         else:
-            hasil.append(int(bagian))
-    return sorted({max(1, min(frame_end, f)) for f in hasil})
+            result.append(int(part))
+    return sorted({max(1, min(frame_end, f)) for f in result})
 
 
-def anim_range(teks: str, start, end, frame_end: int) -> tuple[int, int]:
+def anim_range(text_2: str, start, end, frame_end: int) -> tuple[int, int]:
     """Rentang mode anim dari --range A-B, --start/--end, atau penuh."""
     awal, akhir = 1, frame_end
-    if teks:
-        teks = str(teks).replace(":", "-")
-        if "-" not in teks[1:]:
-            raise SystemExit(f"ERROR: --range {teks!r} harus berbentuk A-B.")
-        a, b = teks.split("-", 1)
+    if text_2:
+        text_2 = str(text_2).replace(":", "-")
+        if "-" not in text_2[1:]:
+            raise SystemExit(f"ERROR: --range {text_2!r} harus berbentuk A-B.")
+        a, b = text_2.split("-", 1)
         awal, akhir = int(a), int(b)
     if start is not None:
         awal = start
@@ -192,7 +192,7 @@ def anim_range(teks: str, start, end, frame_end: int) -> tuple[int, int]:
 
 
 def visibility_schedule(ranges, fps: int, frame_end: int,
-                       durasi: float) -> list[tuple[int, bool]]:
+                       duration: float) -> list[tuple[int, bool]]:
     """Keyframe visibilitas `(frame, terlihat)` untuk satu objek.
 
     Aturannya: objek tersembunyi di frame 1, muncul di awal tiap rentang
@@ -200,16 +200,16 @@ def visibility_schedule(ranges, fps: int, frame_end: int,
     film). Objek tetap `hide_render=False` setelah semua keyframe supaya
     pratinjau di frame terakhir benar.
     """
-    jadwal: list[tuple[int, bool]] = [(1, False)]
+    schedule: list[tuple[int, bool]] = [(1, False)]
     for start_s, end_s in ranges:
         f0 = max(1, round(start_s * fps))
         if f0 > frame_end:
             continue
-        jadwal.append((f0, True))
-        if end_s < durasi:
+        schedule.append((f0, True))
+        if end_s < duration:
             f1 = min(frame_end, round(end_s * fps))
-            jadwal.append((f1, False))
-    return jadwal
+            schedule.append((f1, False))
+    return schedule
 
 
 # ============================================================
@@ -221,8 +221,8 @@ class Konteks:
 
     kit: "Kit"
     scene: object
-    durasi: float
-    sumber: str
+    duration: float
+    source: str
     frame_end: int
     cues: object | None
     # Frame video (N). frame_end = N + 1: frame guard N+1 = frame 1, tidak
@@ -297,9 +297,9 @@ class Kit:
     # ------------------------------------------------------------
     # Path aset
     # ------------------------------------------------------------
-    def path_asset(self, *bagian) -> Path:
+    def path_asset(self, *part) -> Path:
         """Path relatif ke folder produksi (`.../04-audio/words.json`)."""
-        return self.root.joinpath(*bagian)
+        return self.root.joinpath(*part)
 
     # ------------------------------------------------------------
     # Model 3D open source
@@ -339,18 +339,18 @@ class Kit:
                 f"-p {self.root} siapkan"
             )
 
-        sebelum = set(bpy.data.objects)
+        before = set(bpy.data.objects)
         bpy.ops.object.select_all(action="DESELECT")
         _impor_file_model(path)
         bpy.context.view_layer.update()
 
-        baru = [o for o in bpy.data.objects if o not in sebelum]
+        new = [o for o in bpy.data.objects if o not in before]
         # Kamera/lampu dari model tidak boleh mengubah lighting produksi.
-        for obj in list(baru):
+        for obj in list(new):
             if obj.type in {"CAMERA", "LIGHT"}:
                 bpy.data.objects.remove(obj, do_unlink=True)
-        baru = [o for o in baru if o.name in bpy.data.objects]
-        mesh = [o for o in baru if o.type == "MESH"]
+        new = [o for o in new if o.name in bpy.data.objects]
+        mesh = [o for o in new if o.type == "MESH"]
         if not mesh:
             raise SystemExit(
                 f"ERROR: model {model_id!r} tidak menghasilkan mesh: {path}"
@@ -359,25 +359,25 @@ class Kit:
         from mathutils import Vector
 
         minimum = [float("inf")] * 3
-        maksimum = [float("-inf")] * 3
+        maximum = [float("-inf")] * 3
         for obj in mesh:
-            for sudut in obj.bound_box:
-                titik = obj.matrix_world @ Vector(sudut)
+            for angle in obj.bound_box:
+                point = obj.matrix_world @ Vector(angle)
                 for i in range(3):
-                    minimum[i] = min(minimum[i], titik[i])
-                    maksimum[i] = max(maksimum[i], titik[i])
-        dimensi = [maksimum[i] - minimum[i] for i in range(3)]
-        if any(d <= 0 for d in dimensi):
+                    minimum[i] = min(minimum[i], point[i])
+                    maximum[i] = max(maximum[i], point[i])
+        dimension = [maximum[i] - minimum[i] for i in range(3)]
+        if any(d <= 0 for d in dimension):
             raise SystemExit(
-                f"ERROR: bounding box model {model_id!r} tidak valid: {dimensi}"
+                f"ERROR: bounding box model {model_id!r} tidak valid: {dimension}"
             )
 
         if isinstance(size, (tuple, list)):
             if len(size) != 3:
                 raise SystemExit("ERROR: size tuple harus (x, y, z).")
-            faktor = tuple(float(size[i]) / dimensi[i] for i in range(3))
+            faktor = tuple(float(size[i]) / dimension[i] for i in range(3))
         else:
-            faktor = (float(size) / max(dimensi),) * 3
+            faktor = (float(size) / max(dimension),) * 3
         if scale != 1.0:
             faktor = tuple(f * float(scale) for f in faktor)
 
@@ -385,22 +385,22 @@ class Kit:
             raise SystemExit("ERROR: align harus base, center, atau none.")
         offset = [0.0, 0.0, 0.0]
         if center:
-            offset[0] = -(minimum[0] + maksimum[0]) / 2
-            offset[1] = -(minimum[1] + maksimum[1]) / 2
+            offset[0] = -(minimum[0] + maximum[0]) / 2
+            offset[1] = -(minimum[1] + maximum[1]) / 2
         if align_data == "base":
             offset[2] = -minimum[2]
         elif align_data == "center":
-            offset[2] = -(minimum[2] + maksimum[2]) / 2
+            offset[2] = -(minimum[2] + maximum[2]) / 2
 
         # Geser objek level atas sebelum parenting; anak-anaknya ikut.
-        level_atas = [o for o in baru if o.parent not in baru]
-        for obj in level_atas:
+        level_top = [o for o in new if o.parent not in new]
+        for obj in level_top:
             obj.location.x += offset[0]
             obj.location.y += offset[1]
             obj.location.z += offset[2]
 
         root = self.empty(name or f"model_{model_id}")
-        for obj in level_atas:
+        for obj in level_top:
             obj.parent = root
         root.scale = faktor
         root.rotation_euler = rotation
@@ -428,7 +428,7 @@ class Kit:
             f"[OK] model 3D: {entri.id} — {entri.title} "
             f"({entri.license_name})"
         )
-        return ModelRef(root=root, objects=tuple(baru), model=entri, path=path)
+        return ModelRef(root=root, objects=tuple(new), model=entri, path=path)
 
     # ------------------------------------------------------------
     # Durasi + cues
@@ -446,8 +446,8 @@ class Kit:
         if self.narasi_rapi.exists():
             try:
                 with wave.open(str(self.narasi_rapi), "rb") as wav:
-                    detik = wav.getnframes() / wav.getframerate()
-                return detik + 0.05, "narration-clean.wav"
+                    seconds = wav.getnframes() / wav.getframerate()
+                return seconds + 0.05, "narration-clean.wav"
             except (OSError, wave.Error) as err:
                 print(f"[!] Gagal baca {self.narasi_rapi}: {err}")
 
@@ -476,7 +476,7 @@ class Kit:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         return bpy.context.scene
 
-    def world(self, warna, kekuatan=0.55):
+    def world(self, color_2, kekuatan=0.55):
         """World satu warna latar (node Background)."""
         _butuh_bpy()
         scene = bpy.context.scene
@@ -484,7 +484,7 @@ class Kit:
         scene.world = world
         world.use_nodes = True
         bg = world.node_tree.nodes["Background"]
-        bg.inputs[0].default_value = (*warna, 1.0)
+        bg.inputs[0].default_value = (*color_2, 1.0)
         bg.inputs[1].default_value = kekuatan
         return world
 
@@ -582,12 +582,12 @@ class Kit:
             obj.data.materials.append(material)
         return obj
 
-    def text(self, isi, location, material=None, size=1.0, rot=(0, 0, 0)):
+    def text(self, content, location, material=None, size=1.0, rot=(0, 0, 0)):
         """Objek teks 3D (bukan overlay)."""
         _butuh_bpy()
         bpy.ops.object.text_add(location=location, rotation=rot)
         obj = bpy.context.object
-        obj.data.body = isi
+        obj.data.body = content
         obj.data.size = size
         if material:
             obj.data.materials.append(material)
@@ -630,26 +630,26 @@ class Kit:
         c.up_axis = 'UP_Y'
         return cam, target
 
-    def lamp(self, lokasi, energi, ukuran, warna, target, tipe='AREA'):
+    def lamp(self, location_2, energy, size_2, color_2, target, tipe='AREA'):
         """Lampu area yang menatap target."""
         _butuh_bpy()
-        bpy.ops.object.light_add(type=tipe, location=lokasi)
+        bpy.ops.object.light_add(type=tipe, location=location_2)
         light = bpy.context.object
-        light.data.energy = energi
-        light.data.size = ukuran
-        light.data.color = warna
+        light.data.energy = energy
+        light.data.size = size_2
+        light.data.color = color_2
         c = light.constraints.new('TRACK_TO')
         c.target = target
         c.track_axis = 'TRACK_NEGATIVE_Z'
         c.up_axis = 'UP_Y'
         return light
 
-    def marker(self, nama, detik, camera=None):
+    def marker(self, name_2, seconds, camera=None):
         """Marker timeline pada detik narasi, opsional menunjuk kamera."""
         _butuh_bpy()
         scene = bpy.context.scene
         marker = scene.timeline_markers.new(
-            nama, frame=max(1, round(float(detik) * self.fps)))
+            name_2, frame=max(1, round(float(seconds) * self.fps)))
         if camera is not None:
             marker.camera = camera
         return marker
@@ -657,60 +657,60 @@ class Kit:
     # ------------------------------------------------------------
     # Visibilitas + animasi
     # ------------------------------------------------------------
-    def visibility(self, objects, ranges, frame_end, durasi):
+    def visibility(self, objects, ranges, frame_end, duration):
         """Sembunyikan objek di luar shot-nya supaya frame tetap bersih."""
         _butuh_bpy()
-        jadwal = visibility_schedule(ranges, self.fps, frame_end, durasi)
+        schedule = visibility_schedule(ranges, self.fps, frame_end, duration)
         for obj in objects:
-            for frame, terlihat in jadwal:
-                obj.hide_render = not terlihat
+            for frame, visible in schedule:
+                obj.hide_render = not visible
                 obj.keyframe_insert("hide_render", frame=frame)
             obj.hide_render = False
 
-    def scale_key(self, obj, frame, skala):
+    def scale_key(self, obj, frame, scale_2):
         """Keyframe scale seragam pada satu frame."""
         _butuh_bpy()
-        if hasattr(skala, "__len__"):
-            obj.scale = tuple(skala)
+        if hasattr(scale_2, "__len__"):
+            obj.scale = tuple(scale_2)
         else:
-            obj.scale = (skala, skala, skala)
+            obj.scale = (scale_2, scale_2, scale_2)
         obj.keyframe_insert("scale", frame=frame)
         return obj
 
-    def fade(self, obj, mulai, finished, dari=0.0, ke=1.0):
+    def fade(self, obj, start_2, finished, dari=0.0, to=1.0):
         """Fade 3D berbasis scale.
 
         Blender/EEVEE tidak memudarkan objek solid tanpa shader khusus;
         helper ini menyembunyikan objek dengan scale kecil, bukan alpha.
         """
         _butuh_bpy()
-        self.scale_key(obj, mulai, dari)
-        self.scale_key(obj, finished, ke)
+        self.scale_key(obj, start_2, dari)
+        self.scale_key(obj, finished, to)
         return obj
 
-    def pop(self, obj, frame, dari=0.0, ke=1.0, dur_frames=6,
+    def pop(self, obj, frame, dari=0.0, to=1.0, dur_frames=6,
             overshoot=1.06):
         """Pop-in scale singkat (dari → overshoot → ke)."""
         _butuh_bpy()
-        tengah = frame + max(1, round(dur_frames / 2))
-        akhir = frame + max(2, dur_frames)
+        center_2 = frame + max(1, round(dur_frames / 2))
+        end_2 = frame + max(2, dur_frames)
         self.scale_key(obj, frame, dari)
-        self.scale_key(obj, tengah, ke * overshoot)
-        self.scale_key(obj, akhir, ke)
+        self.scale_key(obj, center_2, to * overshoot)
+        self.scale_key(obj, end_2, to)
         return obj
 
-    def shift_repeated(self, obj, axis, mulai, akhir, period, frame_end):
+    def shift_repeated(self, obj, axis, start_2, end_2, period, frame_end):
         """Gerak bolak-balik periodik (dipakai animasi mekanis)."""
         _butuh_bpy()
         idx = {"x": 0, "y": 1, "z": 2}[axis]
         base = obj.location[idx]
-        langkah = max(1, round(period * self.fps))
-        for frame in range(1, frame_end + 1, langkah):
-            obj.location[idx] = mulai
+        step = max(1, round(period * self.fps))
+        for frame in range(1, frame_end + 1, step):
+            obj.location[idx] = start_2
             obj.keyframe_insert("location", index=idx, frame=frame)
-            obj.location[idx] = akhir
+            obj.location[idx] = end_2
             obj.keyframe_insert("location", index=idx,
-                                frame=frame + round(langkah / 2))
+                                frame=frame + round(step / 2))
         obj.location[idx] = base
         return obj
 
@@ -771,21 +771,21 @@ class Kit:
         except Exception as err:  # noqa: BLE001 - Blender API bervariasi
             print(f"[!] Compositor glare dilewati: {err}")
 
-    def write_dump(self, path, scene, durasi, frame_end):
+    def write_dump(self, path, scene, duration, frame_end):
         write_dump(
             path, scene,
-            durasi=durasi, frame_end=frame_end, fps=self.fps,
+            duration=duration, frame_end=frame_end, fps=self.fps,
             scene_name=self.file.name, production=self.root.name,
         )
 
     def apply_override_render(self, scene) -> None:
         """Resolusi/samples dari CLI; default mengikuti job.env."""
-        skala = self.cli.scale if self.cli.scale and self.cli.scale > 0 else 1.0
-        lebar = self.cli.width if self.cli.width else round(self.res_x * skala)
-        tinggi = (self.cli.height if self.cli.height
-                  else round(self.res_y * skala))
-        scene.render.resolution_x = max(16, int(lebar))
-        scene.render.resolution_y = max(16, int(tinggi))
+        scale_2 = self.cli.scale if self.cli.scale and self.cli.scale > 0 else 1.0
+        width = self.cli.width if self.cli.width else round(self.res_x * scale_2)
+        height = (self.cli.height if self.cli.height
+                  else round(self.res_y * scale_2))
+        scene.render.resolution_x = max(16, int(width))
+        scene.render.resolution_y = max(16, int(height))
         if self.cli.samples:
             scene.eevee.taa_render_samples = max(1, int(self.cli.samples))
 
@@ -815,13 +815,13 @@ class Kit:
     # ------------------------------------------------------------
     # Mode
     # ------------------------------------------------------------
-    def run(self, bangun, *, butuh_cues=False):
+    def run(self, build, *, butuh_cues=False):
         """Bangun scene lewat `bangun(kit, konteks)`, lalu render per mode."""
         _butuh_bpy()
         scene = self.reset()
 
-        durasi, sumber = self.duration_narration()
-        frame_video = max(1, round(durasi * self.fps))
+        duration, source = self.duration_narration()
+        frame_video = max(1, round(duration * self.fps))
         # Scene selalu merender satu frame guard. Video hanya memakai frame
         # 1..N; frame N+1 harus sama dengan frame 1 dan menjadi bukti bahwa
         # langkah N -> 1 adalah langkah normal, bukan lompatan.
@@ -830,10 +830,10 @@ class Kit:
         cues = self.cues() if butuh_cues else None
 
         konteks = Konteks(
-            self, scene, durasi, sumber, frame_end, cues,
+            self, scene, duration, source, frame_end, cues,
             frame_video=frame_video,
         )
-        bangun(self, konteks)
+        build(self, konteks)
 
         if "flash_peaks_json" not in scene:
             # Registri flash: objek yang scale-nya memuncak 1–2 frame harus
@@ -842,18 +842,18 @@ class Kit:
             scene["flash_peaks_json"] = "[]"
 
         if self.cli.dump:
-            self.write_dump(self.cli.dump, scene, durasi, frame_end)
+            self.write_dump(self.cli.dump, scene, duration, frame_end)
 
         if self.mode == "none":
             print(f"[OK] mode none: scene dibangun tanpa render "
                   f"({frame_video} frame video + 1 guard @ {self.fps}fps, "
-                  f"{durasi:.2f}s)")
+                  f"{duration:.2f}s)")
             return
 
         if self.mode == "blend":
             self.save_blend()
-            print(f"[OK] durasi:  {durasi:.2f}s → {frame_video} frame video "
-                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({sumber})")
+            print(f"[OK] durasi:  {duration:.2f}s → {frame_video} frame video "
+                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({source})")
             return
 
         if self.mode == "build":
@@ -862,8 +862,8 @@ class Kit:
             bpy.ops.render.render(write_still=True)
             print(f"[OK] preview: {self.preview_png}")
             self.save_blend()
-            print(f"[OK] durasi:  {durasi:.2f}s → {frame_video} frame video "
-                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({sumber})")
+            print(f"[OK] durasi:  {duration:.2f}s → {frame_video} frame video "
+                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({source})")
             return
 
         # Mode render terarah: still / list / anim.
@@ -880,8 +880,8 @@ class Kit:
                 frame = min(self.preview_frame, frame_end)
             path = self.cli.out or self.path_still_default(frame)
             self.render_frame(scene, frame, path)
-            print(f"[OK] durasi:  {durasi:.2f}s → {frame_video} frame video "
-                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({sumber})")
+            print(f"[OK] durasi:  {duration:.2f}s → {frame_video} frame video "
+                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({source})")
             return
 
         if self.mode == "list":
@@ -894,22 +894,22 @@ class Kit:
                 self.render_frame(scene, frame,
                                   os.path.join(out_dir, f"f_{frame:04d}.png"))
             print(f"[OK] {len(frames)} frame → {out_dir}")
-            print(f"[OK] durasi:  {durasi:.2f}s → {frame_video} frame video "
-                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({sumber})")
+            print(f"[OK] durasi:  {duration:.2f}s → {frame_video} frame video "
+                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({source})")
             return
 
         if self.mode == "anim":
-            awal, akhir = self.anim_range(frame_end)
+            start_2, end_2 = self.anim_range(frame_end)
             out_dir = self.cli.out_dir or str(self.root / "03-plate")
             os.makedirs(out_dir, exist_ok=True)
-            scene.frame_start = awal
-            scene.frame_end = akhir
+            scene.frame_start = start_2
+            scene.frame_end = end_2
             # Blender menambahkan nomor frame 4 digit setelah prefiks ini.
             scene.render.filepath = os.path.join(out_dir, "f_")
-            print(f"[OK] anim: frame {awal}–{akhir} → {out_dir}/f_####.png")
+            print(f"[OK] anim: frame {start_2}–{end_2} → {out_dir}/f_####.png")
             bpy.ops.render.render(animation=True)
-            print(f"[OK] durasi:  {durasi:.2f}s → {frame_video} frame video "
-                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({sumber})")
+            print(f"[OK] durasi:  {duration:.2f}s → {frame_video} frame video "
+                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({source})")
             return
 
         raise SystemExit(f"ERROR: mode {self.mode!r} tidak dikenal.")
@@ -930,11 +930,11 @@ def _punya_fcurve(obj, data_path: str) -> bool:
 
 
 def _parent_camera(obj):
-    induk = getattr(obj, "parent", None)
-    while induk is not None:
-        if getattr(induk, "type", "") == "CAMERA":
-            return induk.name
-        induk = getattr(induk, "parent", None)
+    parent = getattr(obj, "parent", None)
+    while parent is not None:
+        if getattr(parent, "type", "") == "CAMERA":
+            return parent.name
+        parent = getattr(parent, "parent", None)
     return None
 
 
@@ -952,16 +952,16 @@ def _transisi(vis: list[bool], frames: list[int]) -> list[dict]:
     """Transisi visibilitas (true = terlihat) untuk preview motion strip."""
     if not vis:
         return []
-    hasil = []
-    sebelumnya = vis[0]
-    for f, nilai in zip(frames, vis):
-        if nilai != sebelumnya:
-            hasil.append({"frame": f, "visible": bool(nilai)})
-            sebelumnya = nilai
-    return hasil
+    result = []
+    previous = vis[0]
+    for f, value in zip(frames, vis):
+        if value != previous:
+            result.append({"frame": f, "visible": bool(value)})
+            previous = value
+    return result
 
 
-def write_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
+def write_dump(path, scene, *, duration: float, frame_end: int, fps: int,
                scene_name: str, production: str) -> None:
     """Tulis introspeksi scene ke JSON supaya QA tidak perlu impor bpy.
 
@@ -979,10 +979,10 @@ def write_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
     for obj in bpy.data.objects:
         if obj.type == "CAMERA":
             continue
-        induk_kam = _parent_camera(obj)
-        if induk_kam or bool(obj.get("qa_hud", False)):
+        parent_kam = _parent_camera(obj)
+        if parent_kam or bool(obj.get("qa_hud", False)):
             hud_objs.append(obj)
-        if (_punya_fcurve(obj, "hide_render") or induk_kam
+        if (_punya_fcurve(obj, "hide_render") or parent_kam
                 or obj.get("qa_hud", False)):
             vis_objs.append(obj)
         if _punya_fcurve(obj, "scale") or obj.get("qa_flash", False):
@@ -1016,8 +1016,8 @@ def write_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
 
     objek = []
     for obj in bpy.data.objects:
-        induk_kam = _parent_camera(obj)
-        is_hud = bool(induk_kam or obj.get("qa_hud", False))
+        parent_kam = _parent_camera(obj)
+        is_hud = bool(parent_kam or obj.get("qa_hud", False))
         if (obj.name not in data_vis and not is_hud
                 and obj.name not in data_scale):
             continue
@@ -1025,7 +1025,7 @@ def write_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
             "name": obj.name,
             "type": obj.type,
             "parent": obj.parent.name if obj.parent else None,
-            "parent_camera": induk_kam,
+            "parent_camera": parent_kam,
             "hud": is_hud,
         }
         if obj.name in data_vis:
@@ -1046,7 +1046,7 @@ def write_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
             if obj.type == "CAMERA":
                 continue
             mat = [round(float(v), 6) for row in obj.matrix_world for v in row]
-            sampel = {
+            sample = {
                 "name": obj.name,
                 "type": obj.type,
                 "frame": f,
@@ -1054,10 +1054,10 @@ def write_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
                 "hide_render": bool(obj.hide_render),
             }
             if obj.type == "LIGHT":
-                sampel["energy"] = round(float(obj.data.energy), 6)
-                sampel["color"] = [round(float(v), 6)
+                sample["energy"] = round(float(obj.data.energy), 6)
+                sample["color"] = [round(float(v), 6)
                                    for v in obj.data.color]
-            loop_samples.append(sampel)
+            loop_samples.append(sample)
 
     markers = []
     for m in scene.timeline_markers:
@@ -1069,27 +1069,27 @@ def write_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
 
     models_used = []
     try:
-        mentah_model = scene.get("models_used_json", "[]")
-        models_used = (json.loads(mentah_model)
-                       if isinstance(mentah_model, str)
-                       else list(mentah_model))
+        raw_model = scene.get("models_used_json", "[]")
+        models_used = (json.loads(raw_model)
+                       if isinstance(raw_model, str)
+                       else list(raw_model))
     except (TypeError, ValueError):
-        print(f"[!] models_used_json tidak valid: {mentah_model!r}")
+        print(f"[!] models_used_json tidak valid: {raw_model!r}")
 
     registri = []
-    mentah = scene.get("flash_peaks_json", "[]")
+    raw = scene.get("flash_peaks_json", "[]")
     try:
-        registri = json.loads(mentah) if isinstance(mentah, str) \
-            else list(mentah)
+        registri = json.loads(raw) if isinstance(raw, str) \
+            else list(raw)
     except (TypeError, ValueError):
-        print(f"[!] flash_peaks_json tidak valid: {mentah!r}")
+        print(f"[!] flash_peaks_json tidak valid: {raw!r}")
 
     dump = {
         "ok": True,
         "scene": scene_name,
         "production": production,
         "fps": fps,
-        "dur": round(durasi, 4),
+        "dur": round(duration, 4),
         "frame_start": 1,
         "frame_end": frame_end,
         "video_frames": video_frames,
@@ -1127,12 +1127,12 @@ def write_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
 # ============================================================
 # Entry point
 # ============================================================
-def run(bangun, file, *, argv=None, butuh_cues=False):
+def run(build, file, *, argv=None, butuh_cues=False):
     """Entry point bersama scene produksi.
 
     `bangun(kit, konteks)` mengisi scene (objek, kamera, marker, render);
     kit yang menangani durasi, mode, dump, dan render.
     """
     kit = Kit(file, argv=argv)
-    kit.run(bangun, butuh_cues=butuh_cues)
+    kit.run(build, butuh_cues=butuh_cues)
     return kit

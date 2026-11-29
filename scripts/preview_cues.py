@@ -59,8 +59,8 @@ def _time(frame: int, fps: int) -> float:
     return round((frame - 1) / float(fps or 1), 3)
 
 
-def frame_from_seconds(detik: float, frame_end: int, fps: int) -> int:
-    return max(1, min(frame_end, round(float(detik) * fps)))
+def frame_from_seconds(seconds: float, frame_end: int, fps: int) -> int:
+    return max(1, min(frame_end, round(float(seconds) * fps)))
 
 
 def cue_important(cues: Cues, frame_end: int, fps: int,
@@ -87,37 +87,37 @@ def cue_important(cues: Cues, frame_end: int, fps: int,
         kandidat.append(loop)
 
     # Buang frame yang terlalu rapat (dalam 2 frame), utamakan yang awal.
-    unik = []
+    unique = []
     for item in kandidat:
-        if any(abs(item["frame"] - u["frame"]) <= 1 for u in unik):
+        if any(abs(item["frame"] - u["frame"]) <= 1 for u in unique):
             continue
-        unik.append(item)
+        unique.append(item)
 
-    if max_stills > 0 and len(unik) > max_stills:
+    if max_stills > 0 and len(unique) > max_stills:
         if max_stills <= 2:
-            pilih = [unik[0], unik[-1]][:max_stills]
+            select = [unique[0], unique[-1]][:max_stills]
         else:
-            tengah = unik[1:-1]
-            jumlah = max_stills - 2
-            if len(tengah) > jumlah:
-                indeks = [round(j * (len(tengah) - 1) / max(1, jumlah - 1))
-                          for j in range(jumlah)]
-                tengah = [tengah[i] for i in sorted(set(indeks))]
-            pilih = [unik[0], *tengah, unik[-1]][:max_stills]
-        unik = pilih
+            center = unique[1:-1]
+            count = max_stills - 2
+            if len(center) > count:
+                index = [round(j * (len(center) - 1) / max(1, count - 1))
+                          for j in range(count)]
+                center = [center[i] for i in sorted(set(index))]
+            select = [unique[0], *center, unique[-1]][:max_stills]
+        unique = select
 
-    for item in unik:
+    for item in unique:
         item["time"] = _time(item["frame"], fps)
-    return unik
+    return unique
 
 
-def select_event(laporan: dict | None, frame_end: int, jumlah: int,
+def select_event(report: dict | None, frame_end: int, count: int,
                 menu: int = 6) -> list[dict]:
     """Pilih event entry/exit yang tersebar untuk motion strip."""
-    if not laporan:
+    if not report:
         return []
     event = []
-    for ev in laporan.get("events") or []:
+    for ev in report.get("events") or []:
         frame = int(ev["frame"])
         if frame < menu // 2 + 1 or frame > frame_end - menu // 2:
             continue
@@ -128,17 +128,17 @@ def select_event(laporan: dict | None, frame_end: int, jumlah: int,
         if any(abs(ev["frame"] - d["frame"]) < 20 for d in dipilih):
             continue
         dipilih.append(ev)
-        if len(dipilih) >= jumlah:
+        if len(dipilih) >= count:
             break
     return dipilih
 
 
-def frame_motion(pusat: int, jumlah: int, frame_end: int) -> list[int]:
-    jumlah = max(5, min(7, jumlah))
-    awal = max(1, pusat - jumlah // 2)
-    akhir = min(frame_end, awal + jumlah - 1)
-    awal = max(1, akhir - jumlah + 1)
-    return list(range(awal, akhir + 1))
+def frame_motion(pusat: int, count: int, frame_end: int) -> list[int]:
+    count = max(5, min(7, count))
+    start = max(1, pusat - count // 2)
+    end = min(frame_end, start + count - 1)
+    start = max(1, end - count + 1)
+    return list(range(start, end + 1))
 
 
 # ============================================================
@@ -150,22 +150,22 @@ def find_blender(explicit: str | None) -> str | None:
 
 def _run(cmd: list[str], timeout: int) -> None:
     try:
-        hasil = subprocess.run(cmd, capture_output=True, text=True,
+        result = subprocess.run(cmd, capture_output=True, text=True,
                                timeout=timeout)
     except subprocess.TimeoutExpired as err:
         raise RuntimeError(
             f"Blender melewati batas waktu {timeout} dtk."
         ) from err
-    if hasil.returncode != 0:
-        ekor = (hasil.stderr or hasil.stdout or "").strip().splitlines()[-10:]
+    if result.returncode != 0:
+        ekor = (result.stderr or result.stdout or "").strip().splitlines()[-10:]
         raise RuntimeError(
-            f"Blender gagal (exit {hasil.returncode}):\n" + "\n".join(ekor)
+            f"Blender gagal (exit {result.returncode}):\n" + "\n".join(ekor)
         )
 
 
 def render_list(scene: Path, frames: list[int], out_dir: Path,
                   blender: str, timeout: int,
-                  lebar: int | None = None, tinggi: int | None = None,
+                  width: int | None = None, height: int | None = None,
                   samples: int | None = None) -> None:
     if not frames:
         return
@@ -175,10 +175,10 @@ def render_list(scene: Path, frames: list[int], out_dir: Path,
         "list", "--frames", ",".join(str(f) for f in sorted(set(frames))),
         "--out-dir", str(out_dir),
     ]
-    if lebar:
-        args += ["--width", str(lebar)]
-    if tinggi:
-        args += ["--height", str(tinggi)]
+    if width:
+        args += ["--width", str(width)]
+    if height:
+        args += ["--height", str(height)]
     if samples:
         args += ["--samples", str(samples)]
     _run(args, timeout)
@@ -187,14 +187,14 @@ def render_list(scene: Path, frames: list[int], out_dir: Path,
 # ============================================================
 # GAMBAR
 # ============================================================
-def _font(ukuran: int):
+def _font(size: int):
     for path in (
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
     ):
         if Path(path).exists():
             try:
-                return ImageFont.truetype(path, ukuran)
+                return ImageFont.truetype(path, size)
             except OSError:
                 break
     return ImageFont.load_default()
@@ -207,72 +207,72 @@ def make_contact_sheet(stills: list[dict], out: Path) -> bool:
     if not ada:
         return False
 
-    kolom = min(4, len(ada))
-    baris = math.ceil(len(ada) / kolom)
-    contoh = Image.open(ada[0]["path"])
-    lebar, tinggi = contoh.size
+    column = min(4, len(ada))
+    line = math.ceil(len(ada) / column)
+    example = Image.open(ada[0]["path"])
+    width, height = example.size
     band = 46
     gap = 8
     header = 44
     sheet = Image.new(
         "RGB",
-        (kolom * (lebar + gap) + gap,
-         header + baris * (tinggi + band + gap) + gap),
+        (column * (width + gap) + gap,
+         header + line * (height + band + gap) + gap),
         (24, 24, 28),
     )
     draw = ImageDraw.Draw(sheet)
     font = _font(18)
-    kecil = _font(14)
+    small = _font(14)
     draw.text((gap, 12), "Preview cue — 270×480, 4 samples",
               fill=(235, 235, 230), font=font)
 
     for i, s in enumerate(ada):
-        x = gap + (i % kolom) * (lebar + gap)
-        y = header + (i // kolom) * (tinggi + band + gap)
+        x = gap + (i % column) * (width + gap)
+        y = header + (i // column) * (height + band + gap)
         try:
-            img = Image.open(s["path"]).convert("RGB").resize((lebar, tinggi))
+            img = Image.open(s["path"]).convert("RGB").resize((width, height))
         except OSError:
             continue
         sheet.paste(img, (x, y + band))
         draw.text((x + 4, y + 4), f"f{s['frame']:04d} · {s['time']:.2f}s",
-                  fill=(250, 210, 130), font=kecil)
+                  fill=(250, 210, 130), font=small)
         draw.text((x + 4, y + 22), s["label"][:34],
-                  fill=(220, 220, 220), font=kecil)
+                  fill=(220, 220, 220), font=small)
 
     out.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out, quality=88)
     return True
 
 
-def make_motion_strip(images: list[dict], out: Path, judul: str) -> bool:
+def make_motion_strip(images: list[dict], out: Path, title: str) -> bool:
     if Image is None or not images:
         return False
     ada = [s for s in images if Path(s["path"]).exists()]
     if not ada:
         return False
 
-    contoh = Image.open(ada[0]["path"]).convert("RGB")
-    tinggi = 300
-    lebar = round(contoh.width * tinggi / contoh.height)
+    example = Image.open(ada[0]["path"]).convert("RGB")
+    height = 300
+    width = round(example.width * height / example.height)
     band = 44
     gap = 6
     header = 40
     strip = Image.new(
         "RGB",
-        (len(ada) * (lebar + gap) + gap, header + tinggi + band + gap),
+        (len(ada) * (width + gap) + gap, header + height + band + gap),
         (24, 24, 28),
     )
     draw = ImageDraw.Draw(strip)
-    draw.text((gap, 10), judul, fill=(235, 235, 230), font=_font(17))
+    draw.text((gap, 10), title, fill=(235, 235, 230), font=_font(17))
     for i, s in enumerate(ada):
-        x = gap + i * (lebar + gap)
-        img = Image.open(s["path"]).convert("RGB").resize((lebar, tinggi))
+        x = gap + i * (width + gap)
+        img = Image.open(s["path"]).convert("RGB").resize((width, height))
         strip.paste(img, (x, header))
-        draw.text((x + 3, header + tinggi + 6),
+        draw.text((x + 3, header + height + 6),
                   f"f{s['frame']:04d} {s['time']:.2f}s",
                   fill=(250, 210, 130), font=_font(13))
         if s.get("event"):
-            draw.text((x + 3, header + tinggi + 22), s["event"][:20],
+            draw.text((x + 3, header + height + 22), s["event"][:20],
                       fill=(200, 200, 200), font=_font(11))
 
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -280,7 +280,7 @@ def make_motion_strip(images: list[dict], out: Path, judul: str) -> bool:
     return True
 
 
-def color_sample(path: Path, kolom: int = 3, baris: int = 4) -> list[dict]:
+def color_sample(path: Path, column: int = 3, line: int = 4) -> list[dict]:
     """Sample grid 3×4 per still: mean RGB, saturation, luminance."""
     if Image is None:
         return []
@@ -289,16 +289,16 @@ def color_sample(path: Path, kolom: int = 3, baris: int = 4) -> list[dict]:
     except OSError:
         return []
 
-    hasil = []
+    result = []
     w, h = img.size
-    for by in range(baris):
-        for bx in range(kolom):
-            cx = min(w - 1, round((bx + 0.5) * w / kolom))
-            cy = min(h - 1, round((by + 0.5) * h / baris))
+    for by in range(line):
+        for bx in range(column):
+            cx = min(w - 1, round((bx + 0.5) * w / column))
+            cy = min(h - 1, round((by + 0.5) * h / line))
             x0, x1 = max(0, cx - 2), min(w, cx + 3)
             y0, y1 = max(0, cy - 2), min(h, cy + 3)
-            mentah = img.crop((x0, y0, x1, y1)).tobytes()
-            piksel = [mentah[i:i + 3] for i in range(0, len(mentah), 3)]
+            raw_2 = img.crop((x0, y0, x1, y1)).tobytes()
+            piksel = [raw_2[i:i + 3] for i in range(0, len(raw_2), 3)]
             if not piksel:
                 continue
             r = sum(p[0] for p in piksel) / len(piksel)
@@ -307,7 +307,7 @@ def color_sample(path: Path, kolom: int = 3, baris: int = 4) -> list[dict]:
             maks, mini = max(r, g, b), min(r, g, b)
             sat = 0.0 if maks <= 0 else (maks - mini) / maks
             lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
-            hasil.append({
+            result.append({
                 "x": bx,
                 "y": by,
                 "rgb": [round(r, 1), round(g, 1), round(b, 1)],
@@ -315,7 +315,7 @@ def color_sample(path: Path, kolom: int = 3, baris: int = 4) -> list[dict]:
                 "saturation": round(sat, 4),
                 "luminance": round(lum, 1),
             })
-    return hasil
+    return result
 
 
 def summarize_color(samples: list[dict]) -> dict:
@@ -338,10 +338,10 @@ def summarize_color(samples: list[dict]) -> dict:
 # ============================================================
 # QA
 # ============================================================
-def load_qa(produksi: Path, blender: str | None, timeout: int) -> dict | None:
+def load_qa(production: Path, blender: str | None, timeout: int) -> dict | None:
     """Baca qa-scene.json; kalau belum ada/basi, jalankan mode none."""
-    qa_path = produksi / "06-output" / "qa" / "qa-scene.json"
-    scene = produksi / "02-blender" / "scene.py"
+    qa_path = production / "06-output" / "qa" / "qa-scene.json"
+    scene = production / "02-blender" / "scene.py"
     if qa_path.exists() and (not scene.exists()
                              or qa_path.stat().st_mtime >= scene.stat().st_mtime):
         try:
@@ -351,21 +351,21 @@ def load_qa(produksi: Path, blender: str | None, timeout: int) -> dict | None:
     if not scene.exists() or not blender:
         return None
     try:
-        dump, versi = qa_scene.fetch_dump(
+        dump, version = qa_scene.fetch_dump(
             scene, qa_path.parent / "scene-dump.json", blender, timeout)
     except RuntimeError as err:
         print(f"⚠️  QA scene gagal: {err}", file=sys.stderr)
         return None
-    laporan = qa_scene.build_report(
-        dump, produksi.name, str(scene), blender=versi)
+    report = qa_scene.build_report(
+        dump, production.name, str(scene), blender=version)
     qa_path.parent.mkdir(parents=True, exist_ok=True)
-    qa_path.write_text(json.dumps(laporan, ensure_ascii=False, indent=2) + "\n",
+    qa_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                        encoding="utf-8")
-    return laporan
+    return report
 
 
-def _name_safe(teks: str) -> str:
-    return re.sub(r"[^a-zA-Z0-9_-]+", "-", teks).strip("-") or "objek"
+def _name_safe(text: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9_-]+", "-", text).strip("-") or "objek"
 
 
 # ============================================================
@@ -401,8 +401,8 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return 2
 
-    produksi = Path(args.production).resolve()
-    scene = produksi / "02-blender" / "scene.py"
+    production = Path(args.production).resolve()
+    scene = production / "02-blender" / "scene.py"
     if not scene.exists():
         print(f"ERROR: scene tidak ada: {scene}", file=sys.stderr)
         return 2
@@ -413,21 +413,21 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     try:
-        konfig = load_jobcfg(produksi)
+        config = load_jobcfg(production)
     except SystemExit as err:
         print(f"ERROR: jobcfg gagal: {err}", file=sys.stderr)
         return 2
 
-    fps = int(konfig["FPS"])
-    frame_end = int(konfig["FRAMES"])
+    fps = int(config["FPS"])
+    frame_end = int(config["FRAMES"])
     out = (Path(args.out) if args.out
-           else produksi / "06-output" / "qa" / "preview").resolve()
+           else production / "06-output" / "qa" / "preview").resolve()
     out.mkdir(parents=True, exist_ok=True)
     raw = out / "raw"
-    mulai = time.time()
+    start = time.time()
 
-    words = produksi / "04-audio" / "words.json"
-    script = produksi / "04-audio" / "script.json"
+    words = production / "04-audio" / "words.json"
+    script = production / "04-audio" / "script.json"
     try:
         cues = Cues(words_path=words,
                     script_path=script if script.exists() else None)
@@ -436,36 +436,36 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     stills = cue_important(cues, frame_end, fps, args.max_stills)
-    laporan_qa = load_qa(produksi, blender, args.timeout)
+    report_qa = load_qa(production, blender, args.timeout)
 
     # Motion strip di sekitar event visibilitas.
-    events = select_event(laporan_qa, frame_end, args.max_motion_strips,
+    events = select_event(report_qa, frame_end, args.max_motion_strips,
                          args.motion_frames)
     motion = []
     for ev in events:
         frames = frame_motion(int(ev["frame"]), args.motion_frames, frame_end)
         motion.append({"event": ev, "frames": frames})
 
-    semua_frame = [s["frame"] for s in stills]
+    all_frame = [s["frame"] for s in stills]
     for m in motion:
-        semua_frame.extend(m["frames"])
-    semua_frame = sorted(set(semua_frame))
+        all_frame.extend(m["frames"])
+    all_frame = sorted(set(all_frame))
 
     try:
-        render_list(scene, semua_frame, raw, blender, args.timeout,
-                      lebar=args.width, tinggi=args.height,
+        render_list(scene, all_frame, raw, blender, args.timeout,
+                      width=args.width, height=args.height,
                       samples=args.samples)
     except RuntimeError as err:
         print(f"ERROR: render preview gagal: {err}", file=sys.stderr)
         return 2
 
     # Contact sheet cue.
-    daftar_still = []
+    list_still = []
     for s in stills:
         path = raw / f"f_{s['frame']:04d}.png"
-        daftar_still.append({**s, "path": str(path)})
+        list_still.append({**s, "path": str(path)})
     contact = out / "contact-sheet.jpg"
-    kontak_ok = make_contact_sheet(daftar_still, contact)
+    contact_ok = make_contact_sheet(list_still, contact)
 
     # Motion strip.
     strip_files = []
@@ -482,17 +482,17 @@ def main(argv: list[str] | None = None) -> int:
             "path": str(raw / f"f_{f:04d}.png"),
             "event": "; ".join(label_event.get(f, [])),
         } for f in m["frames"]]
-        judul = (f"Motion strip {i}: {ev['action']} {ev['object']} "
+        title = (f"Motion strip {i}: {ev['action']} {ev['object']} "
                  f"@ f{ev['frame']} ({ev['time']:.2f}s)")
         path = out / f"motion-strip-{i:02d}.jpg"
-        if make_motion_strip(images, path, judul):
+        if make_motion_strip(images, path, title):
             strip_files.append(str(path))
 
     # Peak frame full-res untuk flash yang dilaporkan qa_scene.
     flash_files = []
     all_flash = []
-    if laporan_qa:
-        all_flash = (laporan_qa.get("flash") or {}).get("peaks") or []
+    if report_qa:
+        all_flash = (report_qa.get("flash") or {}).get("peaks") or []
     flash_peak = all_flash if args.max_flash <= 0 else all_flash[:args.max_flash]
     if flash_peak:
         flash_frames = sorted({int(p["frame"]) for p in flash_peak})
@@ -515,7 +515,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Colour check: minimal 12 sample; grid 3x4 per still.
     samples = []
-    for s in daftar_still:
+    for s in list_still:
         if Path(s["path"]).exists():
             for smp in color_sample(Path(s["path"])):
                 samples.append({**smp, "frame": s["frame"],
@@ -533,11 +533,11 @@ def main(argv: list[str] | None = None) -> int:
                     break
             if len(samples) >= 12:
                 break
-    warna = summarize_color(samples)
+    color = summarize_color(samples)
 
-    hasil = {
+    result = {
         "ok": True,
-        "production": produksi.name,
+        "production": production.name,
         "fps": fps,
         "frame_end": frame_end,
         "max_stills": args.max_stills,
@@ -546,45 +546,45 @@ def main(argv: list[str] | None = None) -> int:
             "height": args.height,
             "samples": args.samples,
             "cue_frames": len(stills),
-            "extra_frames": len(semua_frame) - len(stills),
-            "total_lowres": len(semua_frame),
+            "extra_frames": len(all_frame) - len(stills),
+            "total_lowres": len(all_frame),
         },
-        "stills": daftar_still,
-        "contact_sheet": str(contact) if kontak_ok else None,
+        "stills": list_still,
+        "contact_sheet": str(contact) if contact_ok else None,
         "motion_strips": strip_files,
         "flash_peaks": flash_files,
         "flash_total": len(all_flash),
-        "colour": warna,
-        "qa_scene": str(produksi / "06-output" / "qa" / "qa-scene.json")
-                    if laporan_qa else None,
-        "elapsed_s": round(time.time() - mulai, 1),
+        "colour": color,
+        "qa_scene": str(production / "06-output" / "qa" / "qa-scene.json")
+                    if report_qa else None,
+        "elapsed_s": round(time.time() - start, 1),
         "generated": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
     }
     json_path = out / "preview-cues.json"
-    json_path.write_text(json.dumps(hasil, ensure_ascii=False, indent=2) + "\n",
+    json_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
                          encoding="utf-8")
 
     if args.json:
-        print(json.dumps(hasil, ensure_ascii=False, indent=2))
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        print(f"=== Preview cue: {produksi.name} ===")
+        print(f"=== Preview cue: {production.name} ===")
         print(f"still cue: {len(stills)} frame "
               f"({args.width}×{args.height}, {args.samples} samples)")
         for s in stills:
             print(f"  f{s['frame']:04d} {s['time']:6.2f}s  {s['label']}")
         print(f"motion strip: {len(strip_files)}")
         print(f"flash full-res: {len(flash_files)}/{len(all_flash)}")
-        print(f"colour sample: {warna.get('count')} · "
-              f"mean RGB {warna.get('mean_rgb')} · "
-              f"saturation {warna.get('mean_saturation')} · "
-              f"luminance {warna.get('min_luminance')}–"
-              f"{warna.get('max_luminance')}")
-        if kontak_ok:
+        print(f"colour sample: {color.get('count')} · "
+              f"mean RGB {color.get('mean_rgb')} · "
+              f"saturation {color.get('mean_saturation')} · "
+              f"luminance {color.get('min_luminance')}–"
+              f"{color.get('max_luminance')}")
+        if contact_ok:
             print(f"contact sheet: {contact}")
         for path in strip_files:
             print(f"motion:        {path}")
         print(f"laporan:       {json_path}")
-        print(f"waktu:         {hasil['elapsed_s']} dtk")
+        print(f"waktu:         {result['elapsed_s']} dtk")
     return 0
 
 

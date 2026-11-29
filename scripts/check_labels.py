@@ -72,8 +72,8 @@ LIMIT_TOLERAN = 0.05
 DIGIT_RE = re.compile(r"\d+(?:[.,]\d+)*")
 
 
-def _check(cek_id: str, nama: str, status: str, detail: str) -> dict:
-    return {"id": cek_id, "nama": nama, "status": status, "detail": detail}
+def _check(cek_id: str, name: str, status: str, detail: str) -> dict:
+    return {"id": cek_id, "nama": name, "status": status, "detail": detail}
 
 
 def _cut(items: list[str], maks: int = 6) -> str:
@@ -82,23 +82,23 @@ def _cut(items: list[str], maks: int = 6) -> str:
     return ", ".join(items[:maks]) + f", ... (+{len(items) - maks})"
 
 
-def _fmt(nilai: float) -> str:
-    return f"{nilai:.2f}".replace(".", ",")
+def _fmt(value: float) -> str:
+    return f"{value:.2f}".replace(".", ",")
 
 
-def number_label(teks: str) -> list[str]:
+def number_label(text: str) -> list[str]:
     """Angka digit di teks label; semua wajib ada di facts.md."""
-    return DIGIT_RE.findall(str(teks))
+    return DIGIT_RE.findall(str(text))
 
 
-def number_in_facts(token: str, fakta: str) -> bool:
+def number_in_facts(token: str, facts: str) -> bool:
     """Cocokkan angka label dengan facts.md (titik/ribuan dinormalisasi)."""
-    if not fakta:
+    if not facts:
         return False
     kandidat = {token, token.replace(".", "").replace(",", "")}
     for varian in kandidat:
-        pola = rf"(?<![\d.,]){re.escape(varian)}(?![\d.,])"
-        if re.search(pola, fakta):
+        pattern = rf"(?<![\d.,]){re.escape(varian)}(?![\d.,])"
+        if re.search(pattern, facts):
             return True
     return False
 
@@ -147,12 +147,12 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
     """Periksa labels.json satu produksi. Tidak mencetak; dipakai unit test."""
     production = Path(production)
     labels_path = production / "01-research" / "labels.json"
-    fakta_path = production / "01-research" / "facts.md"
-    fakta = fakta_path.read_text(encoding="utf-8-sig") if fakta_path.is_file() else ""
+    facts_path = production / "01-research" / "facts.md"
+    facts = facts_path.read_text(encoding="utf-8-sig") if facts_path.is_file() else ""
 
     checks: list[dict] = []
     label_list: list[dict] = []
-    path_dipakai: Path | None = labels_path if labels_path.is_file() else None
+    path_used: Path | None = labels_path if labels_path.is_file() else None
 
     if not labels_path.is_file():
         checks.append(_check(
@@ -202,8 +202,8 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
             ))
             continue
 
-        teks = str(lab.get("text", "")).strip()
-        nama = f"Label #{i + 1} {teks!r}" if teks else f"Label #{i + 1}"
+        text = str(lab.get("text", "")).strip()
+        name = f"Label #{i + 1} {text!r}" if text else f"Label #{i + 1}"
         anchor = str(lab.get("anchor", "")).strip()
         anchor_end = lab.get("anchor_end")
         anchor_end = str(anchor_end).strip() if anchor_end is not None else ""
@@ -211,13 +211,13 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         # Area visual label; default-nya style kalau area tidak diisi.
         area = str(lab.get("area") or style).strip() or style
 
-        if not teks:
-            checks.append(_check(f"label_{i}_teks", nama, "fail",
+        if not text:
+            checks.append(_check(f"label_{i}_teks", name, "fail",
                                  "field 'text' kosong"))
             continue
         if style not in oe.LABEL_STYLES:
             checks.append(_check(
-                f"label_{i}_style", nama, "fail",
+                f"label_{i}_style", name, "fail",
                 f"style {style!r} tidak didukung "
                 f"(pilih {', '.join(oe.LABEL_STYLES)})",
             ))
@@ -228,123 +228,123 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
             anchor_time = oe.anchor_time(C, anchor, total)
         except (KeyError, SystemExit, ValueError) as exc:
             checks.append(_check(
-                f"label_{i}_anchor", nama, "fail",
+                f"label_{i}_anchor", name, "fail",
                 f"anchor {anchor!r} tidak ditemukan di words.json/script.json: "
                 f"{exc}",
             ))
             continue
         checks.append(_check(
-            f"label_{i}_anchor", nama, "ok",
+            f"label_{i}_anchor", name, "ok",
             f"anchor {anchor!r} = {_fmt(anchor_time)} dtk",
         ))
 
         try:
             offset = float(lab.get("offset", 0.0) or 0.0)
         except (TypeError, ValueError):
-            checks.append(_check(f"label_{i}_offset", nama, "fail",
+            checks.append(_check(f"label_{i}_offset", name, "fail",
                                  "offset bukan angka"))
             continue
         if abs(offset) > OFFSET_TOLERAN + 1e-9:
             checks.append(_check(
-                f"label_{i}_offset", nama, "fail",
+                f"label_{i}_offset", name, "fail",
                 f"offset {offset:+.2f} dtk di luar ±{OFFSET_TOLERAN} dtk "
                 "dari kata anchor",
             ))
         else:
             checks.append(_check(
-                f"label_{i}_offset", nama, "ok",
+                f"label_{i}_offset", name, "ok",
                 f"mulai {_fmt(anchor_time + offset)} dtk "
                 f"(offset {offset:+.2f}, toleransi ±{OFFSET_TOLERAN})",
             ))
 
         # --- akhir / durasi ---
-        mulai = anchor_time + offset
-        durasi_field = lab.get("duration")
+        start = anchor_time + offset
+        duration_field = lab.get("duration")
         try:
-            durasi_field = (None if durasi_field in (None, "")
-                            else float(durasi_field))
+            duration_field = (None if duration_field in (None, "")
+                            else float(duration_field))
         except (TypeError, ValueError):
-            checks.append(_check(f"label_{i}_durasi", nama, "fail",
+            checks.append(_check(f"label_{i}_durasi", name, "fail",
                                  "duration bukan angka"))
             continue
 
-        akhir_cue = None
+        end_cue = None
         if anchor_end:
             try:
-                akhir_cue = oe.anchor_time(C, anchor_end, total)
+                end_cue = oe.anchor_time(C, anchor_end, total)
             except (KeyError, SystemExit, ValueError) as exc:
                 checks.append(_check(
-                    f"label_{i}_anchor_end", nama, "fail",
+                    f"label_{i}_anchor_end", name, "fail",
                     f"anchor_end {anchor_end!r} tidak ditemukan: {exc}",
                 ))
                 continue
 
-        if akhir_cue is not None and durasi_field is not None:
-            akhir = mulai + durasi_field
-            batas = akhir_cue + LIMIT_TOLERAN
-            if akhir > batas:
+        if end_cue is not None and duration_field is not None:
+            end = start + duration_field
+            limit = end_cue + LIMIT_TOLERAN
+            if end > limit:
                 checks.append(_check(
-                    f"label_{i}_durasi", nama, "fail",
-                    f"selesai {_fmt(akhir)} dtk melewati cue berikutnya "
-                    f"{anchor_end!r} pada {_fmt(akhir_cue)} dtk",
+                    f"label_{i}_durasi", name, "fail",
+                    f"selesai {_fmt(end)} dtk melewati cue berikutnya "
+                    f"{anchor_end!r} pada {_fmt(end_cue)} dtk",
                 ))
                 continue
-        elif akhir_cue is not None:
-            akhir = akhir_cue + offset
-        elif durasi_field is not None:
-            akhir = mulai + durasi_field
+        elif end_cue is not None:
+            end = end_cue + offset
+        elif duration_field is not None:
+            end = start + duration_field
         else:
             checks.append(_check(
-                f"label_{i}_durasi", nama, "fail",
+                f"label_{i}_durasi", name, "fail",
                 "tidak ada 'anchor_end' atau 'duration'; akhir label tidak jelas",
             ))
             continue
 
-        durasi = akhir - mulai
-        if durasi <= DURATION_MIN:
+        duration = end - start
+        if duration <= DURATION_MIN:
             checks.append(_check(
-                f"label_{i}_durasi", nama, "fail",
-                f"durasi {_fmt(durasi)} dtk <= {DURATION_MIN} dtk",
+                f"label_{i}_durasi", name, "fail",
+                f"durasi {_fmt(duration)} dtk <= {DURATION_MIN} dtk",
             ))
             continue
-        if akhir > total + LIMIT_TOLERAN:
+        if end > total + LIMIT_TOLERAN:
             checks.append(_check(
-                f"label_{i}_durasi", nama, "fail",
-                f"selesai {_fmt(akhir)} dtk melewati durasi film "
+                f"label_{i}_durasi", name, "fail",
+                f"selesai {_fmt(end)} dtk melewati durasi film "
                 f"{_fmt(total)} dtk",
             ))
             continue
         checks.append(_check(
-            f"label_{i}_durasi", nama, "ok",
-            f"{_fmt(mulai)}–{_fmt(akhir)} dtk ({_fmt(durasi)} dtk)",
+            f"label_{i}_durasi", name, "ok",
+            f"{_fmt(start)}–{_fmt(end)} dtk ({_fmt(duration)} dtk)",
         ))
 
         # --- angka vs facts.md ---
-        number = number_label(teks)
+        number = number_label(text)
         if number:
-            unik = list(dict.fromkeys(number))
-            hilang = [a for a in unik if not number_in_facts(a, fakta)]
-            if not fakta:
+            unique = list(dict.fromkeys(number))
+            hilang = [a for a in unique if not number_in_facts(a, facts)]
+            if not facts:
                 checks.append(_check(
-                    f"label_{i}_angka", nama,
+                    f"label_{i}_angka", name,
                     "fail" if strict else "warn",
                     "facts.md tidak ada; angka label tidak bisa dicek: "
-                    + _cut(unik),
+                    + _cut(unique),
                 ))
             elif hilang:
                 checks.append(_check(
-                    f"label_{i}_angka", nama, "fail",
+                    f"label_{i}_angka", name, "fail",
                     "angka tidak ada di facts.md: " + _cut(hilang),
                 ))
             else:
                 checks.append(_check(
-                    f"label_{i}_angka", nama, "ok",
-                    "angka ada di facts.md: " + _cut(unik),
+                    f"label_{i}_angka", name, "ok",
+                    "angka ada di facts.md: " + _cut(unique),
                 ))
 
         valid.append({
-            "teks": teks, "style": style, "area": area,
-            "start": mulai, "end": akhir, "anchor": anchor,
+            "teks": text, "style": style, "area": area,
+            "start": start, "end": end, "anchor": anchor,
         })
 
     # --- overlap hanya di area yang sama ---
@@ -353,15 +353,15 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
     tumpang: list[str] = []
     for a in range(len(valid)):
         for b in range(a + 1, len(valid)):
-            kiri, kanan = valid[a], valid[b]
-            if kiri["area"] != kanan["area"]:
+            left, right = valid[a], valid[b]
+            if left["area"] != right["area"]:
                 continue
-            lebar = min(kiri["end"], kanan["end"]) - max(kiri["start"],
-                                                         kanan["start"])
-            if lebar > OVERLAP_TOLERAN:
+            width = min(left["end"], right["end"]) - max(left["start"],
+                                                         right["start"])
+            if width > OVERLAP_TOLERAN:
                 tumpang.append(
-                    f"{kiri['teks']!r} vs {kanan['teks']!r} "
-                    f"({_fmt(lebar)} dtk, area {kiri['area']})"
+                    f"{left['teks']!r} vs {right['teks']!r} "
+                    f"({_fmt(width)} dtk, area {left['area']})"
                 )
     if len(valid) >= 2:
         if tumpang:
@@ -377,43 +377,43 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
                 "yang sama",
             ))
 
-    ringkasan = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
+    summary = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
     for c in checks:
-        ringkasan[c["status"]] = ringkasan.get(c["status"], 0) + 1
+        summary[c["status"]] = summary.get(c["status"], 0) + 1
 
-    gagal = ringkasan["fail"] > 0 or (strict and ringkasan["warn"] > 0)
-    laporan = {
+    gagal = summary["fail"] > 0 or (strict and summary["warn"] > 0)
+    report = {
         "production": str(production),
-        "labels_path": str(path_dipakai) if path_dipakai else None,
-        "fakta_path": str(fakta_path) if fakta_path.is_file() else None,
+        "labels_path": str(path_used) if path_used else None,
+        "fakta_path": str(facts_path) if facts_path.is_file() else None,
         "strict": strict,
         "jumlah_label": len(label_list),
         "label_valid": len(valid),
         "checks": checks,
-        "ringkasan": ringkasan,
+        "ringkasan": summary,
         "verdict": "FAIL" if gagal else "PASS",
         "exit_code": 1 if gagal else 0,
     }
-    return laporan
+    return report
 
 
-def print_human_report(laporan: dict) -> None:
-    print(f"Produksi : {laporan['production']}")
-    print(f"Labels   : {laporan['labels_path'] or '(tidak ditemukan)'}")
-    print(f"Fakta    : {laporan['fakta_path'] or '(tidak ditemukan)'}")
-    print(f"Mode     : {'strict' if laporan['strict'] else 'normal'}")
-    print(f"Ukur     : {laporan['jumlah_label']} label, "
-          f"{laporan['label_valid']} valid")
+def print_human_report(report: dict) -> None:
+    print(f"Produksi : {report['production']}")
+    print(f"Labels   : {report['labels_path'] or '(tidak ditemukan)'}")
+    print(f"Fakta    : {report['fakta_path'] or '(tidak ditemukan)'}")
+    print(f"Mode     : {'strict' if report['strict'] else 'normal'}")
+    print(f"Ukur     : {report['jumlah_label']} label, "
+          f"{report['label_valid']} valid")
     print()
-    for c in laporan["checks"]:
+    for c in report["checks"]:
         print(f"[{c['status']}]".ljust(7) + f"{c['nama']:<34} {c['detail']}")
     print()
-    r = laporan["ringkasan"]
+    r = report["ringkasan"]
     print(f"Ringkasan: {r['ok']} ok, {r['warn']} warn, "
           f"{r['fail']} fail, {r['info']} info")
-    if laporan["verdict"] == "FAIL":
+    if report["verdict"] == "FAIL":
         print(f"VERDICT: FAIL — perbaiki labels.json/anchor sebelum build "
-              f"overlay (strict={laporan['strict']}).")
+              f"overlay (strict={report['strict']}).")
     elif r["warn"]:
         print(f"VERDICT: PASS — {r['warn']} peringatan "
               "(catat; pakai --strict untuk menggagalkan).")
@@ -437,13 +437,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     production = resolve_production(args.production)
-    laporan = lint_labels(production, strict=args.strict)
+    report = lint_labels(production, strict=args.strict)
 
     if args.json:
-        print(json.dumps(laporan, ensure_ascii=False, indent=2))
+        print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
-        print_human_report(laporan)
-    return laporan["exit_code"]
+        print_human_report(report)
+    return report["exit_code"]
 
 
 if __name__ == "__main__":

@@ -1,38 +1,40 @@
 #!/usr/bin/env bash
-# check_secrets.sh — pemindai rahasia ringan untuk repo ini.
+# check_secrets.sh — lightweight secret scanner for this repo.
 #
-# Memindai file tracked (default), file staged (--staged), atau semua file di
-# disk (--all). Tanpa dependensi Python/Node; memakai `rg`, lalu `git grep`,
-# lalu `grep -R` sebagai fallback.
+# Scans tracked files (default), staged files (--staged), or every file on
+# disk (--all). No Python/Node dependencies; uses `rg`, then `git grep`,
+# then `grep -R` as fallback.
 #
-# Pemakaian:
+# Usage:
 #   bash scripts/check_secrets.sh
 #   bash scripts/check_secrets.sh --staged
 #   bash scripts/check_secrets.sh --all
-#   bash scripts/check_secrets.sh --all --root /path/folder/lain
+#   bash scripts/check_secrets.sh --all --root /path/other/folder
 #   bash scripts/check_secrets.sh --help
 #
-# Exit: 0 = bersih, 1 = ada temuan, 2 = salah pemakaian.
+# Exit: 0 = clean, 1 = findings, 2 = misuse.
 #
-# Pre-commit hook (OPSIONAL — TIDAK dipasang otomatis oleh script ini):
+# Pre-commit hook (OPTIONAL — NOT installed automatically by this script):
 #   printf '%s\n' '#!/bin/sh' \
 #     'exec bash scripts/check_secrets.sh --staged' > .git/hooks/pre-commit
 #   chmod +x .git/hooks/pre-commit
-# Hapus lagi dengan: rm .git/hooks/pre-commit
+# Remove it again with: rm .git/hooks/pre-commit
 #
-# Catatan:
-# - `tts/openrouter/api-key` tidak pernah dipindai. Kalau ada, script hanya
-#   memberitahu bahwa file itu ada dan (semoga) di-ignore; isinya tidak dicetak.
-# - Temuan dicetak sebagai file:line + nama pola + 8 karakter pertama yang
-#   disamarkan. Token penuh tidak pernah ditampilkan.
-# - Placeholder yang di-allowlist: sk-contoh, xxxx, {...}, <...>, example,
-#   dummy, test, heygen/..., nilai yang diawali `$` (referensi env), dan nilai
-#   yang masih mengandung elipsis (`...`) seperti di dokumentasi.
-# - Pencocokan allowlist memakai batas kata, jadi `sk-dummy0000...` TETAP
-#   dilaporkan; hanya `dummy`/`example`/`test` yang berdiri sendiri yang
-#   dianggap placeholder.
-# - File lock, bundle minified pihak ketiga (*.min.js), dan biner dilewati.
-#   File itu bukan tempat rahasia produksi, dan isinya bikin false positive.
+# Notes:
+# - `tts/openrouter/api-key` is never scanned. If it exists, the script only
+#   reports that the file exists and is (hopefully) ignored; its contents are
+#   not printed.
+# - Findings are printed as file:line + pattern name + first 8 masked
+#   characters. The full token is never shown.
+# - Allowlisted placeholders: sk-contoh, xxxx, {...}, <...>, example,
+#   dummy, test, heygen/..., values starting with `$` (env reference), and
+#   values that still contain an ellipsis (`...`) as in documentation.
+# - Allowlist matching uses word boundaries, so `sk-dummy0000...` IS still
+#   reported; only standalone `dummy`/`example`/`test` are treated as
+#   placeholders.
+# - Lock files, third-party minified bundles (*.min.js), and binaries are
+#   skipped. Those are not places for production secrets, and their contents
+#   cause false positives.
 
 set -uo pipefail
 
@@ -55,7 +57,7 @@ while [ $# -gt 0 ]; do
     --staged) STAGED=1 ;;
     --root)
       shift
-      [ $# -gt 0 ] || die "--root butuh argumen folder"
+      [ $# -gt 0 ] || die "--root needs a folder argument"
       ROOT="$1"
       ;;
     --root=*)
@@ -66,14 +68,14 @@ while [ $# -gt 0 ]; do
       exit 0
       ;;
     *)
-      die "argumen tidak dikenal: $1 (lihat --help)"
+      die "unknown argument: $1 (see --help)"
       ;;
   esac
   shift
 done
 
-[ -d "$ROOT" ] || die "folder tidak ditemukan: $ROOT"
-ROOT="$(cd "$ROOT" && pwd)" || die "tidak bisa masuk ke $ROOT"
+[ -d "$ROOT" ] || die "folder not found: $ROOT"
+ROOT="$(cd "$ROOT" && pwd)" || die "cannot enter $ROOT"
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 SELF_REL=""
 case "$SELF" in
@@ -86,13 +88,13 @@ if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 if [ "$STAGED" -eq 1 ] && [ "$IS_GIT" -ne 1 ]; then
-  die "--staged butuh folder git (pakai --all untuk folder biasa)"
+  die "--staged needs a git folder (use --all for a plain folder)"
 fi
 if [ "$STAGED" -eq 0 ] && [ "$ALL" -eq 0 ] && [ "$IS_GIT" -ne 1 ]; then
-  die "bukan folder git; pakai --all untuk memindai semua file"
+  die "not a git folder; use --all to scan every file"
 fi
 
-# --- daftar file -----------------------------------------------------------
+# --- file list -------------------------------------------------------------
 
 is_ignored() {
   local p="$1"
@@ -108,7 +110,7 @@ is_ignored() {
     tts/openrouter/api-key) return 0 ;;
     *.mp4|*.wav|*.png|*.jpg|*.jpeg|*.blend|*.blend1) return 0 ;;
     *.mp3|*.webm|*.mov|*.gif|*.ico|*.woff|*.woff2|*.ttf|*.otf) return 0 ;;
-    # Lock file dan bundle minified pihak ketiga: bukan sumber rahasia.
+    # Lock files and third-party minified bundles: not a source of secrets.
     *.lock|*.lock.*|package-lock.json|pnpm-lock.yaml|yarn.lock|*.min.js) return 0 ;;
   esac
   return 1
@@ -144,17 +146,17 @@ else
   done < <(git -C "$ROOT" ls-files 2>/dev/null)
 fi
 
-# --- pola ------------------------------------------------------------------
+# --- patterns --------------------------------------------------------------
 
 LABELS=(
-  "sk- (>=20 karakter)"
-  "nilai OPENROUTER_API_KEY"
+  "sk- (>=20 characters)"
+  "OPENROUTER_API_KEY value"
   "Authorization: Bearer"
-  "api_key/api-key = nilai"
-  "token panjang >=32 (non-lock)"
+  "api_key/api-key = value"
+  "long token >=32 (non-lock)"
   "GitHub token ghp_"
   "AWS access key AKIA"
-  "private key PEM"
+  "PEM private key"
 )
 
 REGEXES=(
@@ -168,7 +170,7 @@ REGEXES=(
   '(-----BEGIN [A-Z ]*PRIVATE KEY-----)'
 )
 
-# Grup tangkapan yang berisi nilai rahasia untuk tiap pola.
+# Capture group holding the secret value for each pattern.
 TOKEN_GROUPS=( 2 1 1 1 2 1 1 1 )
 
 # --- allowlist -------------------------------------------------------------
@@ -180,7 +182,7 @@ is_placeholder() {
   [ -n "$v" ] || return 0
   low="$(printf '%s' "$v" | tr '[:upper:]' '[:lower:]')"
 
-  # Referensi environment, template, atau nilai yang belum diisi.
+  # Environment reference, template, or value not filled in yet.
   case "$low" in
     '$'*) return 0 ;;
     *xxxx*) return 0 ;;
@@ -190,7 +192,7 @@ is_placeholder() {
     sk-contoh|sk-contoh[-_]*) return 0 ;;
   esac
 
-  # example/dummy/test/contoh/placeholder sebagai kata utuh, bukan awalan token.
+  # example/dummy/test/contoh/placeholder as whole words, not token prefixes.
   if printf '%s' "$low" | grep -Eq '(^|[^a-z0-9])(example|dummy|test|contoh|placeholder)([^a-z0-9]|$)'; then
     return 0
   fi
@@ -198,7 +200,7 @@ is_placeholder() {
   return 1
 }
 
-# --- mesin pencari ---------------------------------------------------------
+# --- search engine ---------------------------------------------------------
 
 USE_GIT_GREP=0
 if [ "$IS_GIT" -eq 1 ] && { [ "$ALL" -eq 0 ]; }; then
@@ -220,7 +222,7 @@ search() {
   fi
 }
 
-# --- pemindaian ------------------------------------------------------------
+# --- scan ------------------------------------------------------------------
 
 FINDINGS=0
 HIT_FILES=0
@@ -228,7 +230,7 @@ SEEN=""
 SEENFILES=""
 
 if [ "$FILE_COUNT" -eq 0 ]; then
-  echo "Bersih: tidak ada file untuk dipindai."
+  echo "Clean: no files to scan."
   exit 0
 fi
 
@@ -253,14 +255,14 @@ for i in "${!LABELS[@]}"; do
     lineno="${rest%%:*}"
     content="${rest#*:}"
 
-    # Cek ulang di shell untuk mengambil nilai yang cocok.
+    # Re-check in the shell to pull out the matching value.
     [[ $content =~ $re ]] || continue
     tok="${BASH_REMATCH[$grp]}"
     [ -n "$tok" ] || continue
 
-    # Token panjang: buang identifier CamelCase (mis. nama skema OpenAPI),
-    # lalu minta campuran huruf+angka atau huruf kecil semua (hex/base32).
-    if [ "$label" = "token panjang >=32 (non-lock)" ]; then
+    # Long tokens: drop CamelCase identifiers (e.g. OpenAPI schema names),
+    # then require a mix of letters+digits or all lowercase (hex/base32).
+    if [ "$label" = "long token >=32 (non-lock)" ]; then
       [[ $tok =~ ^[A-Z][a-z]+([A-Z][a-z0-9]+)+$ ]] && continue
       [[ $tok =~ [A-Za-z] ]] || continue
       if [[ ! $tok =~ [0-9] ]]; then
@@ -280,30 +282,30 @@ for i in "${!LABELS[@]}"; do
       *) SEENFILES="$SEENFILES|$file|"; HIT_FILES=$((HIT_FILES + 1)) ;;
     esac
 
-    printf 'TEMUAN  %s:%s  [%s]  %s (%d karakter)\n' \
+    printf 'FINDING  %s:%s  [%s]  %s (%d characters)\n' \
       "$file" "$lineno" "$label" "$(mask "$tok")" "${#tok}"
   done < <(search "$re")
 done
 
-# --- file key lokal --------------------------------------------------------
+# --- local key file --------------------------------------------------------
 
 KEYFILE="tts/openrouter/api-key"
 if [ -f "$ROOT/$KEYFILE" ]; then
   if [ "$IS_GIT" -eq 1 ] && git -C "$ROOT" check-ignore -q "$KEYFILE" 2>/dev/null; then
-    echo "INFO: $KEYFILE ada dan di-ignore (isi tidak dipindai)." >&2
+    echo "INFO: $KEYFILE exists and is ignored (contents not scanned)." >&2
   else
-    echo "PERINGATAN: $KEYFILE ada dan TIDAK di-ignore; jangan commit file ini." >&2
+    echo "WARNING: $KEYFILE exists and is NOT ignored; do not commit this file." >&2
   fi
 fi
 
-# --- ringkasan -------------------------------------------------------------
+# --- summary ---------------------------------------------------------------
 
 if [ "$FINDINGS" -gt 0 ]; then
   echo ""
-  echo "GAGAL: $FINDINGS temuan di $HIT_FILES file. Hapus rahasia dari file itu,"
-  echo "ganti dengan placeholder, dan jangan commit nilainya."
+  echo "FAIL: $FINDINGS findings in $HIT_FILES files. Remove the secret from those files,"
+  echo "replace it with a placeholder, and do not commit the value."
   exit 1
 fi
 
-echo "Bersih: tidak ada rahasia terdeteksi ($FILE_COUNT file diperiksa)."
+echo "Clean: no secrets detected ($FILE_COUNT files checked)."
 exit 0

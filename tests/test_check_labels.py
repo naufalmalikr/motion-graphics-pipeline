@@ -43,13 +43,13 @@ WORDS_FIXTURE = {
 FACTS_TEXT = "# Fakta\n\n| Fakta | Angka |\n|---|---|\n| Subpiksel | 3 subpiksel |\n"
 
 
-def create_production(tmp: str, labels, fakta: str = FACTS_TEXT) -> Path:
+def create_production(tmp: str, labels, facts: str = FACTS_TEXT) -> Path:
     prod = Path(tmp) / "produksi"
     (prod / "01-research").mkdir(parents=True)
     (prod / "04-audio").mkdir()
     (prod / "01-research" / "narration.txt").write_text(
         "Buka printer sekarang. Tiga subpiksel per piksel.\n", encoding="utf-8")
-    (prod / "01-research" / "facts.md").write_text(fakta, encoding="utf-8")
+    (prod / "01-research" / "facts.md").write_text(facts, encoding="utf-8")
     (prod / "04-audio" / "words.json").write_text(
         json.dumps(WORDS_FIXTURE), encoding="utf-8")
     (prod / "01-research" / "labels.json").write_text(
@@ -57,115 +57,115 @@ def create_production(tmp: str, labels, fakta: str = FACTS_TEXT) -> Path:
     return prod
 
 
-def label(**ubah):
+def label(**change):
     data = {"text": "PRINTER", "anchor": "S01 printer",
             "offset": 0.0, "duration": 0.6, "style": "chip"}
-    data.update(ubah)
+    data.update(change)
     return data
 
 
 class TestCekLabel(unittest.TestCase):
-    def _lint(self, labels, fakta=FACTS_TEXT, strict=False):
+    def _lint(self, labels, facts=FACTS_TEXT, strict=False):
         with tempfile.TemporaryDirectory() as tmp:
-            prod = create_production(tmp, labels, fakta=fakta)
+            prod = create_production(tmp, labels, facts=facts)
             return check_labels.lint_labels(prod, strict=strict)
 
     def test_anchor_ditemukan_pass(self):
-        laporan = self._lint([label()])
-        self.assertEqual(laporan["verdict"], "PASS", laporan["checks"])
-        self.assertEqual(laporan["exit_code"], 0)
+        report = self._lint([label()])
+        self.assertEqual(report["verdict"], "PASS", report["checks"])
+        self.assertEqual(report["exit_code"], 0)
         self.assertTrue(any(
             c["id"] == "label_0_anchor" and c["status"] == "ok"
-            for c in laporan["checks"]))
+            for c in report["checks"]))
 
     def test_anchor_hilang_fail(self):
-        laporan = self._lint([label(anchor="S01 ungu")])
-        self.assertEqual(laporan["verdict"], "FAIL")
-        self.assertEqual(laporan["exit_code"], 1)
-        gagal = [c for c in laporan["checks"] if c["status"] == "fail"]
+        report = self._lint([label(anchor="S01 ungu")])
+        self.assertEqual(report["verdict"], "FAIL")
+        self.assertEqual(report["exit_code"], 1)
+        gagal = [c for c in report["checks"] if c["status"] == "fail"]
         self.assertTrue(any("ungu" in c["detail"] for c in gagal))
 
     def test_duration_too_short_fail(self):
-        laporan = self._lint([label(duration=0.2)])
-        self.assertEqual(laporan["verdict"], "FAIL")
+        report = self._lint([label(duration=0.2)])
+        self.assertEqual(report["verdict"], "FAIL")
         self.assertTrue(any(
             c["id"] == "label_0_durasi" and c["status"] == "fail"
-            for c in laporan["checks"]))
+            for c in report["checks"]))
 
     def test_label_menutupi_cue_berikutnya_fail(self):
-        laporan = self._lint([
+        report = self._lint([
             label(anchor="S01", anchor_end="S02", duration=5.0),
         ])
-        self.assertEqual(laporan["verdict"], "FAIL")
-        gagal = [c for c in laporan["checks"] if c["status"] == "fail"]
+        self.assertEqual(report["verdict"], "FAIL")
+        gagal = [c for c in report["checks"] if c["status"] == "fail"]
         self.assertTrue(any("melewati cue berikutnya" in c["detail"]
                             for c in gagal))
 
     def test_overlap_style_same_fail(self):
-        laporan = self._lint([
+        report = self._lint([
             label(text="A", anchor="S01 printer", duration=1.0),
             label(text="B", anchor="S01 sekarang", duration=1.0),
         ])
-        self.assertEqual(laporan["verdict"], "FAIL")
+        self.assertEqual(report["verdict"], "FAIL")
         self.assertTrue(any(
             c["id"] == "overlap" and c["status"] == "fail"
-            for c in laporan["checks"]))
+            for c in report["checks"]))
 
     def test_overlap_style_diff_tidak_fail(self):
-        laporan = self._lint([
+        report = self._lint([
             label(text="A", anchor="S01 printer", duration=1.0),
             label(text="B", anchor="S01 sekarang", duration=1.0,
                   style="headline"),
         ])
-        self.assertEqual(laporan["verdict"], "PASS", laporan["checks"])
+        self.assertEqual(report["verdict"], "PASS", report["checks"])
 
     def test_overlap_style_diff_area_same_fail(self):
-        laporan = self._lint([
+        report = self._lint([
             label(text="A", anchor="S01 printer", duration=1.0,
                   style="chip", area="kanan-atas"),
             label(text="B", anchor="S01 sekarang", duration=1.0,
                   style="headline", area="kanan-atas"),
         ])
-        self.assertEqual(laporan["verdict"], "FAIL")
+        self.assertEqual(report["verdict"], "FAIL")
         self.assertTrue(any(
             c["id"] == "overlap" and c["status"] == "fail"
-            for c in laporan["checks"]))
+            for c in report["checks"]))
 
     def test_overlap_style_diff_area_diff_tidak_fail(self):
-        laporan = self._lint([
+        report = self._lint([
             label(text="A", anchor="S01 printer", duration=1.0,
                   style="chip", area="kanan-atas"),
             label(text="B", anchor="S01 sekarang", duration=1.0,
                   style="headline", area="tengah"),
         ])
-        self.assertEqual(laporan["verdict"], "PASS", laporan["checks"])
+        self.assertEqual(report["verdict"], "PASS", report["checks"])
 
     def test_number_without_facts_fail(self):
-        laporan = self._lint([
+        report = self._lint([
             label(text="6220800 SUBPIKSEL", duration=0.6),
         ])
-        self.assertEqual(laporan["verdict"], "FAIL")
-        gagal = [c for c in laporan["checks"] if c["status"] == "fail"]
+        self.assertEqual(report["verdict"], "FAIL")
+        gagal = [c for c in report["checks"] if c["status"] == "fail"]
         self.assertTrue(any("6220800" in c["detail"] for c in gagal))
 
     def test_number_ada_at_facts_pass(self):
-        laporan = self._lint([
+        report = self._lint([
             label(text="3 SUBPIKSEL", duration=0.6),
         ])
-        self.assertEqual(laporan["verdict"], "PASS", laporan["checks"])
+        self.assertEqual(report["verdict"], "PASS", report["checks"])
 
     def test_number_start_required_ada_at_facts(self):
-        laporan = self._lint([label(text="01 LAYAR", duration=0.6)])
-        self.assertEqual(laporan["verdict"], "FAIL")
-        gagal = [c for c in laporan["checks"] if c["status"] == "fail"]
+        report = self._lint([label(text="01 LAYAR", duration=0.6)])
+        self.assertEqual(report["verdict"], "FAIL")
+        gagal = [c for c in report["checks"] if c["status"] == "fail"]
         self.assertTrue(any("01" in c["detail"] for c in gagal))
 
     def test_offset_at_outer_tolerance_fail(self):
-        laporan = self._lint([label(offset=0.4)])
-        self.assertEqual(laporan["verdict"], "FAIL")
+        report = self._lint([label(offset=0.4)])
+        self.assertEqual(report["verdict"], "FAIL")
         self.assertTrue(any(
             c["id"] == "label_0_offset" and c["status"] == "fail"
-            for c in laporan["checks"]))
+            for c in report["checks"]))
 
     def test_labels_json_hilang_warn_then_fail_strict(self):
         with tempfile.TemporaryDirectory() as tmp:

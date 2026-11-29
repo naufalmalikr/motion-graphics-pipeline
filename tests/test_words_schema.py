@@ -28,9 +28,9 @@ def _load_module_tts():
     spec = importlib.util.spec_from_file_location(
         "tts_align", REPO / "scripts" / "04_tts_align.py",
     )
-    modul = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modul)
-    return modul
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 tts = _load_module_tts()
@@ -84,7 +84,7 @@ class TestSchemaWords(unittest.TestCase):
         self.assertAlmostEqual(meta["dur"], 2.0)
 
     def test_sid_word_interpolasi_mengikuti_narration(self):
-        hasil = ac.align(
+        result = ac.align(
             "satu dua tiga",
             [
                 {"word": "satu", "start": 0.0, "end": 0.4},
@@ -92,8 +92,8 @@ class TestSchemaWords(unittest.TestCase):
             ],
             sids=["S01", "S01", "S02"],
         )
-        self.assertEqual([k["sid"] for k in hasil], ["S01", "S01", "S02"])
-        self.assertGreaterEqual(hasil[1]["end"], hasil[1]["start"] + 0.08)
+        self.assertEqual([k["sid"] for k in result], ["S01", "S01", "S02"])
+        self.assertGreaterEqual(result[1]["end"], result[1]["start"] + 0.08)
 
     def test_sid_wrong_count_rejected(self):
         with self.assertRaises(ValueError):
@@ -107,17 +107,17 @@ class TestValidasiKata(unittest.TestCase):
             {"word": "b", "start": 0.6, "end": 0.8},
             {"word": "c", "start": 0.5, "end": 0.7},
         ]
-        laporan = tts.validate_words("a b c", word, verbose=False)
-        self.assertFalse(laporan["monoton"])
-        self.assertEqual(len(laporan["turun"]), 1)
+        report = tts.validate_words("a b c", word, verbose=False)
+        self.assertFalse(report["monoton"])
+        self.assertEqual(len(report["turun"]), 1)
 
     def test_duration_short_dirapikan(self):
         word = [
             {"word": "a", "start": 0.0, "end": 0.5},
             {"word": "b", "start": 0.5, "end": 0.52},
         ]
-        laporan = tts.validate_words("a b", word, verbose=False)
-        self.assertEqual(laporan["durasi_pendek"], 1)
+        report = tts.validate_words("a b", word, verbose=False)
+        self.assertEqual(report["durasi_pendek"], 1)
         self.assertGreaterEqual(
             word[1]["end"] - word[1]["start"],
             tts.MIN_DURATION_WORD - 1e-9,
@@ -128,9 +128,9 @@ class TestValidasiKata(unittest.TestCase):
             {"word": "a", "start": 0.0, "end": 0.4},
             {"word": "b", "start": 1.0, "end": 1.4},
         ]
-        laporan = tts.validate_words("a b", word, verbose=False)
-        self.assertEqual(laporan["gap_besar"], 1)
-        self.assertAlmostEqual(laporan["gap"][0][0], 0.6, places=3)
+        report = tts.validate_words("a b", word, verbose=False)
+        self.assertEqual(report["gap_besar"], 1)
+        self.assertAlmostEqual(report["gap"][0][0], 0.6, places=3)
 
     def test_diff_allowlist_istilah_technical(self):
         whisper = [
@@ -139,9 +139,9 @@ class TestValidasiKata(unittest.TestCase):
             {"word": "FullHD", "start": 0.4, "end": 0.7},
         ]
         with contextlib.redirect_stdout(io.StringIO()):
-            laporan = tts.print_diff("Layar RGB Full HD", whisper)
-        self.assertEqual(laporan["tidak_diizinkan"], 0)
-        self.assertGreater(laporan["diizinkan"], 0)
+            report = tts.print_diff("Layar RGB Full HD", whisper)
+        self.assertEqual(report["tidak_diizinkan"], 0)
+        self.assertGreater(report["diizinkan"], 0)
 
     def test_diff_word_normal_tidak_allowed(self):
         whisper = [
@@ -149,8 +149,8 @@ class TestValidasiKata(unittest.TestCase):
             {"word": "salah", "start": 0.2, "end": 0.4},
         ]
         with contextlib.redirect_stdout(io.StringIO()):
-            laporan = tts.print_diff("Kalimat lain", whisper)
-        self.assertGreater(laporan["tidak_diizinkan"], 0)
+            report = tts.print_diff("Kalimat lain", whisper)
+        self.assertGreater(report["tidak_diizinkan"], 0)
 
 
 class TestFaktorAtempo(unittest.TestCase):
@@ -166,42 +166,42 @@ class TestFaktorAtempo(unittest.TestCase):
 
 class TestPemecahanNaskah(unittest.TestCase):
     def test_split_per_sentence(self):
-        hasil = tts.split_sentences(
+        result = tts.split_sentences(
             "Coba dekatkan mata ke layar. Titiknya cuma merah, hijau, biru.",
         )
-        self.assertEqual(len(hasil), 2)
-        self.assertTrue(hasil[0].endswith("layar."))
-        self.assertTrue(hasil[1].endswith("biru."))
+        self.assertEqual(len(result), 2)
+        self.assertTrue(result[0].endswith("layar."))
+        self.assertTrue(result[1].endswith("biru."))
 
     def test_singkatan_tidak_dipecah(self):
-        hasil = tts.split_sentences(
+        result = tts.split_sentences(
             "Ini dll. masih satu kalimat. No. 5 juga! Kok bisa?",
         )
-        self.assertEqual(hasil, [
+        self.assertEqual(result, [
             "Ini dll. masih satu kalimat.",
             "No. 5 juga!",
             "Kok bisa?",
         ])
 
     def test_prefix_one_line_one_sid(self):
-        kalimat = tts.parse_narration(
+        sentence = tts.parse_narration(
             "# komentar\nS01|Satu. Dua.\nS02|Tiga\n",
         )
-        self.assertEqual(kalimat, [
+        self.assertEqual(sentence, [
             {"sid": "S01", "text": "Satu. Dua."},
             {"sid": "S02", "text": "Tiga"},
         ])
 
     def test_without_prefix_id_automatic(self):
-        kalimat = tts.parse_narration("Halo dunia.\n\nIni paragraf kedua? Ya.")
-        self.assertEqual([k["sid"] for k in kalimat], ["S01", "S02", "S03"])
-        self.assertEqual(kalimat[1]["text"], "Ini paragraf kedua?")
+        sentence = tts.parse_narration("Halo dunia.\n\nIni paragraf kedua? Ya.")
+        self.assertEqual([k["sid"] for k in sentence], ["S01", "S02", "S03"])
+        self.assertEqual(sentence[1]["text"], "Ini paragraf kedua?")
 
     def test_gabungan_tts_without_id(self):
-        kalimat = tts.parse_narration("S01|Halo.\nS02|Dunia!")
-        teks = " ".join(k["text"] for k in kalimat)
-        self.assertEqual(teks, "Halo. Dunia!")
-        self.assertNotIn("S01|", teks)
+        sentence = tts.parse_narration("S01|Halo.\nS02|Dunia!")
+        text = " ".join(k["text"] for k in sentence)
+        self.assertEqual(text, "Halo. Dunia!")
+        self.assertNotIn("S01|", text)
 
 
 if __name__ == "__main__":

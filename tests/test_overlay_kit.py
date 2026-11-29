@@ -52,7 +52,7 @@ class TestChipRow(unittest.TestCase):
     def test_html_chip_row(self):
         html = ok.chip_row("hook-chips", 1.5, 4.0, [
             {"id": "hook-r", "letter": "R", "name": "MERAH",
-             "color": oe.BRONZE, "besar": True},
+             "color": oe.BRONZE, "large": True},
             {"id": "hook-g", "letter": "G", "name": "HIJAU",
              "color": oe.GOLD},
         ])
@@ -94,7 +94,7 @@ class TestStatCounter(unittest.TestCase):
         html = ok.stat_counter(
             "counter", 10.0, 5.0,
             kicker="HITUNGAN", formula="1920 × 1080 × 3",
-            note="SUBPIKSEL", id_angka="counter-number",
+            note="SUBPIKSEL", id_number="counter-number",
         )
         self.assertIn('class="clip counter"', html)
         self.assertIn('data-start="10.00"', html)
@@ -117,26 +117,26 @@ class TestProgressBar(unittest.TestCase):
         html = ok.progress_bar(60.13, tl)
         self.assertEqual(html, oe.progress())
         self.assertEqual(len(tl), 1)
-        self.assertIn("duration:60.13", tl.baris[0])
-        self.assertTrue(tl.baris[0].rstrip().endswith(", 0);"))
+        self.assertIn("duration:60.13", tl.lines[0])
+        self.assertTrue(tl.lines[0].rstrip().endswith(", 0);"))
 
 
 class TestTemplateMemakaiKit(unittest.TestCase):
     def test_template_build_impor_kit(self):
-        sumber = BUILD_TPL.read_text(encoding="utf-8")
-        self.assertIn("import overlay_kit as ok", sumber)
-        self.assertIn("ok.chip_row(", sumber)
-        self.assertIn("ok.text_card(", sumber)
-        self.assertIn("ok.progress_bar(", sumber)
+        source = BUILD_TPL.read_text(encoding="utf-8")
+        self.assertIn("import overlay_kit as ok", source)
+        self.assertIn("ok.chip_row(", source)
+        self.assertIn("ok.text_card(", source)
+        self.assertIn("ok.progress_bar(", source)
 
     def test_template_build_tidak_copy_primitif(self):
-        sumber = BUILD_TPL.read_text(encoding="utf-8")
-        self.assertNotIn('class="chip-wrap"', sumber)
-        self.assertNotIn("tl.to(hitung", sumber)
-        self.assertIsNone(re.search(r'class="clip chips-row"', sumber))
-        nama = {n.name for n in ast.walk(tree(BUILD_TPL))
+        source = BUILD_TPL.read_text(encoding="utf-8")
+        self.assertNotIn('class="chip-wrap"', source)
+        self.assertNotIn("tl.to(hitung", source)
+        self.assertIsNone(re.search(r'class="clip chips-row"', source))
+        name = {n.name for n in ast.walk(tree(BUILD_TPL))
                 if isinstance(n, ast.FunctionDef)}
-        self.assertEqual(nama & {"chip", "text_card", "chip_row",
+        self.assertEqual(name & {"chip", "text_card", "chip_row",
                                  "stat_counter", "progress_bar",
                                  "safe_area"}, set())
 

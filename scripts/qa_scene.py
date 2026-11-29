@@ -63,17 +63,17 @@ def _range_visibilitas(vis: list[bool], frames: list[int] | None = None) -> list
         return []
     if frames is None:
         frames = list(range(1, len(vis) + 1))
-    hasil = []
-    mulai = None
-    for f, nilai in zip(frames, vis):
-        if nilai and mulai is None:
-            mulai = f
-        elif not nilai and mulai is not None:
-            hasil.append({"start": mulai, "end": f - 1})
-            mulai = None
-    if mulai is not None:
-        hasil.append({"start": mulai, "end": frames[-1]})
-    return hasil
+    result = []
+    start = None
+    for f, value in zip(frames, vis):
+        if value and start is None:
+            start = f
+        elif not value and start is not None:
+            result.append({"start": start, "end": f - 1})
+            start = None
+    if start is not None:
+        result.append({"start": start, "end": frames[-1]})
+    return result
 
 
 def _step_camera(locs: list[list[float]]) -> list[float]:
@@ -126,7 +126,7 @@ def analyze_seam(dump: dict, fps: int = 30) -> dict:
     objects_out: list[dict] = []
 
     for cam in dump.get("cameras") or []:
-        nama = cam.get("name", "?")
+        name = cam.get("name", "?")
         loc = cam.get("location") or []
         ortho = [float(x) for x in (cam.get("ortho") or [])]
         rot = cam.get("rotation") or []
@@ -151,10 +151,10 @@ def analyze_seam(dump: dict, fps: int = 30) -> dict:
 
         d_ortho_start = ortho[1] - ortho[0]
         d_ortho_end = ortho[guard] - ortho[guard - 1]
-        ortho_balik = (abs(d_ortho_start) > 1e-5
+        ortho_back = (abs(d_ortho_start) > 1e-5
                        and abs(d_ortho_end) > 1e-5
                        and d_ortho_start * d_ortho_end < 0)
-        ortho_ok = (not ortho_balik
+        ortho_ok = (not ortho_back
                     and abs(abs(d_ortho_start) - abs(d_ortho_end))
                     <= max(0.25 * max(abs(d_ortho_start),
                                       abs(d_ortho_end)), 1e-5))
@@ -164,7 +164,7 @@ def analyze_seam(dump: dict, fps: int = 30) -> dict:
                 "code": "loop_kamera",
                 "level": "critical",
                 "message": (
-                    f"kamera {nama}: frame 1 vs {frame_end} beda "
+                    f"kamera {name}: frame 1 vs {frame_end} beda "
                     f"(posisi {end_loc:.6f}, ortho {end_ortho:.6f}, "
                     f"rotasi {end_rot:.6f})"
                 ),
@@ -174,7 +174,7 @@ def analyze_seam(dump: dict, fps: int = 30) -> dict:
                 "code": "loop_kecepatan_kamera",
                 "level": "warning",
                 "message": (
-                    f"kamera {nama}: kecepatan seam tidak nyambung "
+                    f"kamera {name}: kecepatan seam tidak nyambung "
                     f"(Δ{v_start} -> Δ{v_end}); cek kurva siklik"
                 ),
             })
@@ -183,13 +183,13 @@ def analyze_seam(dump: dict, fps: int = 30) -> dict:
                 "code": "loop_zoom_kamera",
                 "level": "warning",
                 "message": (
-                    f"kamera {nama}: arah/besar zoom berubah di seam "
+                    f"kamera {name}: arah/besar zoom berubah di seam "
                     f"({d_ortho_start:+.6f} -> {d_ortho_end:+.6f})"
                 ),
             })
 
         cameras_out.append({
-            "name": nama,
+            "name": name,
             "endpoint_ok": endpoint_ok,
             "endpoint_error": {
                 "location": round(end_loc, 6),
@@ -203,12 +203,12 @@ def analyze_seam(dump: dict, fps: int = 30) -> dict:
     # Sampel objek/light dari dump scene_kit. Semua objek disampel di frame
     # 1, 2, N, N+1; static object otomatis lolos (delta nol).
     samples = (dump.get("loop") or {}).get("samples") or []
-    per_objek: dict[str, dict[int, dict]] = {}
+    per_object: dict[str, dict[int, dict]] = {}
     for item in samples:
-        per_objek.setdefault(item.get("name", "?"), {})[
+        per_object.setdefault(item.get("name", "?"), {})[
             int(item.get("frame", 0))] = item
 
-    for nama, frames in per_objek.items():
+    for name, frames in per_object.items():
         s1, s2 = frames.get(1), frames.get(2)
         sn, sg = frames.get(video_frames), frames.get(frame_end)
         if not (s1 and s2 and sn and sg):
@@ -224,10 +224,10 @@ def analyze_seam(dump: dict, fps: int = 30) -> dict:
         endpoint_ok = end_matrix <= tol
         if bool(s1.get("hide_render")) != bool(sg.get("hide_render")):
             endpoint_ok = False
-        for kunci in ("energy",):
-            if kunci in s1 or kunci in sg:
-                if abs(float(s1.get(kunci, 0.0))
-                       - float(sg.get(kunci, 0.0))) > tol:
+        for key in ("energy",):
+            if key in s1 or key in sg:
+                if abs(float(s1.get(key, 0.0))
+                       - float(sg.get(key, 0.0))) > tol:
                     endpoint_ok = False
         for a, b in zip(s1.get("color") or [], sg.get("color") or []):
             if abs(float(a) - float(b)) > tol:
@@ -235,32 +235,32 @@ def analyze_seam(dump: dict, fps: int = 30) -> dict:
 
         v_start = [float(b) - float(a) for a, b in zip(m1, m2)]
         v_end = [float(b) - float(a) for a, b in zip(mn, mg)]
-        skala = max(max(abs(x) for x in v_start),
+        scale = max(max(abs(x) for x in v_start),
                     max(abs(x) for x in v_end), 1e-6)
         dv = max(abs(a - b) for a, b in zip(v_start, v_end))
-        velocity_ok = dv <= max(0.25 * skala, 1e-6)
+        velocity_ok = dv <= max(0.25 * scale, 1e-6)
 
         if not endpoint_ok:
             defects.append({
                 "code": "loop_objek",
                 "level": "critical",
                 "message": (
-                    f"objek {nama}: frame 1 vs {frame_end} beda "
+                    f"objek {name}: frame 1 vs {frame_end} beda "
                     f"(matrix {end_matrix:.6f})"
                 ),
             })
-        if skala > 1e-5 and not velocity_ok:
+        if scale > 1e-5 and not velocity_ok:
             warnings.append({
                 "code": "loop_kecepatan_objek",
                 "level": "warning",
                 "message": (
-                    f"objek {nama}: delta transformasi seam berubah; "
+                    f"objek {name}: delta transformasi seam berubah; "
                     "cek kurva siklik"
                 ),
             })
 
         objects_out.append({
-            "name": nama,
+            "name": name,
             "endpoint_ok": endpoint_ok,
             "endpoint_matrix": round(end_matrix, 6),
             "velocity_ok": velocity_ok,
@@ -287,12 +287,12 @@ def analyze_camera(cameras: list[dict], fps: int,
     Cut antar kamera tidak dihitung karena tiap objek kamera dianalisis
     sendiri (perubahan `scene.camera` bukan gerak kamera).
     """
-    per_kamera = []
-    semua_lompat = []
-    step_terbesar = {"camera": None, "step": 0.0, "frame": None}
+    per_camera = []
+    all_lompat = []
+    step_largest = {"camera": None, "step": 0.0, "frame": None}
 
     for cam in cameras:
-        nama = cam.get("name", "?")
+        name = cam.get("name", "?")
         locs = cam.get("location") or []
         ortho = cam.get("ortho") or []
         steps = _step_camera(locs)
@@ -300,10 +300,10 @@ def analyze_camera(cameras: list[dict], fps: int,
 
         if steps:
             idx = max(range(len(steps)), key=lambda i: steps[i])
-            if (step_terbesar["camera"] is None
-                    or steps[idx] > step_terbesar["step"]):
-                step_terbesar = {
-                    "camera": nama,
+            if (step_largest["camera"] is None
+                    or steps[idx] > step_largest["step"]):
+                step_largest = {
+                    "camera": name,
                     "step": round(steps[idx], 6),
                     "frame": idx + 2,
                 }
@@ -314,7 +314,7 @@ def analyze_camera(cameras: list[dict], fps: int,
                 tetangga = max(steps[i - 1], steps[i + 1])
                 if s > min_step and s > faktor * max(tetangga, 1e-9):
                     jumps.append({
-                        "camera": nama,
+                        "camera": name,
                         "frame": i + 2,
                         "time": _time(i + 2, fps),
                         "type": "step",
@@ -324,50 +324,50 @@ def analyze_camera(cameras: list[dict], fps: int,
 
             # (b) posisi satu frame yang menyimpang ke dua arah.
             for i in range(1, len(locs) - 1):
-                ke_kiri = _distance(locs[i], locs[i - 1])
-                ke_kanan = _distance(locs[i], locs[i + 1])
+                to_left = _distance(locs[i], locs[i - 1])
+                to_right = _distance(locs[i], locs[i + 1])
                 lurus = _distance(locs[i - 1], locs[i + 1])
-                if (min(ke_kiri, ke_kanan) > min_step
-                        and min(ke_kiri, ke_kanan)
+                if (min(to_left, to_right) > min_step
+                        and min(to_left, to_right)
                         > faktor * max(lurus, 1e-9)):
                     frame = i + 1
                     if not any(j["frame"] == frame for j in jumps):
                         jumps.append({
-                            "camera": nama,
+                            "camera": name,
                             "frame": frame,
                             "time": _time(frame, fps),
                             "type": "excursion",
-                            "step": round(min(ke_kiri, ke_kanan), 6),
+                            "step": round(min(to_left, to_right), 6),
                             "neighbor_step": round(lurus, 6),
                         })
 
         ortho_steps = [abs(float(ortho[i]) - float(ortho[i - 1]))
                        for i in range(1, len(ortho))]
-        maks_ortho = round(max(ortho_steps), 6) if ortho_steps else 0.0
+        max_ortho = round(max(ortho_steps), 6) if ortho_steps else 0.0
 
-        per_kamera.append({
-            "name": nama,
+        per_camera.append({
+            "name": name,
             "frames": len(locs),
             "max_step": round(max(steps), 6) if steps else 0.0,
             "max_step_frame": (max(range(len(steps)),
                                    key=lambda i: steps[i]) + 2) if steps else None,
-            "max_ortho_step": maks_ortho,
+            "max_ortho_step": max_ortho,
             "jumps": jumps,
         })
-        semua_lompat.extend(jumps)
+        all_lompat.extend(jumps)
 
     return {
         "count": len(cameras),
-        "max_step": step_terbesar,
-        "jumps": semua_lompat,
-        "per_camera": per_kamera,
+        "max_step": step_largest,
+        "jumps": all_lompat,
+        "per_camera": per_camera,
     }
 
 
 def analyze_hud(objects: list[dict], frame_end: int,
                  fps: int) -> dict:
     """Rentang visibilitas HUD/anak kamera + flag COMES BACK/STAYS TO END."""
-    hasil = []
+    result = []
     for obj in objects:
         if not obj.get("hud"):
             continue
@@ -378,7 +378,7 @@ def analyze_hud(objects: list[dict], frame_end: int,
         comes_back = len(rentang) > 1
         stays = bool(vis) and bool(vis[-1])
         never = not any(vis)
-        hasil.append({
+        result.append({
             "name": obj.get("name", "?"),
             "ranges": [
                 {
@@ -395,11 +395,11 @@ def analyze_hud(objects: list[dict], frame_end: int,
         })
 
     return {
-        "count": len(hasil),
-        "objects": hasil,
-        "comes_back": [o["name"] for o in hasil if o["COMES_BACK"]],
-        "stays_to_end": [o["name"] for o in hasil if o["STAYS_TO_END"]],
-        "never_visible": [o["name"] for o in hasil if o["never_visible"]],
+        "count": len(result),
+        "objects": result,
+        "comes_back": [o["name"] for o in result if o["COMES_BACK"]],
+        "stays_to_end": [o["name"] for o in result if o["STAYS_TO_END"]],
+        "never_visible": [o["name"] for o in result if o["never_visible"]],
     }
 
 
@@ -412,8 +412,8 @@ def _magnitudo_scale(s) -> float:
 def _cocok_registri(obj_name: str, frame: int, registri: list[dict],
                     fps: int = 30) -> bool:
     for entri in registri or []:
-        nama = entri.get("object") or entri.get("name") or entri.get("obj")
-        if nama != obj_name:
+        name = entri.get("object") or entri.get("name") or entri.get("obj")
+        if name != obj_name:
             continue
         if entri.get("frame") is not None:
             if abs(int(entri["frame"]) - frame) <= 1:
@@ -427,7 +427,7 @@ def _cocok_registri(obj_name: str, frame: int, registri: list[dict],
 
 def analyze_flash(objects: list[dict], fps: int,
                    registri: list[dict] | None = None,
-                   ambang: float = THRESHOLD_FLASH) -> dict:
+                   threshold: float = THRESHOLD_FLASH) -> dict:
     """Deteksi scale yang memuncak 1–2 frame (flash).
 
     Peak = nilai scale lebih tinggi dari kedua tetangganya dengan prominence
@@ -438,61 +438,61 @@ def analyze_flash(objects: list[dict], fps: int,
     registri = registri or []
     peaks = []
     for obj in objects:
-        skala = obj.get("scale")
-        if not skala:
+        scale = obj.get("scale")
+        if not scale:
             continue
-        nama = obj.get("name", "?")
-        mag = [_magnitudo_scale(s) for s in skala]
+        name = obj.get("name", "?")
+        mag = [_magnitudo_scale(s) for s in scale]
         if len(mag) < 3:
             continue
         urut = sorted(mag)
         baseline = urut[len(urut) // 2]
 
         for i in range(1, len(mag) - 1):
-            kiri, tengah, kanan = mag[i - 1], mag[i], mag[i + 1]
-            if not (tengah > kiri and tengah >= kanan):
+            left, center, right = mag[i - 1], mag[i], mag[i + 1]
+            if not (center > left and center >= right):
                 continue
-            puncak = tengah - max(kiri, kanan)
-            rel = puncak / max(abs(tengah), 1e-9)
-            if rel < ambang:
+            puncak = center - max(left, right)
+            rel = puncak / max(abs(center), 1e-9)
+            if rel < threshold:
                 continue
 
             level = baseline + puncak * 0.5
-            kiri_i = i
-            while kiri_i > 0 and mag[kiri_i - 1] > level:
-                kiri_i -= 1
-            kanan_i = i
-            while kanan_i < len(mag) - 1 and mag[kanan_i + 1] > level:
-                kanan_i += 1
-            lebar = kanan_i - kiri_i + 1
-            if lebar > 2:
+            left_i = i
+            while left_i > 0 and mag[left_i - 1] > level:
+                left_i -= 1
+            right_i = i
+            while right_i < len(mag) - 1 and mag[right_i + 1] > level:
+                right_i += 1
+            width = right_i - left_i + 1
+            if width > 2:
                 continue
 
             frame = i + 1
             peaks.append({
-                "object": nama,
+                "object": name,
                 "frame": frame,
                 "time": _time(frame, fps),
-                "scale": round(tengah, 6),
+                "scale": round(center, 6),
                 "baseline": round(baseline, 6),
                 "prominence": round(rel, 4),
-                "width": lebar,
-                "registered": _cocok_registri(nama, frame, registri, fps),
+                "width": width,
+                "registered": _cocok_registri(name, frame, registri, fps),
             })
 
     unregistered = [p for p in peaks if not p["registered"]]
-    terdeteksi = {(p["object"], p["frame"]) for p in peaks}
+    detected = {(p["object"], p["frame"]) for p in peaks}
     missing = []
     for entri in registri:
-        nama = entri.get("object") or entri.get("name") or entri.get("obj")
+        name = entri.get("object") or entri.get("name") or entri.get("obj")
         frame = entri.get("frame")
         if frame is None and entri.get("time") is not None:
             frame = round(float(entri["time"]) * fps) + 1
         if frame is None:
             continue
-        if not any(nama == n and abs(int(frame) - f) <= 1
-                   for n, f in terdeteksi):
-            missing.append({"object": nama, "frame": int(frame)})
+        if not any(name == n and abs(int(frame) - f) <= 1
+                   for n, f in detected):
+            missing.append({"object": name, "frame": int(frame)})
 
     return {
         "peaks": peaks,
@@ -507,10 +507,10 @@ def collect_events(objects: list[dict]) -> list[dict]:
     dilihat = set()
     for obj in objects:
         for ev in obj.get("visibility_events") or []:
-            kunci = (int(ev["frame"]), bool(ev["visible"]))
-            if kunci in dilihat:
+            key = (int(ev["frame"]), bool(ev["visible"]))
+            if key in dilihat:
                 continue
-            dilihat.add(kunci)
+            dilihat.add(key)
             event.append({
                 "frame": int(ev["frame"]),
                 "time": None,
@@ -521,7 +521,7 @@ def collect_events(objects: list[dict]) -> list[dict]:
     return event
 
 
-def build_report(dump: dict, produksi: str, scene_path: str,
+def build_report(dump: dict, production: str, scene_path: str,
                    blender: str | None = None,
                    faktor: float = FAKTOR_LOMPAT,
                    min_step: float = MIN_STEP) -> dict:
@@ -541,9 +541,9 @@ def build_report(dump: dict, produksi: str, scene_path: str,
     objects = []
     for obj in dump.get("objects") or []:
         item = dict(obj)
-        for kunci in ("visibility", "scale"):
-            if isinstance(item.get(kunci), list):
-                item[kunci] = item[kunci][:video_frames]
+        for key in ("visibility", "scale"):
+            if isinstance(item.get(key), list):
+                item[key] = item[key][:video_frames]
         if isinstance(item.get("visibility_events"), list):
             item["visibility_events"] = [
                 ev for ev in item["visibility_events"]
@@ -556,9 +556,9 @@ def build_report(dump: dict, produksi: str, scene_path: str,
             {
                 **cam,
                 **{
-                    kunci: cam[kunci][:video_frames]
-                    for kunci in ("location", "ortho", "rotation")
-                    if isinstance(cam.get(kunci), list)
+                    key: cam[key][:video_frames]
+                    for key in ("location", "ortho", "rotation")
+                    if isinstance(cam.get(key), list)
                 },
             }
             for cam in dump.get("cameras") or []
@@ -587,24 +587,24 @@ def build_report(dump: dict, produksi: str, scene_path: str,
             ),
         })
 
-    for nama in hud["comes_back"]:
+    for name in hud["comes_back"]:
         defects.append({
             "code": "hud_kembali",
             "level": "critical",
-            "message": f"HUD {nama} muncul lagi setelah hilang (COMES BACK)",
+            "message": f"HUD {name} muncul lagi setelah hilang (COMES BACK)",
         })
-    for nama in hud["stays_to_end"]:
+    for name in hud["stays_to_end"]:
         warnings.append({
             "code": "hud_sampai_akhir",
             "level": "warning",
-            "message": f"HUD {nama} masih terlihat sampai frame terakhir "
+            "message": f"HUD {name} masih terlihat sampai frame terakhir "
                        "(STAYS TO END)",
         })
-    for nama in hud["never_visible"]:
+    for name in hud["never_visible"]:
         warnings.append({
             "code": "hud_tak_terlihat",
             "level": "warning",
-            "message": f"HUD {nama} tidak pernah terlihat",
+            "message": f"HUD {name} tidak pernah terlihat",
         })
 
     for p in flash["unregistered"]:
@@ -637,7 +637,7 @@ def build_report(dump: dict, produksi: str, scene_path: str,
 
     return {
         "ok": not defects,
-        "production": produksi,
+        "production": production,
         "scene": scene_path,
         "blender": blender,
         "generated": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -685,17 +685,17 @@ def fetch_dump(scene: Path, dump_path: Path, blender: str | None,
         "none", "--dump", str(dump_path),
     ]
     try:
-        hasil = subprocess.run(cmd, capture_output=True, text=True,
+        result = subprocess.run(cmd, capture_output=True, text=True,
                                timeout=timeout)
     except subprocess.TimeoutExpired as err:
         raise RuntimeError(
             f"Blender melewati batas waktu {timeout} dtk saat mode none."
         ) from err
 
-    if hasil.returncode != 0:
-        ekor = (hasil.stderr or hasil.stdout or "").strip().splitlines()[-8:]
+    if result.returncode != 0:
+        ekor = (result.stderr or result.stdout or "").strip().splitlines()[-8:]
         raise RuntimeError(
-            f"Blender gagal (exit {hasil.returncode}):\n" + "\n".join(ekor)
+            f"Blender gagal (exit {result.returncode}):\n" + "\n".join(ekor)
         )
     if not dump_path.exists():
         raise RuntimeError(
@@ -709,32 +709,32 @@ def fetch_dump(scene: Path, dump_path: Path, blender: str | None,
     if not dump.get("ok"):
         raise RuntimeError("Dump scene tidak bertanda ok=true.")
 
-    versi = "?"
+    version = "?"
     try:
         v = subprocess.run([binari, "--version"], capture_output=True,
                            text=True, timeout=30)
-        versi = (v.stdout or "").splitlines()[0].strip()
+        version = (v.stdout or "").splitlines()[0].strip()
     except (OSError, subprocess.TimeoutExpired):
         pass
-    return dump, versi or binari
+    return dump, version or binari
 
 
 # ============================================================
 # CLI
 # ============================================================
-def print_human_report(laporan: dict) -> None:
-    c = laporan.get("counts") or {}
-    print(f"=== QA scene: {laporan['production']} ===")
+def print_human_report(report: dict) -> None:
+    c = report.get("counts") or {}
+    print(f"=== QA scene: {report['production']} ===")
     print(f"objek {c.get('objects')} (mesh {c.get('meshes')}), "
           f"material {c.get('materials')}, "
           f"kamera {c.get('cameras')}, "
           f"keyframe {c.get('keyframes')} "
           f"di {c.get('animated_objects')} objek beranimasi")
-    print(f"durasi {laporan.get('dur')}s · "
-          f"video frame {laporan.get('frame_start')}–"
-          f"{laporan.get('video_frames')} (+ guard "
-          f"{laporan.get('frame_end')}) @ {laporan.get('fps')}fps")
-    seam = laporan.get("seam") or {}
+    print(f"durasi {report.get('dur')}s · "
+          f"video frame {report.get('frame_start')}–"
+          f"{report.get('video_frames')} (+ guard "
+          f"{report.get('frame_end')}) @ {report.get('fps')}fps")
+    seam = report.get("seam") or {}
     if seam.get("skipped"):
         print(f"seam: dilewati ({seam['skipped']})")
     else:
@@ -749,7 +749,7 @@ def print_human_report(laporan: dict) -> None:
               f"{endpoint_ok}/{len(kam_seam) + len(obj_seam)}; "
               f"velocity kamera OK {velocity_ok}/{len(kam_seam)}")
 
-    kam = laporan["camera"]
+    kam = report["camera"]
     maks = kam["max_step"]
     if maks.get("camera"):
         print(f"kamera: step terbesar {maks['step']} oleh {maks['camera']} "
@@ -764,7 +764,7 @@ def print_human_report(laporan: dict) -> None:
     else:
         print("  lompatan single-frame: 0")
 
-    hud = laporan["hud"]
+    hud = report["hud"]
     print(f"HUD/anak kamera: {hud['count']} objek; "
           f"COMES BACK {len(hud['comes_back'])}; "
           f"STAYS TO END {len(hud['stays_to_end'])}")
@@ -779,7 +779,7 @@ def print_human_report(laporan: dict) -> None:
         print(f"  {o['name']}: {rentang}"
               + (f" [{', '.join(flag)}]" if flag else ""))
 
-    flash = laporan["flash"]
+    flash = report["flash"]
     print(f"flash: {len(flash['peaks'])} peak terdeteksi; "
           f"{len(flash['unregistered'])} tanpa registri")
     for p in flash["peaks"]:
@@ -787,14 +787,14 @@ def print_human_report(laporan: dict) -> None:
         print(f"  {p['object']} frame {p['frame']} ({p['time']}s) "
               f"scale {p['scale']} lebar {p['width']}f · {tanda}")
 
-    print(f"event visibilitas: {len(laporan['events'])}")
-    for d in laporan["defects"]:
+    print(f"event visibilitas: {len(report['events'])}")
+    for d in report["defects"]:
         print(f"  ❌ {d['code']}: {d['message']}")
-    for w in laporan["warnings"]:
+    for w in report["warnings"]:
         print(f"  ⚠️  {w['code']}: {w['message']}")
-    print(f"verdict: {'PASS' if laporan['ok'] else 'FAIL'}"
-          + (f" ({len(laporan['warnings'])} warning)"
-             if laporan["warnings"] else ""))
+    print(f"verdict: {'PASS' if report['ok'] else 'FAIL'}"
+          + (f" ({len(report['warnings'])} warning)"
+             if report["warnings"] else ""))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -821,10 +821,10 @@ def main(argv: list[str] | None = None) -> int:
                    help="analisis dump yang sudah ada (tanpa Blender)")
     args = p.parse_args(argv)
 
-    produksi = Path(args.production).resolve()
-    scene = produksi / "02-blender" / "scene.py"
+    production = Path(args.production).resolve()
+    scene = production / "02-blender" / "scene.py"
     out = (Path(args.out) if args.out
-           else produksi / "06-output" / "qa" / "qa-scene.json")
+           else production / "06-output" / "qa" / "qa-scene.json")
     dump_path = out.parent / "scene-dump.json"
 
     if args.from_dump:
@@ -833,34 +833,34 @@ def main(argv: list[str] | None = None) -> int:
             print(f"ERROR: dump tidak ada: {dump_file}", file=sys.stderr)
             return 2
         dump = json.loads(dump_file.read_text(encoding="utf-8"))
-        versi = None
+        version = None
     else:
         if not scene.exists():
             print(f"ERROR: scene tidak ada: {scene}", file=sys.stderr)
             return 2
         try:
-            dump, versi = fetch_dump(scene, dump_path, args.blender,
+            dump, version = fetch_dump(scene, dump_path, args.blender,
                                      args.timeout)
         except RuntimeError as err:
             print(f"ERROR: {err}", file=sys.stderr)
             return 2
 
-    laporan = build_report(
-        dump, produksi.name, str(scene), blender=versi,
+    report = build_report(
+        dump, production.name, str(scene), blender=version,
         faktor=args.factor, min_step=args.min_step,
     )
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(laporan, ensure_ascii=False, indent=2) + "\n",
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
                    encoding="utf-8")
 
     if args.json:
-        print(json.dumps(laporan, ensure_ascii=False, indent=2))
+        print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
-        print_human_report(laporan)
+        print_human_report(report)
         print(f"laporan: {out}")
 
-    gagal = bool(laporan["defects"]) or (args.strict and laporan["warnings"])
+    gagal = bool(report["defects"]) or (args.strict and report["warnings"])
     return 1 if gagal else 0
 
 

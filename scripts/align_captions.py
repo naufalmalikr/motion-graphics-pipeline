@@ -51,26 +51,26 @@ def normalize(word: str) -> str:
     return VARIANTS.get(word, word)
 
 
-def narration_tokens(teks: str) -> list[str]:
-    return [w for w in teks.split() if w.strip()]
+def narration_tokens(text: str) -> list[str]:
+    return [w for w in text.split() if w.strip()]
 
 
 def transcript_tokens(words: list[dict]) -> list[dict]:
     """Pecah 'sika' jadi 'si' + 'ka' dengan waktu terbagi."""
-    hasil = []
+    result = []
     for w in words:
-        teks = w["word"].strip()
-        if normalize(teks) == "sika":
+        text = w["word"].strip()
+        if normalize(text) == "sika":
             mid = (w["start"] + w["end"]) / 2
-            hasil.append({"word": "si", "start": w["start"], "end": mid})
-            hasil.append({"word": "ka", "start": mid, "end": w["end"]})
+            result.append({"word": "si", "start": w["start"], "end": mid})
+            result.append({"word": "ka", "start": mid, "end": w["end"]})
         else:
-            hasil.append({
-                "word": teks,
+            result.append({
+                "word": text,
                 "start": float(w["start"]),
                 "end": float(w["end"]),
             })
-    return hasil
+    return result
 
 
 def similarity_score(a: str, b: str) -> float:
@@ -85,31 +85,31 @@ def align_pairs(a: list[str], b: list[str]) -> list[tuple[int, int]]:
     """Needleman-Wunsch sederhana; return pasangan index yang cocok."""
     n, m = len(a), len(b)
     gap = -1.6
-    skor = [[0.0] * (m + 1) for _ in range(n + 1)]
+    score = [[0.0] * (m + 1) for _ in range(n + 1)]
     jejak = [[""] * (m + 1) for _ in range(n + 1)]
 
     for i in range(1, n + 1):
-        skor[i][0] = gap * i
+        score[i][0] = gap * i
         jejak[i][0] = "atas"
     for j in range(1, m + 1):
-        skor[0][j] = gap * j
+        score[0][j] = gap * j
         jejak[0][j] = "kiri"
 
     for i in range(1, n + 1):
         for j in range(1, m + 1):
             s = similarity_score(a[i - 1], b[j - 1])
-            cocok = skor[i - 1][j - 1] + (2.2 if s >= 0.62 else -1.2)
-            atas = skor[i - 1][j] + gap
-            kiri = skor[i][j - 1] + gap
+            cocok = score[i - 1][j - 1] + (2.2 if s >= 0.62 else -1.2)
+            top = score[i - 1][j] + gap
+            left = score[i][j - 1] + gap
 
-            if cocok >= atas and cocok >= kiri:
-                skor[i][j] = cocok
+            if cocok >= top and cocok >= left:
+                score[i][j] = cocok
                 jejak[i][j] = "diagonal"
-            elif atas >= kiri:
-                skor[i][j] = atas
+            elif top >= left:
+                score[i][j] = top
                 jejak[i][j] = "atas"
             else:
-                skor[i][j] = kiri
+                score[i][j] = left
                 jejak[i][j] = "kiri"
 
     pasangan = []
@@ -148,59 +148,59 @@ def align(narration: str, words: list[dict],
 
     pasangan = align_pairs(a, b)
 
-    hasil = [None] * len(asli)
+    result = [None] * len(asli)
     for i, j in pasangan:
-        hasil[i] = {
+        result[i] = {
             "word": asli[i],
             "display": asli[i],
             "start": trans[j]["start"],
             "end": trans[j]["end"],
         }
         if sids is not None:
-            hasil[i]["sid"] = sids[i]
+            result[i]["sid"] = sids[i]
 
     # Kata yang tidak punya pasangan: interpolasi dari tetangga.
-    for i in range(len(hasil)):
-        if hasil[i] is not None:
+    for i in range(len(result)):
+        if result[i] is not None:
             continue
-        kiri = next((hasil[k] for k in range(i - 1, -1, -1)
-                     if hasil[k] is not None), None)
-        kanan = next((hasil[k] for k in range(i + 1, len(hasil))
-                      if hasil[k] is not None), None)
-        if kiri and kanan:
-            start = kiri["end"]
-            end = kanan["start"]
-        elif kiri:
-            start, end = kiri["end"], kiri["end"] + 0.25
-        elif kanan:
-            start, end = max(0.0, kanan["start"] - 0.25), kanan["start"]
+        left = next((result[k] for k in range(i - 1, -1, -1)
+                     if result[k] is not None), None)
+        right = next((result[k] for k in range(i + 1, len(result))
+                      if result[k] is not None), None)
+        if left and right:
+            start = left["end"]
+            end = right["start"]
+        elif left:
+            start, end = left["end"], left["end"] + 0.25
+        elif right:
+            start, end = max(0.0, right["start"] - 0.25), right["start"]
         else:
             start, end = 0.0, 0.25
-        hasil[i] = {
+        result[i] = {
             "word": asli[i],
             "display": asli[i],
             "start": start,
             "end": max(end, start + 0.08),
         }
         if sids is not None:
-            hasil[i]["sid"] = sids[i]
+            result[i]["sid"] = sids[i]
 
     # Rapikan overlap kecil.
-    for i in range(1, len(hasil)):
-        if hasil[i]["start"] < hasil[i - 1]["end"]:
-            mid = (hasil[i]["start"] + hasil[i - 1]["end"]) / 2
-            hasil[i - 1]["end"] = mid
-            hasil[i]["start"] = mid
+    for i in range(1, len(result)):
+        if result[i]["start"] < result[i - 1]["end"]:
+            mid = (result[i]["start"] + result[i - 1]["end"]) / 2
+            result[i - 1]["end"] = mid
+            result[i]["start"] = mid
 
-    return hasil
+    return result
 
 
 def phrase_time(word: list[dict], phrase: str) -> float | None:
     """Cari waktu mulai frasa (setelah normalisasi) di daftar kata."""
     target = [normalize(w) for w in phrase.split()]
-    sumber = [normalize(w["display"]) for w in word]
-    for i in range(len(sumber) - len(target) + 1):
-        if sumber[i:i + len(target)] == target:
+    source = [normalize(w["display"]) for w in word]
+    for i in range(len(source) - len(target) + 1):
+        if source[i:i + len(target)] == target:
             return word[i]["start"]
     return None
 
@@ -236,9 +236,9 @@ def load_words(words_path: Path = WORDS_JSON) -> tuple[list[dict], dict]:
     return words, meta
 
 
-def load(naskah_path: Path = NARRATION_TEXT,
+def load(narration_path: Path = NARRATION_TEXT,
          words_path: Path = WORDS_JSON) -> tuple[list[dict], str]:
-    narration = naskah_path.read_text(encoding="utf-8").strip()
+    narration = narration_path.read_text(encoding="utf-8").strip()
     words, _ = load_words(words_path)
     return align(narration, words), narration
 

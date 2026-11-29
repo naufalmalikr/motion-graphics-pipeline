@@ -31,17 +31,17 @@ class BasisJobCfg(unittest.TestCase):
         # Jangan biarkan environment mesin mengubah hasil tes.
         self.patch_env = mock.patch.dict(os.environ, {}, clear=False)
         self.patch_env.start()
-        for kunci in jobcfg.JOB_KEYS:
-            os.environ.pop(kunci, None)
+        for key in jobcfg.JOB_KEYS:
+            os.environ.pop(key, None)
 
     def tearDown(self):
         self.patch_env.stop()
         self.tmp.cleanup()
 
-    def write_job_env(self, **nilai) -> Path:
+    def write_job_env(self, **value) -> Path:
         path = self.dir / "job.env"
         path.write_text(
-            "\n".join(f"{k}={v}" for k, v in nilai.items()) + "\n",
+            "\n".join(f"{k}={v}" for k, v in value.items()) + "\n",
             encoding="utf-8",
         )
         return path
@@ -110,24 +110,24 @@ class TestPrioritas(BasisJobCfg):
 
 class TestShell(BasisJobCfg):
     def test_shell_safe_at_quote(self):
-        nama = "judul 'aneh' $HOME ; rm -rf /"
-        self.write_job_env(NAME=nama, FPS=30)
+        name = "judul 'aneh' $HOME ; rm -rf /"
+        self.write_job_env(NAME=name, FPS=30)
 
         cfg = jobcfg.load(self.dir)
-        keluaran = "\n".join(jobcfg.shell_lines(cfg))
+        output = "\n".join(jobcfg.shell_lines(cfg))
 
-        hasil = {}
-        for baris in keluaran.splitlines():
-            potongan = shlex.split(baris)
-            self.assertEqual(len(potongan), 1, baris)
-            kunci, nilai = potongan[0].split("=", 1)
-            hasil[kunci] = nilai
+        result = {}
+        for line in output.splitlines():
+            clip = shlex.split(line)
+            self.assertEqual(len(clip), 1, line)
+            key, value = clip[0].split("=", 1)
+            result[key] = value
 
-        self.assertEqual(hasil["NAME"], nama)
-        self.assertEqual(hasil["FPS"], "30")
-        self.assertEqual(hasil["DUR"], "60.0")
-        self.assertEqual(hasil["FRAMES"], "1800")
-        self.assertEqual(hasil["RENDER_FRAMES"], "1801")
+        self.assertEqual(result["NAME"], name)
+        self.assertEqual(result["FPS"], "30")
+        self.assertEqual(result["DUR"], "60.0")
+        self.assertEqual(result["FRAMES"], "1800")
+        self.assertEqual(result["RENDER_FRAMES"], "1801")
 
     def test_cli_shell_and_key(self):
         self.write_job_env(NAME="dua kata", TARGET_DUR=45)
@@ -137,20 +137,20 @@ class TestShell(BasisJobCfg):
              "--shell"],
             capture_output=True, text=True, check=True, cwd=str(ROOT),
         ).stdout
-        nilai = {}
-        for baris in shell.splitlines():
-            kunci, isi = shlex.split(baris)[0].split("=", 1)
-            nilai[kunci] = isi
+        value = {}
+        for line in shell.splitlines():
+            key, content = shlex.split(line)[0].split("=", 1)
+            value[key] = content
 
-        self.assertEqual(nilai["NAME"], "dua kata")
-        self.assertEqual(nilai["TARGET_DUR"], "45.0")
+        self.assertEqual(value["NAME"], "dua kata")
+        self.assertEqual(value["TARGET_DUR"], "45.0")
 
-        kunci_dur = subprocess.run(
+        key_dur = subprocess.run(
             [sys.executable, str(SCRIPT_PATH), "--production", str(self.dir),
              "--key", "DUR"],
             capture_output=True, text=True, check=True, cwd=str(ROOT),
         ).stdout.strip()
-        self.assertEqual(kunci_dur, "45.0")
+        self.assertEqual(key_dur, "45.0")
 
 
 class TestSchemaWords(BasisJobCfg):
@@ -203,14 +203,14 @@ class TestNilaiCaptionDisetujui(unittest.TestCase):
     """Selftest dan template harus memakai 300 yang disetujui manusia."""
 
     def test_caption_bottom_300(self):
-        berkas = (
+        file = (
             ROOT / "tests" / "fixtures" / "selftest" / "job.env",
             ROOT / "template" / "job.env.example",
         )
-        for path in berkas:
+        for path in file:
             with self.subTest(path=str(path.relative_to(ROOT))):
-                nilai = jobcfg.read_env_file(path)
-                self.assertEqual(nilai["CAPTION_BOTTOM"], "300")
+                value = jobcfg.read_env_file(path)
+                self.assertEqual(value["CAPTION_BOTTOM"], "300")
 
 
 if __name__ == "__main__":

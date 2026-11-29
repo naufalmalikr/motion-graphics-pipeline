@@ -43,7 +43,7 @@ class BasisModel(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf-8")
         return path
 
-    def entri(self, **ubah):
+    def entri(self, **change):
         data = {
             "id": "kubus",
             "title": "Kubus CC0",
@@ -57,7 +57,7 @@ class BasisModel(unittest.TestCase):
             "changes": "Diskalakan untuk uji.",
             "usage": "Benda utama.",
         }
-        data.update(ubah)
+        data.update(change)
         return data
 
 
@@ -132,13 +132,13 @@ class TestSiapkan(BasisModel):
 class TestKredit(BasisModel):
     def test_credit_memuat_license_source_and_changes(self):
         self.write_manifest([self.entri()])
-        teks = mk.credit_text(self.root)
-        self.assertIn("Kredit model 3D:", teks)
-        self.assertIn('"Kubus CC0" oleh Seniman Uji', teks)
-        self.assertIn("CC0 1.0", teks)
-        self.assertIn("https://example.com/aset/kubus", teks)
-        self.assertIn("Diskalakan untuk uji", teks)
-        self.assertNotIn("bedah", teks.casefold())
+        text = mk.credit_text(self.root)
+        self.assertIn("Kredit model 3D:", text)
+        self.assertIn('"Kubus CC0" oleh Seniman Uji', text)
+        self.assertIn("CC0 1.0", text)
+        self.assertIn("https://example.com/aset/kubus", text)
+        self.assertIn("Diskalakan untuk uji", text)
+        self.assertNotIn("bedah", text.casefold())
 
     def test_insert_before_hashtag_and_tidak_duplicate(self):
         self.write_manifest([self.entri()])
@@ -149,12 +149,12 @@ class TestKredit(BasisModel):
         )
 
         self.assertTrue(mk.insert_credit(self.root, caption))
-        teks = caption.read_text(encoding="utf-8")
-        self.assertLess(teks.index("Kredit model 3D:"), teks.index("#sains"))
+        text = caption.read_text(encoding="utf-8")
+        self.assertLess(text.index("Kredit model 3D:"), text.index("#sains"))
         self.assertTrue((self.root / "model-credits.txt").is_file())
 
         self.assertFalse(mk.insert_credit(self.root, caption))
-        self.assertEqual(teks.count("Kredit model 3D:"), 1)
+        self.assertEqual(text.count("Kredit model 3D:"), 1)
 
     def test_without_model_tidak_change_caption(self):
         caption = self.root / "caption.txt"

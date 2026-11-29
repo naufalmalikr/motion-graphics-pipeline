@@ -53,25 +53,25 @@ class TestKonfigurasiMurni(unittest.TestCase):
 
 class TestVisibilitas(unittest.TestCase):
     def test_two_shot(self):
-        jadwal = sk.visibility_schedule([(1.0, 2.0), (3.0, 4.0)],
-                                       fps=10, frame_end=50, durasi=5.0)
-        self.assertEqual(jadwal, [(1, False), (10, True), (20, False),
+        schedule = sk.visibility_schedule([(1.0, 2.0), (3.0, 4.0)],
+                                       fps=10, frame_end=50, duration=5.0)
+        self.assertEqual(schedule, [(1, False), (10, True), (20, False),
                                   (30, True), (40, False)])
 
     def test_shot_last_until_end_film_keep_visible(self):
-        jadwal = sk.visibility_schedule([(3.0, 5.0)],
-                                       fps=10, frame_end=50, durasi=5.0)
-        self.assertEqual(jadwal, [(1, False), (30, True)])
+        schedule = sk.visibility_schedule([(3.0, 5.0)],
+                                       fps=10, frame_end=50, duration=5.0)
+        self.assertEqual(schedule, [(1, False), (30, True)])
 
     def test_range_after_frame_end_skipped(self):
-        jadwal = sk.visibility_schedule([(9.0, 10.0)],
-                                       fps=10, frame_end=50, durasi=20.0)
-        self.assertEqual(jadwal, [(1, False)])
+        schedule = sk.visibility_schedule([(9.0, 10.0)],
+                                       fps=10, frame_end=50, duration=20.0)
+        self.assertEqual(schedule, [(1, False)])
 
     def test_end_clamped_frame_end(self):
-        jadwal = sk.visibility_schedule([(1.0, 99.0)],
-                                       fps=10, frame_end=50, durasi=100.0)
-        self.assertEqual(jadwal, [(1, False), (10, True), (50, False)])
+        schedule = sk.visibility_schedule([(1.0, 99.0)],
+                                       fps=10, frame_end=50, duration=100.0)
+        self.assertEqual(schedule, [(1, False), (10, True), (50, False)])
 
 
 class TestKitTanpaBlender(unittest.TestCase):
@@ -93,15 +93,15 @@ class TestKitTanpaBlender(unittest.TestCase):
 
 class TestTemplateMemakaiKit(unittest.TestCase):
     def test_template_scene_impor_kit(self):
-        sumber = SCENE_TPL.read_text(encoding="utf-8")
-        self.assertIn("from scene_kit import", sumber)
-        self.assertIn("run(bangun", sumber)
-        self.assertIn("kit.model(", sumber)
-        self.assertNotIn("primitive_cube_add", sumber)
-        self.assertNotIn("read_factory_settings", sumber)
+        source = SCENE_TPL.read_text(encoding="utf-8")
+        self.assertIn("from scene_kit import", source)
+        self.assertIn("run(bangun", source)
+        self.assertIn("kit.model(", source)
+        self.assertNotIn("primitive_cube_add", source)
+        self.assertNotIn("read_factory_settings", source)
 
     def test_template_scene_tidak_copy_helper(self):
-        nama = function(SCENE_TPL)
+        name = function(SCENE_TPL)
         dilarang = {
             "reset_scene", "make_material", "make_emissive", "add_cube",
             "add_cylinder", "add_torus", "add_sphere", "add_camera",
@@ -109,15 +109,15 @@ class TestTemplateMemakaiKit(unittest.TestCase):
             "frame_list", "frame_from_time", "save_blend",
             "render_frame", "scene_parser",
         }
-        self.assertEqual(nama & dilarang, set())
+        self.assertEqual(name & dilarang, set())
 
     def test_kit_can_imported_without_bpy(self):
         # Modul sudah diimpor di atas; pastikan permukaan publik ada.
-        for nama in ("Kit", "run", "visibility_schedule", "write_dump",
+        for name in ("Kit", "run", "visibility_schedule", "write_dump",
                      "scene_parser", "MODE_SCENE", "ModelRef"):
-            self.assertTrue(hasattr(sk, nama), nama)
-        for nama in ("model", "has_model", "list_models"):
-            self.assertTrue(hasattr(sk.Kit, nama), nama)
+            self.assertTrue(hasattr(sk, name), name)
+        for name in ("model", "has_model", "list_models"):
+            self.assertTrue(hasattr(sk.Kit, name), name)
 
 
 if __name__ == "__main__":

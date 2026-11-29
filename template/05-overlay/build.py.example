@@ -42,8 +42,8 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     word = konteks.word
     total = konteks.total
 
-    words_path = konteks.produksi / "04-audio" / "words.json"
-    script_path = konteks.produksi / "04-audio" / "script.json"
+    words_path = konteks.production / "04-audio" / "words.json"
+    script_path = konteks.production / "04-audio" / "script.json"
     C = cue_mod.Cues(
         words_path=words_path,
         script_path=script_path if script_path.is_file() else None,
@@ -51,7 +51,7 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     # Cue contoh dari data. Anchor yang hilang gagal keras; tidak ada 2.0.
     cues = {"label": C.sentence("S01")}
 
-    chunks = oe.make_chunks(word, max_kata=konteks.max_kata,
+    chunks = oe.make_chunks(word, max_word=konteks.max_word,
                             max_char=konteks.max_char)
     caps = oe.caption_clips(chunks, total)
 
@@ -113,12 +113,12 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         caption_html,
     ]
     css = oe.base_css(konteks.caption_bottom)
-    html_out = oe.html_document(total, css, isi, tl.baris)
+    html_out = oe.html_document(total, css, isi, tl.lines)
     return oe.Result(html_out, cues, chunks, caps)
 
 
 def main(argv=None):
-    return oe.run(bangun, argv=argv, deskripsi=__doc__)
+    return oe.run(bangun, argv=argv, description=__doc__)
 
 
 if __name__ == "__main__":

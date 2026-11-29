@@ -151,12 +151,12 @@ def build_suspects(rows: list[dict], threshold: float) -> list[dict]:
     near-black menang atas delta.
     """
     suspects: list[dict] = []
-    sudah: set[str] = set()
+    already: set[str] = set()
 
     def add(item: dict) -> None:
-        if item["frame"] in sudah:
+        if item["frame"] in already:
             return
-        sudah.add(item["frame"])
+        already.add(item["frame"])
         suspects.append(item)
 
     for index, current in enumerate(rows):
@@ -367,9 +367,9 @@ def main(argv: list[str] | None = None) -> int:
             })
 
     try:
-        konfig = load_jobcfg(production)
-        video_frames = int(konfig["FRAMES"])
-        render_frames = int(konfig["RENDER_FRAMES"])
+        config = load_jobcfg(production)
+        video_frames = int(config["FRAMES"])
+        render_frames = int(config["RENDER_FRAMES"])
     except Exception:
         video_frames = max(1, len(rows) - 1)
         render_frames = len(rows)
@@ -429,11 +429,11 @@ def main(argv: list[str] | None = None) -> int:
         for item in limited:
             diff_left = item.get("diff_left")
             diff_right = item.get("diff_right")
-            kiri = f"{diff_left:>8.1f}" if diff_left is not None else f"{'-':>8}"
-            kanan = f"{diff_right:>8.1f}" if diff_right is not None else f"{'-':>8}"
+            left_2 = f"{diff_left:>8.1f}" if diff_left is not None else f"{'-':>8}"
+            right_2 = f"{diff_right:>8.1f}" if diff_right is not None else f"{'-':>8}"
             print(f"   {item['frame']:<12} {item['kind']:<11} "
                   f"{item['mean']:>8.1f} {item['dark_ratio']:>7.2f} "
-                  f"{kiri} {kanan} {item['score']:>8.1f}")
+                  f"{left_2} {right_2} {item['score']:>8.1f}")
         if len(suspects) > len(limited):
             print(f"   … {len(suspects) - len(limited)} lagi tidak ditampilkan (--limit)")
         for crop in crops:

@@ -33,9 +33,9 @@ class Base(unittest.TestCase):
         self.patch_env.stop()
         self.tmp.cleanup()
 
-    def write_history(self, isi: str) -> Path:
+    def write_history(self, content: str) -> Path:
         path = self.root / "history.md"
-        path.write_text(isi, encoding="utf-8")
+        path.write_text(content, encoding="utf-8")
         return path
 
     def line_data(self) -> list[str]:
@@ -74,10 +74,10 @@ class TestVersiBerikut(Base):
         self.assertEqual(jobcfg.next_version(self.root), 4)
 
     def test_version_tidak_valid_rejected(self):
-        for nilai in ("abc", "0", "-2", "1.5"):
+        for value in ("abc", "0", "-2", "1.5"):
             (self.root / "job.env").write_text(
-                f"VERSION={nilai}\n", encoding="utf-8")
-            with self.subTest(nilai=nilai):
+                f"VERSION={value}\n", encoding="utf-8")
+            with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     jobcfg.next_version(self.root)
 
@@ -103,11 +103,11 @@ class TestVersiBerikut(Base):
 
 class TestParseRiwayat(Base):
     def test_parse_one_line(self):
-        baris = (
+        line = (
             "| 2 | 2026-11-27 | 60,13 dtk | 124 | finalisasi | "
             "8,0 / 7,9 (TAYANG) | film-final.mp4, x-v2.mp4 | I=-16,2 |"
         )
-        data = jobcfg.parse_history_row(baris)
+        data = jobcfg.parse_history_row(line)
         self.assertIsNotNone(data)
         self.assertEqual(data["version"], 2)
         self.assertEqual(data["date"], "2026-11-27")
@@ -118,7 +118,7 @@ class TestParseRiwayat(Base):
         self.assertEqual(data["notes"], "I=-16,2")
 
     def test_header_and_pemisah_ignored(self):
-        for baris in (
+        for line in (
             "| Versi | Tanggal | Durasi | Kata | Perubahan | Skor juri | Output | Catatan |",
             "|---:|---|---:|---:|---|---|---|---|",
             "| - | 2026-11-27 | | | | | | |",
@@ -126,8 +126,8 @@ class TestParseRiwayat(Base):
             "| 1 | cuma | empat | kolom |",
             "bukan tabel",
         ):
-            with self.subTest(baris=baris):
-                self.assertIsNone(jobcfg.parse_history_row(baris))
+            with self.subTest(line=line):
+                self.assertIsNone(jobcfg.parse_history_row(line))
 
     def test_read_history_only_line_data(self):
         self.write_history(
@@ -155,19 +155,19 @@ class TestTulisRiwayat(Base):
             "words": 124, "changes": "ganti caption", "score": "",
             "output": "film-final.mp4, x-v1.mp4", "notes": "revisi",
         })
-        baris = self.line_data()
-        self.assertEqual(len(baris), 1)
-        data = jobcfg.parse_history_row(baris[0])
+        line = self.line_data()
+        self.assertEqual(len(line), 1)
+        data = jobcfg.parse_history_row(line[0])
         self.assertEqual(data["changes"], "ganti caption")
         self.assertEqual(data["output"], "film-final.mp4, x-v1.mp4")
         self.assertEqual(data["notes"], "revisi")
 
     def test_version_new_ditambah_without_overwrite(self):
-        for versi in (1, 2, 1):
+        for version_2 in (1, 2, 1):
             jobcfg.write_history_row(self.root, {
-                "version": versi, "date": "2026-11-27",
+                "version": version_2, "date": "2026-11-27",
                 "duration": "60,00 dtk", "words": 120,
-                "changes": f"v{versi}", "score": "", "output": "",
+                "changes": f"v{version_2}", "score": "", "output": "",
                 "notes": "",
             })
         data = [jobcfg.parse_history_row(b) for b in self.line_data()]
@@ -189,29 +189,29 @@ class TestTulisRiwayat(Base):
              "notes": ""},
             template=template,
         )
-        teks = (self.root / "history.md").read_text(encoding="utf-8")
-        self.assertIn("# Riwayat khusus", teks)
+        text = (self.root / "history.md").read_text(encoding="utf-8")
+        self.assertIn("# Riwayat khusus", text)
         self.assertEqual(len(self.line_data()), 1)
 
     def test_pipe_and_newline_dibersihkan(self):
-        baris = jobcfg.format_history_row({
+        line = jobcfg.format_history_row({
             "version": 1, "date": "2026-11-27", "duration": "1,00 dtk",
             "words": 1, "changes": "a | b", "score": "",
             "output": "x\ny", "notes": "",
         })
-        self.assertEqual(baris.count("|"), len(jobcfg.HISTORY_COLUMNS) + 1)
-        self.assertNotIn("\n", baris)
-        self.assertIn("a / b", baris)
+        self.assertEqual(line.count("|"), len(jobcfg.HISTORY_COLUMNS) + 1)
+        self.assertNotIn("\n", line)
+        self.assertIn("a / b", line)
 
 
 class TestSkorJuri(Base):
-    def write_judge_score(self, nomor: int, konten, teknis, putusan):
+    def write_judge_score(self, number: int, content, technical, verdict):
         folder = self.root / "06-output" / "juri"
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"judge-v{nomor}.json").write_text(json.dumps({
-            "konten": {f"d{i}": v for i, v in enumerate(konten)},
-            "teknis": {f"d{i}": v for i, v in enumerate(teknis)},
-            "putusan": putusan,
+        (folder / f"judge-v{number}.json").write_text(json.dumps({
+            "konten": {f"d{i}": v for i, v in enumerate(content)},
+            "teknis": {f"d{i}": v for i, v in enumerate(technical)},
+            "putusan": verdict,
         }), encoding="utf-8")
 
     def test_memilih_number_terbaru_secara_numerik(self):

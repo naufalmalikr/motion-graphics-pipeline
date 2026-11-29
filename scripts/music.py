@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""music.py — musik bed + SFX untuk satu produksi (P2-3).
+"""music.py — music bed + SFX for one production (P2-3).
 
-Satu file data, satu mixer. Tidak ada aset yang dibundel di repo: file audio
-disimpan di `production/<slug>/05-overlay/assets/{music,sfx}/` dan **wajib
-berlisensi** (catat di `report.md`). Skrip ini tidak pernah mengunduh aset.
+One data file, one mixer. No assets are bundled in the repo: audio files live
+in `production/<slug>/05-overlay/assets/{music,sfx}/` and **must be
+licensed** (note it in `report.md`). This script never downloads assets.
 
 Data: `production/<slug>/05-overlay/music.json`
 
@@ -18,46 +18,48 @@ Data: `production/<slug>/05-overlay/music.json`
       ]
     }
 
-- `file` relatif ke `05-overlay/`, tanpa `..` (portabilitas + tidak keluar
-  folder produksi). File harus ada; kalau tidak, gagal keras dengan pesan
-  jelas. `allow_missing=True` hanya untuk uji schema (tidak dipakai produksi).
-- `music` opsional. `gain_db` default **-18 dB** dan tidak boleh lebih keras
-  dari itu — narasi tetap dominan (lihat AGENTS.md bagian 5).
-- `ducking_db` ≤ 0: berapa dB musik turun saat narasi bicara (default -8).
-- `sfx` opsional. Tiap cue punya **tepat satu** dari:
-    * `at`   — detik absolut dari awal film,
-    * `anchor` — `"SID"` (mulai kalimat, mis. `"S01"`) atau `"SID kata"`
-      (mis. `"S01 printer"`), diselesaikan lewat `scripts/cues.py`; anchor
-      yang hilang **gagal keras** (CueError).
-  `offset` (detik) ditambahkan ke hasil anchor, `gain_db` default -6.
+- `file` is relative to `05-overlay/`, without `..` (portability + must not
+  leave the production folder). The file must exist; otherwise it fails hard
+  with a clear message. `allow_missing=True` is only for schema tests (not
+  used in production).
+- `music` is optional. `gain_db` defaults to **-18 dB** and must not be louder
+  than that — the narration stays dominant (see AGENTS.md section 5).
+- `ducking_db` ≤ 0: how many dB the music drops while the narration speaks
+  (default -8).
+- `sfx` is optional. Each cue has **exactly one** of:
+    * `at`   — absolute seconds from the start of the film,
+    * `anchor` — `"SID"` (sentence start, e.g. `"S01"`) or `"SID word"`
+      (e.g. `"S01 printer"`), resolved via `scripts/cues.py`; a missing anchor
+      **fails hard** (CueError).
+  `offset` (seconds) is added to the anchor result, `gain_db` defaults to -6.
 
-Ducking memakai **volume automation deterministik**, bukan
-`sidechaincompress`. Alasannya: kedalaman ducking sidechain bergantung pada
-level sidechain, jadi "-8 dB" hanya perkiraan dan bisa memompa; ekspresi
-`volume` dari interval kalimat `words.json` memberi penurunan tepat
-`ducking_db`, tanpa dependensi filter tambahan, dan bisa diuji tanpa ffmpeg.
+Ducking uses **deterministic volume automation**, not `sidechaincompress`.
+The reason: sidechain ducking depth depends on the sidechain level, so
+"-8 dB" is only an estimate and can pump; the `volume` expression built from
+the sentence intervals in `words.json` gives exactly `ducking_db` of
+reduction, with no extra filter dependency, and can be tested without ffmpeg.
 
-API murni (tanpa ffmpeg):
+Pure API (no ffmpeg):
 
-    data = muat(path)                      # None kalau file belum ada
-    norm = validasi(data, root)            # default + path absolut
-    sfx  = resolusi_sfx(norm, cues)        # at / anchor → start detik
-    iv   = interval_bicara(cues, durasi)   # kapan narasi bicara
-    mix  = filter_graph(norm["music"], sfx, durasi,
+    data = load(path)                      # None if the file does not exist yet
+    norm = validate(data, root)            # defaults + absolute paths
+    sfx  = resolve_sfx(norm, cues)         # at / anchor → start seconds
+    iv   = speech_intervals(cues, duration)  # when the narration speaks
+    mix  = filter_graph(norm["music"], sfx, duration,
                         duck_intervals=iv)  # input/ffmpeg graph/map
 
-CLI (dipakai `06_finalize.sh` dan `overlay_engine.py`):
+CLI (used by `06_finalize.sh` and `overlay_engine.py`):
 
     python scripts/music.py mode --production production/<slug>
-    python scripts/music.py ada --production production/<slug>
-    python scripts/music.py validasi --production production/<slug> [--allow-missing]
+    python scripts/music.py present --production production/<slug>
+    python scripts/music.py validate --production production/<slug> [--allow-missing]
     python scripts/music.py graph --production production/<slug> \
         --duration 60.13 --graph-out /tmp/mix.filter --shell [--nomusic]
 
-`mode` mencetak `tidak` (tanpa music.json), `musik` (ada music bed), atau
-`sfx` (hanya SFX). `musik_ada()` berarti ada music bed — satu definisi yang
-dipakai finalisasi, overlay, dan test, supaya `-nomusic` tidak pernah dibuat
-kalau isinya akan sama dengan versi utama.
+`mode` prints `tidak` (no music.json), `music` (there is a music bed), or
+`sfx` (SFX only). `music_present()` means there is a music bed — one
+definition used by finalize, overlay, and tests, so `-nomusic` is never
+created when it would be identical to the main version.
 """
 
 from __future__ import annotations
@@ -73,7 +75,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 MUSIC_REL = Path("05-overlay") / "music.json"
 
-# Default yang disengaja: musik jauh di bawah narasi.
+# Deliberate default: music well below the narration.
 MUSIC_GAIN_DB = -18.0
 MUSIC_GAIN_MAX = -18.0
 DUCKING_DB = -8.0
@@ -82,7 +84,7 @@ FADE_OUT = 1.0
 SFX_GAIN_DB = -6.0
 GAIN_MIN = -60.0
 
-# Batas panjang filter graph supaya salah tulis tidak membuat ffmpeg bengong.
+# Filter graph length limit so a typo does not leave ffmpeg hanging.
 _MAX_SFX = 24
 
 
@@ -155,63 +157,63 @@ def mode(root) -> str:
 # ------------------------------------------------------------
 # Validasi
 # ------------------------------------------------------------
-def _number(nilai, nama: str, *,
+def _number(value, name: str, *,
            minimum: float | None = None,
-           maksimum: float | None = None) -> float:
-    if isinstance(nilai, bool) or not isinstance(nilai, (int, float)):
-        raise MusikError(f"{nama} harus angka, bukan {nilai!r}.")
-    nilai = float(nilai)
-    if not math.isfinite(nilai):
-        raise MusikError(f"{nama} harus angka berhingga, bukan {nilai!r}.")
-    if minimum is not None and nilai < minimum:
-        raise MusikError(f"{nama}={nilai:g} di bawah batas {minimum:g}.")
-    if maksimum is not None and nilai > maksimum:
-        raise MusikError(f"{nama}={nilai:g} di atas batas {maksimum:g}.")
-    return nilai
+           maximum: float | None = None) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise MusikError(f"{name} harus angka, bukan {value!r}.")
+    value = float(value)
+    if not math.isfinite(value):
+        raise MusikError(f"{name} harus angka berhingga, bukan {value!r}.")
+    if minimum is not None and value < minimum:
+        raise MusikError(f"{name}={value:g} di bawah batas {minimum:g}.")
+    if maximum is not None and value > maximum:
+        raise MusikError(f"{name}={value:g} di atas batas {maximum:g}.")
+    return value
 
 
-def _key_tak_dikenal(entri: dict, dikenal: set[str], nama: str) -> None:
+def _key_tak_dikenal(entri: dict, dikenal: set[str], name: str) -> None:
     """Tolak typo, kecuali kunci catatan yang diawali `_`."""
-    for kunci in entri:
-        if kunci in dikenal or kunci.startswith("_"):
+    for key in entri:
+        if key in dikenal or key.startswith("_"):
             continue
         raise MusikError(
-            f"{nama}: kunci {kunci!r} tidak dikenal. "
+            f"{name}: kunci {key!r} tidak dikenal. "
             f"Pilihan: {', '.join(sorted(dikenal))}."
         )
 
 
-def _rel_file(nilai, nama: str) -> tuple[str, Path]:
+def _rel_file(value, name: str) -> tuple[str, Path]:
     """Path relatif ke 05-overlay; tolak absolut dan `..`."""
-    if not isinstance(nilai, str) or not nilai.strip():
-        raise MusikError(f"{nama}.file harus string path, bukan {nilai!r}.")
-    rel = nilai.strip().replace("\\", "/")
+    if not isinstance(value, str) or not value.strip():
+        raise MusikError(f"{name}.file harus string path, bukan {value!r}.")
+    rel = value.strip().replace("\\", "/")
     p = Path(rel)
     if p.is_absolute():
         raise MusikError(
-            f"{nama}.file harus relatif ke 05-overlay/, bukan absolut: {rel!r}."
+            f"{name}.file harus relatif ke 05-overlay/, bukan absolut: {rel!r}."
         )
     if ".." in p.parts:
         raise MusikError(
-            f"{nama}.file tidak boleh keluar 05-overlay/ (ada '..'): {rel!r}."
+            f"{name}.file tidak boleh keluar 05-overlay/ (ada '..'): {rel!r}."
         )
     if p.suffix.lower() not in (".mp3", ".wav", ".m4a", ".flac", ".ogg",
                                 ".aac", ".opus"):
         raise MusikError(
-            f"{nama}.file={rel!r}: ekstensi audio tidak dikenal "
+            f"{name}.file={rel!r}: ekstensi audio tidak dikenal "
             "(mp3/wav/m4a/flac/ogg/aac/opus)."
         )
     return rel, p
 
 
-def _cek_ada(path: Path, nama: str, allow_missing: bool) -> None:
+def _cek_ada(path: Path, name: str, allow_missing: bool) -> None:
     if path.is_file():
         return
     if allow_missing:
-        print(f"⚠️  {nama}.file belum ada: {path} (allow_missing)", file=sys.stderr)
+        print(f"⚠️  {name}.file belum ada: {path} (allow_missing)", file=sys.stderr)
         return
     raise MusikError(
-        f"{nama}.file tidak ditemukan: {path}. "
+        f"{name}.file tidak ditemukan: {path}. "
         "Letakkan aset berlisensi di 05-overlay/assets/, atau hapus cue itu."
     )
 
@@ -230,7 +232,7 @@ def validate(data: dict, root, *, allow_missing: bool = False) -> dict:
     overlay = root / "05-overlay"
     _key_tak_dikenal(data, {"music", "sfx"}, "music.json")
 
-    hasil: dict = {
+    result: dict = {
         "path": str(music_path(root)),
         "overlay": str(overlay),
         "music": None,
@@ -253,23 +255,23 @@ def validate(data: dict, root, *, allow_missing: bool = False) -> dict:
         _cek_ada(overlay / p, "music", allow_missing)
 
         gain = _number(music_data.get("gain_db", MUSIC_GAIN_DB), "music.gain_db",
-                      minimum=GAIN_MIN, maksimum=0.0)
+                      minimum=GAIN_MIN, maximum=0.0)
         if gain > MUSIC_GAIN_MAX:
             raise MusikError(
                 f"music.gain_db={gain:g} dB terlalu keras; batas {MUSIC_GAIN_MAX:g} dB "
                 "supaya narasi tetap dominan."
             )
         duck = _number(music_data.get("ducking_db", DUCKING_DB), "music.ducking_db",
-                      minimum=GAIN_MIN, maksimum=0.0)
+                      minimum=GAIN_MIN, maximum=0.0)
         fade_in = _number(music_data.get("fade_in", FADE_IN), "music.fade_in",
-                         minimum=0.0, maksimum=30.0)
+                         minimum=0.0, maximum=30.0)
         fade_out = _number(music_data.get("fade_out", FADE_OUT), "music.fade_out",
-                          minimum=0.0, maksimum=30.0)
+                          minimum=0.0, maximum=30.0)
         loop = music_data.get("loop", True)
         if not isinstance(loop, bool):
             raise MusikError(f"music.loop harus true/false, bukan {loop!r}.")
 
-        hasil["music"] = {
+        result["music"] = {
             "file": rel,
             "path": str(overlay / p),
             "gain_db": gain,
@@ -288,20 +290,20 @@ def validate(data: dict, root, *, allow_missing: bool = False) -> dict:
         raise MusikError(f"terlalu banyak SFX ({len(sfx)}); maks {_MAX_SFX}.")
 
     for i, entri in enumerate(sfx):
-        nama = f"sfx[{i}]"
+        name = f"sfx[{i}]"
         if not isinstance(entri, dict):
-            raise MusikError(f"{nama} harus objek, bukan {type(entri).__name__}.")
+            raise MusikError(f"{name} harus objek, bukan {type(entri).__name__}.")
         _key_tak_dikenal(
-            entri, {"file", "at", "anchor", "offset", "gain_db"}, nama
+            entri, {"file", "at", "anchor", "offset", "gain_db"}, name
         )
-        rel, p = _rel_file(entri.get("file"), nama)
-        _cek_ada(overlay / p, nama, allow_missing)
+        rel, p = _rel_file(entri.get("file"), name)
+        _cek_ada(overlay / p, name, allow_missing)
 
         punya_at = "at" in entri
         punya_anchor = "anchor" in entri
         if punya_at == punya_anchor:
             raise MusikError(
-                f"{nama} harus punya tepat satu dari 'at' (detik) atau "
+                f"{name} harus punya tepat satu dari 'at' (detik) atau "
                 f"'anchor' (\"SID\" atau \"SID kata\"); dapat "
                 f"{'keduanya' if punya_at else 'tidak ada'}."
             )
@@ -309,38 +311,38 @@ def validate(data: dict, root, *, allow_missing: bool = False) -> dict:
         at = None
         anchor = None
         if punya_at:
-            at = _number(entri["at"], f"{nama}.at", minimum=0.0)
+            at = _number(entri["at"], f"{name}.at", minimum=0.0)
         else:
-            teks = entri["anchor"]
-            if not isinstance(teks, str) or not teks.strip():
+            text = entri["anchor"]
+            if not isinstance(text, str) or not text.strip():
                 raise MusikError(
-                    f"{nama}.anchor harus string \"SID\" atau \"SID kata\", "
-                    f"bukan {teks!r}."
+                    f"{name}.anchor harus string \"SID\" atau \"SID kata\", "
+                    f"bukan {text!r}."
                 )
-            bagian = teks.strip().split(None, 1)
-            if not bagian or not bagian[0].lower().startswith("s"):
+            part = text.strip().split(None, 1)
+            if not part or not part[0].lower().startswith("s"):
                 raise MusikError(
-                    f"{nama}.anchor={teks!r} harus berbentuk \"SID\" atau "
+                    f"{name}.anchor={text!r} harus berbentuk \"SID\" atau "
                     "\"SID kata\", contoh \"S01\" atau \"S01 printer\"."
                 )
-            sid = bagian[0].upper()
-            word = bagian[1].strip() if len(bagian) == 2 else None
+            sid = part[0].upper()
+            word = part[1].strip() if len(part) == 2 else None
             if not sid[1:].isdigit():
                 raise MusikError(
-                    f"{nama}.anchor={teks!r}: SID harus S + angka, contoh S01."
+                    f"{name}.anchor={text!r}: SID harus S + angka, contoh S01."
                 )
             if word is not None and not word:
                 raise MusikError(
-                    f"{nama}.anchor={teks!r}: kata setelah SID kosong."
+                    f"{name}.anchor={text!r}: kata setelah SID kosong."
                 )
             anchor = (sid, word)
 
-        offset = _number(entri.get("offset", 0.0), f"{nama}.offset",
-                        minimum=-10.0, maksimum=10.0)
-        gain = _number(entri.get("gain_db", SFX_GAIN_DB), f"{nama}.gain_db",
-                      minimum=GAIN_MIN, maksimum=0.0)
+        offset = _number(entri.get("offset", 0.0), f"{name}.offset",
+                        minimum=-10.0, maximum=10.0)
+        gain = _number(entri.get("gain_db", SFX_GAIN_DB), f"{name}.gain_db",
+                      minimum=GAIN_MIN, maximum=0.0)
 
-        hasil["sfx"].append({
+        result["sfx"].append({
             "file": rel,
             "path": str(overlay / p),
             "at": at,
@@ -349,26 +351,26 @@ def validate(data: dict, root, *, allow_missing: bool = False) -> dict:
             "gain_db": gain,
         })
 
-    if hasil["music"] is None and not hasil["sfx"]:
+    if result["music"] is None and not result["sfx"]:
         raise MusikError(
             "music.json tidak berisi apa pun. Isi 'music', 'sfx', atau hapus "
             "file itu kalau film memang tanpa musik."
         )
 
-    return hasil
+    return result
 
 
 # ------------------------------------------------------------
 # Resolusi waktu SFX + interval bicara
 # ------------------------------------------------------------
-def resolve_sfx(data: dict, cues=None, durasi: float | None = None) -> list[dict]:
+def resolve_sfx(data: dict, cues=None, duration: float | None = None) -> list[dict]:
     """Ubah `at`/`anchor` jadi `start` (detik).
 
     `anchor` butuh `Cues` (scripts/cues.py); tanpa itu gagal keras. CueError
     dari cues.py dibiarkan naik apa adanya (pesannya sudah menyebut SID +
     kata + kalimat). Hasil urut sesuai file, bukan diurutkan ulang.
     """
-    hasil = []
+    result = []
     for i, entri in enumerate(data.get("sfx") or []):
         if entri.get("at") is not None:
             start = float(entri["at"]) + float(entri.get("offset", 0.0))
@@ -382,26 +384,26 @@ def resolve_sfx(data: dict, cues=None, durasi: float | None = None) -> list[dict
                     "(04-audio/words.json) tidak tersedia."
                 )
             sid, word = anchor
-            waktu = cues.T(sid, word) if word else cues.sentence(sid)
-            start = float(waktu) + float(entri.get("offset", 0.0))
+            time = cues.T(sid, word) if word else cues.sentence(sid)
+            start = float(time) + float(entri.get("offset", 0.0))
         if start < 0:
             raise MusikError(
                 f"sfx[{i}] ({entri['file']}) mulai negatif ({start:.3f}s). "
                 "Perkecil offset atau pakai 'at' >= 0."
             )
-        if durasi is not None and start > durasi:
+        if duration is not None and start > duration:
             print(
-                f"⚠️  sfx[{i}] mulai {start:.2f}s, di luar film ({durasi:.2f}s); "
+                f"⚠️  sfx[{i}] mulai {start:.2f}s, di luar film ({duration:.2f}s); "
                 "tidak akan terdengar.",
                 file=sys.stderr,
             )
-        hasil.append(dict(entri, start=start, index=i))
-    return hasil
+        result.append(dict(entri, start=start, index=i))
+    return result
 
 
-def speech_intervals(cues, durasi: float | None = None, *,
+def speech_intervals(cues, duration: float | None = None, *,
                     padding: float = 0.05,
-                    gabung: float = 0.20) -> list[tuple[float, float]]:
+                    join: float = 0.20) -> list[tuple[float, float]]:
     """Rentang waktu narasi bicara, dari `Cues.sentences`.
 
     Jeda antar kalimat yang lebih pendek dari `gabung` dilebur supaya musik
@@ -413,17 +415,17 @@ def speech_intervals(cues, durasi: float | None = None, *,
         (float(info["start"]), float(info["end"]))
         for info in getattr(cues, "sentences", {}).values()
     )
-    hasil: list[tuple[float, float]] = []
+    result: list[tuple[float, float]] = []
     for a, b in rentang:
         a = max(0.0, a - padding)
         b = max(a, b + padding)
-        if hasil and a <= hasil[-1][1] + gabung:
-            hasil[-1] = (hasil[-1][0], max(hasil[-1][1], b))
+        if result and a <= result[-1][1] + join:
+            result[-1] = (result[-1][0], max(result[-1][1], b))
         else:
-            hasil.append((a, b))
-    if durasi is not None:
-        hasil = [(a, min(b, durasi)) for a, b in hasil if a < durasi]
-    return hasil
+            result.append((a, b))
+    if duration is not None:
+        result = [(a, min(b, duration)) for a, b in result if a < duration]
+    return result
 
 
 # ------------------------------------------------------------
@@ -443,20 +445,20 @@ def _expr_ducking(gain_db: float, ducking_db: float,
     """
     if not intervals or ducking_db == 0:
         return f"pow(10,{gain_db:.4f}/20)"
-    bagian = []
+    part = []
     for a, b in intervals:
         r = min(_RAMP_DUCK, max(0.01, (b - a) / 2))
-        naik = f"min(1,max(0,(t-({a - r:.3f}))/{r:.3f}))"
-        turun = f"min(1,max(0,({b + r:.3f}-t)/{r:.3f}))"
-        bagian.append(f"({naik}*{turun})")
-    env = bagian[0]
-    for potong in bagian[1:]:
-        env = f"max({env},{potong})"
+        up = f"min(1,max(0,(t-({a - r:.3f}))/{r:.3f}))"
+        down = f"min(1,max(0,({b + r:.3f}-t)/{r:.3f}))"
+        part.append(f"({up}*{down})")
+    env = part[0]
+    for cut in part[1:]:
+        env = f"max({env},{cut})"
     return f"pow(10,({gain_db:.4f}+({ducking_db:.4f})*{env})/20)"
 
 
-def filter_graph(music_data: dict | None, sfx: list[dict], durasi: float, *,
-                 narasi_index: int = 0, first_input_index: int = 1,
+def filter_graph(music_data: dict | None, sfx: list[dict], duration: float, *,
+                 narration_index: int = 0, first_input_index: int = 1,
                  duck_intervals: list[tuple[float, float]] | None = None,
                  post_filter: str | None = None) -> dict | None:
     """Bangun input + filter_complex + label untuk campuran audio.
@@ -474,15 +476,15 @@ def filter_graph(music_data: dict | None, sfx: list[dict], durasi: float, *,
     if not music_data and not sfx:
         return None
 
-    durasi = float(durasi)
+    duration = float(duration)
     inputs: list[list[str]] = []
     rantai: list[str] = []
     label_mix: list[str] = []
 
-    rantai.append(f"[{narasi_index}:a]{_AUDIO_FMT}[narasi]")
+    rantai.append(f"[{narration_index}:a]{_AUDIO_FMT}[narasi]")
     label_mix.append("[narasi]")
 
-    indeks = first_input_index
+    index = first_input_index
     if music_data:
         path = music_data["path"]
         if music_data.get("loop", True):
@@ -490,35 +492,35 @@ def filter_graph(music_data: dict | None, sfx: list[dict], durasi: float, *,
         else:
             inputs.append(["-i", path])
 
-        rantai_musik = (
-            f"[{indeks}:a]{_AUDIO_FMT},"
-            f"atrim=duration={durasi:.3f},asetpts=PTS-STARTPTS"
+        rantai_music = (
+            f"[{index}:a]{_AUDIO_FMT},"
+            f"atrim=duration={duration:.3f},asetpts=PTS-STARTPTS"
         )
         if music_data.get("fade_in", 0) > 0:
-            rantai_musik += f",afade=t=in:st=0:d={music_data['fade_in']:.3f}"
+            rantai_music += f",afade=t=in:st=0:d={music_data['fade_in']:.3f}"
         if music_data.get("fade_out", 0) > 0:
-            mulai_out = max(0.0, durasi - float(music_data["fade_out"]))
-            rantai_musik += (
-                f",afade=t=out:st={mulai_out:.3f}:d={music_data['fade_out']:.3f}"
+            start_out = max(0.0, duration - float(music_data["fade_out"]))
+            rantai_music += (
+                f",afade=t=out:st={start_out:.3f}:d={music_data['fade_out']:.3f}"
             )
         expr = _expr_ducking(
             float(music_data["gain_db"]), float(music_data["ducking_db"]),
             duck_intervals or [],
         )
-        rantai_musik += f",volume=eval=frame:volume='{expr}'"
-        rantai.append(rantai_musik + "[musik]")
+        rantai_music += f",volume=eval=frame:volume='{expr}'"
+        rantai.append(rantai_music + "[musik]")
         label_mix.append("[musik]")
-        indeks += 1
+        index += 1
 
     for i, entri in enumerate(sfx or []):
         inputs.append(["-i", entri["path"]])
         delay = int(round(float(entri["start"]) * 1000))
         rantai.append(
-            f"[{indeks}:a]{_AUDIO_FMT},adelay={delay}|{delay},"
+            f"[{index}:a]{_AUDIO_FMT},adelay={delay}|{delay},"
             f"volume={float(entri['gain_db']):.2f}dB[sfx{i}]"
         )
         label_mix.append(f"[sfx{i}]")
-        indeks += 1
+        index += 1
 
     rantai.append(
         "".join(label_mix)
@@ -533,8 +535,8 @@ def filter_graph(music_data: dict | None, sfx: list[dict], durasi: float, *,
         "inputs": inputs,
         "filter_complex": ";".join(rantai),
         "label": label,
-        "narasi_index": narasi_index,
-        "n_input": indeks,
+        "narasi_index": narration_index,
+        "n_input": index,
     }
 
 
@@ -575,7 +577,7 @@ def _cmd_graph(args) -> int:
         print("⚠️  words.json tidak ada: musik di-duck sepanjang film.",
               file=sys.stderr)
 
-    sfx = resolve_sfx(norm, cues, durasi=args.duration)
+    sfx = resolve_sfx(norm, cues, duration=args.duration)
 
     intervals = None
     if music_data and args.duck:
@@ -583,7 +585,7 @@ def _cmd_graph(args) -> int:
 
     graph = filter_graph(
         music_data, sfx, args.duration,
-        narasi_index=0, first_input_index=1,
+        narration_index=0, first_input_index=1,
         duck_intervals=intervals,
         post_filter=args.post_filter or None,
     )
@@ -596,9 +598,9 @@ def _cmd_graph(args) -> int:
     Path(args.graph_out).write_text(graph["filter_complex"] + "\n",
                                     encoding="utf-8")
 
-    argumen = " ".join(shlex.quote(a) for inp in graph["inputs"] for a in inp)
+    argument = " ".join(shlex.quote(a) for inp in graph["inputs"] for a in inp)
     print("MIX_ADA=1")
-    print(f"MIX_INPUTS=( {argumen} )")
+    print(f"MIX_INPUTS=( {argument} )")
     print(f"MIX_LABEL={shlex.quote(graph['label'])}")
     print(f"MIX_INPUT_COUNT={graph['n_input']}")
     print(f"MIX_MUSIK={1 if music_data else 0}")

@@ -120,18 +120,18 @@ def read_narration(path: Path) -> tuple[str, bool]:
 def parse_narration(raw: str) -> tuple[str, bool]:
     """Parse naskah. Dukung paragraf tanpa ID dan prefix `S01|...` per baris."""
     baris: list[str] = []
-    pakai_prefix = False
+    use_prefix = False
     for line in raw.splitlines():
-        teks = line.strip()
-        if not teks:
+        text_2 = line.strip()
+        if not text_2:
             continue
-        m = PREFIX_RE.match(teks)
+        m = PREFIX_RE.match(text_2)
         if m:
-            pakai_prefix = True
-            teks = teks[m.end():].strip()
-        if teks:
-            baris.append(teks)
-    return " ".join(baris), pakai_prefix
+            use_prefix = True
+            text_2 = text_2[m.end():].strip()
+        if text_2:
+            baris.append(text_2)
+    return " ".join(baris), use_prefix
 
 
 def word_list(text: str) -> list[str]:
@@ -155,21 +155,21 @@ def split_sentences(text: str) -> list[str]:
         )
     # 1.920 dan 2,05 bukan akhir kalimat.
     dilindungi = re.sub(r"(?<=\d)\.(?=\d)", "<DOT>", dilindungi)
-    potong = re.split(r"[.!?]+", dilindungi)
-    hasil = []
-    for bagian in potong:
-        bagian = bagian.replace("<DOT>", ".").strip()
-        if bagian:
-            hasil.append(bagian)
-    return hasil
+    cut = re.split(r"[.!?]+", dilindungi)
+    result = []
+    for part in cut:
+        part = part.replace("<DOT>", ".").strip()
+        if part:
+            result.append(part)
+    return result
 
 
 def extract_numbers(text: str) -> list[dict]:
     """Ambil angka digit dan kata bilangan beserta posisi dan satuannya."""
-    hasil: list[dict] = []
+    result: list[dict] = []
     for m in DIGIT_RE.finditer(text):
         token = m.group(0)
-        hasil.append(
+        result.append(
             {
                 "teks": token,
                 "jenis": "digit",
@@ -179,7 +179,7 @@ def extract_numbers(text: str) -> list[dict]:
             }
         )
     for m in NUMBER_WORD_RE.finditer(text):
-        hasil.append(
+        result.append(
             {
                 "teks": m.group(0),
                 "jenis": "word",
@@ -188,17 +188,17 @@ def extract_numbers(text: str) -> list[dict]:
                 "satuan": _unit_around(text, m.start(), m.end()),
             }
         )
-    hasil.sort(key=lambda n: n["mulai"])
-    return hasil
+    result.sort(key=lambda n: n["mulai"])
+    return result
 
 
-def _unit_around(text: str, mulai: int, finished: int) -> str | None:
+def _unit_around(text: str, start: int, finished: int) -> str | None:
     sesudah = text[finished: finished + 24]
     m = UNIT_SUFFIX_RE.match(sesudah)
     if m:
         return m.group(1)
-    sebelum = text[max(0, mulai - 16):mulai]
-    if UNIT_PREFIX_RE.search(sebelum):
+    before = text[max(0, start - 16):start]
+    if UNIT_PREFIX_RE.search(before):
         return "Rp"
     return None
 
@@ -206,19 +206,19 @@ def _unit_around(text: str, mulai: int, finished: int) -> str | None:
 def _value_number(token: str) -> float | None:
     if not token or not token[0].isdigit():
         return None
-    bersih = token.replace(".", "").replace(",", ".")
+    clean = token.replace(".", "").replace(",", ".")
     try:
-        return float(bersih)
+        return float(clean)
     except ValueError:
         return None
 
 
 def _number_small_or_tahun(token: str) -> bool:
-    nilai = _value_number(token)
-    if nilai is None:
+    value = _value_number(token)
+    if value is None:
         return False
-    if nilai.is_integer():
-        bulat = int(nilai)
+    if value.is_integer():
+        bulat = int(value)
         if 0 <= bulat <= 10:
             return True
         if 1900 <= bulat <= 2100:
@@ -226,18 +226,18 @@ def _number_small_or_tahun(token: str) -> bool:
     return False
 
 
-def _number_ada_at_facts(token: str, fakta: str, jenis: str) -> bool:
-    if not fakta:
+def _number_ada_at_facts(token: str, facts: str, kind: str) -> bool:
+    if not facts:
         return False
-    if jenis == "digit":
+    if kind == "digit":
         kandidat = {token, token.replace(".", "").replace(",", "")}
         for varian in kandidat:
-            pola = rf"(?<![\d.,]){re.escape(varian)}(?![\d.,])"
-            if re.search(pola, fakta):
+            pattern = rf"(?<![\d.,]){re.escape(varian)}(?![\d.,])"
+            if re.search(pattern, facts):
                 return True
         return False
-    pola = rf"(?<!\w){re.escape(token.casefold())}(?!\w)"
-    return re.search(pola, fakta.casefold()) is not None
+    pattern = rf"(?<!\w){re.escape(token.casefold())}(?!\w)"
+    return re.search(pattern, facts.casefold()) is not None
 
 
 def _number_important(n: dict) -> bool:
@@ -255,34 +255,34 @@ def _number_important(n: dict) -> bool:
 
 def find_cta(text: str) -> list[str]:
     ketemu: list[str] = []
-    for pola, nama in CTA_PATTERNS:
-        if pola.search(text):
-            ketemu.append(nama)
+    for pattern, name in CTA_PATTERNS:
+        if pattern.search(text):
+            ketemu.append(name)
     return ketemu
 
 
 def find_opening(text: str) -> list[str]:
-    awal = " ".join(word_list(text)[:OPENING_WORD])
-    awal = re.sub(r"[^\w\s]", " ", awal)
+    start = " ".join(word_list(text)[:OPENING_WORD])
+    start = re.sub(r"[^\w\s]", " ", start)
     ketemu = []
-    for pola, nama in OPENING_PATTERNS:
-        if pola.search(awal):
-            ketemu.append(nama)
+    for pattern, name in OPENING_PATTERNS:
+        if pattern.search(start):
+            ketemu.append(name)
     return ketemu
 
 
 # --- Pemeriksaan ----------------------------------------------------------
 
 
-def _check(cek_id: str, nama: str, status: str, detail: str) -> dict:
-    return {"id": cek_id, "nama": nama, "status": status, "detail": detail}
+def _check(cek_id: str, name: str, status: str, detail: str) -> dict:
+    return {"id": cek_id, "nama": name, "status": status, "detail": detail}
 
 
 def _summary(checks: list[dict]) -> dict:
-    ringkasan = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
+    summary = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
     for c in checks:
-        ringkasan[c["status"]] = ringkasan.get(c["status"], 0) + 1
-    return ringkasan
+        summary[c["status"]] = summary.get(c["status"], 0) + 1
+    return summary
 
 
 def _cut_list(items: list[str], maks: int = 8) -> str:
@@ -291,17 +291,17 @@ def _cut_list(items: list[str], maks: int = 8) -> str:
     return ", ".join(items[:maks]) + f", ... (+{len(items) - maks})"
 
 
-def _fmt_number(nilai: float, digit: int = 1) -> str:
-    return f"{nilai:.{digit}f}".replace(".", ",")
+def _fmt_number(value: float, digit: int = 1) -> str:
+    return f"{value:.{digit}f}".replace(".", ",")
 
 
 def lint_text(
     text: str,
-    fakta: str = "",
+    facts: str = "",
     mode: str = "normal",
     pace: float = DEFAULT_PACE,
     tail: float = DEFAULT_TAIL,
-    pakai_prefix: bool = False,
+    use_prefix: bool = False,
 ) -> dict:
     """Periksa teks naskah. Tidak membaca file; dipakai juga oleh unit test."""
     if mode not in ("normal", "strict"):
@@ -311,10 +311,10 @@ def lint_text(
 
     word = word_list(text)
     word_count = len(word)
-    suku_kata = count_syllables(text)
-    kalimat = split_sentences(text)
-    durasi = word_count / pace + tail
-    pertanyaan = text.count("?")
+    syllable_word = count_syllables(text)
+    sentence = split_sentences(text)
+    duration = word_count / pace + tail
+    question = text.count("?")
 
     checks: list[dict] = []
 
@@ -345,40 +345,40 @@ def lint_text(
     checks.append(_check("word_count", "Jumlah kata", status, detail))
 
     # 2. Estimasi durasi
-    if durasi > DURATION_FAIL_MAX:
+    if duration > DURATION_FAIL_MAX:
         status = "fail"
         detail = (
-            f"{_fmt_number(durasi)} dtk (estimasi); hard fail "
+            f"{_fmt_number(duration)} dtk (estimasi); hard fail "
             f">{_fmt_number(DURATION_FAIL_MAX)} dtk"
         )
-    elif durasi < DURATION_WARN_MIN or durasi > DURATION_WARN_MAX:
+    elif duration < DURATION_WARN_MIN or duration > DURATION_WARN_MAX:
         status = "warn"
         detail = (
-            f"{_fmt_number(durasi)} dtk (estimasi); di luar "
+            f"{_fmt_number(duration)} dtk (estimasi); di luar "
             f"{_fmt_number(DURATION_WARN_MIN)}-{_fmt_number(DURATION_WARN_MAX)} dtk"
         )
     else:
         status = "ok"
         detail = (
-            f"{_fmt_number(durasi)} dtk (estimasi, bukan hasil render); "
+            f"{_fmt_number(duration)} dtk (estimasi, bukan hasil render); "
             f"{_fmt_number(pace, 2)} kata/dtk + tail {_fmt_number(tail)} dtk"
         )
     checks.append(_check("estimasi_durasi", "Estimasi durasi", status, detail))
 
     # 3. Suku kata
-    if suku_kata > SYLLABLE_WORD_WARN:
+    if syllable_word > SYLLABLE_WORD_WARN:
         checks.append(
             _check(
                 "suku_kata",
                 "Suku kata",
                 "warn",
-                f"{suku_kata} suku kata; di atas {SYLLABLE_WORD_WARN} "
+                f"{syllable_word} suku kata; di atas {SYLLABLE_WORD_WARN} "
                 f"(kepadatan tinggi untuk ~60 dtk)",
             )
         )
     else:
         checks.append(
-            _check("suku_kata", "Suku kata", "ok", f"{suku_kata} suku kata")
+            _check("suku_kata", "Suku kata", "ok", f"{syllable_word} suku kata")
         )
 
     # 4. CTA
@@ -412,34 +412,34 @@ def lint_text(
         )
 
     # 5. Pembuka bukan hook
-    pembuka = find_opening(text)
-    if pembuka:
+    opening = find_opening(text)
+    if opening:
         if mode == "strict":
             status = "fail"
-            detail = f"pembuka bukan hook: {_cut_list(pembuka)}"
+            detail = f"pembuka bukan hook: {_cut_list(opening)}"
         else:
             status = "warn"
-            detail = f"pembuka bukan hook: {_cut_list(pembuka)}"
+            detail = f"pembuka bukan hook: {_cut_list(opening)}"
     else:
         status = "ok"
         detail = f"{OPENING_WORD} kata pertama langsung, tanpa sapaan/pengisi"
     checks.append(_check("pembuka", "Pembuka bukan hook", status, detail))
 
     # 6. Kalimat panjang
-    panjang = []
-    for kal in kalimat:
+    length = []
+    for kal in sentence:
         n = len(word_list(kal))
         if n > MAX_WORD_SENTENCE:
-            potong = kal if len(kal) <= 70 else kal[:67] + "..."
-            panjang.append(f"'{potong}' ({n} kata)")
-    if panjang:
+            cut = kal if len(kal) <= 70 else kal[:67] + "..."
+            length.append(f"'{cut}' ({n} kata)")
+    if length:
         checks.append(
             _check(
                 "kalimat_panjang",
                 "Kalimat panjang",
                 "warn",
-                f"{len(panjang)} kalimat >{MAX_WORD_SENTENCE} kata: "
-                f"{_cut_list(panjang, 3)}",
+                f"{len(length)} kalimat >{MAX_WORD_SENTENCE} kata: "
+                f"{_cut_list(length, 3)}",
             )
         )
     else:
@@ -455,34 +455,34 @@ def lint_text(
     # 7. Angka vs facts.md
     number = extract_numbers(text)
     hilang: list[dict] = []
-    terlihat: set[tuple[str, str]] = set()
+    visible: set[tuple[str, str]] = set()
     for n in number:
-        kunci = (n["teks"].casefold(), n["jenis"])
-        if kunci in terlihat:
+        key = (n["teks"].casefold(), n["jenis"])
+        if key in visible:
             continue
-        terlihat.add(kunci)
-        if not _number_ada_at_facts(n["teks"], fakta, n["jenis"]):
+        visible.add(key)
+        if not _number_ada_at_facts(n["teks"], facts, n["jenis"]):
             hilang.append(n)
-    hilang_penting = [n for n in hilang if _number_important(n)]
+    hilang_important = [n for n in hilang if _number_important(n)]
     hilang_bersatuan = [
         n
         for n in hilang
         if n["satuan"] and not _number_small_or_tahun(n["teks"])
     ]
-    teks_hilang = [n["teks"] for n in hilang]
-    teks_penting = [n["teks"] for n in hilang_penting]
-    teks_bersatuan = [n["teks"] for n in hilang_bersatuan]
-    teks_diabaikan = [n["teks"] for n in hilang if not _number_important(n)]
+    text_hilang = [n["teks"] for n in hilang]
+    text_important = [n["teks"] for n in hilang_important]
+    text_bersatuan = [n["teks"] for n in hilang_bersatuan]
+    text_ignored = [n["teks"] for n in hilang if not _number_important(n)]
 
-    if not fakta:
-        if mode == "strict" and hilang_penting:
+    if not facts:
+        if mode == "strict" and hilang_important:
             checks.append(
                 _check(
                     "number",
                     "Angka & fakta",
                     "fail",
                     "facts.md tidak ditemukan; angka yang perlu sumber "
-                    "tidak bisa diverifikasi: " + _cut_list(teks_penting),
+                    "tidak bisa diverifikasi: " + _cut_list(text_important),
                 )
             )
         else:
@@ -504,43 +504,43 @@ def lint_text(
                 "number",
                 "Angka & fakta",
                 "ok",
-                f"{len(terlihat)} angka unik, semua ditemukan di facts.md",
+                f"{len(visible)} angka unik, semua ditemukan di facts.md",
             )
         )
-    elif mode == "strict" and hilang_penting:
+    elif mode == "strict" and hilang_important:
         checks.append(
             _check(
                 "number",
                 "Angka & fakta",
                 "fail",
                 "angka bersatuan/kuantitatif tidak ada di facts.md: "
-                + _cut_list(teks_penting),
+                + _cut_list(text_important),
             )
         )
-    elif not hilang_penting:
+    elif not hilang_important:
         checks.append(
             _check(
                 "number",
                 "Angka & fakta",
                 "info",
                 "angka tanpa satuan/konteks kuantitatif tidak dicek: "
-                + _cut_list(teks_diabaikan),
+                + _cut_list(text_ignored),
             )
         )
     else:
         detail = (
             "angka tidak ditemukan di facts.md: "
-            + _cut_list(teks_penting)
+            + _cut_list(text_important)
         )
-        if teks_diabaikan:
+        if text_ignored:
             detail += (
-                f" ({len(teks_diabaikan)} kata bilangan/angka kecil tanpa "
+                f" ({len(text_ignored)} kata bilangan/angka kecil tanpa "
                 "satuan diabaikan)"
             )
         checks.append(_check("number", "Angka & fakta", "warn", detail))
 
     # 8. Pertanyaan
-    if pertanyaan == 0:
+    if question == 0:
         checks.append(
             _check("pertanyaan", "Pertanyaan", "warn", "tidak ada tanda '?'")
         )
@@ -550,7 +550,7 @@ def lint_text(
                 "pertanyaan",
                 "Pertanyaan",
                 "ok",
-                f"{pertanyaan} pertanyaan; minimal satu terpenuhi",
+                f"{question} pertanyaan; minimal satu terpenuhi",
             )
         )
 
@@ -565,19 +565,19 @@ def lint_text(
     )
 
     # 10. Label sumber di facts.md
-    baris_label = 0
-    baris_tabel_label = 0
-    for line in fakta.splitlines():
+    line_label = 0
+    line_table_label = 0
+    for line in facts.splitlines():
         if LABEL_RE.search(line):
-            baris_label += 1
+            line_label += 1
             if line.strip().startswith("|"):
-                baris_tabel_label += 1
-    ada_angka_fakta = bool(DIGIT_RE.search(fakta))
-    if not fakta:
+                line_table_label += 1
+    ada_number_facts = bool(DIGIT_RE.search(facts))
+    if not facts:
         checks.append(
             _check("label_sumber", "Label sumber", "warn", "facts.md tidak ada")
         )
-    elif ada_angka_fakta and baris_label == 0:
+    elif ada_number_facts and line_label == 0:
         checks.append(
             _check(
                 "label_sumber",
@@ -587,14 +587,14 @@ def lint_text(
                 "RESMI/MEDIA/DIMODELKAN",
             )
         )
-    elif baris_label:
+    elif line_label:
         checks.append(
             _check(
                 "label_sumber",
                 "Label sumber",
                 "ok",
-                f"{baris_label} baris berlabel "
-                f"({baris_tabel_label} baris tabel) di facts.md",
+                f"{line_label} baris berlabel "
+                f"({line_table_label} baris tabel) di facts.md",
             )
         )
     else:
@@ -607,37 +607,37 @@ def lint_text(
             )
         )
 
-    ringkasan = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
+    summary = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
     for c in checks:
-        ringkasan[c["status"]] = ringkasan.get(c["status"], 0) + 1
+        summary[c["status"]] = summary.get(c["status"], 0) + 1
 
     return {
         "mode": mode,
-        "prefix_baris": pakai_prefix,
+        "prefix_baris": use_prefix,
         "metrik": {
             "word": word_count,
-            "suku_kata": suku_kata,
-            "estimasi_detik": round(durasi, 2),
+            "suku_kata": syllable_word,
+            "estimasi_detik": round(duration, 2),
             "pace_kata_per_detik": pace,
             "tail_detik": tail,
-            "kalimat": len(kalimat),
-            "pertanyaan": pertanyaan,
-            "angka_diperiksa": len(terlihat),
+            "kalimat": len(sentence),
+            "pertanyaan": question,
+            "angka_diperiksa": len(visible),
             "angka_hilang": len(hilang),
-            "angka_penting_hilang": len(teks_penting),
-            "angka_diabaikan": len(teks_diabaikan),
-            "angka_bersatuan_hilang": len(teks_bersatuan),
-            "kata_terpanjang": max((len(word_list(k)) for k in kalimat), default=0),
+            "angka_penting_hilang": len(text_important),
+            "angka_diabaikan": len(text_ignored),
+            "angka_bersatuan_hilang": len(text_bersatuan),
+            "kata_terpanjang": max((len(word_list(k)) for k in sentence), default=0),
         },
-        "angka_hilang": teks_hilang,
-        "angka_penting_hilang": teks_penting,
-        "angka_diabaikan": teks_diabaikan,
-        "angka_bersatuan_hilang": teks_bersatuan,
-        "label_baris": baris_label,
+        "angka_hilang": text_hilang,
+        "angka_penting_hilang": text_important,
+        "angka_diabaikan": text_ignored,
+        "angka_bersatuan_hilang": text_bersatuan,
+        "label_baris": line_label,
         "checks": checks,
-        "ringkasan": ringkasan,
-        "verdict": "FAIL" if ringkasan["fail"] else "PASS",
-        "exit_code": 1 if ringkasan["fail"] else 0,
+        "ringkasan": summary,
+        "verdict": "FAIL" if summary["fail"] else "PASS",
+        "exit_code": 1 if summary["fail"] else 0,
     }
 
 
@@ -674,9 +674,9 @@ def tail_from_jobcfg(production: Path) -> float:
     try:
         return float(jobcfg.load(production)["TAIL"])
     except (Exception, SystemExit) as exc:
-        pesan = str(exc).strip() or exc.__class__.__name__
+        message = str(exc).strip() or exc.__class__.__name__
         print(
-            f"⚠️  jobcfg gagal membaca TAIL ({pesan}); memakai default "
+            f"⚠️  jobcfg gagal membaca TAIL ({message}); memakai default "
             f"{_fmt_number(DEFAULT_TAIL)} dtk.",
             file=sys.stderr,
         )
@@ -689,40 +689,40 @@ def analyze(
     pace: float = DEFAULT_PACE,
     tail: float = DEFAULT_TAIL,
 ) -> dict:
-    naskah_path = production / "01-research" / "narration.txt"
-    if not naskah_path.is_file():
+    narration_path = production / "01-research" / "narration.txt"
+    if not narration_path.is_file():
         raise SystemExit(
-            f"ERROR: naskah tidak ditemukan: {naskah_path}\n"
+            f"ERROR: naskah tidak ditemukan: {narration_path}\n"
             "Tahap 1 manual: buat 01-research/narration.txt (dan facts.md) dulu, "
             "atau cek --production production/<slug>."
         )
-    fakta_path = production / "01-research" / "facts.md"
-    fakta = ""
-    if fakta_path.is_file():
-        fakta = fakta_path.read_text(encoding="utf-8-sig")
-    text, pakai_prefix = read_narration(naskah_path)
-    laporan = lint_text(
+    facts_path = production / "01-research" / "facts.md"
+    facts = ""
+    if facts_path.is_file():
+        facts = facts_path.read_text(encoding="utf-8-sig")
+    text, use_prefix = read_narration(narration_path)
+    report = lint_text(
         text,
-        fakta=fakta,
+        facts=facts,
         mode=mode,
         pace=pace,
         tail=tail,
-        pakai_prefix=pakai_prefix,
+        use_prefix=use_prefix,
     )
-    laporan["production"] = str(production)
-    laporan["naskah_path"] = str(naskah_path)
-    laporan["fakta_path"] = str(fakta_path) if fakta_path.is_file() else None
+    report["production"] = str(production)
+    report["naskah_path"] = str(narration_path)
+    report["fakta_path"] = str(facts_path) if facts_path.is_file() else None
 
     # Caption posting ikut diperiksa saat BRAND_GUARD=1.
     try:
-        brand_guard_aktif = jobcfg.load(production).get("BRAND_GUARD", "1")
+        brand_guard_active = jobcfg.load(production).get("BRAND_GUARD", "1")
     except (Exception, SystemExit):
-        brand_guard_aktif = "1"
+        brand_guard_active = "1"
     caption_path = production / "01-research" / "caption.txt"
-    if brand_guard_aktif == "1" and caption_path.is_file():
+    if brand_guard_active == "1" and caption_path.is_file():
         caption = caption_path.read_text(encoding="utf-8-sig")
         brand = brand_guard.temukan(caption)
-        laporan["checks"].append(
+        report["checks"].append(
             _check(
                 "brand_caption",
                 "Kata brand di caption",
@@ -731,26 +731,26 @@ def analyze(
                 if brand else "tidak ada kata 'bedah'",
             )
         )
-        laporan["caption_path"] = str(caption_path)
-        laporan["ringkasan"] = _summary(laporan["checks"])
-        laporan["verdict"] = (
-            "FAIL" if laporan["ringkasan"]["fail"] else "PASS"
+        report["caption_path"] = str(caption_path)
+        report["ringkasan"] = _summary(report["checks"])
+        report["verdict"] = (
+            "FAIL" if report["ringkasan"]["fail"] else "PASS"
         )
-        laporan["exit_code"] = 1 if laporan["ringkasan"]["fail"] else 0
+        report["exit_code"] = 1 if report["ringkasan"]["fail"] else 0
 
-    return laporan
+    return report
 
 
-def print_human_report(laporan: dict) -> None:
-    print(f"Produksi : {laporan['production']}")
-    print(f"Naskah   : {laporan['naskah_path']}")
-    fakta_path = laporan.get("fakta_path")
-    print(f"Fakta    : {fakta_path if fakta_path else '(tidak ditemukan)'}")
-    mode = laporan["mode"]
+def print_human_report(report: dict) -> None:
+    print(f"Produksi : {report['production']}")
+    print(f"Naskah   : {report['naskah_path']}")
+    facts_path = report.get("fakta_path")
+    print(f"Fakta    : {facts_path if facts_path else '(tidak ditemukan)'}")
+    mode = report["mode"]
     print(f"Mode     : {mode}")
-    if laporan.get("prefix_baris"):
+    if report.get("prefix_baris"):
         print("Format   : prefix baris S01|... terdeteksi (diabaikan saat hitung kata)")
-    m = laporan["metrik"]
+    m = report["metrik"]
     print(
         "Ukur     : "
         f"{m['word']} kata | {m['suku_kata']} suku kata | "
@@ -758,15 +758,15 @@ def print_human_report(laporan: dict) -> None:
         f"{m['angka_diperiksa']} angka | {m['pertanyaan']} pertanyaan"
     )
     print()
-    for c in laporan["checks"]:
+    for c in report["checks"]:
         print(f"[{c['status']}]".ljust(7) + f"{c['nama']:<22} {c['detail']}")
     print()
-    r = laporan["ringkasan"]
+    r = report["ringkasan"]
     print(
         f"Ringkasan: {r['ok']} ok, {r['warn']} warn, "
         f"{r['fail']} fail, {r['info']} info"
     )
-    if laporan["verdict"] == "FAIL":
+    if report["verdict"] == "FAIL":
         print(
             f"VERDICT: FAIL — {r['fail']} kegagalan. "
             "Perbaiki naskah; jangan lanjut ke TTS."
@@ -818,13 +818,13 @@ def main(argv: list[str] | None = None) -> int:
     tail = args.tail
     if tail is None:
         tail = tail_from_jobcfg(production)
-    laporan = analyze(production, mode=mode, pace=args.pace, tail=tail)
+    report = analyze(production, mode=mode, pace=args.pace, tail=tail)
 
     if args.json:
-        print(json.dumps(laporan, ensure_ascii=False, indent=2))
+        print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
-        print_human_report(laporan)
-    return laporan["exit_code"]
+        print_human_report(report)
+    return report["exit_code"]
 
 
 if __name__ == "__main__":

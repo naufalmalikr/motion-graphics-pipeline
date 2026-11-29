@@ -21,9 +21,9 @@ sys.path.insert(0, str(REPO / "scripts"))
 import music  # noqa: E402
 
 
-def _write(path: Path, teks: str = "") -> Path:
+def _write(path: Path, text: str = "") -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(teks, encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -182,17 +182,17 @@ class TestResolusiSfx(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_at_and_anchor(self):
-        hasil = music.resolve_sfx(self.data, _cues())
-        self.assertAlmostEqual(hasil[0]["start"], 0.4)
-        self.assertAlmostEqual(hasil[1]["start"], 0.75)  # 0.5 + offset 0.25
+        result = music.resolve_sfx(self.data, _cues())
+        self.assertAlmostEqual(result[0]["start"], 0.4)
+        self.assertAlmostEqual(result[1]["start"], 0.75)  # 0.5 + offset 0.25
 
     def test_anchor_sid_sentence(self):
         # Anchor tanpa kata memakai awal kalimat; dipakai SFX label default.
         data = music.validate({
             "sfx": [{"file": "assets/sfx/klik.wav", "anchor": "S02"}],
         }, self.root)
-        hasil = music.resolve_sfx(data, _cues())
-        self.assertAlmostEqual(hasil[0]["start"], 2.2)
+        result = music.resolve_sfx(data, _cues())
+        self.assertAlmostEqual(result[0]["start"], 2.2)
 
     def test_anchor_hilang_gagal_hard(self):
         data = music.validate({
@@ -220,7 +220,7 @@ class TestResolusiSfx(unittest.TestCase):
         # Jeda 0.2s dilebur jadi satu interval.
         cues = _cues()
         cues.sentences["S02"]["start"] = 1.6
-        iv = music.speech_intervals(cues, 4.0, padding=0.0, gabung=0.2)
+        iv = music.speech_intervals(cues, 4.0, padding=0.0, join=0.2)
         self.assertEqual(len(iv), 1)
 
 
@@ -335,9 +335,9 @@ class TestMusikAda(unittest.TestCase):
 
     def test_finalize_use_definisi_python(self):
         """06_finalize.sh tidak boleh punya salinan musik_ada() sendiri."""
-        teks = (REPO / "scripts" / "06_finalize.sh").read_text(encoding="utf-8")
-        self.assertNotIn("musik_ada() {", teks)
-        self.assertIn("music.py\" mode", teks)
+        text = (REPO / "scripts" / "06_finalize.sh").read_text(encoding="utf-8")
+        self.assertNotIn("musik_ada() {", text)
+        self.assertIn("music.py\" mode", text)
 
 
 class TestOverlayAudio(unittest.TestCase):
@@ -396,10 +396,10 @@ class TestOverlayAudio(unittest.TestCase):
         dokumen = ("<video class=\"plate clip\" id=\"plate\" "
                    "muted playsinline></video>\n"
                    '      window.__timelines["main"] = tl;\n')
-        hasil = oe.insert_audio(dokumen, audio_html, audio_js)
-        self.assertIn('id="musik-bed"', hasil)
-        self.assertLess(hasil.index("musik-bed"),
-                        hasil.index("window.__timelines"))
+        result = oe.insert_audio(dokumen, audio_html, audio_js)
+        self.assertIn('id="musik-bed"', result)
+        self.assertLess(result.index("musik-bed"),
+                        result.index("window.__timelines"))
 
 
 if __name__ == "__main__":

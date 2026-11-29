@@ -22,19 +22,19 @@ sys.path.insert(0, str(SCRIPTS))
 import overlay_engine as oe  # noqa: E402
 
 
-def load_module(nama: str, path: Path):
-    spec = importlib.util.spec_from_file_location(nama, path)
+def load_module(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None and spec.loader is not None
-    modul = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modul)
-    return modul
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def test_words(jumlah=40):
+def test_words(count=40):
     """Kata sintetis pendek: 0,4 detik per kata."""
     return [
         {"word": f"k{i}", "start": i * 0.4, "end": i * 0.4 + 0.35}
-        for i in range(jumlah)
+        for i in range(count)
     ]
 
 
@@ -44,7 +44,7 @@ class TestEngineImpor(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             env = {k: v for k, v in os.environ.items()
                    if k != "MGP_PRODUCTION"}
-            hasil = subprocess.run(
+            result = subprocess.run(
                 [sys.executable, "-c",
                  "import sys; "
                  f"sys.path.insert(0, {str(SCRIPTS)!r}); "
@@ -52,30 +52,30 @@ class TestEngineImpor(unittest.TestCase):
                  "print(oe.WIDTH, oe.HEIGHT)"],
                 cwd=tmp, env=env, capture_output=True, text=True,
             )
-        self.assertEqual(hasil.returncode, 0, hasil.stderr)
-        self.assertEqual(hasil.stdout.strip(), "1080 1920")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "1080 1920")
 
 
 class TestCaption(unittest.TestCase):
     def test_max_6_word_34_karakter(self):
-        chunks = oe.make_chunks(test_words(40), max_kata=6, max_char=34)
+        chunks = oe.make_chunks(test_words(40), max_word=6, max_char=34)
         self.assertTrue(chunks)
         all = [w["word"] for ch in chunks for w in ch]
         self.assertEqual(all, [w["word"] for w in test_words(40)])
         for ch in chunks:
-            teks = " ".join(w["word"] for w in ch)
-            self.assertLessEqual(len(ch), 6, teks)
-            self.assertLessEqual(len(teks), 34, teks)
+            text = " ".join(w["word"] for w in ch)
+            self.assertLessEqual(len(ch), 6, text)
+            self.assertLessEqual(len(text), 34, text)
 
     def test_caption_html_karaoke_per_word(self):
-        chunks = oe.make_chunks(test_words(9), max_kata=6, max_char=34)
+        chunks = oe.make_chunks(test_words(9), max_word=6, max_char=34)
         caps = oe.caption_clips(chunks, 4.0)
         tl = oe.Timeline()
-        html = oe.caption_html(caps, tl, warna=oe.HL)
+        html = oe.caption_html(caps, tl, highlight_color=oe.HL)
         self.assertIn('class="clip caption"', html)
         self.assertIn('data-t="', html)
-        self.assertTrue(any("querySelectorAll" in baris for baris in tl.baris))
-        self.assertTrue(any(oe.HL in baris for baris in tl.baris))
+        self.assertTrue(any("querySelectorAll" in line for line in tl.lines))
+        self.assertTrue(any(oe.HL in line for line in tl.lines))
 
 
 class TestLabels(unittest.TestCase):
@@ -90,20 +90,20 @@ class TestDispatch(unittest.TestCase):
     def test_find_build_production(self):
         entry = load_module("entry_overlay", ENTRY)
         with tempfile.TemporaryDirectory() as tmp:
-            produksi = Path(tmp)
-            build = produksi / "05-overlay" / "build.py"
+            production = Path(tmp)
+            build = production / "05-overlay" / "build.py"
             build.parent.mkdir(parents=True)
             build.write_text("# build\n", encoding="utf-8")
-            self.assertEqual(entry.find_build(produksi), build)
-            with tempfile.TemporaryDirectory() as kosong:
-                self.assertIsNone(entry.find_build(Path(kosong)))
+            self.assertEqual(entry.find_build(production), build)
+            with tempfile.TemporaryDirectory() as empty:
+                self.assertIsNone(entry.find_build(Path(empty)))
 class TestBerkasScene(unittest.TestCase):
     def test_scene_and_template_sintaks_valid(self):
-        berkas = [
+        file = [
             ROOT / "template" / "02-blender" / "scene.py.example",
             ROOT / "template" / "05-overlay" / "build.py.example",
         ]
-        for path in berkas:
+        for path in file:
             with self.subTest(path=path.name):
                 ast.parse(path.read_text(encoding="utf-8"))
 

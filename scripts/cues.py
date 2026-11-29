@@ -75,15 +75,15 @@ _WORD_NUMBER = {
 }
 
 
-def _tokens(teks: str) -> list[str]:
+def _tokens(text: str) -> list[str]:
     """Casefold, buang aksen/tanda baca, pecah per spasi."""
-    teks = unicodedata.normalize("NFKD", str(teks))
-    teks = "".join(c for c in teks if not unicodedata.combining(c))
-    teks = teks.casefold()
+    text = unicodedata.normalize("NFKD", str(text))
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    text = text.casefold()
     # "1920×1080" dan tanda pisah panjang diperlakukan sebagai pemisah kata.
-    teks = teks.replace("×", " ").replace("–", " ").replace("—", " ")
-    teks = re.sub(r"[^\w\s]", " ", teks)
-    return teks.split()
+    text = text.replace("×", " ").replace("–", " ").replace("—", " ")
+    text = re.sub(r"[^\w\s]", " ", text)
+    return text.split()
 
 
 def _norm_stream(tokens: list[str]) -> list[tuple[str, int, int]]:
@@ -92,7 +92,7 @@ def _norm_stream(tokens: list[str]) -> list[tuple[str, int, int]]:
     ``dua puluh`` menjadi satu entri ``20`` dengan idx_awal/akhir menunjuk
     dua token asli, supaya pencarian tetap bisa memetakan balik ke waktu kata.
     """
-    hasil: list[tuple[str, int, int]] = []
+    result: list[tuple[str, int, int]] = []
     i = 0
     while i < len(tokens):
         tok = tokens[i]
@@ -101,24 +101,24 @@ def _norm_stream(tokens: list[str]) -> list[tuple[str, int, int]]:
         if number is not None and i + 1 < len(tokens):
             lanjut = tokens[i + 1]
             if lanjut == "puluh" and 1 <= number <= 9:
-                hasil.append((str(number * 10), i, i + 1))
+                result.append((str(number * 10), i, i + 1))
                 i += 2
                 continue
             if lanjut == "belas" and 1 <= number <= 9:
-                hasil.append((str(number + 10), i, i + 1))
+                result.append((str(number + 10), i, i + 1))
                 i += 2
                 continue
 
         if number is not None:
-            hasil.append((str(number), i, i))
+            result.append((str(number), i, i))
         else:
-            hasil.append((tok, i, i))
+            result.append((tok, i, i))
         i += 1
-    return hasil
+    return result
 
 
-def _norm_tokens(teks: str) -> list[str]:
-    return [norm for norm, _, _ in _norm_stream(_tokens(teks))]
+def _norm_tokens(text: str) -> list[str]:
+    return [norm for norm, _, _ in _norm_stream(_tokens(text))]
 
 
 def _norm_list_word(word_list: list[str]) -> list[tuple[str, int, int]]:
@@ -128,15 +128,15 @@ def _norm_list_word(word_list: list[str]) -> list[tuple[str, int, int]]:
     index hasil tetap menunjuk kata asli di ``words.json``.
     """
     token: list[str] = []
-    asal: list[int] = []
+    origin: list[int] = []
     for i, word in enumerate(word_list):
         for t in _tokens(word):
             token.append(t)
-            asal.append(i)
+            origin.append(i)
 
     return [
-        (norm, asal[awal], asal[akhir])
-        for norm, awal, akhir in _norm_stream(token)
+        (norm, origin[start], origin[end_2])
+        for norm, start, end_2 in _norm_stream(token)
     ]
 
 
@@ -152,34 +152,34 @@ def _find_order(stream: list[tuple[str, int, int]],
     return None
 
 
-def _impor_align(produksi: Path):
+def _impor_align(production: Path):
     """Impor align_captions tanpa mewajibkan cwd di folder produksi.
 
     ``align_captions`` memanggil ``production_root()`` saat diimpor. Untuk
     unit test / scene Blender, folder produksi mungkin tidak aktif; patch
     sementara ini hanya menambal import, bukan membaca konfigurasi produksi.
     """
-    modul = sys.modules.get("align_captions")
-    if modul is not None:
-        return modul
+    module = sys.modules.get("align_captions")
+    if module is not None:
+        return module
 
     import prodpaths
 
-    lama_env = os.environ.get("MGP_PRODUCTION")
-    lama_fn = getattr(prodpaths, "production_root", None)
-    kandidat = Path(produksi).resolve()
+    old_env = os.environ.get("MGP_PRODUCTION")
+    old_fn = getattr(prodpaths, "production_root", None)
+    kandidat = Path(production).resolve()
     os.environ["MGP_PRODUCTION"] = str(kandidat)
     prodpaths.production_root = lambda: kandidat
     try:
         import align_captions
         return align_captions
     finally:
-        if lama_fn is not None:
-            prodpaths.production_root = lama_fn
-        if lama_env is None:
+        if old_fn is not None:
+            prodpaths.production_root = old_fn
+        if old_env is None:
             os.environ.pop("MGP_PRODUCTION", None)
         else:
-            os.environ["MGP_PRODUCTION"] = lama_env
+            os.environ["MGP_PRODUCTION"] = old_env
 
 
 class Cues:
@@ -192,7 +192,7 @@ class Cues:
     """
 
     def __init__(self, words=None, script=None, *, words_path=None,
-                 script_path=None, produksi=None):
+                 script_path=None, production=None):
         if words is None:
             words = words_path
         if words is None:
@@ -202,20 +202,20 @@ class Cues:
 
         if isinstance(words, (str, os.PathLike)):
             path = Path(words)
-            self.produksi = (Path(produksi) if produksi
+            self.production = (Path(production) if production
                              else path.resolve().parent.parent)
-            align_data = _impor_align(self.produksi)
+            align_data = _impor_align(self.production)
             words, meta = align_data.load_words(path)
         elif isinstance(words, dict):
             if not isinstance(words.get("words"), list):
                 raise ValueError("objek words harus punya kunci 'words' (list)")
             meta = {k: v for k, v in words.items() if k != "words"}
             words = [dict(w) for w in words["words"]]
-            self.produksi = Path(produksi).resolve() if produksi else Path.cwd()
+            self.production = Path(production).resolve() if production else Path.cwd()
         else:
             words = [dict(w) for w in words]
             meta = {}
-            self.produksi = Path(produksi).resolve() if produksi else Path.cwd()
+            self.production = Path(production).resolve() if production else Path.cwd()
 
         if script is None:
             script = script_path
@@ -300,9 +300,9 @@ class Cues:
             stream = _norm_list_word([str(w["word"]) for w in daftar])
             rentang = _find_order(stream, _norm_tokens(word))
             if rentang:
-                awal, akhir = rentang
+                start, akhir = rentang
                 return float(daftar[akhir]["end"] if end
-                             else daftar[awal]["start"])
+                             else daftar[start]["start"])
         return self._gagal(sid, word)
 
     def sentence(self, sid: str, end: bool = False):
@@ -313,20 +313,20 @@ class Cues:
             return self._gagal_sid(sid)
         return float(info["end"] if end else info["start"])
 
-    def phrase(self, teks: str, end: bool = False):
+    def phrase(self, text: str, end: bool = False):
         """Waktu frasa, boleh melintasi batas SID."""
-        target = _norm_tokens(teks)
+        target = _norm_tokens(text)
         if not target:
             raise ValueError("frasa cue tidak boleh kosong")
 
         rentang = _find_order(self._stream, target)
         if rentang:
-            awal, akhir = rentang
+            start, akhir = rentang
             return float(self.words[akhir]["end"] if end
-                         else self.words[awal]["start"])
+                         else self.words[start]["start"])
 
         raise CueError(
-            f"cue frasa tidak ditemukan: {teks!r} "
+            f"cue frasa tidak ditemukan: {text!r} "
             f"(word count {len(self.words)})"
         )
 
@@ -352,12 +352,12 @@ class Cues:
         return "(kalimat tidak diketahui)"
 
     def _gagal(self, sid: str, word: str):
-        pesan = (
+        message = (
             f"cue tidak ditemukan: SID {sid}, kata {word!r}, "
             f"kalimat {self._text_sentence(sid)!r}"
         )
-        raise CueError(pesan)
+        raise CueError(message)
 
     def _gagal_sid(self, sid: str):
-        pesan = f"cue tidak ditemukan: SID {sid} tidak ada di words.json/script.json"
-        raise CueError(pesan)
+        message = f"cue tidak ditemukan: SID {sid} tidak ada di words.json/script.json"
+        raise CueError(message)

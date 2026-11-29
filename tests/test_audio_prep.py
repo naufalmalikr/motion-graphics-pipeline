@@ -18,9 +18,9 @@ FIXTURE = ROOT / "tests" / "fixtures" / "selftest"
 
 def load_tts_module():
     spec = importlib.util.spec_from_file_location("tts_align_04", SCRIPT_PATH)
-    modul = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modul)
-    return modul
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class TestAudioPrep(unittest.TestCase):
@@ -39,39 +39,39 @@ class TestAudioPrep(unittest.TestCase):
         cls.patch_mgp.stop()
 
     def test_value_active(self):
-        for nilai in ("1", "true", "yes", "on", ""):
-            with self.subTest(nilai=nilai):
-                self.assertTrue(self.modul.prep_enabled(nilai))
+        for value in ("1", "true", "yes", "on", ""):
+            with self.subTest(value=value):
+                self.assertTrue(self.modul.prep_enabled(value))
 
     def test_value_off(self):
-        for nilai in ("0", "false", "no", "off"):
-            with self.subTest(nilai=nilai):
-                self.assertFalse(self.modul.prep_enabled(nilai))
+        for value in ("0", "false", "no", "off"):
+            with self.subTest(value=value):
+                self.assertFalse(self.modul.prep_enabled(value))
 
     def test_value_tidak_peka_huruf_large_small(self):
         self.assertTrue(self.modul.prep_enabled(" TRUE "))
         self.assertFalse(self.modul.prep_enabled(" Off "))
 
     def test_message_count_word(self):
-        pesan = self.modul.word_count_message
+        message = self.modul.word_count_message
 
-        level, teks = pesan(149)
+        level, text = message(149)
         self.assertEqual(level, "warn")
-        self.assertIn("di bawah target 150", teks)
+        self.assertIn("di bawah target 150", text)
 
-        level, teks = pesan(158)
+        level, text = message(158)
         self.assertEqual(level, "info")
-        self.assertIn("di dalam target", teks)
+        self.assertIn("di dalam target", text)
 
-        level, teks = pesan(160)
+        level, text = message(160)
         self.assertEqual(level, "info")
-        self.assertIn("di atas target", teks)
-        self.assertIn("hard fail 165", teks)
+        self.assertIn("di atas target", text)
+        self.assertIn("hard fail 165", text)
 
-        level, teks = pesan(166)
+        level, text = message(166)
         self.assertEqual(level, "warn")
-        self.assertIn("hard fail 165", teks)
-        self.assertIn("persetujuan manusia", teks)
+        self.assertIn("hard fail 165", text)
+        self.assertIn("persetujuan manusia", text)
 
     def test_default_read_job_env(self):
         # Tanpa override environment, AUDIO_PREP=1 di job.env fixture

@@ -65,14 +65,14 @@ def _load_labels(root: Path) -> list[dict]:
 
 def _label_cue(lab: dict, C: cue_mod.Cues) -> dict | None:
     """Satu cue tick dari satu label; None kalau anchor tidak bisa dipakai."""
-    teks = str(lab.get("text", "")).strip()
+    text = str(lab.get("text", "")).strip()
     anchor = str(lab.get("anchor", "")).strip()
     if not anchor or anchor.upper() in ("END", "TOTAL", "$END"):
         return None
     try:
         offset = float(lab.get("offset", 0.0))
     except (TypeError, ValueError):
-        print(f"⚠️  sfx default: label {teks!r}: offset bukan angka; dilewati.",
+        print(f"⚠️  sfx default: label {text!r}: offset bukan angka; dilewati.",
               file=sys.stderr)
         return None
 
@@ -81,14 +81,14 @@ def _label_cue(lab: dict, C: cue_mod.Cues) -> dict | None:
         sid = m.group(1).upper()
         word = (m.group(2) or "").strip() or None
         try:
-            waktu = C.T(sid, word) if word else C.sentence(sid)
+            time = C.T(sid, word) if word else C.sentence(sid)
         except (KeyError, SystemExit, ValueError) as e:
-            print(f"⚠️  sfx default: label {teks!r}: anchor {anchor!r} "
+            print(f"⚠️  sfx default: label {text!r}: anchor {anchor!r} "
                   f"tidak ditemukan ({e}); dilewati.", file=sys.stderr)
             return None
-        waktu_abs = float(waktu) + offset
-        if waktu_abs < 0:
-            waktu_abs = 0.0
+        time_abs = float(time) + offset
+        if time_abs < 0:
+            time_abs = 0.0
             offset = 0.0
         cue = {"file": TICK_FILE}
         if word:
@@ -96,21 +96,21 @@ def _label_cue(lab: dict, C: cue_mod.Cues) -> dict | None:
         else:
             cue["anchor"] = sid
         cue["offset"] = round(offset, 3)
-        cue["_time"] = waktu_abs
+        cue["_time"] = time_abs
     else:
         # Frasa lintas SID / teks bebas: resolusi ke detik absolut.
         try:
-            waktu = C.phrase(anchor)
+            time = C.phrase(anchor)
         except (KeyError, SystemExit, ValueError) as e:
-            print(f"⚠️  sfx default: label {teks!r}: frasa {anchor!r} "
+            print(f"⚠️  sfx default: label {text!r}: frasa {anchor!r} "
                   f"tidak ditemukan ({e}); dilewati.", file=sys.stderr)
             return None
-        waktu_abs = max(0.0, float(waktu) + offset)
+        time_abs = max(0.0, float(time) + offset)
         cue = {
             "file": TICK_FILE,
-            "at": round(waktu_abs, 3),
+            "at": round(time_abs, 3),
             "gain_db": TICK_GAIN_DB,
-            "_time": waktu_abs,
+            "_time": time_abs,
         }
 
     return cue
@@ -144,15 +144,15 @@ def build_cues(root: Path) -> list[dict] | None:
 
     labels = _load_labels(root)
     tick: list[dict] = []
-    terpakai: set[int] = set()
+    used: set[int] = set()
     for lab in labels:
         cue = _label_cue(lab, C)
         if cue is None:
             continue
-        kunci = round(cue["_time"] * 1000)
-        if kunci in terpakai:
+        key = round(cue["_time"] * 1000)
+        if key in used:
             continue
-        terpakai.add(kunci)
+        used.add(key)
         tick.append(cue)
 
     if len(tick) > MAX_TICK:
@@ -163,19 +163,19 @@ def build_cues(root: Path) -> list[dict] | None:
     # Punchline: awal kalimat terakhir.
     thump = None
     if C.sentences:
-        sid_akhir = max(C.sentences,
+        sid_end = max(C.sentences,
                         key=lambda s: float(C.sentences[s]["start"]))
         thump = {
             "file": THUMP_FILE,
-            "anchor": sid_akhir,
+            "anchor": sid_end,
             "offset": THUMP_OFFSET,
             "gain_db": THUMP_GAIN_DB,
-            "_time": float(C.sentence(sid_akhir)) + THUMP_OFFSET,
+            "_time": float(C.sentence(sid_end)) + THUMP_OFFSET,
         }
         # Jangan menumpuk tick dan thump di titik yang sama.
-        batas = thump["_time"]
+        limit = thump["_time"]
         tick = [c for c in tick
-                if abs(float(c.get("_time", -99)) - batas) > DISTANCE_THUMP]
+                if abs(float(c.get("_time", -99)) - limit) > DISTANCE_THUMP]
 
     for c in tick:
         c.pop("_time", None)
@@ -184,22 +184,22 @@ def build_cues(root: Path) -> list[dict] | None:
     if thump is not None:
         thump.pop("_time", None)
 
-    hasil = tick + ([thump] if thump else [])
-    if not hasil:
+    result = tick + ([thump] if thump else [])
+    if not result:
         print("⚠️  sfx default: tidak ada label/kalimat untuk diberi SFX; "
               "dilewati.", file=sys.stderr)
         return None
 
     # Validasi schema + resolusi anchor sebelum menulis apa pun.
-    data = {"sfx": hasil}
+    data = {"sfx": result}
     try:
         norm = music.validate(data, root)
-        music.resolve_sfx(norm, C, durasi=C.dur)
+        music.resolve_sfx(norm, C, duration=C.dur)
     except (music.MusikError, KeyError, SystemExit) as e:
         print(f"⚠️  sfx default: cue tidak valid ({e}); tidak ditulis.",
               file=sys.stderr)
         return None
-    return hasil
+    return result
 
 
 def write(root: Path, cue: list[dict], *, force: bool = False,
@@ -208,12 +208,12 @@ def write(root: Path, cue: list[dict], *, force: bool = False,
     if path.exists() and not force:
         print(f"i️  SFX default: {path} sudah ada; tidak diubah.")
         return False
-    teks = json.dumps({"sfx": cue}, indent=2, ensure_ascii=False) + "\n"
+    text = json.dumps({"sfx": cue}, indent=2, ensure_ascii=False) + "\n"
     if dry_run:
-        print(teks, end="")
+        print(text, end="")
         return True
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(teks, encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
     print(f"→ SFX default: {len(cue)} cue ditulis ke {path} "
           "(tick label + thump punchline).")
     return True

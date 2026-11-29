@@ -33,7 +33,7 @@ Konten film tinggal di `production/<slug>/05-overlay/build.py`:
         )
 
     if __name__ == "__main__":
-        oe.jalankan(bangun, deskripsi=__doc__)
+        oe.run(bangun, description=__doc__)
 
 Modul ini **tidak boleh** memanggil `production_root()` saat diimpor: engine
 harus bisa diimpor tanpa folder produksi (dipakai unit test dan `--help`).
@@ -106,8 +106,8 @@ PEMISAH = "\n      "
 # ------------------------------------------------------------
 # Util
 # ------------------------------------------------------------
-def esc(teks: str) -> str:
-    return html.escape(teks, quote=False)
+def esc(text_2: str) -> str:
+    return html.escape(text_2, quote=False)
 
 
 def duration_plate(path: Path) -> float | None:
@@ -116,23 +116,23 @@ def duration_plate(path: Path) -> float | None:
     if not path.exists():
         return None
     try:
-        hasil = subprocess.run(
+        result = subprocess.run(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration",
              "-of", "csv=p=0", str(path)],
             capture_output=True, text=True,
         )
     except OSError:
         return None
-    if hasil.returncode != 0:
+    if result.returncode != 0:
         return None
     try:
-        return float(hasil.stdout.strip())
+        return float(result.stdout.strip())
     except ValueError:
         return None
 
 
 @contextlib.contextmanager
-def _production_active(produksi: Path):
+def _production_active(production: Path):
     """Paksa production_root() sementara saat import align_captions.
 
     `align_captions` memanggil `production_root()` saat diimpor. Kalau engine
@@ -141,43 +141,43 @@ def _production_active(produksi: Path):
     """
     import prodpaths
 
-    lama_env = os.environ.get("MGP_PRODUCTION")
-    lama_fn = prodpaths.production_root
-    os.environ["MGP_PRODUCTION"] = str(produksi)
-    prodpaths.production_root = lambda: Path(produksi)
+    old_env = os.environ.get("MGP_PRODUCTION")
+    old_fn = prodpaths.production_root
+    os.environ["MGP_PRODUCTION"] = str(production)
+    prodpaths.production_root = lambda: Path(production)
     try:
         yield
     finally:
-        prodpaths.production_root = lama_fn
-        if lama_env is None:
+        prodpaths.production_root = old_fn
+        if old_env is None:
             os.environ.pop("MGP_PRODUCTION", None)
         else:
-            os.environ["MGP_PRODUCTION"] = lama_env
+            os.environ["MGP_PRODUCTION"] = old_env
 
 
-def phrase_time(word: list[dict], phrase: str, produksi: Path | None = None):
+def phrase_time(word: list[dict], phrase: str, production: Path | None = None):
     """Waktu mulai sebuah frasa di daftar kata (lihat align_captions)."""
-    ctx = _production_active(Path(produksi)) if produksi else contextlib.nullcontext()
+    ctx = _production_active(Path(production)) if production else contextlib.nullcontext()
     with ctx:
-        from align_captions import phrase_time as _cari
-        return _cari(word, phrase)
+        from align_captions import phrase_time as _find
+        return _find(word, phrase)
 
 
-def load_content(produksi: Path) -> tuple[list[dict], str]:
+def load_content(production: Path) -> tuple[list[dict], str]:
     """Baca naskah + words.json produksi; keluar dengan pesan jelas kalau
     salah satunya belum ada."""
-    produksi = Path(produksi)
-    naskah_path = produksi / "01-research" / "narration.txt"
-    words_path = produksi / "04-audio" / "words.json"
+    production = Path(production)
+    narration_path = production / "01-research" / "narration.txt"
+    words_path = production / "04-audio" / "words.json"
 
     if not words_path.exists():
         sys.exit(f"ERROR: {words_path} tidak ada. Jalankan tahap 2 dulu.")
-    if not naskah_path.exists():
-        sys.exit(f"ERROR: {naskah_path} tidak ada.")
+    if not narration_path.exists():
+        sys.exit(f"ERROR: {narration_path} tidak ada.")
 
-    with _production_active(produksi):
+    with _production_active(production):
         from align_captions import load
-        word, narration = load(naskah_path, words_path)
+        word, narration = load(narration_path, words_path)
 
     if not word:
         sys.exit("ERROR: naskah kosong.")
@@ -187,14 +187,14 @@ def load_content(produksi: Path) -> tuple[list[dict], str]:
 # ------------------------------------------------------------
 # Caption karaoke
 # ------------------------------------------------------------
-def make_chunks(word, max_kata=6, max_char=34):
+def make_chunks(word, max_word=6, max_char=34):
     """Pecah kata jadi blok caption: maks `max_kata` kata / `max_char`
     karakter, dan pecah di tanda baca kalau blok sudah cukup panjang."""
     chunks, cur = [], []
     for w in word:
         calon = cur + [w]
-        teks = " ".join(x["word"] for x in calon)
-        if cur and (len(calon) > max_kata or len(teks) > max_char):
+        text_2 = " ".join(x["word"] for x in calon)
+        if cur and (len(calon) > max_word or len(text_2) > max_char):
             chunks.append(cur)
             cur = [w]
         else:
@@ -230,15 +230,15 @@ def caption_clips(chunks, total_duration):
     return blocks
 
 
-def caption_html(caps, tl, warna=GOLD_BRIGHT) -> str:
+def caption_html(caps, tl, highlight_color=GOLD_BRIGHT) -> str:
     """HTML blok caption + animasi fade dan sorot karaoke per kata.
 
     Teks dasar caption berwarna `GOLD` (lihat `css_dasar`); kata yang sudah
     diucapkan berubah ke `warna` (default `GOLD_BRIGHT`) lewat GSAP.
     """
-    bagian = []
+    part = []
     for i, start, end, spans, ch in caps:
-        bagian.append(
+        part.append(
             f'<div id="cap{i}" class="clip caption" data-start="{start:.2f}" '
             f'data-duration="{max(0.2, end - start):.2f}" data-track-index="8">{spans}</div>'
         )
@@ -257,10 +257,10 @@ def caption_html(caps, tl, warna=GOLD_BRIGHT) -> str:
         const offset = parseFloat(el.dataset.t);
         const clip = el.closest(".clip");
         const mulai = parseFloat(clip.dataset.start);
-        tl.to(el, {{color: "{warna}", duration: 0.01}}, mulai + offset);
+        tl.to(el, {{color: "{highlight_color}", duration: 0.01}}, mulai + offset);
       }});
     ''')
-    return "".join(bagian)
+    return "".join(part)
 
 
 # ------------------------------------------------------------
@@ -270,50 +270,50 @@ class Timeline:
     """Kumpulan baris JS; digabung dengan spasi saat dokumen dirakit."""
 
     def __init__(self):
-        self.baris: list[str] = []
+        self.lines: list[str] = []
 
     def add(self, js: str) -> "Timeline":
-        self.baris.append(js)
+        self.lines.append(js)
         return self
 
-    def slide_in(self, sel, mulai, dur=0.45, y=26, scale=None,
+    def slide_in(self, cell, start_2, dur=0.45, y=26, scale=None,
                  ease="power2.out") -> "Timeline":
         if scale is None:
             self.add(
-                f'tl.fromTo("{sel}", {{opacity:0, y:{y}}}, '
-                f'{{opacity:1, y:0, duration:{dur}, ease:"{ease}"}}, {mulai:.2f});'
+                f'tl.fromTo("{cell}", {{opacity:0, y:{y}}}, '
+                f'{{opacity:1, y:0, duration:{dur}, ease:"{ease}"}}, {start_2:.2f});'
             )
         else:
             self.add(
-                f'tl.fromTo("{sel}", {{opacity:0, y:{y}, scale:{scale}}}, '
-                f'{{opacity:1, y:0, scale:1, duration:{dur}, ease:"{ease}"}}, {mulai:.2f});'
+                f'tl.fromTo("{cell}", {{opacity:0, y:{y}, scale:{scale}}}, '
+                f'{{opacity:1, y:0, scale:1, duration:{dur}, ease:"{ease}"}}, {start_2:.2f});'
             )
         return self
 
-    def out(self, sel, finished, dur=0.3, y=-16) -> "Timeline":
+    def out(self, cell, finished, dur=0.3, y=-16) -> "Timeline":
         self.add(
-            f'tl.to("{sel}", {{opacity:0, y:{y}, duration:{dur}, '
+            f'tl.to("{cell}", {{opacity:0, y:{y}, duration:{dur}, '
             f'ease:"power2.in"}}, {max(0.0, finished - dur):.2f});'
         )
         return self
 
     def __len__(self) -> int:
-        return len(self.baris)
+        return len(self.lines)
 
     def __iter__(self):
-        return iter(self.baris)
+        return iter(self.lines)
 
 
 # ------------------------------------------------------------
 # HTML: potongan yang dipakai semua film
 # ------------------------------------------------------------
-def chip(letter, name, color, ink="#ffffff", besar=False):
+def chip(letter, name, color, ink="#ffffff", large=False):
     """Satu chip metal: warna dasar `color` + kilau gradient dari CSS.
 
     Warna dan tinta masuk sebagai custom property supaya `.chip` di CSS
     dasar yang memegang gradient, tepi terang, dan tepi gelap.
     """
-    cls = "chip chip-lg" if besar else "chip"
+    cls = "chip chip-lg" if large else "chip"
     return (
         f'<div class="{cls}" style="--chip:{color};--chip-ink:{ink}">'
         f'<div class="big">{letter}</div>'
@@ -322,11 +322,11 @@ def chip(letter, name, color, ink="#ffffff", besar=False):
     )
 
 
-def headline(id_, start, end, isi, top=220, size=76, color=INK):
+def headline(id_, start, end, content, top=220, size=76, color=INK):
     return (
         f'<div id="{id_}" class="clip headline" data-start="{start:.2f}" '
         f'data-duration="{max(0.2, end - start):.2f}" data-track-index="3" '
-        f'style="top:{top}px;font-size:{size}px;color:{color};">{isi}</div>'
+        f'style="top:{top}px;font-size:{size}px;color:{color};">{content}</div>'
     )
 
 
@@ -402,23 +402,23 @@ def anchor_time(cues, anchor: str, total: float):
     """
     if anchor is None:
         raise ValueError("anchor label tidak boleh kosong")
-    teks = str(anchor).strip()
-    if not teks:
+    text_2 = str(anchor).strip()
+    if not text_2:
         raise ValueError("anchor label tidak boleh kosong")
-    if teks.upper() in (LABEL_END, "TOTAL", "$END"):
+    if text_2.upper() in (LABEL_END, "TOTAL", "$END"):
         return float(total)
 
-    m = _SID_RE.match(teks)
+    m = _SID_RE.match(text_2)
     if m:
         sid = m.group(1).upper()
         word = (m.group(2) or "").strip()
         if not word:
             return float(cues.sentence(sid))
         return float(cues.T(sid, word))
-    return float(cues.phrase(teks))
+    return float(cues.phrase(text_2))
 
 
-def load_labels(judul_labels=None, produksi=None):
+def load_labels(title_labels=None, production=None):
     """Baca label dari path/dict/list; kembalikan dict berisi ``labels``.
 
     ``None`` berarti cari ``<produksi>/01-research/labels.json``. Kalau file itu
@@ -426,10 +426,10 @@ def load_labels(judul_labels=None, produksi=None):
     produksi wajib punya ``labels.json``.
     """
     path = None
-    if isinstance(judul_labels, (str, os.PathLike)):
-        path = Path(judul_labels)
-    elif judul_labels is None and produksi is not None:
-        path = Path(produksi) / "01-research" / "labels.json"
+    if isinstance(title_labels, (str, os.PathLike)):
+        path = Path(title_labels)
+    elif title_labels is None and production is not None:
+        path = Path(production) / "01-research" / "labels.json"
 
     if path is not None and path.is_file():
         data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -438,13 +438,13 @@ def load_labels(judul_labels=None, produksi=None):
             raise ValueError(f"{path}: kunci 'labels' harus berupa list")
         return {"labels": labels, "path": path}
 
-    if isinstance(judul_labels, dict):
-        labels = judul_labels.get("labels")
+    if isinstance(title_labels, dict):
+        labels = title_labels.get("labels")
         if not isinstance(labels, list):
             raise ValueError("objek labels harus punya kunci 'labels' (list)")
         return {"labels": labels, "path": None}
-    if isinstance(judul_labels, list):
-        return {"labels": judul_labels, "path": None}
+    if isinstance(title_labels, list):
+        return {"labels": title_labels, "path": None}
 
     raise FileNotFoundError(path or "labels.json")
 
@@ -459,19 +459,19 @@ def _label_html(clip: LabelClip, data: dict) -> str:
             color=data.get("color", INK),
         )
     if clip.style == "chip":
-        warna = data.get("color", HOT)
+        color_2 = data.get("color", HOT)
         ink = data.get("ink", "#ffffff")
-        kiri = int(data.get("left", 70))
-        atas = int(data.get("top", 318))
+        left_2 = int(data.get("left", 70))
+        top_2 = int(data.get("top", 318))
         huruf = str(data.get("letter") or (clip.text[:1].upper() or "?"))
-        nama = str(data.get("name") or clip.text)
+        name_2 = str(data.get("name") or clip.text)
         return (
             f'<div id="{clip.id}" class="clip label-chip" '
             f'data-start="{clip.start:.2f}" '
             f'data-duration="{max(0.2, clip.end - clip.start):.2f}" '
-            f'data-track-index="6" style="position:absolute;left:{kiri}px;'
-            f'top:{atas}px;z-index:36;">'
-            f"{chip(huruf, esc(nama), warna, ink)}</div>"
+            f'data-track-index="6" style="position:absolute;left:{left_2}px;'
+            f'top:{top_2}px;z-index:36;">'
+            f"{chip(huruf, esc(name_2), color_2, ink)}</div>"
         )
     raise ValueError(
         f"style label tidak didukung: {clip.style!r} "
@@ -479,7 +479,7 @@ def _label_html(clip: LabelClip, data: dict) -> str:
     )
 
 
-def label_clips(judul_labels, cues, total, *, produksi=None,
+def label_clips(title_labels, cues, total, *, production=None,
                 id_prefix="lbl") -> LabelSet:
     """Bangun label overlay dari ``labels.json``.
 
@@ -509,21 +509,21 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
         raise ValueError("label_clips butuh cues untuk menyelesaikan anchor")
     if total is None:
         total = getattr(cues, "dur", 0.0)
-    produksi = produksi or getattr(cues, "produksi", None)
+    production = production or getattr(cues, "produksi", None)
 
-    data = load_labels(judul_labels, produksi)
+    data = load_labels(title_labels, production)
     clips: list[LabelClip] = []
-    bagian: list[str] = []
+    part: list[str] = []
 
     for i, lab in enumerate(data["labels"]):
         if not isinstance(lab, dict):
             raise ValueError(f"label #{i} harus objek JSON, bukan {type(lab).__name__}")
-        teks = str(lab.get("text", "")).strip()
-        if not teks:
+        text_2 = str(lab.get("text", "")).strip()
+        if not text_2:
             raise ValueError(f"label #{i} tidak punya 'text'")
         anchor = str(lab.get("anchor", "")).strip()
         if not anchor:
-            raise ValueError(f"label #{i} ({teks!r}) tidak punya 'anchor'")
+            raise ValueError(f"label #{i} ({text_2!r}) tidak punya 'anchor'")
         anchor_end = lab.get("anchor_end")
         if anchor_end is not None:
             anchor_end = str(anchor_end).strip() or None
@@ -531,7 +531,7 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
         style = str(lab.get("style", "headline")).strip().lower()
         if style not in LABEL_STYLES:
             raise ValueError(
-                f"label {teks!r}: style {style!r} tidak didukung "
+                f"label {text_2!r}: style {style!r} tidak didukung "
                 f"(pilih {', '.join(LABEL_STYLES)})"
             )
 
@@ -539,36 +539,36 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
         duration = lab.get("duration")
         duration = None if duration in (None, "") else float(duration)
 
-        mulai = anchor_time(cues, anchor, total) + offset
+        start_2 = anchor_time(cues, anchor, total) + offset
         if anchor_end:
-            akhir_cue = anchor_time(cues, anchor_end, total) + offset
-            akhir = mulai + duration if duration is not None else akhir_cue
+            end_cue = anchor_time(cues, anchor_end, total) + offset
+            end_2 = start_2 + duration if duration is not None else end_cue
         elif duration is not None:
-            akhir = mulai + duration
+            end_2 = start_2 + duration
         else:
             raise ValueError(
-                f"label {teks!r}: isi 'anchor_end' atau 'duration'"
+                f"label {text_2!r}: isi 'anchor_end' atau 'duration'"
             )
-        if akhir <= mulai:
+        if end_2 <= start_2:
             raise ValueError(
-                f"label {teks!r}: akhir {akhir:.2f}s <= mulai {mulai:.2f}s"
+                f"label {text_2!r}: akhir {end_2:.2f}s <= mulai {start_2:.2f}s"
             )
 
         clip = LabelClip(
             id=f"{id_prefix}{i}",
-            text=teks,
+            text=text_2,
             style=style,
             anchor=anchor,
             anchor_end=anchor_end,
-            start=mulai,
-            end=akhir,
+            start=start_2,
+            end=end_2,
         )
         clips.append(clip)
-        bagian.append(_label_html(clip, lab))
+        part.append(_label_html(clip, lab))
 
     return LabelSet(
         clips=tuple(clips),
-        html="".join(bagian),
+        html="".join(part),
         path=data.get("path"),
     )
 
@@ -601,12 +601,12 @@ def loop_out(tl, total, *, fade=0.22):
     """
     total = float(total)
     loop_at = max(0.0, total - LOOP_EKOR)
-    mulai = max(0.0, loop_at - max(0.0, float(fade)))
-    durasi = max(0.0, loop_at - mulai)
+    start_2 = max(0.0, loop_at - max(0.0, float(fade)))
+    duration_2 = max(0.0, loop_at - start_2)
 
     tl.add(
         f'tl.to(".caption, .card, .headline, .chips-row, .stamp", '
-        f'{{opacity:0, duration:{durasi:.2f}, ease:"power2.in"}}, {mulai:.2f});'
+        f'{{opacity:0, duration:{duration_2:.2f}, ease:"power2.in"}}, {start_2:.2f});'
     )
     tl.add(f'tl.set("#progress-fill", {{scaleX:0}}, {loop_at:.2f});')
 
@@ -614,14 +614,14 @@ def loop_out(tl, total, *, fade=0.22):
 # ------------------------------------------------------------
 # Audio musik/SFX untuk preview (P2-3)
 # ------------------------------------------------------------
-def _cues_preview(produksi: Path):
+def _cues_preview(production: Path):
     """Cues produksi untuk anchor SFX/ducking; None kalau words.json belum ada."""
     import cues as cue_mod
 
-    words = Path(produksi) / "04-audio" / "words.json"
+    words = Path(production) / "04-audio" / "words.json"
     if not words.is_file():
         return None
-    script = Path(produksi) / "04-audio" / "script.json"
+    script = Path(production) / "04-audio" / "script.json"
     return cue_mod.Cues(
         words_path=words,
         script_path=script if script.is_file() else None,
@@ -658,58 +658,58 @@ def audio_overlay(overlay_dir: Path, total: float, *,
             print("⚠️  words.json belum ada: ducking preview statis.",
                   file=sys.stderr)
 
-    sfx = music.resolve_sfx(data, cues, durasi=total)
+    sfx = music.resolve_sfx(data, cues, duration=total)
 
-    potongan_html: list[str] = []
-    potongan_js: list[str] = []
+    clip_html: list[str] = []
+    clip_js: list[str] = []
 
     music_data = data["music"]
     if music_data:
         volume = 10 ** (float(music_data["gain_db"]) / 20)
         ducked = 10 ** ((float(music_data["gain_db"])
                          + float(music_data["ducking_db"])) / 20)
-        durasi_out = max(0.0, total - float(music_data["fade_out"]))
-        potongan_html.append(
+        duration_out = max(0.0, total - float(music_data["fade_out"]))
+        clip_html.append(
             f'<audio id="musik-bed" class="clip" '
             f'src="{html.escape(music_data["file"], quote=True)}" '
             f'data-start="0" data-duration="{total:.2f}" '
             f'data-track-index="2" preload="auto"></audio>'
         )
-        langkah = [
+        step = [
             f'bed.volume = {volume:.4f};',
             f'tl.fromTo(bed, {{volume:0}}, {{volume:{volume:.4f}, '
             f'duration:{float(music_data["fade_in"]):.3f}, ease:"none"}}, 0);',
         ]
         if float(music_data["fade_out"]) > 0:
-            langkah.append(
+            step.append(
                 f'tl.to(bed, {{volume:0, duration:{float(music_data["fade_out"]):.3f}, '
-                f'ease:"none"}}, {durasi_out:.2f});'
+                f'ease:"none"}}, {duration_out:.2f});'
             )
         intervals = music.speech_intervals(cues, total)
         for a, b in intervals:
-            langkah.append(
+            step.append(
                 f'tl.to(bed, {{volume:{ducked:.4f}, duration:0.15}}, {a:.2f});'
             )
-            langkah.append(
+            step.append(
                 f'tl.to(bed, {{volume:{volume:.4f}, duration:0.25}}, {b:.2f});'
             )
-        potongan_js.append(
+        clip_js.append(
             '(() => { const bed = document.getElementById("musik-bed");'
-            ' if (!bed) return; ' + " ".join(langkah) + ' })();'
+            ' if (!bed) return; ' + " ".join(step) + ' })();'
         )
 
     for i, entri in enumerate(sfx, start=1):
-        lama = duration_plate(Path(entri["path"])) or 1.0
-        potongan_html.append(
+        old = duration_plate(Path(entri["path"])) or 1.0
+        clip_html.append(
             f'<audio id="sfx-{i}" class="clip" '
             f'src="{html.escape(entri["file"], quote=True)}" '
-            f'data-start="{float(entri["start"]):.2f}" data-duration="{lama:.2f}" '
+            f'data-start="{float(entri["start"]):.2f}" data-duration="{old:.2f}" '
             f'data-track-index="2" preload="auto"></audio>'
         )
 
-    if not potongan_html:
+    if not clip_html:
         return None
-    return "\n      ".join(potongan_html), " ".join(potongan_js)
+    return "\n      ".join(clip_html), " ".join(clip_js)
 
 
 def insert_audio(dokumen: str, audio_html: str, audio_js: str = "") -> str:
@@ -721,18 +721,18 @@ def insert_audio(dokumen: str, audio_html: str, audio_js: str = "") -> str:
     if not audio_html:
         return dokumen
 
-    jangkar = "muted playsinline></video>"
-    pos = dokumen.find(jangkar)
+    anchor_2 = "muted playsinline></video>"
+    pos = dokumen.find(anchor_2)
     if pos < 0:
         print("⚠️  audio overlay: jangkar </video> tidak ditemukan; dilewati.",
               file=sys.stderr)
         return dokumen
-    pos += len(jangkar)
+    pos += len(anchor_2)
     dokumen = dokumen[:pos] + "\n      " + audio_html + dokumen[pos:]
 
     if audio_js:
-        jangkar_js = 'window.__timelines["main"] = tl;'
-        pos = dokumen.find(jangkar_js)
+        anchor_js = 'window.__timelines["main"] = tl;'
+        pos = dokumen.find(anchor_js)
         if pos < 0:
             print("⚠️  audio overlay: jangkar timeline tidak ditemukan; "
                   "JS ducking dilewati.", file=sys.stderr)
@@ -811,7 +811,7 @@ def base_css(caption_bottom=CAPTION_BOTTOM, tambahan=""):
 # ------------------------------------------------------------
 # Dokumen
 # ------------------------------------------------------------
-def html_document(total, css, isi: list[str], js: list[str]) -> str:
+def html_document(total, css, content: list[str], js: list[str]) -> str:
     """Rakit `index.html` HyperFrames dari CSS, blok isi, dan baris JS."""
     return f'''<!doctype html>
 <html lang="id">
@@ -832,7 +832,7 @@ def html_document(total, css, isi: list[str], js: list[str]) -> str:
       <video class="plate clip" id="plate" src="assets/plate.mp4"
              data-start="0" data-duration="{total:.2f}"
              data-track-index="0" muted playsinline></video>
-      {PEMISAH.join(isi)}
+      {PEMISAH.join(content)}
     </div>
     <script>
       const tl = gsap.timeline({{ paused: true }});
@@ -852,16 +852,16 @@ def html_document(total, css, isi: list[str], js: list[str]) -> str:
 class Konteks:
     """Semua yang dibutuhkan konten untuk membangun satu overlay."""
 
-    produksi: Path
+    production: Path
     overlay_dir: Path
-    konfigurasi: dict
+    configuration: dict
     word: list[dict]
     narration: str
     total: float
     caption_bottom: int
-    max_kata: int
+    max_word: int
     max_char: int
-    argumen: argparse.Namespace | None = None
+    argument: argparse.Namespace | None = None
 
 
 @dataclass
@@ -874,18 +874,18 @@ class Result:
     caps: list = field(default_factory=list)
 
 
-def _root_production(produksi=None, arg_produksi=None) -> Path:
-    if produksi is not None:
-        return Path(produksi).resolve()
-    if arg_produksi:
-        p = Path(arg_produksi)
+def _root_production(production=None, arg_production=None) -> Path:
+    if production is not None:
+        return Path(production).resolve()
+    if arg_production:
+        p = Path(arg_production)
         return p.resolve() if p.is_absolute() else (REPO_ROOT / p).resolve()
     return production_root()
 
 
-def parser_cli(deskripsi: str | None = None) -> argparse.ArgumentParser:
+def parser_cli(description: str | None = None) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description=deskripsi or "Build overlay HyperFrames untuk satu produksi.",
+        description=description or "Build HyperFrames overlay for one production.",
     )
     parser.add_argument(
         "--production", metavar="DIR",
@@ -902,16 +902,16 @@ def parser_cli(deskripsi: str | None = None) -> argparse.ArgumentParser:
 
 def report_safe_area(caption_bottom: int) -> None:
     """Cetak posisi caption dan verdict safe-zone sederhana (bukan gate)."""
-    bawah_pct = caption_bottom / HEIGHT * 100
+    bottom_pct = caption_bottom / HEIGHT * 100
     limit_bottom = HEIGHT * SAFE_BOTTOM_PCT
 
-    print(f"→ Caption bottom: {caption_bottom}px ({bawah_pct:.1f}% dari tinggi frame)")
+    print(f"→ Caption bottom: {caption_bottom}px ({bottom_pct:.1f}% dari tinggi frame)")
     print("   Perkiraan safe zone TikTok/Reels: 10% atas "
           f"({HEIGHT * SAFE_TOP_PCT:.0f}px) + 20% bawah ({limit_bottom:.0f}px).")
 
     if caption_bottom < 180:
         print(f"   PERINGATAN: caption {caption_bottom}px < 180px — tepi bawah "
-              f"caption sangat dekat tepi frame ({bawah_pct:.1f}% dari bawah).")
+              f"caption sangat dekat tepi frame ({bottom_pct:.1f}% dari bawah).")
 
     if caption_bottom >= limit_bottom:
         print("   Verdict caption: di luar area UI bawah 20%.")
@@ -920,20 +920,20 @@ def report_safe_area(caption_bottom: int) -> None:
               f"butuh ≥{limit_bottom:.0f}px untuk keluar dari 20%.")
 
 
-def run(bangun, produksi=None, argv=None, deskripsi=None) -> Result:
+def run(build, production=None, argv=None, description=None) -> Result:
     """Entry point bersama: baca produksi, panggil `bangun(konteks)`, tulis."""
-    args = parser_cli(deskripsi).parse_args(argv)
-    root = _root_production(produksi, args.production)
-    konfigurasi = load_jobcfg(root)
+    args = parser_cli(description).parse_args(argv)
+    root = _root_production(production, args.production)
+    configuration = load_jobcfg(root)
 
     caption_bottom = (args.caption_bottom if args.caption_bottom is not None
-                      else konfigurasi["CAPTION_BOTTOM"])
-    max_kata = (args.chunk if args.chunk is not None
-                else konfigurasi["CAPTION_MAX_WORDS"])
-    max_char = konfigurasi["CAPTION_MAX_CHARS"]
+                      else configuration["CAPTION_BOTTOM"])
+    max_word = (args.chunk if args.chunk is not None
+                else configuration["CAPTION_MAX_WORDS"])
+    max_char = configuration["CAPTION_MAX_CHARS"]
     if caption_bottom < 0:
         sys.exit("ERROR: posisi overlay tidak boleh negatif.")
-    if max_kata < 1 or max_char < 1:
+    if max_word < 1 or max_char < 1:
         sys.exit("ERROR: batas caption harus lebih dari 0.")
 
     overlay_dir = root / "05-overlay"
@@ -943,45 +943,45 @@ def run(bangun, produksi=None, argv=None, deskripsi=None) -> Result:
     # Jangan percaya plate lama yang lebih pendek dari narasi: bisa jadi
     # sisa render film sebelumnya. Pakai yang paling panjang dengan DUR
     # dari jobcfg (OFFSET + words.dur + TAIL).
-    total = max(duration_plate(plate) or 0.0, konfigurasi["DUR"])
+    total = max(duration_plate(plate) or 0.0, configuration["DUR"])
 
     konteks = Konteks(
-        produksi=root,
+        production=root,
         overlay_dir=overlay_dir,
-        konfigurasi=konfigurasi,
+        configuration=configuration,
         word=word,
         narration=narration,
         total=total,
         caption_bottom=caption_bottom,
-        max_kata=max_kata,
+        max_word=max_word,
         max_char=max_char,
-        argumen=args,
+        argument=args,
     )
-    hasil = bangun(konteks)
+    result = build(konteks)
 
     # Musik/SFX hanya untuk preview (P2-3). Tanpa music.json, HTML tidak
     # disentuh sama sekali (byte-identik dengan sebelum P2-3).
     audio = audio_overlay(overlay_dir, total)
     if audio is not None:
         audio_html, audio_js = audio
-        hasil.html = insert_audio(hasil.html, audio_html, audio_js)
+        result.html = insert_audio(result.html, audio_html, audio_js)
         print(f"→ Audio overlay: {audio_html.count('<audio')} clip "
               "(musik/SFX) untuk preview")
 
     overlay_dir.mkdir(parents=True, exist_ok=True)
-    (overlay_dir / "index.html").write_text(hasil.html, encoding="utf-8")
+    (overlay_dir / "index.html").write_text(result.html, encoding="utf-8")
 
-    print(f"→ job.env: FPS {konfigurasi['FPS']}, DUR {konfigurasi['DUR']:.2f}s "
-          f"({konfigurasi['FRAMES']} frame)")
-    print(f"→ Caption: maks {max_kata} kata / {max_char} karakter")
-    print(f"→ {len(word)} kata → {len(hasil.caps)} blok caption")
+    print(f"→ job.env: FPS {configuration['FPS']}, DUR {configuration['DUR']:.2f}s "
+          f"({configuration['FRAMES']} frame)")
+    print(f"→ Caption: maks {max_word} kata / {max_char} karakter")
+    print(f"→ {len(word)} kata → {len(result.caps)} blok caption")
     print(f"→ Durasi: {total:.2f} detik")
     report_safe_area(caption_bottom)
-    for nama, waktu in hasil.cues.items():
-        print(f"   {nama:14s} {waktu:6.2f}s")
+    for name_2, time in result.cues.items():
+        print(f"   {name_2:14s} {time:6.2f}s")
     print(f"→ Output: {overlay_dir / 'index.html'}")
     print("")
     print("Langkah berikutnya:")
     print("  cd 05-overlay && npx hyperframes lint .")
     print("  cd 05-overlay && npx hyperframes render -o ../06-output/film-silent.mp4")
-    return hasil
+    return result

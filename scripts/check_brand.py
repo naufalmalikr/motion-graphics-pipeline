@@ -46,42 +46,42 @@ FILE_ACTIVE = (
 )
 
 
-def _root(produksi: str | None) -> Path:
-    if produksi:
-        p = Path(produksi).expanduser()
+def _root(production: str | None) -> Path:
+    if production:
+        p = Path(production).expanduser()
         if not p.is_absolute() and not p.is_dir():
             p = Path(__file__).resolve().parents[1] / p
         return p.resolve()
     return production_root()
 
 
-def check(produksi: str | Path, caption: str | Path | None = None) -> list[dict]:
+def check(production: str | Path, caption: str | Path | None = None) -> list[dict]:
     """Kembalikan daftar temuan: path, baris, kata, isi baris."""
-    root = Path(produksi).resolve()
+    root = Path(production).resolve()
     target = [root / rel for rel in FILE_ACTIVE]
     if caption:
         target.append(Path(caption).expanduser().resolve())
 
-    temuan: list[dict] = []
+    finding: list[dict] = []
     for path in target:
         if not path.is_file():
             continue
         try:
-            teks = path.read_text(encoding="utf-8-sig")
+            text = path.read_text(encoding="utf-8-sig")
         except (OSError, UnicodeError) as err:
             print(f"⚠️  Tidak bisa membaca {path}: {err}", file=sys.stderr)
             continue
-        for nomor, baris in enumerate(teks.splitlines(), start=1):
-            word = brand_guard.temukan(baris)
+        for number, line in enumerate(text.splitlines(), start=1):
+            word = brand_guard.temukan(line)
             if not word:
                 continue
-            temuan.append({
+            finding.append({
                 "path": str(path),
-                "line": nomor,
+                "line": number,
                 "words": word,
-                "text": baris.strip()[:160],
+                "text": line.strip()[:160],
             })
-    return temuan
+    return finding
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -100,20 +100,20 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     root = _root(args.production)
-    temuan = check(root, args.caption)
+    finding = check(root, args.caption)
 
     if args.json:
-        print(json.dumps({"production": str(root), "findings": temuan},
+        print(json.dumps({"production": str(root), "findings": finding},
                          ensure_ascii=False, indent=2))
-    elif temuan:
+    elif finding:
         print(f"❌ Kata brand terlarang ditemukan di {root}:")
-        for item in temuan:
+        for item in finding:
             print(f"  {item['path']}:{item['line']}: {item['text']}")
         print("\nGanti dengan kata netral. Jangan memakai nama brand di konten.")
     else:
         print(f"✅ Bersih: tidak ada kata brand terlarang di {root}")
 
-    return 1 if temuan else 0
+    return 1 if finding else 0
 
 
 if __name__ == "__main__":

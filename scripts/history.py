@@ -37,8 +37,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jobcfg  # noqa: E402
 
 
-def _desimal_id(nilai: float, digit: int = 1) -> str:
-    return f"{nilai:.{digit}f}".replace(".", ",")
+def _desimal_id(value: float, digit: int = 1) -> str:
+    return f"{value:.{digit}f}".replace(".", ",")
 
 
 def _mean_number(data: dict | None) -> float | None:
@@ -46,11 +46,11 @@ def _mean_number(data: dict | None) -> float | None:
     if not isinstance(data, dict):
         return None
     number = []
-    for nilai in data.values():
-        if isinstance(nilai, bool):
+    for value in data.values():
+        if isinstance(value, bool):
             continue
         try:
-            number.append(float(nilai))
+            number.append(float(value))
         except (TypeError, ValueError):
             continue
     if not number:
@@ -75,9 +75,9 @@ def judge_score(production: Path) -> str:
 
     kandidat = []
     for path in folder.glob("judge-v*.json"):
-        nomor = _number_judge(path)
-        if nomor is not None:
-            kandidat.append((nomor, path))
+        number_2 = _number_judge(path)
+        if number_2 is not None:
+            kandidat.append((number_2, path))
 
     for _, path in sorted(kandidat, reverse=True):
         try:
@@ -85,33 +85,33 @@ def judge_score(production: Path) -> str:
         except (OSError, ValueError):
             continue
 
-        konten = _mean_number(data.get("konten"))
-        teknis = _mean_number(data.get("teknis"))
-        if konten is None and teknis is None:
+        content = _mean_number(data.get("konten"))
+        technical = _mean_number(data.get("teknis"))
+        if content is None and technical is None:
             continue
 
-        kiri = _desimal_id(konten) if konten is not None else "-"
-        kanan = _desimal_id(teknis) if teknis is not None else "-"
-        teks = f"{kiri} / {kanan}"
-        putusan = str(data.get("putusan", "")).strip()
-        if putusan:
-            teks += f" ({putusan})"
-        return teks
+        left = _desimal_id(content) if content is not None else "-"
+        right = _desimal_id(technical) if technical is not None else "-"
+        text = f"{left} / {right}"
+        verdict = str(data.get("putusan", "")).strip()
+        if verdict:
+            text += f" ({verdict})"
+        return text
     return ""
 
 
-def format_duration(mentah) -> str:
+def format_duration(raw) -> str:
     """Detik -> `60,13 dtk`; teks yang sudah berisi satuan dibiarkan."""
-    if mentah is None:
+    if raw is None:
         return ""
-    teks = str(mentah).strip()
-    if not teks:
+    text = str(raw).strip()
+    if not text:
         return ""
     try:
-        detik = float(teks)
+        seconds = float(text)
     except ValueError:
-        return teks
-    return f"{_desimal_id(detik, 2)} dtk"
+        return text
+    return f"{_desimal_id(seconds, 2)} dtk"
 
 
 def write(production: Path, version: int | None = None,
@@ -180,7 +180,7 @@ def main() -> None:
         else jobcfg.production_root()
 
     try:
-        path, versi = write(
+        path, version_2 = write(
             root,
             version=args.version,
             date=args.date,
@@ -195,7 +195,7 @@ def main() -> None:
     except ValueError as e:
         sys.exit(f"ERROR: {e}")
 
-    print(f"→ riwayat v{versi}: {path}")
+    print(f"→ riwayat v{version_2}: {path}")
 
 
 if __name__ == "__main__":

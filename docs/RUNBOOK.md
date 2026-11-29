@@ -1,22 +1,22 @@
-# RUNBOOK — referensi teknis
+# RUNBOOK — technical reference
 
-Untuk AI operator. Aturan operasi: `AGENTS.md`. Langkah per tahap: `TUTORIAL.md`. Semua path relatif root repo. `python` = `.venv/bin/python`.
+For the AI operator. Operating rules: `AGENTS.md`. Per-stage steps: `TUTORIAL.md`. All paths are relative to the repo root. `python` = `.venv/bin/python`.
 
-## 1. Prinsip
+## 1. Principles
 
-| Prinsip | Konsekuensi |
+| Principle | Consequence |
 |---|---|
-| **Deterministik** | Frame dari kode scene + data, bukan video generator. Input sama → frame sama; versi Blender/HyperFrames tetap dicatat. |
-| **Satu proses** | Satu render Blender/EEVEE di GTX 1050 Ti 4 GB. Tanpa Cycles, GPU rental, atau render paralel. |
-| **Audio dulu** | Tahap 2 sebelum 3–4. Durasi scene/plat dari `words.json`, bukan tebakan. |
-| **Plat dan overlay dipisah** | Salah caption → render ulang overlay (detik), bukan Blender (jam). |
-| **Gate manusia** | AI mengukur angka, still, dan log. Manusia mendengar, menonton, memutuskan. |
-| **Satu sumber angka** | `job.env` + `words.json` lewat `scripts/jobcfg.py`; jangan hardcode FPS/durasi/frame. |
-| **Tanpa auto-post** | Hanya file final yang disetujui manusia yang diposting. |
-| **Tanpa CTA di film** | Tanpa follow/like/subscribe di naskah/film; caption posting boleh bertanya. |
-| **Model open source** | Benda utama dari CC0/CC BY/Public Domain; cache lokal + checksum, bukan render cloud. Kredit masuk caption. |
+| **Deterministic** | Frames come from scene code + data, not a video generator. Same input → same frame; the Blender/HyperFrames versions are still recorded. |
+| **Single process** | One Blender/EEVEE render on a GTX 1050 Ti 4 GB. No Cycles, GPU rental, or parallel render. |
+| **Audio first** | Stage 2 before 3–4. Scene/plate duration comes from `words.json`, not a guess. |
+| **Plate and overlay are separate** | Wrong caption → re-render the overlay (seconds), not Blender (hours). |
+| **Human gates** | AI measures numbers, stills, and logs. The human listens, watches, decides. |
+| **Single source of numbers** | `job.env` + `words.json` via `scripts/jobcfg.py`; do not hardcode FPS/duration/frames. |
+| **No auto-post** | Only the final file approved by the human gets posted. |
+| **No CTA in the film** | No follow/like/subscribe in the narration/film; the posting caption may ask a question. |
+| **Open-source models** | The main object comes from CC0/CC BY/Public Domain; local cache + checksum, not a cloud render. Credit goes into the caption. |
 
-## 2. Alur data
+## 2. Data flow
 
 ```mermaid
 flowchart LR
@@ -26,266 +26,266 @@ flowchart LR
   C --> O["build.py"]
   W --> S
   W --> O
-  A["storyboard.md"] -->|acuan menulis| S
+  A["storyboard.md"] -->|reference for writing| S
   P["plate.mp4"] --> O
   L["labels.json"] --> O
   O --> H["index.html"]
   H --> V["film-silent.mp4"]
   N["narration-clean.wav"] --> M["06_finalize.sh"]
   V --> M
-  M --> F["film-final.mp4 + versi"]
+  M --> F["film-final.mp4 + version"]
 ```
 
-| Tahap | Input | Output | Cek |
+| Stage | Input | Output | Check |
 |---|---|---|---|
-| 1 | topik disetujui | `01-research/narration.txt`, `facts.md`, `storyboard.md` (beat detail), `caption.txt`, `spelling.json`, `labels.json` | `check_narration.py`, `check_storyboard.py` |
-| 2 | naskah, ejaan | `narration.wav`, `narration-clean.wav`, `words.json`, `script.json` | Gate 1 |
+| 1 | approved topic | `01-research/narration.txt`, `facts.md`, `storyboard.md` (detailed beats), `caption.txt`, `spelling.json`, `labels.json` | `check_narration.py`, `check_storyboard.py` |
+| 2 | narration, spelling | `narration.wav`, `narration-clean.wav`, `words.json`, `script.json` | Gate 1 |
 | 3 | `words.json`, audio | `scene.blend` (frame_end = N+1), `preview.png` | `qa_scene.py`, `preview_cues.py` |
 | 4 | `scene.blend` (render N+1) | `03-plate/f_*.png` (1..N+1; N+1 guard), `manifest.json` | `qa_frames.py`, `check_loop.py` |
-| 5 | frame PNG | `plate.mp4` (N frame; guard N+1 tidak diencode) | `check_loop.py` |
-| 6 | `words.json`, naskah, plate, labels, musik opsional | `index.html` | `check_labels.py`, `hyperframes lint` |
+| 5 | PNG frames | `plate.mp4` (N frames; guard N+1 not encoded) | `check_loop.py` |
+| 6 | `words.json`, narration, plate, labels, optional music | `index.html` | `check_labels.py`, `hyperframes lint` |
 | 7 | `index.html`, plate | `film-silent.mp4` | — |
-| 8 | `film-silent.mp4`, audio, caption | `film-final.mp4`, versi, phone, `cover.jpg`, `caption.txt`, `history.md` | `qa_final.py` |
+| 8 | `film-silent.mp4`, audio, caption | `film-final.mp4`, versions, phone, `cover.jpg`, `caption.txt`, `history.md` | `qa_final.py` |
 
-`film-silent.mp4` dihapus setelah mux (kecuali `KEEP_SILENT=1`). Versi utama adalah hardlink tanpa re-encode; phone 720×1280 H.264 CRF 23, AAC 128k, `+faststart`. `-nomusic.mp4` hanya dibuat bila ada music bed.
+`film-silent.mp4` is deleted after mux (unless `KEEP_SILENT=1`). The main version is a hardlink without re-encoding; phone is 720×1280 H.264 CRF 23, AAC 128k, `+faststart`. `-nomusic.mp4` is only made when there is a music bed.
 
-## 3. Batas angka
+## 3. Numeric limits
 
-| Item | Target | Gagal / catatan |
+| Item | Target | Fail / note |
 |---|---|---|
-| Durasi final | **58–62 dtk** | **>65 dtk = FAIL**. 62–65 = WARN, bukan PASS. |
-| Naskah | **150–158 kata** | **>165 = FAIL**; 140–149 dan 159–165 = WARN di `check_narration.py` tetapi tetap di luar target. |
-| Caption karaoke | maks **6 kata / 34 karakter** | Dicek saat build dan Gate 3, bukan gate angka terpisah. |
-| Loudness | **−16 LUFS ±1** | `qa_final.py` ±1 LU; `06_finalize.sh` lebih ketat ±0,5 LU. |
-| True peak | **≤ −1,5 dBTP** | Di atas batas = FAIL; perbaiki sumber, jangan naikkan ambang. |
-| Frame rate | **30 fps** | Selain 30/1 = FAIL. |
-| Resolusi | **1080×1920** | Selain itu = FAIL. |
-| Safe area | top 10% = 192 px; bottom 20% = 384 px | Teks kritis jangan di area UI platform. |
-| Caption default | `CAPTION_BOTTOM=300` | Caption masih di area UI (15,6% dari bawah). Exception disetujui manusia, bukan safe-area penuh. |
-| Audio | default: tanpa musik, SFX label + punchline (`SFX_DEFAULT=1`); musik opt-in | `music.gain_db` maks **−18 dB**; aset tidak di-commit; anchor SFX hilang = gagal keras. |
-| Narator | satu suara, satu request | Maks 2 take tanpa persetujuan. |
+| Final duration | **58–62 s** | **>65 s = FAIL**. 62–65 = WARN, not PASS. |
+| Narration | **150–158 words** | **>165 = FAIL**; 140–149 and 159–165 = WARN in `check_narration.py` but still outside the target. |
+| Karaoke caption | max **6 words / 34 characters** | Checked at build and Gate 3, not a separate numeric gate. |
+| Loudness | **−16 LUFS ±1** | `qa_final.py` ±1 LU; `06_finalize.sh` tighter ±0.5 LU. |
+| True peak | **≤ −1.5 dBTP** | Above the limit = FAIL; fix the source, do not raise the threshold. |
+| Frame rate | **30 fps** | Anything other than 30/1 = FAIL. |
+| Resolution | **1080×1920** | Anything else = FAIL. |
+| Safe area | top 10% = 192 px; bottom 20% = 384 px | Critical text must not sit in the platform UI area. |
+| Default caption | `CAPTION_BOTTOM=300` | The caption is still in the UI area (15.6% from the bottom). A human-approved exception, not a full safe area. |
+| Audio | default: no music, label SFX + punchline (`SFX_DEFAULT=1`); music is opt-in | `music.gain_db` max **−18 dB**; assets are not committed; a missing SFX anchor = hard failure. |
+| Narrator | one voice, one request | Max 2 takes without approval. |
 
-Catatan: `check_narration.py` hard fail kata >165 dan estimasi durasi >65 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 150–158 kata dan 58–62 dtk; jangan memakai ambang script sebagai izin. Pace target ~154 WPM (edge-tts `--rate +15%`).
+Note: `check_narration.py` hard-fails words >165 and estimated duration >65 s; `--strict` also fails CTA/opening/numbers without a source. The contract stays 150–158 words and 58–62 s; do not use the script thresholds as permission. Target pace ~154 WPM (edge-tts `--rate +15%`).
 
-## 4. Gate dan exit code
+## 4. Gates and exit codes
 
-| Gate | Alat | Manusia |
+| Gate | Tools | Human |
 |---|---|---|
-| 0 | `check_narration.py`, `check_storyboard.py`, `CHECKPOINTS.md` | Setujui topik, fakta, rencana adegan detail, rencana label, caption, ejaan. Untuk setiap beat, pastikan sudah terbayang: benda, gerakan, ilustrasi, bagian yang bergerak, kamera, dan objek sekitar. Baca WARN, bukan hanya verdict. `check_labels.py` menyusul sebelum tahap 6. |
-| 1 | telinga + `ffprobe` + `words.json` | Dengar di HP; cek pace, ejaan, jeda; setujui `words.json`. |
-| 2 | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` | Buka `preview.png` + 3–5 still; cek komposisi, kamera, crop, safe area. Baca `seam`: frame 1 vs N+1 harus sama, kecepatan harus menyambung. |
-| 3 | `check_labels.py --strict`, `hyperframes lint/preview` | Cek label/anchor, caption tidak overlap, tes render 3 detik. |
-| 4 | `qa_final.py`, `ebur128` | Tonton dua kali; cek hook, tempo, loop, angka, caption, cover, loudness/format. |
+| 0 | `check_narration.py`, `check_storyboard.py`, `CHECKPOINTS.md` | Approve the topic, facts, detailed storyboard, label plan, caption, spelling. For each beat, make sure you can picture: objects, motion, illustration, the moving part, camera, and surrounding objects. Read the WARNs, not just the verdict. `check_labels.py` follows before stage 6. |
+| 1 | ear + `ffprobe` + `words.json` | Listen on a phone; check pace, spelling, pauses; approve `words.json`. |
+| 2 | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` | Open `preview.png` + 3–5 stills; check composition, camera, crops, safe area. Read the `seam`: frame 1 vs N+1 must be equal, velocity must be continuous. |
+| 3 | `check_labels.py --strict`, `hyperframes lint/preview` | Check labels/anchors, caption not overlapping, 3-second test render. |
+| 4 | `qa_final.py`, `ebur128` | Watch twice; check hook, tempo, loop, numbers, caption, cover, loudness/format. |
 
-| Alat | Exit 0 | Exit 1 | Exit 2 |
+| Tool | Exit 0 | Exit 1 | Exit 2 |
 |---|---|---|---|
-| `check_narration.py` | PASS (WARN tetap 0) | ada FAIL | — |
-| `check_storyboard.py` | PASS (WARN tetap 0) | ada FAIL | — |
-| `qa_scene.py` | lulus | defect kritis (atau WARN dengan `--strict`) | Blender/dump gagal |
-| `check_labels.py` | lulus | ada FAIL | — |
-| `qa_frames.py` | selesai; suspect boleh ada, critical memblokir encode | input frame tidak ada | — |
-| `check_loop.py` | frame 1 vs guard N+1 dalam toleransi | guard beda/hilang (atau warning dengan `--strict`) | jobcfg gagal |
-| `qa_final.py` | PASS, PASS (partial), atau WARN | FAIL | — |
+| `check_narration.py` | PASS (WARN keeps 0) | there is a FAIL | — |
+| `check_storyboard.py` | PASS (WARN keeps 0) | there is a FAIL | — |
+| `qa_scene.py` | pass | critical defect (or WARN with `--strict`) | Blender/dump failure |
+| `check_labels.py` | pass | there is a FAIL | — |
+| `qa_frames.py` | finished; suspects may exist, critical blocks encoding | input frames missing | — |
+| `check_loop.py` | frame 1 vs guard N+1 within tolerance | guard differs/missing (or warning with `--strict`) | jobcfg failure |
+| `qa_final.py` | PASS, PASS (partial), or WARN | FAIL | — |
 
-`qa_final.py` tidak menjalankan `--sync`/`--colour` secara default. Tanpa keduanya, verdict `PASS (partial)`; tulis "belum diperiksa", bukan "lulus".
+`qa_final.py` does not run `--sync`/`--colour` by default. Without both, the verdict is `PASS (partial)`; write "not checked", not "pass".
 
-## 5. Verifikasi cepat
+## 5. Quick verification
 
 ```bash
 # Gate 0
 python scripts/check_narration.py --production production/<slug> --strict
 python scripts/check_storyboard.py --production production/<slug> --strict
 
-# Label (setelah words.json, sebelum tahap 6)
+# Labels (after words.json, before stage 6)
 python scripts/check_labels.py --production production/<slug> --strict
 
 # Gate 2
 python scripts/qa_scene.py --production production/<slug> --strict
 python scripts/preview_cues.py --production production/<slug>
 
-# Sebelum encode
+# Before encoding
 python scripts/qa_frames.py --production production/<slug>
 python scripts/check_loop.py --production production/<slug>
 
-# Musik (opsional; cek schema tanpa aset)
-python scripts/music.py validasi --production production/<slug> --allow-missing
+# Music (optional; check the schema without assets)
+python scripts/music.py validate --production production/<slug> --allow-missing
 
-# Gate 4 lengkap
+# Full Gate 4
 python scripts/qa_final.py --production production/<slug> --sync --colour
 
-# Lain
+# Other
 bash tests/selftest.sh
 bash scripts/check_secrets.sh
 python scripts/jobcfg.py --production production/<slug> --key DUR
 python scripts/jobcfg.py --production production/<slug> --key FRAMES
 ```
 
-## 6. Jebakan
+## 6. Pitfalls
 
-### 6.1 Schema `words.json`
+### 6.1 `words.json` schema
 
-- `words.json` selalu objek `{dur, offset, tail, sentences, words}`; tiap kata punya `sid`.
-- `align_captions.muat_words()` mengembalikan `(kata, meta)`; `token_transkrip()` butuh **list kata**, bukan objek.
-- `cues.Cues` memakai `sentences` di `words.json` atau `script.json`; anchor yang hilang gagal keras.
-- Jangan edit `words.json` tangan; ulangi TTS/alignment.
+- `words.json` is always an object `{dur, offset, tail, sentences, words}`; every word has a `sid`.
+- `align_captions.load_words()` returns `(words, meta)`; `token_transkrip()` needs a **word list**, not an object.
+- `cues.Cues` uses `sentences` from `words.json` or `script.json`; a missing anchor is a hard failure.
+- Do not hand-edit `words.json`; rerun TTS/alignment.
 
 ### 6.2 HyperFrames
 
-- Render dari `05-overlay/`, bukan root, supaya `assets/plate.mp4` dan `assets/vendor/gsap.min.js` resolve.
-- `run.py` memakai binary `hyperframes` di PATH; kalau tidak ada, `npx hyperframes`.
-- `npx` bisa mengunduh versi berbeda; catat versi di laporan.
-- Warning lint `nested_structure_needs_subcomposition`/`timeline_track_too_dense` advisory; error tetap diperbaiki.
-- Render hitam total: cek `tl.seek(0)` dan `paused: true`.
+- Render from `05-overlay/`, not the root, so `assets/plate.mp4` and `assets/vendor/gsap.min.js` resolve.
+- `run.py` uses the `hyperframes` binary on PATH; if it is missing, `npx hyperframes`.
+- `npx` may download a different version; record the version in the report.
+- Lint warnings `nested_structure_needs_subcomposition`/`timeline_track_too_dense` are advisory; errors are still fixed.
+- Totally black render: check `tl.seek(0)` and `paused: true`.
 
-### 6.3 `loudnorm` jatuh ke Dynamic
+### 6.3 `loudnorm` falling back to Dynamic
 
-- `06_finalize.sh`: loudnorm dua pass + `alimiter`; target I −16, TP −1,5, LRA 11; toleransi ±0,5 LU.
-- TP sumber di atas target → loudnorm tidak linear dan memakai mode **Dynamic**.
-- Retry: limiter 0,84, lalu 0,79 + koreksi volume. Masih gagal = exit 1; jangan longgarkan ambang.
-- Mode dan hasil dicatat di `qa/loudness.txt`.
+- `06_finalize.sh`: two-pass loudnorm + `alimiter`; target I −16, TP −1.5, LRA 11; tolerance ±0.5 LU.
+- Source TP above the target → loudnorm is not linear and uses **Dynamic** mode.
+- Retry: limiter 0.84, then 0.79 + volume correction. Still failing = exit 1; do not loosen the threshold.
+- The mode and result are recorded in `qa/loudness.txt`.
 
-### 6.4 Hash scene berubah → `--force`
+### 6.4 Scene hash changed → `--force`
 
-- `--resume` cocokkan `scene_sha256`, jumlah frame, fps, samples, dan `partial=false`.
-- Menyimpan ulang `scene.blend` bisa mengubah hash walau isi sama.
-- TTY minta konfirmasi; non-TTY berhenti. Frame sebelumnya diarsipkan ke `03-plate.old/`.
-- `--clean-old --force` satu-satunya cara menghapus.
+- `--resume` matches `scene_sha256`, frame count, fps, samples, and `partial=false`.
+- Re-saving `scene.blend` can change the hash even with identical content.
+- TTY asks for confirmation; non-TTY stops. Previous frames are archived to `03-plate.old/`.
+- `--clean-old --force` is the only way to delete.
 
-### 6.5 `--resume` tidak memeriksa isi frame
+### 6.5 `--resume` does not inspect frame content
 
-- Manifest hanya metadata; frame rusak tetap dianggap ada.
-- `qa_frames.py` memeriksa setiap frame near-black (`dark_ratio ≥ 0,98`, `mean ≤ 16`) = critical; perbedaan tetangga = advisory.
-- Perbaiki rentang dengan `rerender_plate.sh --range A-B`; exit 2 berarti scene berubah di luar rentang.
+- The manifest is metadata only; a broken frame still counts as present.
+- `qa_frames.py` checks every near-black frame (`dark_ratio ≥ 0.98`, `mean ≤ 16`) = critical; neighbour differences = advisory.
+- Fix the range with `rerender_plate.sh --range A-B`; exit 2 means the scene changed outside the range.
 
-### 6.6 File sementara dan `.venv`
+### 6.6 Temporary files and `.venv`
 
-- `06_finalize.sh` menulis `.film-final.tmp.mp4` dan `.loudnorm-*.log`; `trap` menghapusnya.
-- `02_render_plate.sh` menulis `manifest.json.tmp.$$`; `qa_frames.py` memakai `03-plate/.qa-cache.json`.
-- Di worktree, `.venv` symlink tampil `?? .venv`; jangan `git add`.
-- `RuntimeWarning: Unexpected value in sys.prefix` saat memanggil `../../.venv/bin/python` di Python 3.14 = peringatan path, bukan gagal.
-- Cek `git status --short --ignored` sebelum commit; jangan commit `.DS_Store`.
+- `06_finalize.sh` writes `.film-final.tmp.mp4` and `.loudnorm-*.log`; `trap` removes them.
+- `02_render_plate.sh` writes `manifest.json.tmp.$$`; `qa_frames.py` uses `03-plate/.qa-cache.json`.
+- In a worktree, the `.venv` symlink shows as `?? .venv`; do not `git add`.
+- `RuntimeWarning: Unexpected value in sys.prefix` when calling `../../.venv/bin/python` on Python 3.14 = a path warning, not a failure.
+- Check `git status --short --ignored` before committing; do not commit `.DS_Store`.
 
-### 6.7 Arti `--production` tidak seragam
+### 6.7 `--production` meaning is not uniform
 
-- `qa_scene.py`/`qa_frames.py`/`check_loop.py`: relatif ke **cwd**; `--production .` dari folder produksi benar.
-- `check_labels.py`/`qa_final.py`: lewat `prodpaths.production_root()`; non-absolut dicoba ke root repo lalu cwd.
-- `overlay_engine.py`: non-absolut hanya ke **root repo**; jangan `--production .` dari folder produksi.
-- Aman: jalankan dari folder produksi tanpa `--production`, atau dari root dengan `--production production/<slug>`.
+- `qa_scene.py`/`qa_frames.py`/`check_loop.py`: relative to **cwd**; `--production .` from the production folder is correct.
+- `check_labels.py`/`qa_final.py`: via `prodpaths.production_root()`; a non-absolute value is tried against the repo root then cwd.
+- `overlay_engine.py`: a non-absolute value is only tried against the **repo root**; do not use `--production .` from the production folder.
+- Safe: run from the production folder without `--production`, or from the root with `--production production/<slug>`.
 
-### 6.8 Label dan caption
+### 6.8 Labels and caption
 
-- Label dari `01-research/labels.json` + anchor kata; bukan detik hardcoded.
-- Anchor hilang = FAIL; `check_labels.py --strict` sebelum tahap 6.
-- Caption dari `words.json` + `overlay_engine.buat_chunks` (6 kata/34 karakter); `qa_final.py` mengecek posisi/keberadaan di band, bukan jumlah kata.
-- `overlay_engine.laporkan_safe_area()` hanya info, bukan gate.
+- Labels come from `01-research/labels.json` + word anchors; not hardcoded seconds.
+- A missing anchor = FAIL; `check_labels.py --strict` before stage 6.
+- Caption from `words.json` + `overlay_engine.make_chunks` (6 words/34 characters); `qa_final.py` checks position/presence in the band, not the word count.
+- `overlay_engine.report_safe_area()` is info only, not a gate.
 
-### 6.9 Musik dan SFX
+### 6.9 Music and SFX
 
-- Produksi baru (`SFX_DEFAULT=1`) tanpa musik, tetapi punya SFX default:
-  tick di setiap label + thump di kalimat terakhir. Cue ditulis ke
-  `05-overlay/music.json` oleh `scripts/sfx_default.py` kalau file itu belum
-  ada; edit file itu untuk mengubah/mematikan cue.
-- `SFX_DEFAULT=0` mencegah cue default dibuat. Hapus `music.json` (dan set
-  `SFX_DEFAULT=0`) untuk narasi saja; `-nomusic` tidak dibuat.
-- Aset di `assets/music/` dan `assets/sfx/` tidak di-commit (lisensi). Kit
-  lokal ada di `template/05-overlay/assets/sfx/` (gitignored); provenance-nya
-  ada di README folder itu. Jangan menyalin kit ke repo publik: lisensi Mixkit
-  melarang redistribusi sebagai template/stok.
-- `sfx[].anchor` menerima `"SID"` (awal kalimat) atau `"SID kata"`; lewat
-  `scripts/cues.py`; anchor hilang = gagal keras.
-- Loudness diukur pada campuran; `-nomusic` diukur sendiri. Jika identik dengan master, finalisasi ERROR.
+- A new production (`SFX_DEFAULT=1`) has no music, but has default SFX:
+  a tick at every label + a thump on the last sentence. Cues are written to
+  `05-overlay/music.json` by `scripts/sfx_default.py` when that file does not
+  exist yet; edit the file to change/disable the cues.
+- `SFX_DEFAULT=0` prevents default cues from being created. Delete `music.json` (and set
+  `SFX_DEFAULT=0`) for narration only; `-nomusic` is not created.
+- Assets in `assets/music/` and `assets/sfx/` are not committed (license). The local
+  kit is in `template/05-overlay/assets/sfx/` (gitignored); its provenance is
+  in that folder's README. Do not copy the kit into a public repo: the Mixkit
+  license forbids redistribution as a template/stock.
+- `sfx[].anchor` accepts `"SID"` (start of sentence) or `"SID word"`; via
+  `scripts/cues.py`; a missing anchor = hard failure.
+- Loudness is measured on the mix; `-nomusic` is measured separately. If it is identical to the master, finalization ERRORs.
 
-### 6.10 Model 3D dan lisensi
+### 6.10 3D models and licenses
 
-- Metadata wajib di `01-research/models.json`; cache di `02-blender/assets/models/<id>/` tidak di-commit.
-- Lisensi yang diterima: CC0, CC BY 4.0/3.0/2.5, Public Domain. NC/ND/SA ditolak.
-- glTF Poly Haven butuh `includes` (`.bin` + tekstur); kalau tidak, tekstur hilang/pink.
-- `kit.model()` menormalkan skala dan alas ke z=0. `size` = sisi terpanjang, bukan skala mentah.
-- Checksum (`sha256`/`md5`) dianjurkan; file berubah = `siapkan` gagal.
-- Finalisasi menulis `06-output/model-credits.txt` dan blok kredit di caption sebelum hashtag. Jangan hapus.
+- Metadata is required in `01-research/models.json`; the cache in `02-blender/assets/models/<id>/` is not committed.
+- Accepted licenses: CC0, CC BY 4.0/3.0/2.5, Public Domain. NC/ND/SA are rejected.
+- Poly Haven glTF needs `includes` (`.bin` + textures); otherwise textures are missing/pink.
+- `kit.model()` normalizes the scale and base to z=0. `size` = the longest side, not a raw scale.
+- A checksum (`sha256`/`md5`) is recommended; a changed file = `prepare` fails.
+- Finalization writes `06-output/model-credits.txt` and a credit block in the caption before the hashtags. Do not remove it.
 
-### 6.11 Kata brand
+### 6.11 Brand words
 
-- Kata `bedah` dan turunannya dilarang di naskah, caption, label, cover, dan teks 3D.
-- Semua produksi punya `BRAND_GUARD=1`; `run.py` dan `06_finalize.sh` menolak kata itu.
-- `check_brand.py -p production/<slug>` bisa dijalankan manual; `report.md`/`history.md` tidak dipindai karena historis.
+- The word `bedah` and its derivatives are forbidden in the narration, caption, labels, cover, and 3D text.
+- Every production has `BRAND_GUARD=1`; `run.py` and `06_finalize.sh` reject that word.
+- `check_brand.py -p production/<slug>` can be run manually; `report.md`/`history.md` are not scanned because they are historical.
 
-### 6.12 Loop scene: render N+1, encode N
+### 6.12 Scene loop: render N+1, encode N
 
-Tidak ada mode loop lain. Setiap produksi memakai scene siklik:
+There is no other loop mode. Every production uses a cyclic scene:
 
-- `FRAMES` = N = durasi × fps (frame yang ditonton). `RENDER_FRAMES` = N+1.
-- `scene_kit.jalankan()` menulis `frame_end = N+1` ke scene dan dump. Jangan
-  menurunkan `frame_end` ke N: guard hilang dan encode menolak.
-- Frame `1..N` diencode dengan `-frames:v N`; frame `N+1` adalah guard dan
-  tidak pernah masuk video. Langkah N→1 karena itu sama dengan N→N+1.
-- `check_loop.py` membandingkan frame 1 vs N+1 dengan toleransi max 4, mean 0,10,
-  p99.9 2,0. EEVEE/GPU tidak byte-identik (1–2 LSB, lihat
-  `docs/benchmark-render-gpu.md`); jangan ganti ke hash.
-- `qa_scene.py` memeriksa scene, bukan piksel: posisi/rotasi/ortho kamera dan
-  matrix objek/light di frame 1 vs N+1 harus sama (defect kritis), dan delta
-  transformasi di seam harus searah/sekitar delta frame 1→2 (warning).
-- Scene harus siklik dalam nilai **dan** kecepatan. Push-in lalu pull-out
-  kembali ke nilai awal tetapi kecepatannya berbalik → terasa berhenti.
-  Pakai kurva seperti `6.1 + 0.3*sin(2*pi*t)`, `t` 0→1 sepanjang film.
-- Overlay tidak punya still frame loop lagi; `loop_out()` hanya membersihkan
-  konten (fade + reset progress) sebelum frame video terakhir. Encode plat
-  menghapus aset still lama kalau masih ada di `05-overlay/assets/`.
-- Produksi lama tidak perlu dimigrasi; render ulang penuh menghasilkan guard.
+- `FRAMES` = N = duration × fps (the frames that are watched). `RENDER_FRAMES` = N+1.
+- `scene_kit.run()` writes `frame_end = N+1` to the scene and the dump. Do not
+  lower `frame_end` to N: the guard disappears and encoding refuses.
+- Frames `1..N` are encoded with `-frames:v N`; frame `N+1` is the guard and
+  never enters the video. The N→1 step is therefore the same as N→N+1.
+- `check_loop.py` compares frame 1 vs N+1 with tolerance max 4, mean 0.10,
+  p99.9 2.0. EEVEE/GPU is not byte-identical (1–2 LSB, see
+  `docs/benchmark-render-gpu.md`); do not switch to a hash.
+- `qa_scene.py` checks the scene, not the pixels: camera position/rotation/ortho and
+  object/light matrices at frame 1 vs N+1 must match (critical defect), and the
+  transformation delta at the seam must point in the same direction as/about the frame 1→2 delta (warning).
+- The scene must be cyclic in value **and** velocity. A push-in then pull-out
+  returns to the initial value but reverses the velocity → it feels stopped.
+  Use a curve like `6.1 + 0.3*sin(2*pi*t)`, `t` 0→1 across the film.
+- The overlay no longer has a still-frame loop; `loop_out()` only clears
+  content (fade + reset progress) before the last video frame. Plate encoding
+  removes old still assets if they are still in `05-overlay/assets/`.
+- Old productions do not need migration; a full re-render produces the guard.
 
-## 7. Gejala → cek
+## 7. Symptom → check
 
-| Gejala | Cek dulu |
+| Symptom | Check first |
 |---|---|
-| Durasi beda dari `job.env` | `jobcfg --key DUR/FRAMES`; `words.json` (`dur/offset/tail`); jumlah frame; `ffprobe`. |
-| Naskah lolos kata tapi durasi aneh | `check_narration.py --json`; pace hanya estimasi; durasi final dari `ffprobe`. |
-| Objek hook tidak kembali di akhir | `check_storyboard.py --strict`; beat terakhir di `storyboard.md` harus menyebut kamera/pose kembali ke frame pertama (`loop_pose`); still di sekitar `total − 0,5 dtk`. Guard N+1 tidak diencode, jadi frame terakhir video adalah N, bukan still. |
-| Beat terasa beda dari bayangan saat Gate 0 | `check_storyboard.py --strict`; detailkan ulang beat itu di `storyboard.md` (benda, gerak, ilustrasi, bagian bergerak, kamera, sekitar); minta persetujuan manusia sebelum render. |
-| Caption telat/awal | `words.json`, `script.json`/`sentences`, anchor `labels.json`, `check_labels.py --strict`. |
-| Caption terpotong | `qa-final.json` → `caption_crops`; `CAPTION_BOTTOM`; still manusia. |
-| `caption_crops` WARN `setelah-hilang` | Cek kata terakhir `words.json`; heuristik `durasi−2,8 dtk` bisa false positive kalau narasi berjalan sampai akhir. Jangan ubah ambang; jelaskan di laporan. |
-| Loudness gagal | `qa/loudness.txt`: TP sumber, mode, limiter, hasil. |
-| True peak > −1,5 dBTP | Retry limiter di log; perbaiki sumber, bukan ambang. |
-| Frame hitam/suspect | `qa_frames.py`, `scan.json`, crop; lalu `rerender_plate.sh --range`. |
-| Guard N+1 hilang / encode menolak | `jobcfg --key RENDER_FRAMES`; `02_render_plate.sh` (frame_end = N+1); manifest `last`; `check_loop.py`. |
-| Loop terasa berhenti di sambungan | `check_loop.py` bandingkan langkah N→1 vs 1→2; `qa_scene.py` warning `loop_kecepatan_kamera`/`loop_zoom_kamera`; perbaiki kurva, jangan tambal still. |
-| Model 3D hilang/tekstur pink | `model_kit.py siapkan`; cek `includes` glTF; `sha256`/`md5`. |
-| Model raksasa/miring | `kit.model(size=...)`; `rotation` radian; cek bounding box. |
-| Caption tidak ada kredit model | `models.json` kosong, `credit: false`, atau blok sudah ada; cek `model-credits.txt`. |
-| Brand guard menolak | Ganti kata `bedah` dengan dibongkar/dibuka/dijelaskan; cek `check_brand.py --json`. |
-| `--resume` melompati frame rusak | Manifest hanya cek keberadaan; scan + render ulang. |
-| `--resume` menolak | Hash berubah; cek still, lalu `--force`/`--range`. |
-| Overlay hitam total | `tl.seek(0)`, `paused: true`, `hyperframes lint`. |
-| HyperFrames tidak ditemukan | `node --version`, `npx --no-install hyperframes --version`, PATH. |
-| Film tanpa suara | Buka `film-final.mp4`, bukan `film-silent.mp4`. |
-| Sync kata gagal | `qa_final.py --sync`; schema `words.json`; jangan oper dict ke `token_transkrip`. |
-| Label tidak muncul | `check_labels.py --strict`; SID/kata anchor; `labels.json`. |
-| Versi tertimpa | `VERSION` di `job.env`/env; `history.md`. |
-| Phone tidak dibuat | Log `06_finalize.sh`; ffmpeg `scale=720:1280`; ruang disk. |
-| `?? .venv` | Symlink worktree; jangan commit. |
-| Temuan `check_secrets.sh` | Hapus key dari file tracked; pindah ke `tts/openrouter/api-key`/env. |
-| Folder produksi tidak ditemukan | cwd salah atau `--production` relatif; jalankan dari produksi atau root. |
-| Musik/SFX tidak terdengar | `music.json`, `SFX_DEFAULT`, file aset di `assets/sfx/`, anchor SFX, `qa/loudness-nomusic.txt`. |
+| Duration differs from `job.env` | `jobcfg --key DUR/FRAMES`; `words.json` (`dur/offset/tail`); frame count; `ffprobe`. |
+| Narration passes the word count but the duration looks odd | `check_narration.py --json`; pace is only an estimate; the final duration is from `ffprobe`. |
+| Hook object does not return at the end | `check_storyboard.py --strict`; the last beat in `storyboard.md` must mention the camera/pose returning to the first frame (`loop_pose`); a still around `total − 0.5 s`. Guard N+1 is not encoded, so the last video frame is N, not a still. |
+| A beat feels different from the Gate 0 picture | `check_storyboard.py --strict`; re-detail that beat in `storyboard.md` (objects, motion, illustration, moving part, camera, surroundings); ask for human approval before rendering. |
+| Caption late/early | `words.json`, `script.json`/`sentences`, `labels.json` anchors, `check_labels.py --strict`. |
+| Caption cropped | `qa-final.json` → `caption_crops`; `CAPTION_BOTTOM`; human still review. |
+| `caption_crops` WARN `setelah-hilang` | Check the last word in `words.json`; the `duration−2.8 s` heuristic can be a false positive when the narration runs to the end. Do not change the threshold; explain it in the report. |
+| Loudness fails | `qa/loudness.txt`: source TP, mode, limiter, result. |
+| True peak > −1.5 dBTP | Limiter retry in the log; fix the source, not the threshold. |
+| Black/suspect frame | `qa_frames.py`, `scan.json`, crops; then `rerender_plate.sh --range`. |
+| Guard N+1 missing / encoding refuses | `jobcfg --key RENDER_FRAMES`; `02_render_plate.sh` (frame_end = N+1); manifest `last`; `check_loop.py`. |
+| Loop feels like it stops at the seam | `check_loop.py` compares the N→1 step vs 1→2; `qa_scene.py` warning `loop_kecepatan_kamera`/`loop_zoom_kamera`; fix the curve, do not patch with a still. |
+| 3D model missing/pink texture | `model_kit.py prepare`; check glTF `includes`; `sha256`/`md5`. |
+| Model giant/tilted | `kit.model(size=...)`; `rotation` in radians; check the bounding box. |
+| Caption has no model credit | `models.json` empty, `credit: false`, or the block already exists; check `model-credits.txt`. |
+| Brand guard rejects | Replace the word `bedah` with dibongkar/dibuka/dijelaskan; check `check_brand.py --json`. |
+| `--resume` skips a broken frame | The manifest only checks existence; scan + re-render. |
+| `--resume` refuses | Hash changed; check the stills, then `--force`/`--range`. |
+| Overlay totally black | `tl.seek(0)`, `paused: true`, `hyperframes lint`. |
+| HyperFrames not found | `node --version`, `npx --no-install hyperframes --version`, PATH. |
+| Film has no sound | Open `film-final.mp4`, not `film-silent.mp4`. |
+| Word sync fails | `qa_final.py --sync`; `words.json` schema; do not pass a dict to `token_transkrip`. |
+| Label does not appear | `check_labels.py --strict`; SID/word anchor; `labels.json`. |
+| Version overwritten | `VERSION` in `job.env`/env; `history.md`. |
+| Phone version not made | `06_finalize.sh` log; ffmpeg `scale=720:1280`; disk space. |
+| `?? .venv` | Worktree symlink; do not commit. |
+| `check_secrets.sh` finding | Remove the key from tracked files; move it to `tts/openrouter/api-key`/env. |
+| Production folder not found | Wrong cwd or a relative `--production`; run from the production folder or the root. |
+| Music/SFX not audible | `music.json`, `SFX_DEFAULT`, asset files in `assets/sfx/`, SFX anchors, `qa/loudness-nomusic.txt`. |
 
-## 8. Anggaran waktu
+## 8. Time budget
 
-Konteks: GTX 1050 Ti 4 GB, Blender 4.5.16, EEVEE 16 samples, 1080×1920, 30 fps.
+Context: GTX 1050 Ti 4 GB, Blender 4.5.16, EEVEE 16 samples, 1080×1920, 30 fps.
 
-| Item | Anggaran |
+| Item | Budget |
 |---|---|
-| Render plat | ~2–3 dtk/frame; 1.801 frame (1.800 video + 1 guard) ≈ 60–90 menit |
-| Frame pertama | ~46 dtk (kompilasi shader) |
-| Render HyperFrames 60 dtk | ~2–4 menit |
-| Encode plat | ~1 menit |
-| Scene build | detik–menit |
+| Render plate | ~2–3 s/frame; 1,801 frames (1,800 video + 1 guard) ≈ 60–90 minutes |
+| First frame | ~46 s (shader compilation) |
+| Render HyperFrames 60 s | ~2–4 minutes |
+| Encode plate | ~1 minute |
+| Scene build | seconds–minutes |
 
-Ukur 10 frame pertama di mesin lain sebelum render penuh. Jangan mencampur skala frame/durasi.
+Measure the first 10 frames on another machine before a full render. Do not mix frame/duration scales.
 
-## 9. Yang tidak diklaim
+## 9. What is not claimed
 
-- AI tidak bisa mendengar audio dan tidak bisa menonton video; pace, ejaan, jeda, komposisi, timing label, rasa, dan loop adalah penilaian manusia.
-- Contact sheet dan crop adalah still, bukan playback. `qa_final.py` mengukur kontainer, loudness, posisi caption, dan (dengan `--sync`) selisih kata ASR.
-- `colour` adalah deteksi regresi, bukan penilaian visual; warna tetap milik manusia.
-- `timing.json` hanya mencatat tahap yang dijalankan lewat `run.py`; tahap yang tidak tercatat bukan berarti nol kerja.
-- Skor juri adalah penilaian dari teks/still, bukan kebenaran; manusia memutuskan tayang.
-- Referensi GPL hanya dipakai sebagai pola; kode dan teks ditulis ulang.
+- AI cannot hear audio and cannot watch video; pace, spelling, pauses, composition, label timing, feel, and loop are human judgments.
+- Contact sheets and crops are stills, not playback. `qa_final.py` measures the container, loudness, caption position, and (with `--sync`) the ASR word difference.
+- `colour` is regression detection, not a visual judgment; color remains the human's call.
+- `timing.json` only records stages run through `run.py`; an unrecorded stage does not mean zero work.
+- The judge score is an assessment from text/stills, not truth; the human decides to publish.
+- GPL references are used only as patterns; code and text are rewritten.

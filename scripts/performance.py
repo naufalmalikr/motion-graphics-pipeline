@@ -506,14 +506,14 @@ def make_record(
     elif avg_sec is not None and duration:
         avg_pct = avg_sec / duration * 100.0
 
-    tayang = parse_date(values.get("tayang"))
-    age_days = (observed - tayang).days if tayang else None
+    published = parse_date(values.get("tayang"))
+    age_days = (observed - published).days if published else None
 
     warnings: list[str] = []
     label = clean_cell(values.get("platform", "")) or "(tanpa platform)"
-    if tayang and age_days is not None and age_days < 0:
+    if published and age_days is not None and age_days < 0:
         warnings.append(
-            f"{slug} / {label}: Tayang ({tayang.isoformat()}) setelah "
+            f"{slug} / {label}: Tayang ({published.isoformat()}) setelah "
             f"Diperbarui ({observed.isoformat()})."
         )
         age_days = 0
@@ -530,7 +530,7 @@ def make_record(
         "platform": label,
         "file": str(source),
         "tayang_raw": values.get("tayang", ""),
-        "tayang": tayang.isoformat() if tayang else None,
+        "tayang": published.isoformat() if published else None,
         "observed": observed.isoformat(),
         "age_days": age_days,
         "age_bucket": bucket,

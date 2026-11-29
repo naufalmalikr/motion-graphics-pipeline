@@ -17,17 +17,17 @@ from __future__ import annotations
 WORD_TERLARANG = ("bedah",)
 
 
-def temukan(teks: str) -> list[str]:
+def temukan(text: str) -> list[str]:
     """Kembalikan kata terlarang yang ditemukan (tanpa duplikat)."""
-    if not teks:
+    if not text:
         return []
-    lipat = teks.casefold()
+    lipat = text.casefold()
     return [word for word in WORD_TERLARANG if word in lipat]
 
 
-def ensure_clean(teks: str, konteks: str = "teks") -> None:
+def ensure_clean(text: str, konteks: str = "teks") -> None:
     """Naikkan ValueError kalau `teks` memuat kata terlarang."""
-    ketemu = temukan(teks)
+    ketemu = temukan(text)
     if ketemu:
         raise ValueError(
             f"{konteks} memuat kata terlarang: {', '.join(ketemu)}. "

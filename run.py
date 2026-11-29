@@ -118,55 +118,55 @@ def now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def parse_pause(nilai: str) -> set[int]:
+def parse_pause(value: str) -> set[int]:
     """Ubah '2,3,6,8' / 'all' / 'none' jadi himpunan nomor tahap."""
-    teks = nilai.strip().lower()
-    if teks in ("", "none"):
+    text = value.strip().lower()
+    if text in ("", "none"):
         return set()
-    if teks == "all":
+    if text == "all":
         return set(range(2, 9))
 
-    hasil: set[int] = set()
-    for bagian in teks.split(","):
-        bagian = bagian.strip()
-        if not bagian:
+    result: set[int] = set()
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
             raise ValueError(
-                f"--pause {nilai!r} punya bagian kosong; "
+                f"--pause {value!r} punya bagian kosong; "
                 "contoh yang benar: 2,3,6,8"
             )
-        if not bagian.isdigit():
+        if not part.isdigit():
             raise ValueError(
-                f"--pause {nilai!r} bukan nomor tahap; "
+                f"--pause {value!r} bukan nomor tahap; "
                 "pakai 2,3,6,8, all, atau none"
             )
-        nomor = int(bagian)
-        if not 2 <= nomor <= 8:
+        number = int(part)
+        if not 2 <= number <= 8:
             raise ValueError(
-                f"--pause {nilai!r}: tahap {nomor} di luar 2–8"
+                f"--pause {value!r}: tahap {number} di luar 2–8"
             )
-        hasil.add(nomor)
-    return hasil
+        result.add(number)
+    return result
 
 
-def resolve_pause_stages(nilai: str | None, ya: bool,
+def resolve_pause_stages(value: str | None, ya: bool,
                    stdin_tty: bool) -> set[int]:
     """Tentukan tahap yang berhenti untuk titik periksa.
 
     Default: 2,3,6,8 kalau stdin TTY; none kalau bukan TTY. --yes menang.
     """
     if ya:
-        if nilai is not None:
+        if value is not None:
             try:
-                parse_pause(nilai)
+                parse_pause(value)
             except ValueError as e:
                 sys.exit(f"ERROR: {e}")
         return set()
 
-    if nilai is None:
+    if value is None:
         return set(PAUSE_GATE) if stdin_tty else set()
 
     try:
-        daftar = parse_pause(nilai)
+        daftar = parse_pause(value)
     except ValueError as e:
         sys.exit(f"ERROR: {e}")
 
@@ -182,19 +182,19 @@ def resolve_pause_stages(nilai: str | None, ya: bool,
 def write_json_atomic(path: Path, data: dict) -> None:
     """Tulis JSON lewat .tmp lalu os.replace, supaya file tidak setengah jadi."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    sementara = path.with_name(path.name + ".tmp")
-    sementara.write_text(
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
         json.dumps(data, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    os.replace(sementara, path)
+    os.replace(temporary, path)
 
 
-def gate_for_stage(nomor: int) -> int | None:
-    return GATE_FOR_STAGE.get(nomor)
+def gate_for_stage(number: int) -> int | None:
+    return GATE_FOR_STAGE.get(number)
 
 
-def read_gate_checklist(production: Path, nomor: int) -> list[str] | None:
+def read_gate_checklist(production: Path, number: int) -> list[str] | None:
     """Ambil baris '- [ ]' dari bagian Gate yang cocok untuk tahap nomor.
 
     Gate dipetakan lewat GATE_UNTUK_TAHAP (tahap 2 → Gate 1, dst). Judul yang
@@ -205,85 +205,85 @@ def read_gate_checklist(production: Path, nomor: int) -> list[str] | None:
     if not path.exists():
         return None
 
-    gate = gate_for_stage(nomor)
-    teks = path.read_text(encoding="utf-8")
-    for blok in re.split(r"(?m)^##\s+", teks)[1:]:
-        judul, _, isi = blok.partition("\n")
-        cocok_judul = re.match(
-            r"Gate\s+(\d+)\b(.*)$", judul.strip(), re.IGNORECASE
+    gate = gate_for_stage(number)
+    text = path.read_text(encoding="utf-8")
+    for block in re.split(r"(?m)^##\s+", text)[1:]:
+        title, _, content = block.partition("\n")
+        cocok_title = re.match(
+            r"Gate\s+(\d+)\b(.*)$", title.strip(), re.IGNORECASE
         )
-        if not cocok_judul:
+        if not cocok_title:
             continue
-        nomor_gate = int(cocok_judul.group(1))
-        keterangan = cocok_judul.group(2).casefold()
+        number_gate = int(cocok_title.group(1))
+        description = cocok_title.group(2).casefold()
         cocok = (
-            (gate is not None and nomor_gate == gate)
-            or f"setelah tahap {nomor}" in keterangan
+            (gate is not None and number_gate == gate)
+            or f"setelah tahap {number}" in description
         )
         if not cocok:
             continue
-        baris: list[str] = []
-        for b in isi.splitlines():
-            bersih = b.strip()
-            if bersih.startswith(("- [ ]", "- [x]", "- [X]")):
-                baris.append(bersih)
-            elif baris and bersih and b[:1].isspace():
+        line: list[str] = []
+        for b in content.splitlines():
+            clean = b.strip()
+            if clean.startswith(("- [ ]", "- [x]", "- [X]")):
+                line.append(clean)
+            elif line and clean and b[:1].isspace():
                 # Lanjutan bullet yang terlipat ke baris berikutnya.
-                baris[-1] += " " + bersih
-        return baris or None
+                line[-1] += " " + clean
+        return line or None
     return None
 
 
-def default_checklist(nomor: int) -> list[str]:
+def default_checklist(number: int) -> list[str]:
     return CHECKLIST_BAWAAN.get(
-        nomor,
+        number,
         [
-            f"- [ ] Periksa hasil tahap {nomor} sebelum lanjut.",
+            f"- [ ] Periksa hasil tahap {number} sebelum lanjut.",
             "- [ ] Tidak ada error di log tahap ini.",
         ],
     )
 
 
-def write_checkpoint(production: Path, nomor: int, nama: str,
-                     mulai_tahap: str, finished: str, tunggu: float,
-                     keputusan: str, catatan: str = "") -> Path:
+def write_checkpoint(production: Path, number: int, name: str,
+                     start_stage: str, finished: str, wait: float,
+                     decision: str, note: str = "") -> Path:
     """Tulis 06-output/.checkpoint-N.json (atomik)."""
     data = {
-        "stage": nomor,
-        "name": nama,
-        "started_at": mulai_tahap,
+        "stage": number,
+        "name": name,
+        "started_at": start_stage,
         "finished_at": finished,
-        "wait_seconds": round(tunggu, 1),
-        "decision": keputusan,
-        "note": catatan,
+        "wait_seconds": round(wait, 1),
+        "decision": decision,
+        "note": note,
     }
-    path = production / "06-output" / f".checkpoint-{nomor}.json"
+    path = production / "06-output" / f".checkpoint-{number}.json"
     write_json_atomic(path, data)
     return path
 
 
-def wait_at_checkpoint(nomor: int, nama: str, production: Path,
-                      rekaman: "Recording", mulai_tahap: str,
+def wait_at_checkpoint(number: int, name: str, production: Path,
+                      recording: "Recording", stage_start: str,
                       input_fn=input, cetak=print) -> None:
     """Cetak checklist gate, tunggu keputusan manusia, tulis checkpoint."""
-    gate = gate_for_stage(nomor)
-    asal = "CHECKPOINTS.md" if (production / "CHECKPOINTS.md").exists() \
+    gate = gate_for_stage(number)
+    origin = "CHECKPOINTS.md" if (production / "CHECKPOINTS.md").exists() \
         else "checklist bawaan"
 
     cetak("")
     cetak("─" * 64)
-    label_gate = f"Gate {gate}" if gate is not None else f"tahap {nomor}"
-    cetak(f"  TITIK PERIKSA — {label_gate} setelah tahap {nomor}: {nama}")
-    cetak(f"  Checklist: {asal}")
+    label_gate = f"Gate {gate}" if gate is not None else f"tahap {number}"
+    cetak(f"  TITIK PERIKSA — {label_gate} setelah tahap {number}: {name}")
+    cetak(f"  Checklist: {origin}")
     cetak("─" * 64)
 
-    daftar = read_gate_checklist(production, nomor) or default_checklist(nomor)
-    for baris in daftar:
-        cetak(f"  {baris}")
+    daftar = read_gate_checklist(production, number) or default_checklist(number)
+    for line in daftar:
+        cetak(f"  {line}")
     cetak("")
     cetak("  AI tidak bisa mendengar/menonton. Keputusan ada di manusia.")
 
-    mulai_tunggu = time.monotonic()
+    start_wait = time.monotonic()
     while True:
         try:
             jawab = input_fn(
@@ -294,26 +294,26 @@ def wait_at_checkpoint(nomor: int, nama: str, production: Path,
             cetak("  ⚠️  stdin habis; dianggap batal.")
         jawab = jawab.strip().casefold()
         if jawab in ("", "y", "ya", "yes"):
-            keputusan = "lanjut"
+            decision = "lanjut"
             break
         if jawab in ("n", "no", "tidak", "q", "quit", "batal"):
-            keputusan = "batal"
+            decision = "batal"
             break
         cetak("  ⚠️  Jawaban tidak dikenal. Ketik Enter/y, atau n/q untuk batal.")
 
-    tunggu = time.monotonic() - mulai_tunggu
+    wait = time.monotonic() - start_wait
     path = write_checkpoint(
-        production, nomor, nama, mulai_tahap, now_iso(), tunggu, keputusan,
+        production, number, name, stage_start, now_iso(), wait, decision,
     )
-    rekaman.add_checkpoint(nomor, tunggu, keputusan)
+    recording.add_checkpoint(number, wait, decision)
 
     cetak("")
-    if keputusan == "lanjut":
-        cetak(f"  ✅ Lanjut (menunggu {tunggu:.1f} detik).")
+    if decision == "lanjut":
+        cetak(f"  ✅ Lanjut (menunggu {wait:.1f} detik).")
         cetak(f"  → Checkpoint: {path.name}")
         return
 
-    cetak(f"  ❌ Dibatalkan di titik periksa setelah tahap {nomor}.")
+    cetak(f"  ❌ Dibatalkan di titik periksa setelah tahap {number}.")
     cetak("     Tahap yang sudah selesai tetap tercatat di 06-output/timing.json.")
     raise SystemExit(130)
 
@@ -335,11 +335,11 @@ def use_venv() -> None:
     os.execv(str(VENV_PY), [str(VENV_PY), str(ROOT / "run.py"), *sys.argv[1:]])
 
 
-def slugify(nama: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", nama.casefold()).strip("-")
+def slugify(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-")
     slug = re.sub(r"-{2,}", "-", slug)[:80].strip("-")
     if not slug:
-        sys.exit(f"ERROR: nama produksi tidak menghasilkan slug: {nama!r}")
+        sys.exit(f"ERROR: nama produksi tidak menghasilkan slug: {name!r}")
     return slug
 
 
@@ -360,7 +360,7 @@ def summarize_output(production: Path) -> tuple[str, str, str]:
     """
     out = production / "06-output"
     slug = production.name
-    versi = last_version(production)
+    version = last_version(production)
 
     final = (out / "film-final.mp4").is_file()
     status = "✅ final" if final else "...  draft"
@@ -368,12 +368,12 @@ def summarize_output(production: Path) -> tuple[str, str, str]:
     daftar = []
     if final:
         daftar.append("final")
-    if versi:
-        if (out / f"{slug}-v{versi}.mp4").is_file():
-            daftar.append(f"v{versi}")
-        if (out / f"{slug}-v{versi}-phone.mp4").is_file():
+    if version:
+        if (out / f"{slug}-v{version}.mp4").is_file():
+            daftar.append(f"v{version}")
+        if (out / f"{slug}-v{version}-phone.mp4").is_file():
             daftar.append("phone")
-        if (out / f"{slug}-v{versi}-nomusic.mp4").is_file():
+        if (out / f"{slug}-v{version}-nomusic.mp4").is_file():
             daftar.append("nomusic")
     if (out / "cover.jpg").is_file():
         daftar.append("cover")
@@ -382,56 +382,56 @@ def summarize_output(production: Path) -> tuple[str, str, str]:
     if not daftar:
         daftar.append("belum ada output")
 
-    label = f"v{versi}" if versi else "-"
+    label = f"v{version}" if version else "-"
     return status, label, ", ".join(daftar)
 
 
-def create_production(nama: str) -> Path:
-    slug = slugify(nama)
-    tujuan = PRODUCTIONS / slug
+def create_production(name: str) -> Path:
+    slug = slugify(name)
+    target_2 = PRODUCTIONS / slug
 
-    if tujuan.exists():
-        sys.exit(f"ERROR: {tujuan} sudah ada. Pilih nama lain.")
+    if target_2.exists():
+        sys.exit(f"ERROR: {target_2} sudah ada. Pilih nama lain.")
     if not TEMPLATE.is_dir():
         sys.exit(f"ERROR: template tidak ada di {TEMPLATE}")
 
     PRODUCTIONS.mkdir(exist_ok=True)
     # README template menjelaskan folder template, bukan produksi baru.
     shutil.copytree(
-        TEMPLATE, tujuan,
+        TEMPLATE, target_2,
         ignore=shutil.ignore_patterns("README.md"),
     )
 
     # narration.txt.example → narration.txt, facts.md.example → facts.md, dst.
     # music.json.example sengaja TETAP contoh: kalau di-rename, setiap
     # produksi baru langsung "punya musik" dengan aset yang tidak ada.
-    for file in sorted(tujuan.rglob("*.example")):
+    for file in sorted(target_2.rglob("*.example")):
         if file.name == "music.json.example":
             continue
         file.rename(file.with_name(file.name[:-len(".example")]))
 
     # NAME di template masih "judul-produksi". Ganti hanya baris itu supaya
     # label film sama dengan slug; nilai job.env lain tidak boleh berubah.
-    job_env = tujuan / "job.env"
+    job_env = target_2 / "job.env"
     if job_env.exists():
-        baris = job_env.read_text(encoding="utf-8").splitlines(keepends=True)
-        for i, b in enumerate(baris):
+        line = job_env.read_text(encoding="utf-8").splitlines(keepends=True)
+        for i, b in enumerate(line):
             if b.strip() == "NAME=judul-produksi":
-                akhir = b[len(b.rstrip("\r\n")):]
-                baris[i] = f"NAME={slug}{akhir}"
+                end = b[len(b.rstrip("\r\n")):]
+                line[i] = f"NAME={slug}{end}"
                 break
-        job_env.write_text("".join(baris), encoding="utf-8")
+        job_env.write_text("".join(line), encoding="utf-8")
 
-    print(f"✅ Produksi dibuat: {tujuan.relative_to(ROOT)}")
+    print(f"✅ Produksi dibuat: {target_2.relative_to(ROOT)}")
     print("")
     print("Isi dulu file sumbernya:")
-    print(f"  {tujuan.relative_to(ROOT)}/01-research/narration.txt")
-    print(f"  {tujuan.relative_to(ROOT)}/01-research/facts.md")
-    print(f"  {tujuan.relative_to(ROOT)}/01-research/caption.txt")
-    print(f"  {tujuan.relative_to(ROOT)}/01-research/models.json")
+    print(f"  {target_2.relative_to(ROOT)}/01-research/narration.txt")
+    print(f"  {target_2.relative_to(ROOT)}/01-research/facts.md")
+    print(f"  {target_2.relative_to(ROOT)}/01-research/caption.txt")
+    print(f"  {target_2.relative_to(ROOT)}/01-research/models.json")
     print("")
     print("Tambahkan model 3D open source (opsional, tapi utamakan):")
-    print(f"  python scripts/model_kit.py -p {tujuan.relative_to(ROOT)} "
+    print(f"  python scripts/model_kit.py -p {target_2.relative_to(ROOT)} "
           "tambah-polyhaven <slug> --id <id>")
     print("")
     print("Audio: tanpa musik, SFX default aktif (tick label + thump "
@@ -441,7 +441,7 @@ def create_production(nama: str) -> Path:
     print("")
     print("Lalu jalankan:")
     print(f"  python run.py --production {slug}")
-    return tujuan
+    return target_2
 
 
 def resolve_production(target: str) -> Path:
@@ -497,11 +497,11 @@ def ensure_overlay_assets(production: Path) -> None:
     overlay.mkdir(parents=True, exist_ok=True)
 
     for rel in ("hyperframes.json", "assets/vendor/gsap.min.js"):
-        sumber = TEMPLATE / "05-overlay" / rel
-        tujuan = overlay / rel
-        if not tujuan.exists() and sumber.exists():
-            tujuan.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(sumber, tujuan)
+        source = TEMPLATE / "05-overlay" / rel
+        target_2 = overlay / rel
+        if not target_2.exists() and source.exists():
+            target_2.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target_2)
             print(f"→ Aset overlay disalin dari template: {rel}")
 
     (overlay / "assets" / "sfx").mkdir(parents=True, exist_ok=True)
@@ -543,50 +543,50 @@ class Recording:
         # `timing.json` adalah catatan akumulatif: `--only N` dan render ulang
         # tidak boleh menghapus tahap lain. Tahap dengan nomor sama diganti
         # (hasil run terbaru), bukan diduplikasi.
-        lama_tahap: dict[int, dict] = {}
-        lama_checkpoint: dict[int, dict] = {}
+        old_stage: dict[int, dict] = {}
+        old_checkpoint: dict[int, dict] = {}
         try:
-            lama = json.loads(self.path.read_text(encoding="utf-8"))
+            old = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            lama = {}
-        for item in lama.get("stages", []):
+            old = {}
+        for item in old.get("stages", []):
             if isinstance(item, dict) and isinstance(item.get("stage"), int):
-                lama_tahap[item["stage"]] = item
-        for item in lama.get("checkpoints", []):
+                old_stage[item["stage"]] = item
+        for item in old.get("checkpoints", []):
             if isinstance(item, dict) and isinstance(item.get("stage"), int):
-                lama_checkpoint[item["stage"]] = item
-        self.stages: list[dict] = [lama_tahap[k] for k in sorted(lama_tahap)]
+                old_checkpoint[item["stage"]] = item
+        self.stages: list[dict] = [old_stage[k] for k in sorted(old_stage)]
         self.checkpoints: list[dict] = [
-            lama_checkpoint[k] for k in sorted(lama_checkpoint)
+            old_checkpoint[k] for k in sorted(old_checkpoint)
         ]
 
-    def add_stage(self, nomor: int, nama: str, command: list[str],
-                     mulai: str, finished: str, detik: float,
+    def add_stage(self, number: int, name: str, command: list[str],
+                     start: str, finished: str, seconds: float,
                      status: str = "selesai") -> dict:
-        catatan = {
-            "stage": nomor,
-            "name": nama,
-            "seconds": round(detik, 2),
+        note = {
+            "stage": number,
+            "name": name,
+            "seconds": round(seconds, 2),
             "command": shlex.join(command),
-            "started_at": mulai,
+            "started_at": start,
             "finished_at": finished,
             "status": status,
         }
-        self.stages = [s for s in self.stages if s.get("stage") != nomor]
-        self.stages.append(catatan)
+        self.stages = [s for s in self.stages if s.get("stage") != number]
+        self.stages.append(note)
         self.stages.sort(key=lambda s: s.get("stage", 0))
         self.write()
-        return catatan
+        return note
 
-    def add_checkpoint(self, nomor: int, tunggu: float,
-                          keputusan: str) -> None:
+    def add_checkpoint(self, number: int, wait: float,
+                          decision: str) -> None:
         self.checkpoints = [
-            c for c in self.checkpoints if c.get("stage") != nomor
+            c for c in self.checkpoints if c.get("stage") != number
         ]
         self.checkpoints.append({
-            "stage": nomor,
-            "wait_seconds": round(tunggu, 1),
-            "decision": keputusan,
+            "stage": number,
+            "wait_seconds": round(wait, 1),
+            "decision": decision,
         })
         self.checkpoints.sort(key=lambda c: c.get("stage", 0))
         self.write()
@@ -614,42 +614,42 @@ class Recording:
         write_json_atomic(self.path, self.data())
 
 
-def run(nomor: int, nama: str, cmd: list[str], cwd: Path,
-             env: dict[str, str], rekaman: Recording) -> dict:
+def run(number: int, name: str, cmd: list[str], cwd: Path,
+             env: dict[str, str], recording: Recording) -> dict:
     print("")
     print("=" * 64)
-    print(f"  TAHAP {nomor}: {nama}")
+    print(f"  TAHAP {number}: {name}")
     print("=" * 64)
 
-    mulai_iso = now_iso()
-    mulai = time.monotonic()
-    hasil = subprocess.run(cmd, cwd=cwd, env=env)
-    durasi = time.monotonic() - mulai
-    selesai_iso = now_iso()
+    start_iso = now_iso()
+    start = time.monotonic()
+    result = subprocess.run(cmd, cwd=cwd, env=env)
+    duration = time.monotonic() - start
+    finished_iso = now_iso()
 
-    status = "selesai" if hasil.returncode == 0 else "gagal"
-    catatan = rekaman.add_stage(
-        nomor, nama, cmd, mulai_iso, selesai_iso, durasi, status=status,
+    status = "selesai" if result.returncode == 0 else "gagal"
+    note = recording.add_stage(
+        number, name, cmd, start_iso, finished_iso, duration, status=status,
     )
 
-    if hasil.returncode != 0:
+    if result.returncode != 0:
         print("")
-        print(f"❌ GAGAL di tahap: {nama}")
+        print(f"❌ GAGAL di tahap: {name}")
         print(f"   Command: {' '.join(cmd)}")
-        sys.exit(hasil.returncode)
+        sys.exit(result.returncode)
 
-    print(f"✅ {nama} — {durasi:.1f} detik")
-    return catatan
+    print(f"✅ {name} — {duration:.1f} detik")
+    return note
 
 
 def check_production_brand(production: Path) -> None:
     """Hentikan produksi kalau ada kata brand terlarang di konten."""
-    temuan = check_brand(production)
-    if not temuan:
+    finding = check_brand(production)
+    if not finding:
         print("→ Brand guard: bersih")
         return
     print("❌ Kata brand terlarang ditemukan:")
-    for item in temuan:
+    for item in finding:
         print(f"   {item['path']}:{item['line']}: {item['text']}")
     sys.exit(
         "ERROR: ganti kata terlarang dengan kata netral "
@@ -665,14 +665,14 @@ def prepare_production_models(production: Path) -> None:
         sys.exit(f"ERROR: model 3D: {err}")
 
 
-def check_prerequisites(production: Path, urutan: list[int],
+def check_prerequisites(production: Path, order: list[int],
                   skip_tts: bool,
                   scene_rel: str = "02-blender/scene.py",
                   overlay_rel: str = "05-overlay/build.py") -> None:
     """Pastikan file input & tool yang dibutuhkan tahap terpilih tersedia."""
     narration = production / "01-research" / "narration.txt"
     narasi = production / "04-audio" / "narration.wav"
-    narasi_rapi = production / "04-audio" / "narration-clean.wav"
+    narration_clean = production / "04-audio" / "narration-clean.wav"
     words_json = production / "04-audio" / "words.json"
     scene_blend = production / "02-blender" / "scene.blend"
     plate_mp4 = production / "05-overlay" / "assets" / "plate.mp4"
@@ -680,31 +680,31 @@ def check_prerequisites(production: Path, urutan: list[int],
     film_silent = production / "06-output" / "film-silent.mp4"
     film_final = production / "06-output" / "film-final.mp4"
 
-    masalah = []
-    peringatan = []
+    problem = []
+    warning = []
 
-    def butuh(nomor: int) -> bool:
-        return nomor in urutan
+    def butuh(number: int) -> bool:
+        return number in order
 
     if butuh(2):
         if skip_tts:
-            if not narasi_rapi.exists() and not narasi.exists():
-                masalah.append(
+            if not narration_clean.exists() and not narasi.exists():
+                problem.append(
                     "  - --skip-tts butuh 04-audio/narration-clean.wav "
                     "(atau narration.wav)"
                 )
         elif not narration.exists():
-            masalah.append(f"  - {narration} (naskah 150-158 kata)")
+            problem.append(f"  - {narration} (naskah 150-158 kata)")
 
     if butuh(3):
         if not shutil.which("blender"):
-            masalah.append("  - blender tidak ada di PATH")
+            problem.append("  - blender tidak ada di PATH")
         if not (production / scene_rel).is_file():
-            masalah.append(
+            problem.append(
                 f"  - {production / scene_rel} (scene per produksi wajib ada)"
             )
-        if not words_json.exists() and not narasi_rapi.exists():
-            peringatan.append(
+        if not words_json.exists() and not narration_clean.exists():
+            warning.append(
                 "  - Narasi belum ada: durasi plat memakai TARGET_DUR dari "
                 "job.env, bukan durasi narasi.\n"
                 "    Jalankan tahap 2 dulu supaya durasi ikut narasi."
@@ -712,48 +712,48 @@ def check_prerequisites(production: Path, urutan: list[int],
 
     if butuh(4):
         if not shutil.which("blender"):
-            masalah.append("  - blender tidak ada di PATH")
+            problem.append("  - blender tidak ada di PATH")
         if not scene_blend.exists() and not butuh(3):
-            masalah.append(
+            problem.append(
                 f"  - {scene_blend} (jalankan tahap 3 / "
                 f"blender -b --python {scene_rel}, dari folder produksi)"
             )
 
     if butuh(6):
         if not (production / overlay_rel).is_file():
-            masalah.append(
+            problem.append(
                 f"  - {production / overlay_rel} (build overlay wajib ada)"
             )
         if not butuh(2) and not words_json.exists():
-            masalah.append(f"  - {words_json} (jalankan tahap 2)")
+            problem.append(f"  - {words_json} (jalankan tahap 2)")
         if not narration.exists():
-            masalah.append(f"  - {narration}")
+            problem.append(f"  - {narration}")
 
     if butuh(7):
         if not index_html.exists() and not butuh(6):
-            masalah.append(f"  - {index_html} (jalankan tahap 6)")
+            problem.append(f"  - {index_html} (jalankan tahap 6)")
         if not plate_mp4.exists() and not butuh(5):
-            masalah.append(f"  - {plate_mp4} (jalankan tahap 4–5)")
+            problem.append(f"  - {plate_mp4} (jalankan tahap 4–5)")
         if not shutil.which("hyperframes") and not shutil.which("npx"):
-            masalah.append("  - hyperframes / npx tidak ada di PATH")
+            problem.append("  - hyperframes / npx tidak ada di PATH")
         if not (production / "05-overlay" / "hyperframes.json").exists():
-            masalah.append("  - 05-overlay/hyperframes.json tidak ada")
+            problem.append("  - 05-overlay/hyperframes.json tidak ada")
 
     if butuh(8) and not butuh(7) \
             and not film_silent.exists() and not film_final.exists():
-        masalah.append(
+        problem.append(
             f"  - {film_silent} (jalankan tahap 7 / render HyperFrames)"
         )
 
     if shutil.which("ffmpeg") is None and any(butuh(n) for n in (2, 5, 7, 8)):
-        masalah.append("  - ffmpeg tidak ada di PATH")
+        problem.append("  - ffmpeg tidak ada di PATH")
 
-    for pesan in peringatan:
-        print(f"⚠️  {pesan}")
+    for message in warning:
+        print(f"⚠️  {message}")
 
-    if masalah:
+    if problem:
         print("❌ Prasyarat belum lengkap:")
-        print("\n".join(masalah))
+        print("\n".join(problem))
         print("")
         print("Lihat TUTORIAL.md bagian 2 (Prasyarat & instalasi).")
         sys.exit(1)
@@ -761,24 +761,24 @@ def check_prerequisites(production: Path, urutan: list[int],
 
 def run_check_narration(production: Path, py: str) -> None:
     """Gate 0: lint naskah sebelum TTS. Gagal = hentikan pipeline."""
-    skrip = SCRIPTS / "check_narration.py"
-    if not skrip.exists():
+    script = SCRIPTS / "check_narration.py"
+    if not script.exists():
         print("⚠️  scripts/check_narration.py tidak ada; Gate 0 dilewati.")
         return
 
-    cmd = [py, str(skrip), "--production", str(production)]
+    cmd = [py, str(script), "--production", str(production)]
 
     print("")
     print("=" * 64)
     print("  GATE 0: cek naskah (sebelum TTS)")
     print("=" * 64)
 
-    hasil = subprocess.run(cmd, cwd=ROOT)
-    if hasil.returncode != 0:
+    result = subprocess.run(cmd, cwd=ROOT)
+    if result.returncode != 0:
         print("")
         print("❌ Gate 0 gagal: naskah belum lolos lint.")
         print("   Perbaiki naskah, atau pakai --skip-cek-naskah.")
-        sys.exit(hasil.returncode)
+        sys.exit(result.returncode)
 
 
 def check_production_storyboard(production: Path, py: str) -> None:
@@ -787,10 +787,10 @@ def check_production_storyboard(production: Path, py: str) -> None:
     `storyboard.md` hilang = FAIL (bukan dilewati diam-diam): tanpa rencana,
     tidak ada dasar untuk menilai loop visual di Gate 2/4.
     """
-    skrip = SCRIPTS / "check_storyboard.py"
-    adegan = production / "01-research" / "storyboard.md"
+    script = SCRIPTS / "check_storyboard.py"
+    storyboard = production / "01-research" / "storyboard.md"
 
-    if not skrip.exists():
+    if not script.exists():
         print("⚠️  scripts/check_storyboard.py tidak ada; cek adegan dilewati "
               "(alat repo hilang).")
         return
@@ -800,7 +800,7 @@ def check_production_storyboard(production: Path, py: str) -> None:
     print("  GATE 0: cek rencana adegan (sebelum TTS)")
     print("=" * 64)
 
-    if not adegan.exists():
+    if not storyboard.exists():
         print("❌ 01-research/storyboard.md tidak ada: rencana adegan wajib.")
         print("   Salin template/01-research/storyboard.md.example, isi satu baris "
               "per beat,")
@@ -810,14 +810,14 @@ def check_production_storyboard(production: Path, py: str) -> None:
         print("   Lalu jalankan scripts/check_storyboard.py --strict.")
         sys.exit(1)
 
-    hasil = subprocess.run(
-        [py, str(skrip), "--production", str(production), "--strict"],
+    result = subprocess.run(
+        [py, str(script), "--production", str(production), "--strict"],
         cwd=ROOT,
     )
-    if hasil.returncode != 0:
+    if result.returncode != 0:
         print("❌ cek_adegan gagal: perbaiki rencana adegan, "
               "atau pakai --skip-cek-adegan.")
-        sys.exit(hasil.returncode)
+        sys.exit(result.returncode)
 
 
 def check_qa_frames(production: Path, py: str) -> None:
@@ -827,8 +827,8 @@ def check_qa_frames(production: Path, py: str) -> None:
         print("⚠️  03-plate kosong; QA frame dilewati.")
         return
 
-    skrip = SCRIPTS / "qa_frames.py"
-    if not skrip.exists():
+    script = SCRIPTS / "qa_frames.py"
+    if not script.exists():
         print("⚠️  scripts/qa_frames.py tidak ada; QA frame dilewati.")
         return
 
@@ -837,33 +837,33 @@ def check_qa_frames(production: Path, py: str) -> None:
     print("  QA FRAME: scan sebelum encode")
     print("=" * 64)
 
-    hasil = subprocess.run(
-        [py, str(skrip), "--production", str(production)], cwd=ROOT
+    result = subprocess.run(
+        [py, str(script), "--production", str(production)], cwd=ROOT
     )
-    if hasil.returncode != 0:
+    if result.returncode != 0:
         print("❌ qa_frames gagal dijalankan.")
-        sys.exit(hasil.returncode)
+        sys.exit(result.returncode)
 
-    skrip_seam = SCRIPTS / "check_loop.py"
-    if skrip_seam.exists():
+    script_seam = SCRIPTS / "check_loop.py"
+    if script_seam.exists():
         print("")
         print("=" * 64)
         print("  CEK SEAM: frame 1 vs guard N+1")
         print("=" * 64)
-        hasil = subprocess.run(
-            [py, str(skrip_seam), "--production", str(production)],
+        result = subprocess.run(
+            [py, str(script_seam), "--production", str(production)],
             cwd=ROOT,
         )
-        if hasil.returncode != 0:
+        if result.returncode != 0:
             print("❌ cek seam gagal: guard N+1 tidak identik dengan frame 1 "
                   "atau tidak ada. Perbaiki scene, jangan encode.")
-            sys.exit(hasil.returncode)
+            sys.exit(result.returncode)
     else:
         print("⚠️  scripts/check_loop.py tidak ada; cek seam dilewati.")
 
-    laporan = production / "06-output" / "qa" / "scan.json"
+    report = production / "06-output" / "qa" / "scan.json"
     try:
-        data = json.loads(laporan.read_text(encoding="utf-8"))
+        data = json.loads(report.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         print("⚠️  scan.json tidak terbaca; QA frame dilewati.")
         return
@@ -878,7 +878,7 @@ def check_qa_frames(production: Path, py: str) -> None:
 
     if critical:
         print(f"❌ {critical} frame suspect kritis (near-black). "
-              f"Lihat {laporan.relative_to(ROOT)}")
+              f"Lihat {report.relative_to(ROOT)}")
         kritis = [item for item in data.get("suspects", [])
                   if item.get("severity", "critical") == "critical"]
         for item in kritis[:10]:
@@ -890,13 +890,13 @@ def check_qa_frames(production: Path, py: str) -> None:
 
     if advisory:
         print(f"⚠️  {advisory} frame beda dari tetangga (advisory, bukan "
-              f"near-black): lihat {laporan.relative_to(ROOT)}")
-        beda = [item for item in data.get("suspects", [])
+              f"near-black): lihat {report.relative_to(ROOT)}")
+        diff = [item for item in data.get("suspects", [])
                 if item.get("severity") == "advisory"]
-        for item in beda[:5]:
+        for item in diff[:5]:
             print(f"   - {item.get('frame')} (skor {item.get('score')})")
-        if len(beda) > 5:
-            print(f"   … {len(beda) - 5} lagi tidak ditampilkan")
+        if len(diff) > 5:
+            print(f"   … {len(diff) - 5} lagi tidak ditampilkan")
 
     manifest = plate / "manifest.json"
     partial = False
@@ -918,9 +918,9 @@ def check_qa_frames(production: Path, py: str) -> None:
 def check_overlay_labels(production: Path, py: str) -> None:
     """Pastikan label punya anchor valid sebelum overlay dibangun."""
     labels = production / "01-research" / "labels.json"
-    skrip = SCRIPTS / "check_labels.py"
+    script = SCRIPTS / "check_labels.py"
 
-    if not skrip.exists():
+    if not script.exists():
         print("⚠️  scripts/check_labels.py tidak ada; cek label dilewati "
               "(alat repo hilang).")
         return
@@ -937,24 +937,24 @@ def check_overlay_labels(production: Path, py: str) -> None:
     print("  CEK LABEL: anchor & timing sebelum build overlay")
     print("=" * 64)
 
-    hasil = subprocess.run(
-        [py, str(skrip), "--production", str(production), "--strict"],
+    result = subprocess.run(
+        [py, str(script), "--production", str(production), "--strict"],
         cwd=ROOT,
     )
-    if hasil.returncode != 0:
+    if result.returncode != 0:
         print("❌ cek_label gagal: perbaiki labels.json/anchor, "
               "atau pakai --skip-cek-label.")
-        sys.exit(hasil.returncode)
+        sys.exit(result.returncode)
 
 
 def check_qa_scene(production: Path, py: str, strict: bool) -> None:
     """Gate 2: QA scene + preview ladder setelah tahap 3."""
-    skrip = SCRIPTS / "qa_scene.py"
-    if not skrip.exists():
+    script = SCRIPTS / "qa_scene.py"
+    if not script.exists():
         print("⚠️  scripts/qa_scene.py tidak ada; Gate 2 dilewati.")
         return
 
-    cmd = [py, str(skrip), "--production", str(production)]
+    cmd = [py, str(script), "--production", str(production)]
     if strict:
         cmd.append("--strict")
 
@@ -963,15 +963,15 @@ def check_qa_scene(production: Path, py: str, strict: bool) -> None:
     print("  GATE 2: QA scene + preview (sebelum render mahal)")
     print("=" * 64)
 
-    hasil = subprocess.run(cmd, cwd=ROOT)
-    if hasil.returncode == 2:
+    result = subprocess.run(cmd, cwd=ROOT)
+    if result.returncode == 2:
         print("⚠️  QA scene tidak tersedia (blender gagal/tidak ada). "
               "Gate 2 harus diperiksa manusia; jangan anggap lulus.")
         return
-    if hasil.returncode != 0:
+    if result.returncode != 0:
         print("❌ Gate 2 gagal: defect scene kritis. "
               "Perbaiki scene, atau pakai --skip-qa-scene.")
-        sys.exit(hasil.returncode)
+        sys.exit(result.returncode)
 
     preview = SCRIPTS / "preview_cues.py"
     if preview.exists():
@@ -1065,8 +1065,8 @@ def main():
             print("Belum ada produksi. Buat: python run.py --new \"judul\"")
         else:
             for p in ada:
-                status, versi, output = summarize_output(p)
-                print(f"  {status}  {versi:<4} {p.name}")
+                status, version, output = summarize_output(p)
+                print(f"  {status}  {version:<4} {p.name}")
                 print(f"           output: {output}")
         return
 
@@ -1076,7 +1076,7 @@ def main():
 
     use_venv()
 
-    daftar_pause = resolve_pause_stages(
+    list_pause = resolve_pause_stages(
         args.pause, args.yes, sys.stdin.isatty()
     )
 
@@ -1092,12 +1092,12 @@ def main():
     overlay_file = production / overlay_rel
 
     if args.only:
-        urutan = [args.only]
+        order = [args.only]
     else:
-        urutan = list(range(max(2, args.dari), 9))
+        order = list(range(max(2, args.dari), 9))
 
-    if daftar_pause:
-        tidak_jalan = sorted(daftar_pause - set(urutan))
+    if list_pause:
+        tidak_jalan = sorted(list_pause - set(order))
         if tidak_jalan:
             print(
                 "⚠️  --pause diabaikan untuk tahap yang tidak dijalankan: "
@@ -1108,24 +1108,24 @@ def main():
         print("⚠️  --range hanya dipakai dengan --only 4; diabaikan.")
         args.rentang = None
 
-    rekaman = Recording(production, slug)
+    recording = Recording(production, slug)
 
     try:
         ensure_overlay_assets(production)
-        check_prerequisites(production, urutan, args.skip_tts,
+        check_prerequisites(production, order, args.skip_tts,
                       scene_rel=scene_rel, overlay_rel=overlay_rel)
         if str(cfg.get("BRAND_GUARD", "1")) == "1":
             check_production_brand(production)
 
         py = str(VENV_PY) if VENV_PY.exists() else sys.executable
 
-        if 2 in urutan:
+        if 2 in order:
             if not args.skip_cek_naskah:
                 run_check_narration(production, py)
             if not args.skip_cek_adegan:
                 check_production_storyboard(production, py)
 
-        if 3 in urutan:
+        if 3 in order:
             prepare_production_models(production)
 
         tts_cmd = [
@@ -1154,7 +1154,7 @@ def main():
 
         build_cmd = [py, str(overlay_file)]
 
-        tahap = {
+        stage = {
             2: ("Suara + alignment", tts_cmd),
             3: ("Model 3D", [
                 "blender", "-b", "--python", str(scene_file),
@@ -1174,7 +1174,7 @@ def main():
         }
 
         if args.rentang:
-            tahap[4][1].extend(["--range", args.rentang])
+            stage[4][1].extend(["--range", args.rentang])
 
         (production / "02-blender").mkdir(exist_ok=True)
 
@@ -1183,49 +1183,49 @@ def main():
         # Teruskan angka job.env yang sudah digabung ke script tahap. Script
         # yang membaca environment (mis. FPS di 03_encode_plate.sh) ikut
         # konsisten tanpa perlu sumber angka kedua.
-        for kunci in ORDER_JOBCFG:
-            env[kunci] = str(cfg[kunci])
+        for key in ORDER_JOBCFG:
+            env[key] = str(cfg[key])
 
         print(f"→ Produksi: {slug}")
-        asal_cfg = "job.env" if (production / "job.env").exists() else "default"
-        asal_dur = "" if cfg["words"] else " (TARGET_DUR, words.json belum ada)"
-        print(f"→ Konfigurasi: {asal_cfg} (FPS {cfg['FPS']}, "
-              f"DUR {cfg['DUR']:.2f}s{asal_dur}, {cfg['FRAMES']} frame video "
+        origin_cfg = "job.env" if (production / "job.env").exists() else "default"
+        origin_dur = "" if cfg["words"] else " (TARGET_DUR, words.json belum ada)"
+        print(f"→ Konfigurasi: {origin_cfg} (FPS {cfg['FPS']}, "
+              f"DUR {cfg['DUR']:.2f}s{origin_dur}, {cfg['FRAMES']} frame video "
               f"+ guard = {cfg['RENDER_FRAMES']} render)")
-        print(f"→ Menjalankan tahap: {', '.join(map(str, urutan))}")
-        if daftar_pause:
-            aktif = sorted(daftar_pause & set(urutan))
-            if aktif:
+        print(f"→ Menjalankan tahap: {', '.join(map(str, order))}")
+        if list_pause:
+            active = sorted(list_pause & set(order))
+            if active:
                 print(
                     "→ Titik periksa setelah tahap: "
-                    f"{', '.join(map(str, aktif))}"
+                    f"{', '.join(map(str, active))}"
                 )
             else:
                 print("→ Tidak ada titik periksa di urutan ini.")
         else:
             print("→ Titik periksa: tidak aktif")
 
-        for nomor in urutan:
+        for number in order:
             # Preview HyperFrames (tahap 6) membaca music.json saat build;
             # buat cue default sebelum build kalau --only 6 melewati tahap 2.
-            if nomor == 6:
+            if number == 6:
                 prepare_default_sfx(production, cfg)
-            if nomor == 5 and not args.skip_qa:
+            if number == 5 and not args.skip_qa:
                 check_qa_frames(production, py)
-            if nomor == 6 and not args.skip_cek_label:
+            if number == 6 and not args.skip_cek_label:
                 check_overlay_labels(production, py)
-            nama, cmd = tahap[nomor]
-            cwd = production / "05-overlay" if nomor == 7 else production
-            catatan = run(nomor, nama, cmd, cwd=cwd, env=env,
-                               rekaman=rekaman)
-            if nomor == 2:
+            name, cmd = stage[number]
+            cwd = production / "05-overlay" if number == 7 else production
+            note = run(number, name, cmd, cwd=cwd, env=env,
+                               recording=recording)
+            if number == 2:
                 prepare_default_sfx(production, cfg)
-            if nomor == 3 and not args.skip_qa_scene:
+            if number == 3 and not args.skip_qa_scene:
                 check_qa_scene(production, py, args.strict_qa_scene)
-            if nomor in daftar_pause:
+            if number in list_pause:
                 wait_at_checkpoint(
-                    nomor, nama, production, rekaman,
-                    mulai_tahap=catatan["started_at"],
+                    number, name, production, recording,
+                    stage_start=note["started_at"],
                 )
 
         film_final = production / "06-output" / "film-final.mp4"
@@ -1236,9 +1236,9 @@ def main():
         print("=" * 64)
         print("  SELESAI")
         print("=" * 64)
-        if 8 in urutan and film_final.exists():
+        if 8 in order and film_final.exists():
             print(f"  Film: {film_final.relative_to(ROOT)}  (dengan audio)")
-        elif 7 in urutan and film_silent.exists():
+        elif 7 in order and film_silent.exists():
             print(f"  Render senyap: {film_silent.relative_to(ROOT)}")
             print("  Belum ada audio — jalankan tahap 8 untuk mux narasi.")
         elif film_final.exists():
@@ -1251,14 +1251,14 @@ def main():
               "juri v4, lalu Gate 4 diputuskan manusia.")
         print("  AI tidak bisa menyetujui tayang.")
     finally:
-        rekaman.finished()
-        rekaman.write()
+        recording.finished()
+        recording.write()
         try:
-            label_waktu = rekaman.path.relative_to(ROOT)
+            label_time = recording.path.relative_to(ROOT)
         except ValueError:
-            label_waktu = rekaman.path
+            label_time = recording.path
         print("")
-        print(f"→ Waktu mesin/manusia: {label_waktu}")
+        print(f"→ Waktu mesin/manusia: {label_time}")
 
 
 if __name__ == "__main__":

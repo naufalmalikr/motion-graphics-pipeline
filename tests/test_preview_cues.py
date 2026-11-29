@@ -23,27 +23,27 @@ if ADA_PIL:
 
 
 def _cues_example():
-    kalimat = [
+    sentence = [
         ("S01", "satu dua", 0.0, 2.0),
         ("S02", "tiga empat", 2.0, 4.0),
         ("S03", "lima enam", 4.0, 5.9),
     ]
     words = []
-    for sid, teks, start, end in kalimat:
-        daftar = teks.split()
-        langkah = (end - start) / len(daftar)
+    for sid, text, start, end in sentence:
+        daftar = text.split()
+        step = (end - start) / len(daftar)
         for i, word in enumerate(daftar):
             words.append({
                 "sid": sid,
                 "word": word,
-                "start": round(start + i * langkah, 3),
-                "end": round(start + (i + 1) * langkah, 3),
+                "start": round(start + i * step, 3),
+                "end": round(start + (i + 1) * step, 3),
             })
     return Cues(words={
         "dur": 6.0,
         "sentences": [
-            {"sid": sid, "text": teks, "start": start, "end": end}
-            for sid, teks, start, end in kalimat
+            {"sid": sid, "text": text, "start": start, "end": end}
+            for sid, text, start, end in sentence
         ],
         "words": words,
     })
@@ -55,20 +55,20 @@ class CuePentingTest(unittest.TestCase):
         self.cues = _cues_example()
 
     def test_max_stills_0_all_cue(self):
-        hasil = preview_cues.cue_important(self.cues, 180, 30, 0)
+        result = preview_cues.cue_important(self.cues, 180, 30, 0)
 
         self.assertEqual(
-            [item["label"] for item in hasil],
+            [item["label"] for item in result],
             ["hook", "section S02", "finale", "loop"],
         )
-        self.assertEqual([item["frame"] for item in hasil], [1, 60, 120, 180])
-        self.assertEqual(hasil[-1]["sid"], "loop")
+        self.assertEqual([item["frame"] for item in result], [1, 60, 120, 180])
+        self.assertEqual(result[-1]["sid"], "loop")
 
     def test_max_stills_2_cut(self):
-        hasil = preview_cues.cue_important(self.cues, 180, 30, 2)
+        result = preview_cues.cue_important(self.cues, 180, 30, 2)
 
-        self.assertEqual(len(hasil), 2)
-        self.assertEqual([item["label"] for item in hasil], ["hook", "loop"])
+        self.assertEqual(len(result), 2)
+        self.assertEqual([item["label"] for item in result], ["hook", "loop"])
 
 
 if __name__ == "__main__":

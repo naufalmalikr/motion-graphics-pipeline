@@ -36,7 +36,7 @@ def _words() -> dict:
 
 
 def _production(tmp: Path, labels: list[dict] | None = None,
-              *, aset: bool = True) -> Path:
+              *, asset: bool = True) -> Path:
     (tmp / "01-research").mkdir(parents=True, exist_ok=True)
     (tmp / "04-audio").mkdir(parents=True, exist_ok=True)
     (tmp / "05-overlay" / "assets" / "sfx").mkdir(parents=True, exist_ok=True)
@@ -51,9 +51,9 @@ def _production(tmp: Path, labels: list[dict] | None = None,
         ]
     (tmp / "01-research" / "labels.json").write_text(
         json.dumps({"labels": labels}), encoding="utf-8")
-    if aset:
-        for nama in ("tick-label.wav", "thump-punch.wav"):
-            (tmp / "05-overlay" / "assets" / "sfx" / nama).write_bytes(b"")
+    if asset:
+        for name in ("tick-label.wav", "thump-punch.wav"):
+            (tmp / "05-overlay" / "assets" / "sfx" / name).write_bytes(b"")
     return tmp
 
 
@@ -133,7 +133,7 @@ class SfxDefaultTest(unittest.TestCase):
                          '{"sfx": [{"file": "x.wav", "at": 1.0}]}\n')
 
     def test_without_asset_skipped(self):
-        root = _production(Path(self._tmp.name) / "tanpa-aset", aset=False)
+        root = _production(Path(self._tmp.name) / "tanpa-aset", asset=False)
         with contextlib.redirect_stderr(io.StringIO()) as err:
             cue = sfx_default.build_cues(root)
         self.assertIsNone(cue)

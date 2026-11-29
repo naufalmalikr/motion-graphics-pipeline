@@ -90,8 +90,8 @@ RANGE_RE = re.compile(
 )
 
 
-def _check(cek_id: str, nama: str, status: str, detail: str) -> dict:
-    return {"id": cek_id, "nama": nama, "status": status, "detail": detail}
+def _check(cek_id: str, name: str, status: str, detail: str) -> dict:
+    return {"id": cek_id, "nama": name, "status": status, "detail": detail}
 
 
 def _cut(items: list[str], maks: int = 6) -> str:
@@ -108,67 +108,67 @@ def _norm_sid(token: str) -> str:
     return f"S{int(m.group(1)):02d}"
 
 
-def parse_sid_cell(teks: str) -> tuple[list[str], list[str]]:
+def parse_sid_cell(text: str) -> tuple[list[str], list[str]]:
     """Pecah sel SID jadi daftar SID; rentang `S02–S05` diperluas."""
-    hasil: list[str] = []
-    salah: list[str] = []
-    for bagian in re.split(r"[,;/]", teks):
-        bagian = bagian.strip()
-        if not bagian:
+    result: list[str] = []
+    wrong: list[str] = []
+    for part in re.split(r"[,;/]", text):
+        part = part.strip()
+        if not part:
             continue
-        m = RANGE_RE.match(bagian)
+        m = RANGE_RE.match(part)
         if m:
-            awal = int(SID_RE.match(m.group(1)).group(1))
-            akhir = int(SID_RE.match(m.group(2)).group(1))
-            if akhir < awal:
-                salah.append(f"{bagian} (rentang terbalik)")
+            start = int(SID_RE.match(m.group(1)).group(1))
+            end = int(SID_RE.match(m.group(2)).group(1))
+            if end < start:
+                wrong.append(f"{part} (rentang terbalik)")
                 continue
-            hasil.extend(f"S{n:02d}" for n in range(awal, akhir + 1))
+            result.extend(f"S{n:02d}" for n in range(start, end + 1))
             continue
         try:
-            hasil.append(_norm_sid(bagian))
+            result.append(_norm_sid(part))
         except ValueError:
-            salah.append(bagian)
-    return list(dict.fromkeys(hasil)), salah
+            wrong.append(part)
+    return list(dict.fromkeys(result)), wrong
 
 
-def split_objects(teks: str) -> list[str]:
+def split_objects(text: str) -> list[str]:
     """Pisahkan objek dengan koma/titik koma; spasi dirapikan."""
-    hasil: list[str] = []
-    for bagian in re.split(r"[,;/]", teks):
-        nama = " ".join(bagian.split()).strip(" .")
-        if nama:
-            hasil.append(nama)
-    return list(dict.fromkeys(hasil))
+    result: list[str] = []
+    for part in re.split(r"[,;/]", text):
+        name = " ".join(part.split()).strip(" .")
+        if name:
+            result.append(name)
+    return list(dict.fromkeys(result))
 
 
-def _cell(sel: list[str], i: int) -> str:
-    return sel[i].strip() if i < len(sel) else ""
+def _cell(cell: list[str], i: int) -> str:
+    return cell[i].strip() if i < len(cell) else ""
 
 
-def parse_table(teks: str) -> tuple[list[str] | None, dict[str, int] | None,
+def parse_table(text: str) -> tuple[list[str] | None, dict[str, int] | None,
                                     list[tuple[int, list[str]]]]:
     """Ambil tabel pertama yang punya semua kolom wajib."""
     header: list[str] | None = None
     idx: dict[str, int] | None = None
     baris: list[tuple[int, list[str]]] = []
 
-    for nomor, teks_baris in enumerate(teks.splitlines(), start=1):
-        line = teks_baris.strip()
+    for number, text_line in enumerate(text.splitlines(), start=1):
+        line = text_line.strip()
         if not line.startswith("|"):
             if header is not None and baris:
                 break
             continue
-        sel = [s.strip() for s in line.strip("|").split("|")]
+        cell = [s.strip() for s in line.strip("|").split("|")]
         if header is None:
-            nama = [s.casefold() for s in sel]
-            if all(k in nama for k in COLUMN_REQUIRED):
-                header = nama
-                idx = {k: nama.index(k) for k in COLUMN_REQUIRED}
+            name = [s.casefold() for s in cell]
+            if all(k in name for k in COLUMN_REQUIRED):
+                header = name
+                idx = {k: name.index(k) for k in COLUMN_REQUIRED}
             continue
-        if all(re.fullmatch(r":?-{2,}:?", s) for s in sel if s):
+        if all(re.fullmatch(r":?-{2,}:?", s) for s in cell if s):
             continue
-        baris.append((nomor, sel))
+        baris.append((number, cell))
 
     return header, idx, baris
 
@@ -177,17 +177,17 @@ def read_narration_sids(path: Path) -> tuple[list[str], str | None]:
     """SID naskah sesuai aturan tahap 2; (daftar, pesan_error|None)."""
     if not path.is_file():
         return [], f"{path} tidak ada"
-    baris = [
+    line_2 = [
         b.strip() for b in path.read_text(encoding="utf-8-sig").splitlines()
         if b.strip() and not b.strip().startswith("#")
     ]
-    if not baris:
+    if not line_2:
         return [], f"{path} kosong"
 
-    berprefix = [PREFIX_RE.match(b) is not None for b in baris]
+    berprefix = [PREFIX_RE.match(b) is not None for b in line_2]
     if all(berprefix):
         sids: list[str] = []
-        for b in baris:
+        for b in line_2:
             m = PREFIX_RE.match(b)
             if not m.group(2).strip():
                 return [], f"{path}: kalimat {m.group(1)} kosong"
@@ -202,24 +202,24 @@ def read_narration_sids(path: Path) -> tuple[list[str], str | None]:
             "pakai S01|... untuk semua baris atau tanpa ID sama sekali"
         )
 
-    kalimat = check_narration.split_sentences(" ".join(baris))
-    return [f"S{i:02d}" for i in range(1, len(kalimat) + 1)], None
+    sentence = check_narration.split_sentences(" ".join(line_2))
+    return [f"S{i:02d}" for i in range(1, len(sentence) + 1)], None
 
 
-def _report(production: Path, adegan_path: Path, naskah_path: Path,
+def _report(production: Path, storyboard_path: Path, narration_path: Path,
              strict: bool, beats: list[dict], checks: list[dict]) -> dict:
-    ringkasan = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
+    summary = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
     for c in checks:
-        ringkasan[c["status"]] = ringkasan.get(c["status"], 0) + 1
-    gagal = ringkasan["fail"] > 0 or (strict and ringkasan["warn"] > 0)
+        summary[c["status"]] = summary.get(c["status"], 0) + 1
+    gagal = summary["fail"] > 0 or (strict and summary["warn"] > 0)
     return {
         "production": str(production),
-        "adegan_path": str(adegan_path),
-        "naskah_path": str(naskah_path),
+        "adegan_path": str(storyboard_path),
+        "naskah_path": str(narration_path),
         "strict": strict,
         "jumlah_beat": len(beats),
         "checks": checks,
-        "ringkasan": ringkasan,
+        "ringkasan": summary,
         "verdict": "FAIL" if gagal else "PASS",
         "exit_code": 1 if gagal else 0,
     }
@@ -228,37 +228,37 @@ def _report(production: Path, adegan_path: Path, naskah_path: Path,
 def lint_storyboard(production: Path, strict: bool = False) -> dict:
     """Periksa storyboard.md satu produksi. Tidak mencetak; dipakai unit test."""
     production = Path(production)
-    adegan_path = production / "01-research" / "storyboard.md"
-    naskah_path = production / "01-research" / "narration.txt"
+    storyboard_path = production / "01-research" / "storyboard.md"
+    narration_path = production / "01-research" / "narration.txt"
     checks: list[dict] = []
     beats: list[dict] = []
 
     def warn_status() -> str:
         return "fail" if strict else "warn"
 
-    if not adegan_path.is_file():
+    if not storyboard_path.is_file():
         # Mengikuti pola cek_label: hilang = WARN di mode normal, FAIL di
         # --strict. Produksi lama tetap bisa jalan; produksi baru wajib
         # mengisinya karena `run.py --new` menyalin template.
         checks.append(_check(
             "adegan_ada", "Rencana adegan", warn_status(),
-            f"{adegan_path} tidak ada; salin dari "
+            f"{storyboard_path} tidak ada; salin dari "
             "template/01-research/storyboard.md.example lalu isi per beat",
         ))
-        return _report(production, adegan_path, naskah_path, strict,
+        return _report(production, storyboard_path, narration_path, strict,
                         beats, checks)
 
     checks.append(_check("adegan_ada", "Rencana adegan", "ok",
-                         str(adegan_path)))
-    teks = adegan_path.read_text(encoding="utf-8-sig")
-    header, idx, rows = parse_table(teks)
+                         str(storyboard_path)))
+    text = storyboard_path.read_text(encoding="utf-8-sig")
+    header, idx, rows = parse_table(text)
 
     if header is None or idx is None:
         checks.append(_check(
             "adegan_tabel", "Tabel adegan", "fail",
             "tabel dengan kolom SID, Objek, Aksi, Peran tidak ditemukan",
         ))
-        return _report(production, adegan_path, naskah_path, strict,
+        return _report(production, storyboard_path, narration_path, strict,
                         beats, checks)
     checks.append(_check(
         "adegan_tabel", "Tabel adegan", "ok",
@@ -272,41 +272,41 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
             "adegan_baris", "Baris beat", "fail",
             "tabel ditemukan tetapi tidak ada baris beat",
         ))
-        return _report(production, adegan_path, naskah_path, strict,
+        return _report(production, storyboard_path, narration_path, strict,
                         beats, checks)
 
-    for nomor, sel in rows:
-        sid_teks = _cell(sel, idx["sid"])
-        objek_teks = _cell(sel, idx["objek"])
-        sids, salah = parse_sid_cell(sid_teks)
-        aksi = _cell(sel, idx["aksi"])
+    for number, cell in rows:
+        sid_text = _cell(cell, idx["sid"])
+        object_text = _cell(cell, idx["objek"])
+        sids, wrong = parse_sid_cell(sid_text)
+        action = _cell(cell, idx["aksi"])
         # Kolom tambahan (mis. Kamera, Latar, Ilustrasi) dihitung sebagai
         # bagian deskripsi shot supaya penulis tidak dipaksa meringkas semuanya
         # ke satu sel.
-        terpakai = set(idx.values())
+        used_2 = set(idx.values())
         tambahan = [
-            s for i, s in enumerate(sel) if i not in terpakai and s.strip()
+            s for i, s in enumerate(cell) if i not in used_2 and s.strip()
         ]
         beats.append({
-            "baris": nomor,
-            "sid_teks": sid_teks,
+            "baris": number,
+            "sid_teks": sid_text,
             "sids": sids,
-            "sid_salah": salah,
-            "objek_teks": objek_teks,
-            "objek": split_objects(objek_teks),
-            "aksi": aksi,
-            "detail": " ".join([aksi, *tambahan]).strip(),
-            "peran": _cell(sel, idx["peran"]),
+            "sid_salah": wrong,
+            "objek_teks": object_text,
+            "objek": split_objects(object_text),
+            "aksi": action,
+            "detail": " ".join([action, *tambahan]).strip(),
+            "peran": _cell(cell, idx["peran"]),
         })
 
-    kurang = [
+    less = [
         f"baris {b['baris']}" for b in beats
         if not (b["sid_teks"] and b["objek_teks"] and b["aksi"] and b["peran"])
     ]
-    if kurang:
+    if less:
         checks.append(_check(
             "beat_lengkap", "Kelengkapan beat", "fail",
-            "SID/Objek/Aksi/Peran kosong di " + _cut(kurang),
+            "SID/Objek/Aksi/Peran kosong di " + _cut(less),
         ))
     else:
         checks.append(_check(
@@ -334,15 +334,15 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
             f"semua deskripsi shot ≥{MIN_WORD_ACTION} kata",
         ))
 
-    tanpa_kamera = [
+    without_camera = [
         f"baris {b['baris']}" for b in beats
         if b["detail"] and not WORD_CAMERA_RE.search(b["detail"])
     ]
-    if tanpa_kamera:
+    if without_camera:
         checks.append(_check(
             "beat_kamera", "Sudut kamera", warn_status(),
             "deskripsi shot belum menyebut kamera/sudut di "
-            + _cut(tanpa_kamera)
+            + _cut(without_camera)
             + "; tulis posisi kamera atau gerakannya (mis. close-up, "
             "overhead, orbit)",
         ))
@@ -352,29 +352,29 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
             "setiap beat menyebut kamera/sudut",
         ))
 
-    sids_naskah, err = read_narration_sids(naskah_path)
+    sids_narration, err = read_narration_sids(narration_path)
     if err:
         checks.append(_check("naskah_sid", "SID naskah", "fail", err))
     else:
         checks.append(_check(
             "naskah_sid", "SID naskah", "ok",
-            f"{len(sids_naskah)} SID "
-            f"({sids_naskah[0]}–{sids_naskah[-1]})",
+            f"{len(sids_narration)} SID "
+            f"({sids_narration[0]}–{sids_narration[-1]})",
         ))
 
-    if sids_naskah:
-        diketahui = set(sids_naskah)
-        asing: list[str] = []
+    if sids_narration:
+        diketahui = set(sids_narration)
+        foreign: list[str] = []
         for b in beats:
             for token in b["sid_salah"]:
-                asing.append(f"baris {b['baris']}: {token!r} bukan SID")
+                foreign.append(f"baris {b['baris']}: {token!r} bukan SID")
             for sid in b["sids"]:
                 if sid not in diketahui:
-                    asing.append(f"baris {b['baris']}: {sid} tidak ada di naskah")
-        if asing:
+                    foreign.append(f"baris {b['baris']}: {sid} tidak ada di naskah")
+        if foreign:
             checks.append(_check(
                 "sid_beat", "SID beat vs naskah", "fail",
-                _cut(asing),
+                _cut(foreign),
             ))
         else:
             checks.append(_check(
@@ -382,8 +382,8 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
                 "semua SID beat ada di naskah",
             ))
 
-        dipakai = {sid for b in beats for sid in b["sids"]}
-        hilang = [sid for sid in sids_naskah if sid not in dipakai]
+        used = {sid for b in beats for sid in b["sids"]}
+        hilang = [sid for sid in sids_narration if sid not in used]
         if hilang:
             checks.append(_check(
                 "sid_tercakup", "Cakupan SID", warn_status(),
@@ -395,22 +395,22 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
                 "setiap SID naskah punya minimal satu beat",
             ))
 
-        urut = {sid: i for i, sid in enumerate(sids_naskah)}
-        posisi = [
+        urut = {sid: i for i, sid in enumerate(sids_narration)}
+        position = [
             (b["baris"], urut[b["sids"][0]])
             for b in beats if b["sids"] and b["sids"][0] in urut
         ]
-        mundur: list[str] = []
-        for (baris_a, pos_a), (baris_b, pos_b) in zip(posisi, posisi[1:]):
+        backward: list[str] = []
+        for (line_a, pos_a), (line_b, pos_b) in zip(position, position[1:]):
             if pos_b < pos_a:
-                mundur.append(
-                    f"baris {baris_b} ({sids_naskah[pos_b]}) setelah "
-                    f"baris {baris_a} ({sids_naskah[pos_a]})"
+                backward.append(
+                    f"baris {line_b} ({sids_narration[pos_b]}) setelah "
+                    f"baris {line_a} ({sids_narration[pos_a]})"
                 )
-        if mundur:
+        if backward:
             checks.append(_check(
                 "urutan_beat", "Urutan beat", warn_status(),
-                "urutan SID mundur: " + _cut(mundur),
+                "urutan SID mundur: " + _cut(backward),
             ))
         else:
             checks.append(_check(
@@ -418,20 +418,20 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
                 "urutan SID beat tidak mundur",
             ))
 
-        ganda = [
+        duplicate = [
             f"{sid} ({n} beat)"
             for sid, n in Counter(sid for b in beats for sid in b["sids"]).items()
             if n > 1
         ]
-        if ganda:
+        if duplicate:
             checks.append(_check(
                 "sid_ganda", "SID dipakai ulang", "info",
-                _cut(ganda),
+                _cut(duplicate),
             ))
 
     if beats:
-        peran_awal = beats[0]["peran"].casefold()
-        if ROLE_START in peran_awal:
+        role_start = beats[0]["peran"].casefold()
+        if ROLE_START in role_start:
             checks.append(_check(
                 "peran_awal", "Peran beat pertama", "ok",
                 f"{beats[0]['peran']!r}",
@@ -442,8 +442,8 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
                 f"beat pertama berperan {beats[0]['peran']!r}, bukan Hook",
             ))
 
-        peran_akhir = beats[-1]["peran"].casefold()
-        if any(k in peran_akhir for k in ROLE_END):
+        role_end = beats[-1]["peran"].casefold()
+        if any(k in role_end for k in ROLE_END):
             checks.append(_check(
                 "peran_akhir", "Peran beat terakhir", "ok",
                 f"{beats[-1]['peran']!r}",
@@ -455,21 +455,21 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
                 "tandai Loop/Penutup",
             ))
 
-        objek_awal = {o.casefold() for o in beats[0]["objek"]}
-        objek_akhir = {o.casefold() for o in beats[-1]["objek"]}
-        if objek_awal and objek_akhir:
-            sama = sorted(objek_awal & objek_akhir)
-            if sama:
+        object_start = {o.casefold() for o in beats[0]["objek"]}
+        object_end = {o.casefold() for o in beats[-1]["objek"]}
+        if object_start and object_end:
+            same = sorted(object_start & object_end)
+            if same:
                 checks.append(_check(
                     "loop_visual", "Loop visual", "ok",
-                    "objek hook kembali di beat terakhir: " + ", ".join(sama),
+                    "objek hook kembali di beat terakhir: " + ", ".join(same),
                 ))
             else:
                 checks.append(_check(
                     "loop_visual", "Loop visual", warn_status(),
-                    f"objek beat pertama ({_cut(sorted(objek_awal))}) "
+                    f"objek beat pertama ({_cut(sorted(object_start))}) "
                     f"tidak muncul di beat terakhir "
-                    f"({_cut(sorted(objek_akhir))})",
+                    f"({_cut(sorted(object_end))})",
                 ))
         else:
             checks.append(_check(
@@ -492,25 +492,25 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
                 "frame 1",
             ))
 
-    return _report(production, adegan_path, naskah_path, strict, beats, checks)
+    return _report(production, storyboard_path, narration_path, strict, beats, checks)
 
 
-def print_human_report(laporan: dict) -> None:
-    print(f"Produksi : {laporan['production']}")
-    print(f"Adegan   : {laporan['adegan_path']}")
-    print(f"Naskah   : {laporan['naskah_path']}")
-    print(f"Mode     : {'strict' if laporan['strict'] else 'normal'}")
-    print(f"Ukur     : {laporan['jumlah_beat']} beat")
+def print_human_report(report: dict) -> None:
+    print(f"Produksi : {report['production']}")
+    print(f"Adegan   : {report['adegan_path']}")
+    print(f"Naskah   : {report['naskah_path']}")
+    print(f"Mode     : {'strict' if report['strict'] else 'normal'}")
+    print(f"Ukur     : {report['jumlah_beat']} beat")
     print()
-    for c in laporan["checks"]:
+    for c in report["checks"]:
         print(f"[{c['status']}]".ljust(7) + f"{c['nama']:<26} {c['detail']}")
     print()
-    r = laporan["ringkasan"]
+    r = report["ringkasan"]
     print(f"Ringkasan: {r['ok']} ok, {r['warn']} warn, "
           f"{r['fail']} fail, {r['info']} info")
-    if laporan["verdict"] == "FAIL":
+    if report["verdict"] == "FAIL":
         print("VERDICT: FAIL — perbaiki 01-research/storyboard.md sebelum TTS "
-              f"(strict={laporan['strict']}).")
+              f"(strict={report['strict']}).")
     elif r["warn"]:
         print(f"VERDICT: PASS — {r['warn']} peringatan "
               "(catat; pakai --strict untuk menggagalkan).")
@@ -555,13 +555,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     production = resolve_production(args.production)
-    laporan = lint_storyboard(production, strict=args.strict)
+    report = lint_storyboard(production, strict=args.strict)
 
     if args.json:
-        print(json.dumps(laporan, ensure_ascii=False, indent=2))
+        print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
-        print_human_report(laporan)
-    return laporan["exit_code"]
+        print_human_report(report)
+    return report["exit_code"]
 
 
 if __name__ == "__main__":

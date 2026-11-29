@@ -21,14 +21,14 @@ class UjiBuatProduksi(unittest.TestCase):
     def test_template_disalin_complete_and_name_diisi(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            produksi = root / "production"
+            production = root / "production"
             with mock.patch.object(run, "ROOT", root), \
-                    mock.patch.object(run, "PRODUCTIONS", produksi), \
+                    mock.patch.object(run, "PRODUCTIONS", production), \
                     redirect_stdout(io.StringIO()):
-                tujuan = run.create_production("tes judul")
+                target = run.create_production("tes judul")
 
-            self.assertEqual(tujuan, produksi / "tes-judul")
-            self.assertTrue(tujuan.is_dir())
+            self.assertEqual(target, production / "tes-judul")
+            self.assertTrue(target.is_dir())
 
             for rel in (
                 "CHECKPOINTS.md",
@@ -41,9 +41,9 @@ class UjiBuatProduksi(unittest.TestCase):
                 "01-research/models.json",
             ):
                 with self.subTest(rel=rel):
-                    self.assertTrue((tujuan / rel).is_file(), rel)
+                    self.assertTrue((target / rel).is_file(), rel)
 
-            job_env = (tujuan / "job.env").read_text(encoding="utf-8")
+            job_env = (target / "job.env").read_text(encoding="utf-8")
             self.assertIn("NAME=tes-judul", job_env)
             self.assertNotIn("NAME=judul-produksi", job_env)
             # Hanya baris NAME yang diganti; nilai lain tetap dari template.
@@ -55,52 +55,52 @@ class UjiBuatProduksi(unittest.TestCase):
 
             # Kit SFX lokal ikut tersalin; cue music.json baru dibuat nanti.
             self.assertTrue(
-                (tujuan / "05-overlay" / "assets" / "sfx"
+                (target / "05-overlay" / "assets" / "sfx"
                  / "tick-label.wav").is_file()
             )
             self.assertTrue(
-                (tujuan / "05-overlay" / "assets" / "sfx"
+                (target / "05-overlay" / "assets" / "sfx"
                  / "thump-punch.wav").is_file()
             )
 
             # music.json.example tetap contoh, tidak di-rename jadi music.json.
             self.assertTrue(
-                (tujuan / "05-overlay" / "music.json.example").is_file()
+                (target / "05-overlay" / "music.json.example").is_file()
             )
-            self.assertFalse((tujuan / "05-overlay" / "music.json").exists())
+            self.assertFalse((target / "05-overlay" / "music.json").exists())
 
 
 class UjiCekLabelOverlay(unittest.TestCase):
     def _production(self, tmp: str) -> Path:
-        produksi = Path(tmp) / "produksi"
-        (produksi / "01-research").mkdir(parents=True)
-        return produksi
+        production = Path(tmp) / "produksi"
+        (production / "01-research").mkdir(parents=True)
+        return production
 
     def test_without_labels_gagal(self):
         with tempfile.TemporaryDirectory() as tmp:
-            produksi = self._production(tmp)
-            keluaran = io.StringIO()
-            with redirect_stdout(keluaran):
+            production = self._production(tmp)
+            output = io.StringIO()
+            with redirect_stdout(output):
                 with self.assertRaises(SystemExit) as ctx:
-                    run.check_overlay_labels(produksi, "python")
+                    run.check_overlay_labels(production, "python")
 
             self.assertEqual(ctx.exception.code, 1)
-            pesan = keluaran.getvalue()
-            self.assertIn("labels.json", pesan)
-            self.assertIn("--strict", pesan)
-            self.assertIn("wajib", pesan)
+            message = output.getvalue()
+            self.assertIn("labels.json", message)
+            self.assertIn("--strict", message)
+            self.assertIn("wajib", message)
 
     def test_labels_ada_keep_run_cek_strict(self):
         with tempfile.TemporaryDirectory() as tmp:
-            produksi = self._production(tmp)
-            (produksi / "01-research" / "labels.json").write_text(
+            production = self._production(tmp)
+            (production / "01-research" / "labels.json").write_text(
                 "{}\n", encoding="utf-8"
             )
-            palsu = SimpleNamespace(returncode=0)
+            fake = SimpleNamespace(returncode=0)
             with mock.patch.object(
-                run.subprocess, "run", return_value=palsu
+                run.subprocess, "run", return_value=fake
             ) as panggil, redirect_stdout(io.StringIO()):
-                run.check_overlay_labels(produksi, "python")
+                run.check_overlay_labels(production, "python")
 
             cmd = panggil.call_args.args[0]
             self.assertEqual(cmd[:2], ["python", str(run.SCRIPTS / "check_labels.py")])
@@ -110,71 +110,71 @@ class UjiCekLabelOverlay(unittest.TestCase):
 
 class UjiCekPrasyarat(unittest.TestCase):
     def _production(self, tmp: str) -> Path:
-        produksi = Path(tmp) / "produksi"
-        (produksi / "02-blender").mkdir(parents=True)
-        (produksi / "02-blender" / "scene.py").write_text(
+        production = Path(tmp) / "produksi"
+        (production / "02-blender").mkdir(parents=True)
+        (production / "02-blender" / "scene.py").write_text(
             "# scene\n", encoding="utf-8")
-        return produksi
+        return production
 
     def test_hint_stage_4_use_scene_production(self):
         with tempfile.TemporaryDirectory() as tmp:
-            produksi = self._production(tmp)
-            keluaran = io.StringIO()
+            production = self._production(tmp)
+            output = io.StringIO()
             with mock.patch.object(
                 run.shutil, "which", return_value="/usr/bin/tool"
-            ), redirect_stdout(keluaran):
+            ), redirect_stdout(output):
                 with self.assertRaises(SystemExit) as ctx:
-                    run.check_prerequisites(produksi, [4], False)
+                    run.check_prerequisites(production, [4], False)
 
             self.assertEqual(ctx.exception.code, 1)
-            pesan = keluaran.getvalue()
-            self.assertIn("blender -b --python 02-blender/scene.py", pesan)
+            message = output.getvalue()
+            self.assertIn("blender -b --python 02-blender/scene.py", message)
 
     def test_hint_stage_4_mengikuti_scene_rel(self):
         with tempfile.TemporaryDirectory() as tmp:
-            produksi = self._production(tmp)
-            keluaran = io.StringIO()
+            production = self._production(tmp)
+            output = io.StringIO()
             with mock.patch.object(
                 run.shutil, "which", return_value="/usr/bin/tool"
-            ), redirect_stdout(keluaran):
+            ), redirect_stdout(output):
                 with self.assertRaises(SystemExit):
                     run.check_prerequisites(
-                        produksi, [4], False,
+                        production, [4], False,
                         scene_rel="02-blender/scene-khusus.py",
                     )
 
             self.assertIn(
                 "blender -b --python 02-blender/scene-khusus.py",
-                keluaran.getvalue(),
+                output.getvalue(),
             )
 
     def test_warning_stage_3_sebut_target_dur(self):
         with tempfile.TemporaryDirectory() as tmp:
-            produksi = self._production(tmp)
-            keluaran = io.StringIO()
+            production = self._production(tmp)
+            output = io.StringIO()
             with mock.patch.object(
                 run.shutil, "which", return_value="/usr/bin/tool"
-            ), redirect_stdout(keluaran):
-                run.check_prerequisites(produksi, [3], False)
+            ), redirect_stdout(output):
+                run.check_prerequisites(production, [3], False)
 
-            pesan = keluaran.getvalue()
-            self.assertIn("TARGET_DUR", pesan)
-            self.assertIn("job.env", pesan)
-            self.assertNotIn("8 detik", pesan)
+            message = output.getvalue()
+            self.assertIn("TARGET_DUR", message)
+            self.assertIn("job.env", message)
+            self.assertNotIn("8 detik", message)
 
     def test_message_stage_2_use_150_158_word(self):
         with tempfile.TemporaryDirectory() as tmp:
-            produksi = self._production(tmp)
-            keluaran = io.StringIO()
+            production = self._production(tmp)
+            output = io.StringIO()
             with mock.patch.object(
                 run.shutil, "which", return_value="/usr/bin/tool"
-            ), redirect_stdout(keluaran):
+            ), redirect_stdout(output):
                 with self.assertRaises(SystemExit):
-                    run.check_prerequisites(produksi, [2], False)
+                    run.check_prerequisites(production, [2], False)
 
-            pesan = keluaran.getvalue()
-            self.assertIn("150-158 kata", pesan)
-            self.assertNotIn("95-130", pesan)
+            message = output.getvalue()
+            self.assertIn("150-158 kata", message)
+            self.assertNotIn("95-130", message)
 
 
 class UjiAlurMainBuild(unittest.TestCase):
@@ -184,19 +184,19 @@ class UjiAlurMainBuild(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        produksi = root / "production" / "uji"
+        production = root / "production" / "uji"
         for sub in ("01-research", "05-overlay", "06-output"):
-            (produksi / sub).mkdir(parents=True)
-        build = produksi / "05-overlay" / "build.py"
+            (production / sub).mkdir(parents=True)
+        build = production / "05-overlay" / "build.py"
         build.write_text("# build\n", encoding="utf-8")
 
-        tahap = []
+        stage = []
         gate_label = []
 
-        def fake_run(nomor, nama, cmd, cwd, env, rekaman):
-            tahap.append((nomor, list(cmd)))
-            return rekaman.add_stage(
-                nomor, nama, cmd, run.now_iso(), run.now_iso(), 0.01,
+        def fake_run(number, name, cmd, cwd, env, recording):
+            stage.append((number, list(cmd)))
+            return recording.add_stage(
+                number, name, cmd, run.now_iso(), run.now_iso(), 0.01,
             )
 
         def fake_check_labels(production, py):
@@ -204,7 +204,7 @@ class UjiAlurMainBuild(unittest.TestCase):
 
         with mock.patch.object(run, "use_venv"), \
                 mock.patch.object(run, "select_production",
-                                  return_value=produksi), \
+                                  return_value=production), \
                 mock.patch.object(run, "ensure_overlay_assets"), \
                 mock.patch.object(run, "check_prerequisites"), \
                 mock.patch.object(run, "check_production_brand"), \
@@ -221,9 +221,9 @@ class UjiAlurMainBuild(unittest.TestCase):
             run.main()
 
         self.assertEqual(gate_label, [True])
-        self.assertEqual(len(tahap), 1)
-        self.assertEqual(tahap[0][0], 6)
-        self.assertEqual(tahap[0][1][1], str(build))
+        self.assertEqual(len(stage), 1)
+        self.assertEqual(stage[0][0], 6)
+        self.assertEqual(stage[0][1][1], str(build))
 
 
 if __name__ == "__main__":

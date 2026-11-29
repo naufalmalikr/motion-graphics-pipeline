@@ -151,7 +151,7 @@ def main(argv=None) -> int:
                 ),
             })
 
-    hasil = {
+    result = {
         "ok": not defects,
         "production": str(root),
         "video_frames": video_frames,
@@ -171,11 +171,11 @@ def main(argv=None) -> int:
     out = (Path(args.out) if args.out
            else root / "06-output" / "qa" / "seam.json")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(hasil, ensure_ascii=False, indent=2) + "\n",
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
                    encoding="utf-8")
 
     if args.json:
-        print(json.dumps(hasil, ensure_ascii=False, indent=2))
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         print(f"=== Cek seam: {root.name} ===")
         print(f"video {video_frames} frame; render {render_frames} "

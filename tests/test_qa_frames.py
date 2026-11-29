@@ -80,10 +80,10 @@ class QaFramesTest(unittest.TestCase):
         scan = self.production / "06-output" / "qa" / "scan.json"
         self.assertTrue(scan.is_file())
         with scan.open(encoding="utf-8") as handle:
-            laporan = json.load(handle)
-        self.assertEqual(laporan["suspect_count"], 1)
-        self.assertEqual(laporan["critical_count"], 1)
-        self.assertEqual(laporan["advisory_count"], 0)
+            report = json.load(handle)
+        self.assertEqual(report["suspect_count"], 1)
+        self.assertEqual(report["critical_count"], 1)
+        self.assertEqual(report["advisory_count"], 0)
 
     def test_rangkaian_frame_black_detected(self):
         self.copy_fixture("dark")
@@ -121,8 +121,8 @@ class QaFramesTest(unittest.TestCase):
         self.copy_fixture("normal")
         path = self.plate / "f_0004.png"
         with Image.open(path) as image:
-            terang = Image.eval(image.convert("L"), lambda v: min(255, v + 100))
-        terang.save(path)
+            bright = Image.eval(image.convert("L"), lambda v: min(255, v + 100))
+        bright.save(path)
 
         data = self.run_qa()
 

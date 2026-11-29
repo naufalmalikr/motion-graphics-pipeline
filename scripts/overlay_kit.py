@@ -24,7 +24,7 @@ memanggil engine untuk caption/label:
                          title="Judul", description="Isi kartu.")
     chips = ok.chip_row("hook-chips", start, durasi, [
         {"id": "hook-au", "letter": "Au", "name": "GOLD",
-         "color": oe.GOLD, "ink": oe.OBSIDIAN, "besar": True},
+         "color": oe.GOLD, "ink": oe.OBSIDIAN, "large": True},
     ], top=500)
 """
 
@@ -62,9 +62,9 @@ class SafeArea:
         """Koordinat-y terakhir yang masih aman untuk teks kritis."""
         return self.height - self.bottom
 
-    def within_safe(self, top: int, tinggi: int) -> bool:
+    def within_safe(self, top: int, height_2: int) -> bool:
         """True kalau kotak `top`..`top+tinggi` tidak masuk area UI."""
-        return top >= self.top and (top + tinggi) <= self.limit_bottom
+        return top >= self.top and (top + height_2) <= self.limit_bottom
 
     def summary_line(self) -> str:
         return (f"{self.width}x{self.height}: aman y={self.top}.."
@@ -97,21 +97,21 @@ def text_card(id_, start, end, theme, top, height, *, title=None,
     adanya. Keduanya hanya ditulis kalau diisi; tidak ada `.note` default.
     """
     pad = " " * indent
-    isi = ""
+    content = ""
     if kicker is not None:
-        isi += f'\n{pad}<div class="kicker"'
+        content += f'\n{pad}<div class="kicker"'
         if kicker_style:
-            isi += f' style="{kicker_style}"'
-        isi += f">{kicker}</div>"
+            content += f' style="{kicker_style}"'
+        content += f">{kicker}</div>"
     if title:
-        isi += f'\n{pad}<div class="title">{title}</div>'
+        content += f'\n{pad}<div class="title">{title}</div>'
     if description:
-        isi += f'\n{pad}<div class="description">{description}</div>'
-    isi += body
-    return oe.card(id_, start, end, theme, top, height, isi)
+        content += f'\n{pad}<div class="description">{description}</div>'
+    content += body
+    return oe.card(id_, start, end, theme, top, height, content)
 
 
-def chip_row(id_, start, duration, chips, *, top=None, track=4, indent=6):
+def chip_row(id_, start, duration, chips, *, top=None, track=4, indent=6, large=False):
     """Deretan chip metal dalam satu blok clip.
 
     `chips` adalah daftar dict: `id`, `letter`, `name`, `color`, opsional
@@ -122,9 +122,9 @@ def chip_row(id_, start, duration, chips, *, top=None, track=4, indent=6):
     def _chip(c):
         return oe.chip(c["letter"], c["name"], c["color"],
                        c.get("ink", "#ffffff"),
-                       besar=bool(c.get("besar", False)))
+                       large=bool(c.get("large", False)))
 
-    isi = "".join(
+    content = "".join(
         f'\n{" " * (indent + 2)}<div class="chip-wrap" id="{c["id"]}">'
         f'{_chip(c)}</div>'
         for c in chips
@@ -134,20 +134,20 @@ def chip_row(id_, start, duration, chips, *, top=None, track=4, indent=6):
         f'<div id="{id_}" class="clip chips-row"{gaya} data-start="{start:.2f}"\n'
         f'{" " * (indent + 5)}data-duration="{max(0.2, duration):.2f}" '
         f'data-track-index="{track}">'
-        f'{isi}\n{" " * indent}</div>'
+        f'{content}\n{" " * indent}</div>'
     )
 
 
 # ------------------------------------------------------------
 # Hitungan
 # ------------------------------------------------------------
-def format_number(nilai) -> str:
+def format_number(value) -> str:
     """Format angka gaya Indonesia: 6220800 → `6.220.800`."""
-    return f"{int(round(float(nilai))):,}".replace(",", ".")
+    return f"{int(round(float(value))):,}".replace(",", ".")
 
 
 def stat_counter(id_, start, duration, *, kicker, formula, note,
-                 id_angka, nilai=0, cls="counter", track=4, indent=6):
+                 id_number, value=0, cls="counter", track=4, indent=6):
     """Kartu hitungan: kicker, rumus, angka besar, catatan."""
     pad = " " * indent
     pad2 = " " * (indent + 2)
@@ -157,28 +157,28 @@ def stat_counter(id_, start, duration, *, kicker, formula, note,
         f'data-track-index="{track}">\n'
         f'{pad2}<div class="kicker">{kicker}</div>\n'
         f'{pad2}<div class="formula">{formula}</div>\n'
-        f'{pad2}<div class="number" id="{id_angka}">{nilai}</div>\n'
+        f'{pad2}<div class="number" id="{id_number}">{value}</div>\n'
         f'{pad2}<div class="note">{note}</div>\n'
         f"{pad}</div>"
     )
 
 
-def stat_counter_js(angka_id, nilai, mulai, durasi, *, variabel="hitung",
+def stat_counter_js(number_id, value, start_2, duration_2, *, variabel="hitung",
                     locale="id-ID"):
     """JS GSAP: angka naik 0 → `nilai` dengan pemisah ribuan `locale`."""
     return f'''
       const {variabel} = {{v: 0}};
-      tl.to({variabel}, {{v: {int(nilai)}, duration: {durasi:.2f}, ease: "power2.out", onUpdate: () => {{
-        document.getElementById("{angka_id}").textContent =
+      tl.to({variabel}, {{v: {int(value)}, duration: {duration_2:.2f}, ease: "power2.out", onUpdate: () => {{
+        document.getElementById("{number_id}").textContent =
           Math.round({variabel}.v).toLocaleString("{locale}");
-      }}}}, {mulai:.2f});
+      }}}}, {start_2:.2f});
     '''
 
 
 # ------------------------------------------------------------
 # Progress bar
 # ------------------------------------------------------------
-def progress_bar(total, tl=None, mulai=0, *, loop=False):
+def progress_bar(total, tl=None, start_2=0, *, loop=False):
     """Progress bar logam 6 px; tween ditambahkan ke `tl` kalau ada.
 
     `loop=True` memendekkan tween supaya selesai sebelum `oe.loop_out`
@@ -186,11 +186,11 @@ def progress_bar(total, tl=None, mulai=0, *, loop=False):
     melaporkan tween progress yang tumpang tindih dengan reset loop.
     """
     if tl is not None:
-        posisi = "0" if not mulai else f"{mulai:.2f}"
-        durasi = (max(0.01, total - oe.LOOP_EKOR - 0.01) if loop
+        position = "0" if not start_2 else f"{start_2:.2f}"
+        duration_2 = (max(0.01, total - oe.LOOP_EKOR - 0.01) if loop
                   else total)
         tl.add(
             f'tl.fromTo("#progress-fill", {{scaleX:0}}, '
-            f'{{scaleX:1, duration:{durasi:.2f}, ease:"none"}}, {posisi});'
+            f'{{scaleX:1, duration:{duration_2:.2f}, ease:"none"}}, {position});'
         )
     return oe.progress()

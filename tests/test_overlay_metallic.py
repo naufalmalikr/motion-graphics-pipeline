@@ -37,22 +37,22 @@ class TestCSSMetalik(unittest.TestCase):
         self.css = oe.base_css()
 
     def test_caption_without_background(self):
-        blok = self.css[self.css.index(".caption {"):]
-        blok = blok[:blok.index("}")]
-        self.assertIn("background:none", blok.replace(" ", ""))
-        self.assertNotIn("border-radius", blok)
-        self.assertNotIn("box-shadow", blok)
-        self.assertIn("var(--gold)", blok)
-        self.assertIn("-webkit-text-stroke", blok)
-        self.assertIn("var(--obsidian)", blok)
-        self.assertIn("paint-order: stroke fill", " ".join(blok.split()))
+        block = self.css[self.css.index(".caption {"):]
+        block = block[:block.index("}")]
+        self.assertIn("background:none", block.replace(" ", ""))
+        self.assertNotIn("border-radius", block)
+        self.assertNotIn("box-shadow", block)
+        self.assertIn("var(--gold)", block)
+        self.assertIn("-webkit-text-stroke", block)
+        self.assertIn("var(--obsidian)", block)
+        self.assertIn("paint-order: stroke fill", " ".join(block.split()))
 
     def test_progress_bronze(self):
         self.assertIn("--bronze:", self.css)
         self.assertIn("#progress-fill", self.css)
-        blok = self.css[self.css.index("#progress-fill {"):]
-        blok = blok[:blok.index("}")]
-        self.assertIn("var(--bronze", blok)
+        block = self.css[self.css.index("#progress-fill {"):]
+        block = block[:block.index("}")]
+        self.assertIn("var(--bronze", block)
 
     def test_card_tema_silver_and_obsidian(self):
         self.assertIn(".card.paper", self.css)
@@ -70,8 +70,8 @@ class TestProgressBarBaru(unittest.TestCase):
         tl = oe.Timeline()
         ok.progress_bar(3.0, tl)
         self.assertEqual(len(tl), 1)
-        self.assertIn('scaleX:1', tl.baris[0])
-        self.assertIn("duration:3.00", tl.baris[0])
+        self.assertIn('scaleX:1', tl.lines[0])
+        self.assertIn("duration:3.00", tl.lines[0])
 
 
 class TestKartuBaru(unittest.TestCase):
@@ -105,28 +105,28 @@ class TestSeamOut(unittest.TestCase):
     def test_fade_and_reset_progress(self):
         tl = oe.Timeline()
         oe.loop_out(tl, 3.0)
-        gabung = " ".join(tl.baris)
-        self.assertIn(".caption", gabung)
-        self.assertIn(".card", gabung)
-        self.assertIn(".headline", gabung)
-        self.assertIn('"#progress-fill"', gabung)
-        self.assertIn("scaleX:0", gabung)
-        self.assertIn("2.95", gabung)
+        join = " ".join(tl.lines)
+        self.assertIn(".caption", join)
+        self.assertIn(".card", join)
+        self.assertIn(".headline", join)
+        self.assertIn('"#progress-fill"', join)
+        self.assertIn("scaleX:0", join)
+        self.assertIn("2.95", join)
 
 
 class TestTemplateBuild(unittest.TestCase):
     def test_card_title_description(self):
-        sumber = TEMPLATE_BUILD.read_text(encoding="utf-8")
-        self.assertIn("title=", sumber)
-        self.assertIn("description=", sumber)
-        self.assertNotIn("body=(", sumber)
-        self.assertNotIn('class="note"', sumber)
+        source = TEMPLATE_BUILD.read_text(encoding="utf-8")
+        self.assertIn("title=", source)
+        self.assertIn("description=", source)
+        self.assertNotIn("body=(", source)
+        self.assertNotIn('class="note"', source)
 
     def test_without_still_loop_and_keep_loop_out(self):
-        sumber = TEMPLATE_BUILD.read_text(encoding="utf-8")
-        self.assertNotIn("oe.loop_start(", sumber)
-        self.assertNotIn("oe.loop_frame(", sumber)
-        self.assertIn("oe.loop_out(", sumber)
+        source = TEMPLATE_BUILD.read_text(encoding="utf-8")
+        self.assertNotIn("oe.loop_start(", source)
+        self.assertNotIn("oe.loop_frame(", source)
+        self.assertIn("oe.loop_out(", source)
 
 
 if __name__ == "__main__":

@@ -120,10 +120,10 @@ class TestAnchorHilang(unittest.TestCase):
     def test_anchor_hilang_gagal_hard(self):
         with self.assertRaises(KeyError) as ctx:
             self.C.T("S02", "ungu")
-        pesan = str(ctx.exception)
-        self.assertIn("S02", pesan)
-        self.assertIn("ungu", pesan)
-        self.assertIn("Tiga juta titik warna.", pesan)
+        message = str(ctx.exception)
+        self.assertIn("S02", message)
+        self.assertIn("ungu", message)
+        self.assertIn("Tiga juta titik warna.", message)
 
     def test_anchor_hilang_adalah_systemexit(self):
         with self.assertRaises(SystemExit):

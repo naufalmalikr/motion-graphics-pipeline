@@ -30,21 +30,21 @@ def _from_argument() -> Path | None:
 
 
 def _kandidat() -> list[Path]:
-    hasil = []
+    result = []
 
     env = os.environ.get("MGP_PRODUCTION", "").strip()
     if env:
-        hasil.append(Path(env))
+        result.append(Path(env))
 
     arg = _from_argument()
     if arg is not None:
-        hasil.append(arg)
+        result.append(arg)
 
     cwd = Path.cwd()
-    hasil.append(cwd)
-    hasil.extend(cwd.parents[:3])
+    result.append(cwd)
+    result.extend(cwd.parents[:3])
 
-    return hasil
+    return result
 
 
 def production_root() -> Path:
