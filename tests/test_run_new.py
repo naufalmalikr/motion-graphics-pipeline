@@ -37,6 +37,7 @@ class UjiBuatProduksi(unittest.TestCase):
                 "02-blender/scene.py",
                 "05-overlay/build.py",
                 "01-riset/labels.json",
+                "01-riset/adegan.md",
                 "01-riset/models.json",
             ):
                 with self.subTest(rel=rel):

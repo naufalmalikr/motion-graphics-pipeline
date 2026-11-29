@@ -26,6 +26,7 @@ flowchart LR
   C --> O["build.py"]
   W --> S
   W --> O
+  A["adegan.md"] -->|acuan menulis| S
   P["plate.mp4"] --> O
   L["labels.json"] --> O
   O --> H["index.html"]
@@ -37,7 +38,7 @@ flowchart LR
 
 | Tahap | Input | Output | Cek |
 |---|---|---|---|
-| 1 | topik disetujui | `01-riset/naskah.txt`, `fakta.md`, `caption.txt`, `ejaan.json`, `labels.json` | `cek_naskah.py` |
+| 1 | topik disetujui | `01-riset/naskah.txt`, `fakta.md`, `adegan.md` (beat detail), `caption.txt`, `ejaan.json`, `labels.json` | `cek_naskah.py`, `cek_adegan.py` |
 | 2 | naskah, ejaan | `narasi.wav`, `narasi-rapi.wav`, `words.json`, `script.json` | Gate 1 |
 | 3 | `words.json`, audio | `scene.blend`, `preview.png` | `qa_scene.py`, `preview_cues.py` |
 | 4 | `scene.blend` | `03-plate/f_*.png`, `manifest.json` | `qa_frames.py` |
@@ -70,7 +71,7 @@ Catatan: `cek_naskah.py` hard fail kata >165 dan estimasi durasi >65 dtk; `--str
 
 | Gate | Alat | Manusia |
 |---|---|---|
-| 0 | `cek_naskah.py`, `TITIK_PERIKSA.md` | Setujui topik, fakta, rencana label, caption, ejaan. Baca WARN, bukan hanya verdict. `cek_label.py` menyusul sebelum tahap 6. |
+| 0 | `cek_naskah.py`, `cek_adegan.py`, `TITIK_PERIKSA.md` | Setujui topik, fakta, rencana adegan detail, rencana label, caption, ejaan. Untuk setiap beat, pastikan sudah terbayang: benda, gerakan, ilustrasi, bagian yang bergerak, kamera, dan objek sekitar. Baca WARN, bukan hanya verdict. `cek_label.py` menyusul sebelum tahap 6. |
 | 1 | telinga + `ffprobe` + `words.json` | Dengar di HP; cek pace, ejaan, jeda; setujui `words.json`. |
 | 2 | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` | Buka `preview.png` + 3–5 still; cek komposisi, kamera, crop, safe area. |
 | 3 | `cek_label.py --strict`, `hyperframes lint/preview` | Cek label/anchor, caption tidak overlap, tes render 3 detik. |
@@ -79,6 +80,7 @@ Catatan: `cek_naskah.py` hard fail kata >165 dan estimasi durasi >65 dtk; `--str
 | Alat | Exit 0 | Exit 1 | Exit 2 |
 |---|---|---|---|
 | `cek_naskah.py` | PASS (WARN tetap 0) | ada FAIL | — |
+| `cek_adegan.py` | PASS (WARN tetap 0) | ada FAIL | — |
 | `qa_scene.py` | lulus | defect kritis (atau WARN dengan `--strict`) | Blender/dump gagal |
 | `cek_label.py` | lulus | ada FAIL | — |
 | `qa_frames.py` | selesai; suspect boleh ada, critical memblokir encode | input frame tidak ada | — |
@@ -91,6 +93,7 @@ Catatan: `cek_naskah.py` hard fail kata >165 dan estimasi durasi >65 dtk; `--str
 ```bash
 # Gate 0
 python scripts/cek_naskah.py --production production/<slug> --strict
+python scripts/cek_adegan.py --production production/<slug> --strict
 
 # Label (setelah words.json, sebelum tahap 6)
 python scripts/cek_label.py --production production/<slug> --strict
@@ -211,6 +214,8 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 |---|---|
 | Durasi beda dari `job.env` | `jobcfg --key DUR/FRAMES`; `words.json` (`dur/offset/tail`); jumlah frame; `ffprobe`. |
 | Naskah lolos kata tapi durasi aneh | `cek_naskah.py --json`; pace hanya estimasi; durasi final dari `ffprobe`. |
+| Objek hook tidak kembali di akhir | `cek_adegan.py --strict`; beat terakhir di `adegan.md`; still di sekitar `total − 0,5 dtk` (bukan frame terakhir, yang selalu ditutup `loop-frame.png`). |
+| Beat terasa beda dari bayangan saat Gate 0 | `cek_adegan.py --strict`; detailkan ulang beat itu di `adegan.md` (benda, gerak, ilustrasi, bagian bergerak, kamera, sekitar); minta persetujuan manusia sebelum render. |
 | Caption telat/awal | `words.json`, `script.json`/`sentences`, anchor `labels.json`, `cek_label.py --strict`. |
 | Caption terpotong | `qa-final.json` → `caption_crops`; `CAPTION_BOTTOM`; still manusia. |
 | `caption_crops` WARN `setelah-hilang` | Cek kata terakhir `words.json`; heuristik `durasi−2,8 dtk` bisa false positive kalau narasi berjalan sampai akhir. Jangan ubah ambang; jelaskan di laporan. |

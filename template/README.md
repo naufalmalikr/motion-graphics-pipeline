@@ -11,9 +11,9 @@ python run.py --new "judul video baru"
 `.example` menjadi nama file sebenarnya (kecuali `musik.json.example`), lalu
 langsung menghasilkan file kontrak yang dipakai pipeline: `TITIK_PERIKSA.md`,
 `laporan.md`, `job.env`, `02-blender/scene.py`, `05-overlay/build.py`,
-`01-riset/labels.json`, `01-riset/ejaan.json`, `01-riset/models.json`, dan
-`riwayat.md`. Isi naskah/fakta/caption/model dulu; jangan menjalankan tahap 2
-sebelum Gate 0.
+`01-riset/labels.json`, `01-riset/adegan.md`, `01-riset/ejaan.json`,
+`01-riset/models.json`, dan `riwayat.md`. Isi naskah/fakta/adegan/caption/model
+dulu; jangan menjalankan tahap 2 sebelum Gate 0.
 
 Kalau produksi sudah ada dan file kontraknya hilang atau rusak, salin ulang
 dari template sebagai **perbaikan manual** (bukan cara normal membuat produksi
@@ -33,6 +33,7 @@ Yang perlu diisi sebelum menjalankan pipeline:
 |---|---|
 | `01-riset/naskah.txt` | naskah **150–158 kata** (hard fail >165) |
 | `01-riset/fakta.md` | fakta + sumber + label |
+| `01-riset/adegan.md` | rencana adegan per beat: SID, objek, aksi, peran; tiap beat wajib detail (benda, gerak, ilustrasi, bagian bergerak, kamera, objek sekitar) |
 | `01-riset/models.json` | model 3D open source + lisensi + sumber |
 | `01-riset/ejaan.json` | istilah yang sering salah dibaca TTS |
 | `01-riset/caption.txt` | caption + hashtag untuk posting |
@@ -47,6 +48,7 @@ Yang perlu diisi sebelum menjalankan pipeline:
 | `02-blender/scene.py` | scene minimal produksi | `template/02-blender/scene.py.example` |
 | `05-overlay/build.py` | konten overlay minimal | `template/05-overlay/build.py.example` |
 | `01-riset/labels.json` | label + kata anchor | `template/01-riset/labels.json.example` |
+| `01-riset/adegan.md` | rencana adegan per beat | `template/01-riset/adegan.md.example` |
 
 `SFX_DEFAULT=1` berarti finalisasi menulis `05-overlay/musik.json` berisi
 tick label + thump punchline kalau file itu belum ada. Aset SFX disalin dari

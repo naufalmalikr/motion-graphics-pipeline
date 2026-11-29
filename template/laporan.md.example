@@ -51,6 +51,10 @@ final dari `ffprobe`.
 | 0,0– | Hook |  |
 |  |  |  |
 
+Sumber urutan visual: `01-riset/adegan.md` (beat per SID). Kalau timing di
+tabel ini berbeda dari `adegan.md`, tulis bedanya di **Deviasi** — jangan
+diam-diam mengubah tabel adegan setelah Gate 0 disetujui.
+
 ## Fakta & sumber (ringkas)
 
 | Klaim di film | Angka | Label | Sumber |

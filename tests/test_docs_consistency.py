@@ -61,6 +61,20 @@ class DocsConsistencyTest(unittest.TestCase):
             "script.json harus dikecualikan dari pola ignore audio",
         )
 
+    def test_template_adegan_mewajibkan_detail(self) -> None:
+        teks = self._read(ROOT / "template" / "01-riset" / "adegan.md.example")
+        for kata in ("kamera", "ilustrasi", "bergerak", "sekitarnya"):
+            with self.subTest(kata=kata):
+                self.assertIn(kata, teks)
+
+    def test_titik_periksa_menagih_detail_adegan(self) -> None:
+        for path in TITIK_FILES:
+            teks = self._read(path)
+            nama = str(path.relative_to(ROOT))
+            with self.subTest(file=nama):
+                self.assertIn("di mana", teks)
+                self.assertIn("sekitarnya", teks)
+
     def test_titik_periksa_memakai_perintah_nyata(self) -> None:
         for path in TITIK_FILES:
             teks = self._read(path)
@@ -69,6 +83,11 @@ class DocsConsistencyTest(unittest.TestCase):
                 self.assertNotIn("kalau tersedia", teks)
                 self.assertIn(
                     "scripts/cek_naskah.py --production production/<slug> --strict",
+                    teks,
+                )
+                self.assertIn(
+                    "scripts/cek_adegan.py --production production/<slug> "
+                    "--strict",
                     teks,
                 )
                 self.assertIn(

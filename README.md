@@ -4,12 +4,15 @@ Pipeline explainer vertikal **1080×1920, 30 fps, Bahasa Indonesia**. Gambar dir
 
 ```mermaid
 flowchart TD
-  S1["1 · Riset & naskah"] --> G0{"Gate 0"}
+  S1["1 · Riset & naskah<br/>naskah · fakta · caption · ejaan · labels"] --> A["adegan.md<br/>rencana beat — bagian tahap 1"]
+  S1 --> G0{"Gate 0<br/>cek_naskah · cek_adegan"}
+  A --> G0
   G0 --> S2["2 · TTS + alignment"]
   S2 --> G1{"Gate 1 · wajib"}
   G1 --> S3["3 · Scene Blender"]
   G1 --> S6["6 · Build overlay"]
   G1 --> S8["8 · Mux + cover + caption"]
+  A -->|acuan menulis scene.py| S3
   S3 --> G2{"Gate 2"}
   G2 --> S4["4 · Render plat"]
   S4 --> S5["5 · Encode plat"]
@@ -20,7 +23,7 @@ flowchart TD
   S8 --> G4{"Gate 4 · wajib"}
 ```
 
-Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh melewatinya.
+Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh melewatinya. `adegan.md` disetujui di Gate 0 dan jadi acuan menulis `scene.py` di tahap 3 (tidak dibaca otomatis oleh renderer); loop visualnya dinilai manusia di Gate 2 (still) dan Gate 4 (film).
 
 Satu video = satu folder `production/<slug>/`. Produksi baru dibuat dari `template/`.
 
@@ -53,6 +56,7 @@ python3 -m venv .venv
 | Render sebagian | `... <slug> --only 4 --range 100-200` |
 | Unduh model 3D | `python scripts/model_kit.py -p production/<slug> siapkan` |
 | Cek kata brand | `python scripts/cek_brand.py -p production/<slug>` |
+| Cek rencana adegan | `python scripts/cek_adegan.py -p production/<slug> --strict` |
 | Uji pipeline 2 detik | `bash tests/selftest.sh` |
 
 `...` = `.venv/bin/python run.py`. Tahap 1 manual. `--from 1` diperlakukan sama dengan `--from 2`.
@@ -67,6 +71,7 @@ python3 -m venv .venv
 | Loudness | −16 LUFS ±1; true peak ≤ −1,5 dBTP |
 | Caption | karaoke, maks 6 kata / 34 karakter per blok |
 | Angka di layar | semua ada di `fakta.md` dengan label RESMI / MEDIA / DIMODELKAN |
+| Rencana adegan | `01-riset/adegan.md`; tiap beat detail (benda, gerak, ilustrasi, kamera, sekitar); objek hook muncul lagi di beat terakhir; dicek `cek_adegan.py --strict` |
 | Model 3D | benda utama dari aset CC0/CC BY/Public Domain; kredit di caption |
 | Kata brand | "bedah" dan turunannya dilarang di naskah, caption, label, cover |
 | CTA | tanpa follow/like/subscribe di naskah dan film |
@@ -144,7 +149,7 @@ ada di `template/05-overlay/assets/sfx/README.md`.
 
 | Masuk git | Tidak masuk git |
 |---|---|
-| `01-riset/` (naskah, fakta, caption, ejaan, labels, `models.json`) | `02-blender/` (`scene.blend`, `preview.png`, `assets/models/`) |
+| `01-riset/` (naskah, fakta, adegan, caption, ejaan, labels, `models.json`) | `02-blender/` (`scene.blend`, `preview.png`, `assets/models/`) |
 | `02-blender/scene.py`, `05-overlay/build.py` | `03-plate/` (frame + `manifest.json`) |
 | `04-audio/words.json`, `script.json` | `04-audio/narasi*.wav` |
 | `05-overlay/index.html`, `hyperframes.json` | `05-overlay/assets/plate.mp4`, aset musik/SFX |

@@ -3,8 +3,9 @@
 
 Yang dipindai (kalau ada):
 
-- `01-riset/naskah.txt`, `caption.txt`, `fakta.md`, `labels.json`,
-  `ejaan.json`, dan `models.json` (judul model bisa jadi teks caption);
+- `01-riset/naskah.txt`, `caption.txt`, `fakta.md`, `adegan.md`,
+  `labels.json`, `ejaan.json`, dan `models.json` (judul model bisa jadi teks
+  caption);
 - `02-blender/scene.py` (teks 3D dan label scene);
 - `05-overlay/build.py` dan `05-overlay/index.html` (label overlay);
 - `07_cover.sh` (teks cover);
@@ -33,6 +34,7 @@ FILE_AKTIF = (
     "01-riset/naskah.txt",
     "01-riset/caption.txt",
     "01-riset/fakta.md",
+    "01-riset/adegan.md",
     "01-riset/labels.json",
     "01-riset/ejaan.json",
     "01-riset/models.json",

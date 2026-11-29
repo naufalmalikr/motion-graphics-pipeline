@@ -14,6 +14,7 @@ Pakai:
     python run.py <slug> --only 6            # cuma build overlay
     python run.py <slug> --skip-tts          # narasi sudah ada, cuma realign
     python run.py <slug> --skip-cek-naskah   # lewati lint naskah (Gate 0)
+    python run.py <slug> --skip-cek-adegan   # lewati cek rencana adegan (Gate 0)
     python run.py <slug> --skip-qa           # lewati QA frame sebelum encode
     python run.py <slug> --skip-cek-label    # lewati cek labels.json
     python run.py <slug> --skip-qa-scene     # lewati QA scene (Gate 2)
@@ -780,6 +781,45 @@ def jalankan_cek_naskah(production: Path, py: str) -> None:
         sys.exit(hasil.returncode)
 
 
+def cek_adegan_produksi(production: Path, py: str) -> None:
+    """Gate 0: rencana adegan wajib ada, detail, SID cocok, objek hook kembali.
+
+    `adegan.md` hilang = FAIL (bukan dilewati diam-diam): tanpa rencana,
+    tidak ada dasar untuk menilai loop visual di Gate 2/4.
+    """
+    skrip = SCRIPTS / "cek_adegan.py"
+    adegan = production / "01-riset" / "adegan.md"
+
+    if not skrip.exists():
+        print("⚠️  scripts/cek_adegan.py tidak ada; cek adegan dilewati "
+              "(alat repo hilang).")
+        return
+
+    print("")
+    print("=" * 64)
+    print("  GATE 0: cek rencana adegan (sebelum TTS)")
+    print("=" * 64)
+
+    if not adegan.exists():
+        print("❌ 01-riset/adegan.md tidak ada: rencana adegan wajib.")
+        print("   Salin template/01-riset/adegan.md.example, isi satu baris "
+              "per beat,")
+        print("   dengan detail benda, gerakan, ilustrasi, bagian yang "
+              "bergerak,")
+        print("   kamera, dan objek sekitar.")
+        print("   Lalu jalankan scripts/cek_adegan.py --strict.")
+        sys.exit(1)
+
+    hasil = subprocess.run(
+        [py, str(skrip), "--production", str(production), "--strict"],
+        cwd=ROOT,
+    )
+    if hasil.returncode != 0:
+        print("❌ cek_adegan gagal: perbaiki rencana adegan, "
+              "atau pakai --skip-cek-adegan.")
+        sys.exit(hasil.returncode)
+
+
 def cek_qa_frame(production: Path, py: str) -> None:
     """QA frame sebelum encode: tolak suspect dan plate campuran."""
     plate = production / "03-plate"
@@ -958,6 +998,10 @@ def main():
         help="lewati Gate 0 (lint naskah) sebelum tahap 2",
     )
     parser.add_argument(
+        "--skip-cek-adegan", action="store_true",
+        help="lewati Gate 0 (cek rencana adegan) sebelum tahap 2",
+    )
+    parser.add_argument(
         "--skip-qa", action="store_true",
         help="lewati QA frame sebelum encode (tahap 5)",
     )
@@ -1058,8 +1102,11 @@ def main():
 
         py = str(VENV_PY) if VENV_PY.exists() else sys.executable
 
-        if 2 in urutan and not args.skip_cek_naskah:
-            jalankan_cek_naskah(production, py)
+        if 2 in urutan:
+            if not args.skip_cek_naskah:
+                jalankan_cek_naskah(production, py)
+            if not args.skip_cek_adegan:
+                cek_adegan_produksi(production, py)
 
         if 3 in urutan:
             siapkan_model_produksi(production)

@@ -10,7 +10,7 @@ manusia yang benar-benar mendengar/menonton.
 
 | Pause | Gate | Kapan |
 |---|---|---|
-| — | Gate 0 | Sebelum tahap 2 (kontrak naskah/fakta) |
+| — | Gate 0 | Sebelum tahap 2 (kontrak naskah/fakta/adegan) |
 | `--pause 2` | Gate 1 | Setelah suara + alignment |
 | `--pause 3` | Gate 2 | Setelah model 3D |
 | `--pause 6` | Gate 3 | Setelah build overlay |
@@ -29,6 +29,14 @@ tahap 2. Kalau ada yang berubah setelah Gate 0, ulangi pemeriksaan ini.
 - [ ] Semua angka di naskah ada di `01-riset/fakta.md` dengan label
       RESMI / MEDIA / DIMODELKAN.
 - [ ] Rencana label on-screen sudah ditulis dan punya kata anchor.
+- [ ] `01-riset/adegan.md` sudah diisi: satu baris per beat (SID, objek,
+      aksi, peran), beat pertama Hook, beat terakhir Loop/Penutup, dan objek
+      hook muncul lagi di beat terakhir.
+- [ ] Setiap beat cukup detail untuk dibayangkan: benda apa yang tampil,
+      gerakannya bagaimana, ilustrasinya seperti apa, bagian mana yang
+      bergerak, kamera di mana dan bergerak ke mana, serta objek apa saja di
+      sekitarnya. Kalau satu beat masih bisa dibaca sebagai beberapa shot
+      berbeda, beat itu belum selesai.
 - [ ] `01-riset/caption.txt` memakai pola hook → penjelasan → pertanyaan →
       hashtag, tanpa ajakan follow/like.
 - [ ] Tidak ada kata brand terlarang di naskah, caption, label, cover.
@@ -39,6 +47,7 @@ tahap 2. Kalau ada yang berubah setelah Gate 0, ulangi pemeriksaan ini.
 
 Alat (dari root repo):
 `.venv/bin/python scripts/cek_naskah.py --production production/<slug> --strict`,
+`.venv/bin/python scripts/cek_adegan.py --production production/<slug> --strict`,
 `.venv/bin/python scripts/model_kit.py -p production/<slug> validasi`,
 `.venv/bin/python scripts/cek_brand.py -p production/<slug>`,
 `wc -w`, mata manusia. FAIL = jangan lanjut ke TTS; WARN tidak otomatis aman.

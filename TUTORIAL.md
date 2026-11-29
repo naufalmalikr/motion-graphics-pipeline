@@ -15,8 +15,9 @@ Untuk AI operator. Aturan keras: `AGENTS.md`. Batas angka dan pitfall: `docs/RUN
 ```mermaid
 flowchart TD
   N["naskah.txt + fakta.md + ejaan.json"] --> T["2 · TTS + align"]
+  A["adegan.md<br/>rencana beat"] --> S["3 · Scene"]
   T --> W["words.json + narasi-rapi.wav"]
-  W --> S["3 · Scene"]
+  W --> S
   S --> R["4 · Render plat"]
   R --> E["5 · plate.mp4"]
   W --> O["6 · Overlay"]
@@ -62,12 +63,13 @@ Voice OpenRouter: `nadine`, `tabitha`, `bram`, `gareth`, `noelle`, `meredith`, `
 
 ```bash
 python run.py --new "judul video"
-# isi production/<slug>/01-riset/naskah.txt, fakta.md, caption.txt, ejaan.json, labels.json
+# isi production/<slug>/01-riset/naskah.txt, fakta.md, adegan.md, caption.txt, ejaan.json, labels.json
 python scripts/cek_naskah.py --production production/<slug> --strict
+python scripts/cek_adegan.py --production production/<slug> --strict
 python run.py <slug> --tts-engine openrouter
 ```
 
-`run.py --new` menyalin `template/`, mengganti akhiran `.example` (kecuali `musik.json.example`), dan membuat `job.env`, `TITIK_PERIKSA.md`, `laporan.md`, `riwayat.md`, `scene.py`, `build.py`, `labels.json`, `models.json`.
+`run.py --new` menyalin `template/`, mengganti akhiran `.example` (kecuali `musik.json.example`), dan membuat `job.env`, `TITIK_PERIKSA.md`, `laporan.md`, `riwayat.md`, `scene.py`, `build.py`, `labels.json`, `adegan.md`, `models.json`.
 
 Flag:
 
@@ -77,6 +79,7 @@ Flag:
 | `--only N` | Hanya tahap N. |
 | `--skip-tts` | Lewati TTS, tetap realign. |
 | `--skip-cek-naskah` | Lewati Gate 0 (lint naskah). |
+| `--skip-cek-adegan` | Lewati Gate 0 (cek rencana adegan). |
 | `--skip-qa` / `--skip-qa-scene` / `--skip-cek-label` | Lewati QA terkait; jangan untuk produksi baru. |
 | `--strict-qa-scene` | Warning `qa_scene` dianggap gagal. |
 | `--pause 2,3,6,8` | Berhenti di gate; default TTY. |
@@ -89,6 +92,7 @@ Flag:
 |---|---|---|
 | `01-riset/naskah.txt` | naskah 150–158 kata | ya |
 | `01-riset/fakta.md` | fakta + angka + label + sumber | ya |
+| `01-riset/adegan.md` | rencana adegan per beat (SID, objek, aksi, peran) | ya |
 | `01-riset/caption.txt` | caption posting + hashtag | ya |
 | `01-riset/models.json` | metadata model 3D open source + lisensi | ya |
 | `01-riset/ejaan.json` | koreksi baca TTS | ya |
@@ -141,7 +145,11 @@ Naskah:
 
 `labels.json`: `text`, `anchor` (`S02`, `S02 komponen`, frasa, atau `END`), `anchor_end`/`duration` opsional, `offset` (|offset| ≤ 0,3), `style` (`chip/headline`), `area` opsional. Angka di label wajib ada di `fakta.md`.
 
-Gate 0: manusia menyetujui topik, fakta, label, caption, ejaan. Alat: `cek_naskah.py --strict`; rencana label ditinjau manusia, dan `cek_label.py --strict` dijalankan nanti sebelum tahap 6.
+`adegan.md`: tabel beat visual. Kolom wajib `SID`, `Objek`, `Aksi`, `Peran`; kolom tambahan seperti `Kamera`, `Latar`, `Ilustrasi`, `Gerak` ikut dihitung sebagai deskripsi shot. SID boleh rentang (`S02–S06`). Beat pertama `Hook`, beat terakhir `Loop`/`Penutup`, dan objek di beat pertama harus muncul lagi di beat terakhir — ini yang memaksa loop visual, bukan hanya loop kalimat.
+
+Beat wajib detail, bukan placeholder. Untuk setiap beat tulis: benda apa yang tampil, gerakannya bagaimana, ilustrasinya seperti apa, bagian mana yang bergerak, kamera di mana dan bergerak ke mana, serta objek apa saja di sekitarnya. Standarnya: manusia di Gate 0 sudah bisa membayangkan frame-nya tanpa bertanya. `cek_adegan.py --strict` memeriksa SID vs naskah, cakupan semua SID, urutan beat, kembalinya objek hook, serta menandai beat yang deskripsinya di bawah 8 kata atau tidak menyebut kamera. Ambang itu penanda kasar, bukan jaminan mutu. Rencana ini niat sutradara, bukan kode: `scene.py` tetap menerjemahkannya.
+
+Gate 0: manusia menyetujui topik, fakta, adegan, label, caption, ejaan. Alat: `cek_naskah.py --strict` + `cek_adegan.py --strict`; rencana label ditinjau manusia, dan `cek_label.py --strict` dijalankan nanti sebelum tahap 6.
 
 ## 6. Tahap 2 — TTS + alignment
 

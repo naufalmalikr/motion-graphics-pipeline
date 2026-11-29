@@ -590,8 +590,16 @@ else
 fi
 
 # ---------------------------------------------------------------
-# 13. cek_label (fixture label) + qa_scene
+# 13. cek_label (fixture label) + cek_adegan + qa_scene
 # ---------------------------------------------------------------
+S=$SECONDS
+if run_logged cek_adegan "$PY" "$REPO_ROOT/scripts/cek_adegan.py" \
+  --production "$PROD" --strict; then
+  pass_step "cek_adegan: 2 beat, objek hook kembali" "$S"
+else
+  fail_step "cek_adegan menolak adegan.md fixture" "$S"
+fi
+
 S=$SECONDS
 if run_logged cek_label "$PY" "$REPO_ROOT/scripts/cek_label.py" \
   --production "$PROD" --strict; then

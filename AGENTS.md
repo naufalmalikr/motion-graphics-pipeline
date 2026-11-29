@@ -28,12 +28,15 @@ Semua `python` di bawah = `.venv/bin/python` dari root repo. Path produksi = `pr
 
 ```mermaid
 flowchart TD
-  S1["1 · Riset & naskah"] --> G0{"Gate 0"}
+  S1["1 · Riset & naskah<br/>naskah · fakta · caption · ejaan · labels"] --> A["adegan.md<br/>rencana beat — bagian tahap 1"]
+  S1 --> G0{"Gate 0<br/>cek_naskah · cek_adegan"}
+  A --> G0
   G0 --> S2["2 · TTS + alignment"]
   S2 --> G1{"Gate 1 · wajib"}
   G1 --> S3["3 · Scene Blender"]
   G1 --> S6["6 · Build overlay"]
   G1 --> S8["8 · Mux + cover + caption"]
+  A -->|acuan menulis scene.py| S3
   S3 --> G2{"Gate 2"}
   G2 --> S4["4 · Render plat"]
   S4 --> S5["5 · Encode plat"]
@@ -48,7 +51,7 @@ Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh me
 
 | # | Aksi | Output |
 |---|---|---|
-| **1** | Riset & naskah (manual/LLM, tidak otomatis) | `01-riset/naskah.txt`, `fakta.md`, `caption.txt`, `ejaan.json`, `labels.json`, `models.json` |
+| **1** | Riset & naskah (manual/LLM, tidak otomatis) | `01-riset/naskah.txt`, `fakta.md`, `adegan.md` (beat detail: benda, gerak, ilustrasi, kamera, sekitar), `caption.txt`, `ejaan.json`, `labels.json`, `models.json` |
 | **2** | TTS + alignment | `04-audio/narasi.wav`, `narasi-rapi.wav`, `words.json`, `script.json` |
 | **3** | Scene Blender; durasi ikut narasi | `02-blender/scene.blend`, `preview.png` |
 | **4** | Render plat | `03-plate/f_0001.png` … 1080×1920, `manifest.json` |
@@ -72,7 +75,7 @@ Kontrak naskah ada di `prompts/NASKAH.md`. Naskah adalah kontrak, bukan saran.
 | 3 | **Sebab** | Kenapa terjadi. Satu istilah teknis per kalimat, dijelaskan di kalimat yang sama. |
 | 4 | **Mekanisme/angka** | Cara bagian-bagian bekerja; angka asli dan nama bagian asli. Angka wajib ada di `fakta.md`. |
 | 5 | **Akibat/punchline** | Hasil akhir, satu kalimat. Ini yang diingat penonton. |
-| 6 | **Loop + caption** | Kalimat terakhir menyambung ke kalimat pertama. Caption karaoke ikut `words.json`; caption posting: hook → penjelasan → pertanyaan → hashtag. |
+| 6 | **Loop + caption** | Kalimat terakhir menyambung ke kalimat pertama. Loop visual: objek hook kembali di beat terakhir (`01-riset/adegan.md`). Caption karaoke ikut `words.json`; caption posting: hook → penjelasan → pertanyaan → hashtag. |
 
 Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget"; kalimat pendek; tanpa CTA di naskah/film.
 
@@ -89,6 +92,7 @@ Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget";
 | CTA | Tanpa follow/like/subscribe di naskah dan film; tanpa kartu logo di akhir. |
 | Angka di layar | Semua ada di `fakta.md` dengan label **RESMI / MEDIA / DIMODELKAN**. DIMODELKAN hanya sebagai hasil hitung dengan rumus terlihat. |
 | Label on-screen | Muncul hanya saat kata anchor diucapkan; tidak lebih awal atau terlambat. |
+| Rencana adegan | `01-riset/adegan.md` wajib: satu baris per beat (SID, objek, aksi, peran). Beat harus detail — benda, gerakan, ilustrasi, bagian yang bergerak, kamera, dan objek sekitar — supaya Gate 0 bisa membayangkan frame-nya. Objek hook wajib muncul lagi di beat terakhir. Dicek `cek_adegan.py --strict`. |
 | Loudness | **−16 LUFS ±1**; true peak **≤ −1,5 dBTP**. |
 | Area aman | Top 10% dan bottom 20% bukan tempat teks kritis. |
 | Audio | Default produksi: **tanpa musik, dengan SFX** tick label + thump punchline (`SFX_DEFAULT=1`). Aset audio **tidak di-commit**; kit lokal ada di `template/05-overlay/assets/sfx/` (gitignored) dengan provenance/lisensi di README-nya. Jangan menambah aset tanpa lisensi jelas dan keputusan manusia. |
@@ -108,7 +112,7 @@ AI menyiapkan bahan dan pengukuran; manusia menyetujui. Gate 1 dan Gate 4 tidak 
 
 | Gate | Kapan | Yang dicek manusia | Alat |
 |---|---|---|---|
-| **0** | Sebelum tahap 2 | Naskah 150–158 kata; fakta/angka; rencana label + anchor; caption; ejaan; tanpa CTA. | `cek_naskah.py`, `TITIK_PERIKSA.md` |
+| **0** | Sebelum tahap 2 | Naskah 150–158 kata; fakta/angka; rencana adegan detail (benda, gerak, ilustrasi, kamera, sekitar; objek hook kembali di beat terakhir); rencana label + anchor; caption; ejaan; tanpa CTA. | `cek_naskah.py`, `cek_adegan.py`, `TITIK_PERIKSA.md` |
 | **1** | Setelah tahap 2 | Dengar narasi di HP: pace, ejaan, jeda; jumlah kata `words.json` vs naskah. Setujui `words.json`. | telinga manusia |
 | **2** | Setelah tahap 3 | `preview.png` + 3–5 still: komposisi, kamera, bagian terpotong, safe area. | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` |
 | **3** | Setelah tahap 6 | Label muncul saat anchor, caption aman/tidak overlap, tes render 3 detik. | `cek_label.py --strict`, `hyperframes lint/preview` |
@@ -130,6 +134,7 @@ AI menyiapkan bahan dan pengukuran; manusia menyetujui. Gate 1 dan Gate 4 tidak 
 | `python run.py <slug> --pause 2,3,6,8` (atau `--pause none`, `--yes`) | Atur titik periksa. |
 | `python run.py --list` | Daftar produksi, versi terakhir, output. |
 | `python scripts/cek_naskah.py --production production/<slug> --strict` | Gate 0. |
+| `python scripts/cek_adegan.py --production production/<slug> --strict` | Gate 0: rencana adegan + loop visual. |
 | `python scripts/qa_scene.py --production production/<slug> [--strict]` | Gate 2. |
 | `python scripts/preview_cues.py --production production/<slug>` | Still/contact sheet murah. |
 | `python scripts/cek_label.py --production production/<slug> --strict` | Cek label + anchor. |
