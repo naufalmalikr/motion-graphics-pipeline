@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""05_build_overlay.py — entry point bersama overlay HyperFrames.
+"""05_build_overlay.py — shared entry point for the HyperFrames overlay.
 
-Urutan yang dipakai:
+Order used:
 
-1. Kalau produksi punya `05-overlay/build.py` (lihat `SCENE`/`OVERLAY` di
-   `job.env`), file itu yang dijalankan. Konten film milik produksi; mesin
-   caption/timeline ada di `scripts/overlay_engine.py`.
+1. When the production has `05-overlay/build.py` (see `SCENE`/`OVERLAY` in
+   `job.env`), that file is the one that runs. The film content belongs to the
+   production; the caption/timeline engine lives in
+   `scripts/overlay_engine.py`.
 
-Cue produksi adalah kanonik: `production/<slug>/05-overlay/build.py` memakai
-`scripts/cues.py` dan metadata `sentences` di `04-audio/words.json` (atau
-`script.json` kalau ada). File ini hanya dispatcher; jangan menambahkan logika
-cue baru di sini.
+Production cues are canonical: `production/<slug>/05-overlay/build.py` uses
+`scripts/cues.py` and the `sentences` metadata in `04-audio/words.json` (or
+`script.json` when present). This file is only a dispatcher; do not add new
+cue logic here.
 
-Cara pakai:
+Usage:
 
     python scripts/05_build_overlay.py --production production/<slug>
 
-`overlay_engine.jalankan` yang menangani argumen `--chunk` dan
-`--caption-bottom`, membaca `job.env`/`words.json`, dan menulis
-`05-overlay/index.html`.
+`overlay_engine.run` handles the `--chunk` and `--caption-bottom` arguments,
+reads `job.env`/`words.json`, and writes `05-overlay/index.html`.
 
-Kalau `05-overlay/build.py` belum ada, build gagal dengan pesan jelas.
-Salin `template/05-overlay/build.py.example`; tidak ada konten cadangan.
+When `05-overlay/build.py` is missing, the build fails with a clear message.
+Copy `template/05-overlay/build.py.example`; there is no fallback content.
 """
 
 import runpy
@@ -36,7 +36,7 @@ DEFAULT_BUILD = "05-overlay/build.py"
 
 
 def find_build(root: Path, rel: str = DEFAULT_BUILD) -> Path | None:
-    """Path overlay produksi (dari job.env `OVERLAY`), atau None."""
+    """The production overlay path (from job.env `OVERLAY`), or None."""
     kandidat = Path(root) / rel
     return kandidat if kandidat.is_file() else None
 
@@ -47,11 +47,11 @@ def main() -> None:
     build = find_build(root, rel)
     if build is None:
         sys.exit(
-            f"ERROR: {root / rel} tidak ada.\n"
-            "Salin template/05-overlay/build.py.example ke "
-            "05-overlay/build.py, lalu isi kontennya."
+            f"ERROR: {root / rel} is missing.\n"
+            "Copy template/05-overlay/build.py.example to "
+            "05-overlay/build.py, then fill in its content."
         )
-    print(f"→ Overlay produksi: {build}")
+    print(f"→ Production overlay: {build}")
     runpy.run_path(str(build), run_name="__main__")
 
 

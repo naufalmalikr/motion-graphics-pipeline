@@ -1,9 +1,9 @@
-# Kinerja — Beta Sintetis
+# Performance — Beta Sintetis
 
-Diperbarui: 2026-11-27
+Updated: 2026-11-27
 
-Header sengaja diacak untuk menguji parser yang toleran urutan kolom.
+The header is deliberately shuffled to exercise the column-order-tolerant parser.
 
-| Retensi | Platform | Avg watch | Views 24h | Tayang | Views 7d | Views 30d | Komentar | Simpan | Share | Catatan |
+| Retention | Platform | Avg watch | Views 24h | Published | Views 7d | Views 30d | Comments | Saves | Shares | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 110% | Instagram Reels | 78% | 4.500 | 2026-11-20 | 12.3k | - | 64 | 1,2k | 320 | loop; retensi di atas 100% |
+| 110% | Instagram Reels | 78% | 4.500 | 2026-11-20 | 12.3k | - | 64 | 1,2k | 320 | loop; retention above 100% |

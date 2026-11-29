@@ -99,8 +99,9 @@ REPLY with the format:
 
 The three source labels RESMI/MEDIA/DIMODELKAN are data values and stay in
 Bahasa Indonesia because `check_narration.py`, `facts.md`, and the judge rubric
-parse them. The narration is written in Bahasa Indonesia; the surrounding
-instructions and section labels are in English.
+parse them. The narration itself is written in Bahasa Indonesia (the films are
+in Bahasa Indonesia); the surrounding instructions and section labels are in
+English.
 
 ---
 

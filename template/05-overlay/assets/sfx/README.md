@@ -1,43 +1,45 @@
-# Kit SFX lokal
+# Local SFX kit
 
-File audio di folder ini **tidak di-commit** (lihat `template/.gitignore`).
-Yang di-commit hanya README ini. Setiap produksi baru menyalin folder ini
-lewat `run.py --new`.
+Audio files in this folder are **not committed** (see `template/.gitignore`).
+Only this README is committed. Every new production copies this folder via
+`run.py --new`.
 
-Default produksi baru: tanpa musik, dengan SFX label + punchline. SFX dibuat
-oleh `scripts/sfx_default.py` setelah `words.json` ada; cue bisa diedit di
-`05-overlay/music.json`. Set `SFX_DEFAULT=0` di `job.env` untuk mematikan.
+Default for a new production: no music, with label + punchline SFX. The SFX is
+created by `scripts/sfx_default.py` after `words.json` exists; cues can be
+edited in `05-overlay/music.json`. Set `SFX_DEFAULT=0` in `job.env` to turn it
+off.
 
-Semua file: WAV 48 kHz mono, 16-bit, peak **−6 dBFS**, sudah dipotong dan
-diberi fade 1–30 ms. Nama file sengaja deskriptif, bukan nama asli. Hash
-SHA-256, durasi, judul asli, dan URL sumber ada di `manifest.json`.
+All files: WAV 48 kHz mono, 16-bit, peak **−6 dBFS**, already trimmed and
+faded 1–30 ms. File names are deliberately descriptive, not the original
+names. SHA-256 hash, duration, original title, and source URL are in
+`manifest.json`.
 
-| File | Durasi | Pakai | Sumber | Lisensi |
+| File | Duration | Use | Source | License |
 |---|---:|---|---|---|
-| `tick-label.wav` | 0,14 s | tick label overlay | Mixkit — *Interface device click* | Mixkit SFX Free License |
-| `thump-punch.wav` | 0,30 s | punchline / impact rendah | Mixkit — *Wood hard hit* | Mixkit SFX Free License |
-| `pop-hook.wav` | 0,18 s | hook / reveal | Mixkit — *Explainer video pops whoosh light pop* | Mixkit SFX Free License |
-| `whoosh-short.wav` | 0,32 s | transisi pendek | Mixkit — *Fast transition swoosh* | Mixkit SFX Free License |
-| `sweep-transition.wav` | 0,68 s | transisi lebih panjang | Mixkit — *Fast small sweep transition* | Mixkit SFX Free License |
-| `servo-move.wav` | 1,42 s | gerak mekanisme | Mixkit — *Mechanical technology movements* | Mixkit SFX Free License |
-| `metal-lock.wav` | 0,38 s | kunci / klik logam | Mixkit — *Gear metallic lock sound* | Mixkit SFX Free License |
-| `type-tick.wav` | 0,16 s | teks / angka muncul | Mixkit — *Typewriter single mechanical hit* | Mixkit SFX Free License |
-| `switch-select.wav` | 0,50 s | pilih / toggle | Mixkit — *Modern technology select* | Mixkit SFX Free License |
-| `click-soft.wav` | 0,10 s | klik UI lembut | Kenney — *Interface Sounds / click_001* | CC0 1.0 |
-| `impact-wood.wav` | 0,26 s | impact kayu | Kenney — *Impact Sounds / impactWood_light_001* | CC0 1.0 |
-| `impact-metal.wav` | 0,25 s | impact logam | Kenney — *Impact Sounds / impactMetal_light_001* | CC0 1.0 |
+| `tick-label.wav` | 0.14 s | overlay label tick | Mixkit — *Interface device click* | Mixkit SFX Free License |
+| `thump-punch.wav` | 0.30 s | punchline / low impact | Mixkit — *Wood hard hit* | Mixkit SFX Free License |
+| `pop-hook.wav` | 0.18 s | hook / reveal | Mixkit — *Explainer video pops whoosh light pop* | Mixkit SFX Free License |
+| `whoosh-short.wav` | 0.32 s | short transition | Mixkit — *Fast transition swoosh* | Mixkit SFX Free License |
+| `sweep-transition.wav` | 0.68 s | longer transition | Mixkit — *Fast small sweep transition* | Mixkit SFX Free License |
+| `servo-move.wav` | 1.42 s | mechanism motion | Mixkit — *Mechanical technology movements* | Mixkit SFX Free License |
+| `metal-lock.wav` | 0.38 s | lock / metal click | Mixkit — *Gear metallic lock sound* | Mixkit SFX Free License |
+| `type-tick.wav` | 0.16 s | text / number reveal | Mixkit — *Typewriter single mechanical hit* | Mixkit SFX Free License |
+| `switch-select.wav` | 0.50 s | select / toggle | Mixkit — *Modern technology select* | Mixkit SFX Free License |
+| `click-soft.wav` | 0.10 s | soft UI click | Kenney — *Interface Sounds / click_001* | CC0 1.0 |
+| `impact-wood.wav` | 0.26 s | wood impact | Kenney — *Impact Sounds / impactWood_light_001* | CC0 1.0 |
+| `impact-metal.wav` | 0.25 s | metal impact | Kenney — *Impact Sounds / impactMetal_light_001* | CC0 1.0 |
 
-Sumber:
+Sources:
 
-- Mixkit: <https://mixkit.co/free-sound-effects/> — lisensi
-  <https://mixkit.co/license/#sfxFree>. Boleh dipakai di video komersial,
-  tanpa atribusi. **Tidak boleh** didistribusikan ulang sebagai stok,
-  template, atau file sumber. Karena itu file ini tidak di-commit dan tidak
-  boleh dimasukkan ke paket/repo publik.
-- Kenney: <https://kenney.nl/assets/interface-sounds> dan
+- Mixkit: <https://mixkit.co/free-sound-effects/> — license
+  <https://mixkit.co/license/#sfxFree>. Usable in commercial videos, without
+  attribution. **Not** allowed to be redistributed as stock, a template, or
+  source files. That is why these files are not committed and must not be put
+  into a public package/repo.
+- Kenney: <https://kenney.nl/assets/interface-sounds> and
   <https://kenney.nl/assets/impact-sounds> — CC0 1.0,
   <https://creativecommons.org/publicdomain/zero/1.0/>.
 
-Kalau file hilang (mis. clone baru), ambil ulang dari sumber di atas dan
-potong seperti tabel. Jangan mengganti nama file tanpa memperbarui
-`scripts/sfx_default.py` dan dokumentasi.
+If a file is missing (e.g. a fresh clone), fetch it again from the sources
+above and trim it as in the table. Do not rename files without updating
+`scripts/sfx_default.py` and the docs.

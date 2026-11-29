@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""build.py minimal untuk satu produksi (contoh, bukan konten film).
+"""Minimal build.py for one production (an example, not film content).
 
-Salin file ini ke `production/<slug>/05-overlay/build.py`, lalu ganti teks
-headline, judul/deskripsi kartu, chip, dan animasi sesuai naskah. Mesin
-caption, CSS logam, timeline GSAP, penutupan seam, dan penulisan `index.html`
-ada di `scripts/overlay_engine.py`; primitif kartu/chip/progress ada di
-`scripts/overlay_kit.py`.
+Copy this file to `production/<slug>/05-overlay/build.py`, then replace the
+headline text, card title/description, chips, and animation to match the
+narration. The caption engine, metallic CSS, GSAP timeline, seam closing, and
+`index.html` writing live in `scripts/overlay_engine.py`; card/chip/progress
+primitives live in `scripts/overlay_kit.py`.
 
-Isi contoh: progress bar saja di atas frame, satu headline, satu kartu perak
-(title + description), satu baris chip metal, caption karaoke 6 kata / 34
-karakter, dan penutupan seam (`loop_out`). Tidak ada still frame loop: scene
-merender N+1 dan video hanya memakai N frame.
+Example content: only a progress bar at the top of the frame, one headline,
+one silver card (title + description), one metallic chip row, a 6-word /
+34-character karaoke caption, and seam closing (`loop_out`). There is no loop
+still frame: the scene renders N+1 and the video only uses N frames.
 
-Contoh ini memakai `scripts/cues.py`: `words.json` wajib ada dan anchor `S01`
-wajib cocok. Build berhenti dengan pesan jelas kalau data belum siap — tidak
-ada nilai cadangan senyap `or 2.0`.
+This example uses `scripts/cues.py`: `words.json` must exist and the `S01`
+anchor must match. The build stops with a clear message when the data is not
+ready — there is no silent fallback value `or 2.0`.
 
-Cara pakai:
+Usage:
     python production/<slug>/05-overlay/build.py --production production/<slug>
 """
 
@@ -28,7 +28,7 @@ def _cari_repo(mulai: Path) -> Path:
     for p in [mulai, *mulai.parents]:
         if (p / "scripts" / "overlay_engine.py").is_file():
             return p
-    raise SystemExit("ERROR: scripts/overlay_engine.py tidak ditemukan.")
+    raise SystemExit("ERROR: scripts/overlay_engine.py not found.")
 
 
 REPO_ROOT = _cari_repo(Path(__file__).resolve().parent)
@@ -48,7 +48,7 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         words_path=words_path,
         script_path=script_path if script_path.is_file() else None,
     )
-    # Cue contoh dari data. Anchor yang hilang gagal keras; tidak ada 2.0.
+    # Example cue from data. A missing anchor fails hard; there is no 2.0.
     cues = {"label": C.sentence("S01")}
 
     chunks = oe.make_chunks(word, max_word=konteks.max_word,
@@ -57,17 +57,17 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
 
     tl = oe.Timeline()
 
-    # Hanya progress bar di bagian atas. `loop=True` membuat tween selesai
-    # sebelum `loop_out` mengosongkan bar.
+    # Progress bar at the top only. `loop=True` makes the tween finish before
+    # `loop_out` empties the bar.
     dasar = ok.progress_bar(total, tl, loop=True)
 
-    # Tidak ada still loop di sini. Scene merender frame N+1 (= frame 1)
-    # sebagai guard, tetapi video hanya memakai frame 1..N; frame N -> 1
-    # adalah langkah gerak normal. Overlay cukup memastikan frame terakhir
-    # bersih dari teks/progress.
+    # No loop still here. The scene renders frame N+1 (= frame 1) as a guard,
+    # but the video only uses frames 1..N; frame N -> 1 is a normal motion
+    # step. The overlay only has to make sure the last frame is clean of
+    # text/progress.
     konten_mulai = max(0.20, cues["label"])
 
-    # Satu headline di bawah zona aman atas; bagian atas hanya progress bar.
+    # One headline below the top safe zone; the top holds only the progress bar.
     headline = oe.headline(
         "headline-contoh", konten_mulai, total,
         'CONTOH <span class="hl">LOGAM.</span>',
@@ -75,15 +75,15 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     )
     tl.slide_in("#headline-contoh", konten_mulai, dur=0.45)
 
-    # Satu kartu perak: hanya title + description.
+    # One silver card: title + description only.
     kartu = ok.text_card(
         "card-contoh", konten_mulai + 0.3, total, "paper", 600, 260,
         title="Judul kartu.",
-        description="Ganti title dan description dengan isi naskah.",
+        description="Replace title and description with the narration content.",
     )
     tl.slide_in("#card-contoh", konten_mulai + 0.3, dur=0.5, scale=0.96)
 
-    # Satu baris chip metal di posisi CSS default (top 340).
+    # One metallic chip row at the default CSS position (top 340).
     chips = ok.chip_row(
         "chips-contoh", konten_mulai + 0.2,
         max(0.2, total - (konten_mulai + 0.2)),
@@ -102,7 +102,7 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
 
     caption_html = oe.caption_html(caps, tl)
 
-    # Fade semua konten dan reset progress sebelum frame terakhir video.
+    # Fade all content and reset progress before the last video frame.
     oe.loop_out(tl, total)
 
     isi = [

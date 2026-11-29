@@ -1,35 +1,35 @@
 #!/usr/bin/env python3
 """
-04_tts_align.py — generate narasi TTS + timestamp per kata.
+04_tts_align.py — generate TTS narration + per-word timestamps.
 
-Pakai:
-    cd production/<judul>
+Usage:
+    cd production/<slug>
     python ../../scripts/04_tts_align.py                       # edge-tts
     python ../../scripts/04_tts_align.py --engine openrouter   # OpenRouter
     python ../../scripts/04_tts_align.py --engine google       # Google Cloud
     python ../../scripts/04_tts_align.py --engine piper        # Piper offline
 
-Format naskah (01-research/narration.txt):
+Narration format (01-research/narration.txt):
     S01|Coba dekatkan mata ke layar.
     S02|Titiknya cuma merah, hijau, biru.
 
-    Satu baris = satu kalimat, prefix S01|, S02|, ... opsional. Tanpa
-    prefix, teks dipecah per kalimat (. ? !) dan ID dibuat otomatis.
-    Baris komentar yang diawali # diabaikan. Paragraf tanpa ID juga
-    didukung (dipecah per kalimat).
+    One line = one sentence, prefix S01|, S02|, ... optional. Without a
+    prefix, the text is split per sentence (. ? !) and IDs are generated
+    automatically. Comment lines starting with # are ignored. Paragraphs
+    without IDs are also supported (split per sentence).
 
-    ID dan teks kalimat ditulis ke 04-audio/script.json:
+    The IDs and sentence text are written to 04-audio/script.json:
         {"sentences": [{"sid": "S01", "text": "..."}], "text": "..."}
-    ``text`` adalah gabungan tanpa ID yang dipakai untuk TTS (sudah
-    melewati spelling.json). Pakai --no-script-json untuk melewatinya.
-    Pakai --script-only untuk hanya menulis script.json dari naskah (mis.
-    produksi yang words.json-nya sudah disetujui); narasi dan words.json
-    tidak disentuh.
+    ``text`` is the joined text without IDs used for TTS (already passed
+    through spelling.json). Use --no-script-json to skip it.
+    Use --script-only to write only script.json from the narration (e.g. a
+    production whose words.json is already approved); the narration and
+    words.json are left untouched.
 
 Output:
     04-audio/narration.wav
-    04-audio/narration-clean.wav    (jeda dipangkas)
-    04-audio/script.json        (kalimat + SID)
+    04-audio/narration-clean.wav    (pauses trimmed)
+    04-audio/script.json        (sentences + SID)
     04-audio/words.json         schema:
         {
           "dur": 59.999, "offset": 0.0, "tail": 0.4,
@@ -38,36 +38,37 @@ Output:
         }
 
 Environment:
-    TARGET_DUR   target durasi narasi dalam detik (default 60)
-    AUDIO_PREP   default aktif (1): pangkas jeda ke 0.12/0.30 dtk, atempo
-                 maks 1.10x kalau > TARGET_DUR, lalu loudnorm satu pass ke
-                 -16 LUFS. Set AUDIO_PREP=0/false/no/off untuk mematikan
-                 prep: pangkas jeda 0.15/0.4 tanpa atempo/loudnorm.
-                 Kalau setelah prep masih >65 dtk, script berhenti dan
-                 meminta manusia memangkas naskah — tempo tidak dipaksa.
-    OFFSET       metadata offset di words.json (default 0.0)
-    TAIL         metadata tail di words.json (default 0.4)
+    TARGET_DUR   target narration duration in seconds (default 60)
+    AUDIO_PREP   active by default (1): trim pauses to 0.12/0.30 s, atempo
+                 max 1.10x when > TARGET_DUR, then one-pass loudnorm to
+                 -16 LUFS. Set AUDIO_PREP=0/false/no/off to disable prep:
+                 trim pauses to 0.15/0.4 without atempo/loudnorm.
+                 If it is still >65 s after prep, the script stops and asks
+                 the human to trim the narration — the tempo is not forced.
+    OFFSET       offset metadata in words.json (default 0.0)
+    TAIL         tail metadata in words.json (default 0.4)
 
-    AUDIO_PREP/TARGET_DUR/OFFSET/TAIL dibaca dari job.env lewat
-    `scripts/jobcfg.py`; environment menang atas file. `run.py` meneruskan
-    nilai job.env yang sudah digabung ke environment script tahap, jadi
-    menjalankan script langsung dan lewat `run.py` memakai angka yang sama.
-    Default di atas hanya kalau job.env tidak ada.
+    AUDIO_PREP/TARGET_DUR/OFFSET/TAIL are read from job.env through
+    `scripts/jobcfg.py`; the environment wins over the file. `run.py` passes
+    the merged job.env values to the stage script environment, so running the
+    script directly and through `run.py` uses the same numbers. The defaults
+    above apply only when job.env does not exist.
 
-    Catatan loudness: prep ini satu pass. Finalisasi tahap 8 tetap dua
-    pass (lihat scripts/06_finalize.sh); jangan menganggap satu pass di
-    sini sudah setara QA final.
+    Loudness note: this prep is one pass. Stage 8 finalization is still two
+    passes (see scripts/06_finalize.sh); do not treat one pass here as
+    equivalent to final QA.
 
 OpenRouter:
-    API key dibaca dari OPENROUTER_API_KEY, atau file tts/openrouter/api-key.
-    Model default: heygen/heygen-voice-1-turbo
+    The API key is read from OPENROUTER_API_KEY, or the file
+    tts/openrouter/api-key.
+    Default model: heygen/heygen-voice-1-turbo
     Voice: nadine, tabitha, bram, gareth, noelle, meredith, sabrina,
            lucian, weston, vincent
 
-Butuh:
+Requires:
     pip install faster-whisper
-    pip install edge-tts            (kalau --engine edge)
-    pip install google-cloud-texttospeech  (kalau --engine google)
+    pip install edge-tts            (when --engine edge)
+    pip install google-cloud-texttospeech  (when --engine google)
 """
 
 import argparse
@@ -107,19 +108,19 @@ LIMIT_HARD_DUR = 65.0
 MIN_DURATION_WORD = 0.04
 GAP_MAX = 0.12
 
-# Kontrak naskah untuk film ~60 dtk (AGENTS.md). Peringatan di bawah hanya
-# informasi untuk manusia; script tidak menghentikan TTS karena jumlah kata.
+# Narration contract for a ~60 s film (AGENTS.md). The warnings below are
+# information for the human only; the script does not stop TTS over word count.
 TARGET_WORD_MIN = 150
 TARGET_WORD_MAX = 158
 LIMIT_HARD_WORD = 165
 
-# Pace 154 WPM diukur pada naskah contoh 150 kata: 58,34 dtk. Kalau terlalu
-# cepat setelah Gate 1, turunkan ke +10% dan ukur ulang; jangan menambah take.
+# Pace 154 WPM measured on a 150-word sample narration: 58.34 s. If it is too
+# fast after Gate 1, drop to +10% and measure again; do not add a take.
 EDGE_RATE = "+15%"
 GOOGLE_SPEAKING_RATE = 1.15
 
-# Istilah yang wajar digabung/dipecah Whisper. Selisih kata hanya dari
-# istilah ini dianggap INFO, bukan kegagalan.
+# Terms Whisper reasonably joins/splits. A word difference from these only
+# counts as INFO, not a failure.
 ALLOWLIST_JOIN = {
     "1920×1080×3", "full hd", "cmyk", "rgb", "nm", "khz", "dbtp", "lufs",
 }
@@ -133,10 +134,10 @@ PREFIX_SENTENCE = re.compile(r"^\s*(S\d{1,3})\s*\|\s*(.*)$")
 
 
 # ------------------------------------------------------------
-# 1. Naskah & ejaan
+# 1. Narration & spelling
 # ------------------------------------------------------------
 def split_sentences(text: str) -> list[str]:
-    """Pecah teks per . ? ! yang diikuti spasi/akhir, kecuali singkatan."""
+    """Split text at . ? ! followed by a space/end, except abbreviations."""
     text = re.sub(r"\s+", " ", text).strip()
     if not text:
         return []
@@ -165,13 +166,13 @@ def split_sentences(text: str) -> list[str]:
 
 
 def parse_narration(text: str) -> list[dict]:
-    """Return [{"sid", "text"}] dari naskah prefixed atau paragraf tanpa ID."""
+    """Return [{"sid", "text"}] from prefixed narration or paragraphs w/o ID."""
     line = [
         b.strip() for b in text.splitlines()
         if b.strip() and not b.strip().startswith("#")
     ]
     if not line:
-        sys.exit(f"ERROR: {NARRATION_TEXT} kosong.")
+        sys.exit(f"ERROR: {NARRATION_TEXT} is empty.")
 
     berprefix = [bool(PREFIX_SENTENCE.match(b)) for b in line]
     sentence = []
@@ -183,12 +184,12 @@ def parse_narration(text: str) -> list[dict]:
             sid = f"S{number:02d}"
             content = m.group(2).strip()
             if not content:
-                sys.exit(f"ERROR: kalimat {sid} kosong di {NARRATION_TEXT}.")
+                sys.exit(f"ERROR: sentence {sid} is empty in {NARRATION_TEXT}.")
             sentence.append({"sid": sid, "text": content})
     elif any(berprefix):
         sys.exit(
-            f"ERROR: {NARRATION_TEXT} mencampur baris ber-ID dan tanpa ID.\n"
-            "Pakai S01|... untuk semua baris, atau tanpa ID sama sekali."
+            f"ERROR: {NARRATION_TEXT} mixes ID lines and lines without IDs.\n"
+            "Use S01|... for every line, or no IDs at all."
         )
     else:
         join = " ".join(line)
@@ -196,63 +197,64 @@ def parse_narration(text: str) -> list[dict]:
             sentence.append({"sid": f"S{i:02d}", "text": content})
 
     if not sentence:
-        sys.exit(f"ERROR: tidak ada kalimat yang terbaca di {NARRATION_TEXT}.")
+        sys.exit(f"ERROR: no readable sentences in {NARRATION_TEXT}.")
 
     sids = [k["sid"] for k in sentence]
     if len(set(sids)) != len(sids):
-        sys.exit(f"ERROR: SID duplikat di {NARRATION_TEXT}: {sids}")
+        sys.exit(f"ERROR: duplicate SIDs in {NARRATION_TEXT}: {sids}")
 
     return sentence
 
 
 def word_count_message(count: int) -> tuple[str, str]:
-    """Level + pesan jumlah kata naskah; sengaja non-fatal.
+    """Level + narration word-count message; intentionally non-fatal.
 
-    Kontrak film ~60 dtk: target 150–158 kata, hard fail >165. Manusia yang
-    memutuskan; script hanya memberi peringatan/informasi.
+    Contract for a ~60 s film: target 150–158 words, hard fail >165. The human
+    decides; the script only gives a warning/information.
     """
     if count < TARGET_WORD_MIN:
         return (
             "warn",
-            f"{count} kata — di bawah target {TARGET_WORD_MIN}–"
-            f"{TARGET_WORD_MAX} kata (60 dtk).",
+            f"{count} words — di bawah target {TARGET_WORD_MIN}–"
+            f"{TARGET_WORD_MAX} words (60 s).",
         )
     if count > LIMIT_HARD_WORD:
         return (
             "warn",
-            f"{count} kata — di atas hard fail {LIMIT_HARD_WORD} kata; "
-            "jangan lanjut tanpa persetujuan manusia.",
+            f"{count} words — di atas hard fail {LIMIT_HARD_WORD} words; "
+            "do not continue without persetujuan manusia.",
         )
     if count > TARGET_WORD_MAX:
         return (
             "info",
-            f"{count} kata — di atas target {TARGET_WORD_MIN}–"
-            f"{TARGET_WORD_MAX} kata, masih di bawah hard fail "
+            f"{count} words — di atas target {TARGET_WORD_MIN}–"
+            f"{TARGET_WORD_MAX} words, still below the hard fail "
             f"{LIMIT_HARD_WORD}.",
         )
     return (
         "info",
-        f"{count} kata — di dalam target {TARGET_WORD_MIN}–"
-        f"{TARGET_WORD_MAX} kata (60 dtk).",
+        f"{count} words — di dalam target {TARGET_WORD_MIN}–"
+        f"{TARGET_WORD_MAX} words (60 s).",
     )
 
 
 def read_script() -> dict:
-    """Baca naskah, kembalikan {"sentences", "text"} (teks asli)."""
+    """Read the narration, return {"sentences", "text"} (original text)."""
     if not NARRATION_TEXT.exists():
         sys.exit(
-            f"ERROR: {NARRATION_TEXT} tidak ada. Tulis naskah 150-158 kata dulu."
+            f"ERROR: {NARRATION_TEXT} is missing. Write the 150-158 word "
+            "narration first."
         )
 
     sentence = parse_narration(NARRATION_TEXT.read_text(encoding="utf-8"))
     text = " ".join(k["text"] for k in sentence)
     word_count = len(text.split())
 
-    print(f"→ Naskah: {word_count} kata, {len(sentence)} kalimat")
+    print(f"→ Narration: {word_count} words, {len(sentence)} sentences")
     for k in sentence:
         if len(split_sentences(k["text"])) > 1:
-            print(f"  ⚠️  {k['sid']} berisi lebih dari satu kalimat; "
-                  "pecah jadi baris sendiri kalau ingin cue terpisah.")
+            print(f"  ⚠️  {k['sid']} holds more than one sentence; "
+                  "split it into its own line if you want separate cues.")
     level, message = word_count_message(word_count)
     ikon = "⚠️" if level == "warn" else "i️"
     print(f"  {ikon}  {message}")
@@ -269,11 +271,11 @@ def write_script_json(script: dict, text_tts: str) -> None:
         json.dumps(data, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-    print(f"→ Script: {len(script['sentences'])} kalimat → {SCRIPT_JSON}")
+    print(f"→ Script: {len(script['sentences'])} sentences → {SCRIPT_JSON}")
 
 
 def apply_spelling(text: str) -> str:
-    """Ganti istilah yang sering salah dibaca TTS."""
+    """Replace terms the TTS often misreads."""
     if not SPELLING_FILE.exists():
         return text
 
@@ -287,7 +289,7 @@ def apply_spelling(text: str) -> str:
             flags=re.IGNORECASE,
         )
 
-    print(f"→ Ejaan: {len(peta)} istilah diganti")
+    print(f"→ Spelling: {len(peta)} terms replaced")
     return text
 
 
@@ -295,7 +297,7 @@ def apply_spelling(text: str) -> str:
 # 2. TTS
 # ------------------------------------------------------------
 def tts_edge(text: str) -> None:
-    """edge-tts — gratis, butuh internet."""
+    """edge-tts — free, needs internet."""
     print("→ TTS: edge-tts (id-ID-ArdiNeural)")
 
     try:
@@ -316,7 +318,7 @@ def tts_edge(text: str) -> None:
         check=True,
     )
 
-    # konversi ke wav 48kHz mono
+    # convert to 48 kHz mono wav
     subprocess.run(
         [
             "ffmpeg", "-y", "-v", "error",
@@ -337,13 +339,13 @@ def _read_key_openrouter(path: Path) -> str:
     path = path if path.is_absolute() else ROOT / path
     if not path.exists():
         sys.exit(
-            f"ERROR: API key OpenRouter tidak ada di {path}.\n"
-            "Taruh key di file itu, atau set OPENROUTER_API_KEY."
+            f"ERROR: the OpenRouter API key is missing at {path}.\n"
+            "Put the key in that file, or set OPENROUTER_API_KEY."
         )
 
     key = path.read_text(encoding="utf-8").strip()
     if not key:
-        sys.exit(f"ERROR: file API key kosong: {path}")
+        sys.exit(f"ERROR: the API key file is empty: {path}")
     return key
 
 
@@ -357,7 +359,7 @@ def tts_openrouter(text: str, model: str, voice: str, key_path: Path,
         "model": model,
         "input": text,
         "voice": voice,
-        # HeyGen hanya mengembalikan PCM. Model lain bisa mp3.
+        # HeyGen only returns PCM. Other models may return mp3.
         "response_format": "pcm",
     }
     if language:
@@ -387,15 +389,16 @@ def tts_openrouter(text: str, model: str, voice: str, key_path: Path,
             if reset and reset.isdigit():
                 when = datetime.fromtimestamp(int(reset) / 1000, timezone.utc)
                 when_local = when.astimezone()
-                print(f"  Batas gratis harian habis. Reset: {when_local:%d %b %H:%M} lokal.")
-            print("  Tunggu reset, atau pakai model berbayar:")
+                print(f"  The daily free limit is used up. Reset: "
+                      f"{when_local:%d %b %H:%M} local time.")
+            print("  Wait for the reset, or use a paid model:")
             print("    --openrouter-model heygen/heygen-voice-1-turbo")
         sys.exit(f"ERROR: OpenRouter HTTP {err.code}: {detail[:800]}")
     except urllib.error.URLError as err:
-        sys.exit(f"ERROR: tidak bisa menghubungi OpenRouter: {err.reason}")
+        sys.exit(f"ERROR: cannot reach OpenRouter: {err.reason}")
 
     if not audio:
-        sys.exit("ERROR: OpenRouter mengembalikan audio kosong.")
+        sys.exit("ERROR: OpenRouter returned empty audio.")
 
     # Content-Type: audio/pcm;rate=44100;channels=1
     params = {}
@@ -429,7 +432,7 @@ def tts_openrouter(text: str, model: str, voice: str, key_path: Path,
 
 
 def tts_google(text: str) -> None:
-    """Google Cloud TTS — paling natural, berbayar."""
+    """Google Cloud TTS — most natural, paid."""
     print("→ TTS: Google Cloud (id-ID-Wavenet-A)")
 
     try:
@@ -456,7 +459,7 @@ def tts_google(text: str) -> None:
 
 
 def tts_piper(text: str, model: str) -> None:
-    """Piper — offline, gratis."""
+    """Piper — offline, free."""
     print(f"→ TTS: Piper ({model})")
 
     subprocess.run(
@@ -471,7 +474,7 @@ def tts_piper(text: str, model: str) -> None:
 
 
 # ------------------------------------------------------------
-# 3. Rapikan jeda + audio prep
+# 3. Trim pauses + audio prep
 # ------------------------------------------------------------
 def audio_duration(path: Path) -> float:
     return float(
@@ -490,8 +493,8 @@ def audio_duration(path: Path) -> float:
 def tighten_pauses(prep: bool = False) -> None:
     stop_duration = 0.30 if prep else 0.4
     stop_silence = 0.12 if prep else 0.15
-    print(f"→ Pangkas jeda > {stop_duration:.2f}s "
-          f"(sisakan {stop_silence:.2f}s)")
+    print(f"→ Trim pauses > {stop_duration:.2f}s "
+          f"(keep {stop_silence:.2f}s)")
 
     subprocess.run(
         [
@@ -505,7 +508,7 @@ def tighten_pauses(prep: bool = False) -> None:
         check=True,
     )
 
-    print(f"  Durasi final: {audio_duration(NARRATION_CLEAN):.2f} detik")
+    print(f"  Final duration: {audio_duration(NARRATION_CLEAN):.2f} seconds")
 
 
 def atempo(path: Path, faktor: float) -> None:
@@ -525,7 +528,7 @@ def atempo(path: Path, faktor: float) -> None:
 
 def normalize_loudness(path: Path, i_lufs: float = -16.0,
                          true_peak: float = -1.5) -> None:
-    """Loudnorm satu pass untuk narasi prep (final tetap dua pass)."""
+    """One-pass loudnorm for narration prep (the final master stays two-pass)."""
     temporary = path.with_name(path.stem + ".loudnorm.wav")
     subprocess.run(
         [
@@ -544,45 +547,46 @@ VALUE_PREP_OFF = {"0", "false", "no", "off"}
 
 
 def prep_enabled(value: str | None) -> bool:
-    """True kalau satu nilai AUDIO_PREP berarti aktif.
+    """True when one AUDIO_PREP value means enabled.
 
-    Murni string, tanpa membaca environment/job.env: mudah diuji. Nilai
-    kosong/None dianggap default aktif; hanya 0/false/no/off yang mematikan.
+    Pure string handling, no environment/job.env read: easy to test. An
+    empty/None value counts as the default (enabled); only 0/false/no/off
+    disable it.
     """
     text = "" if value is None else str(value).strip().lower()
     return text not in VALUE_PREP_OFF
 
 
 def audio_prep_enabled(value: str | None = None) -> bool:
-    """AUDIO_PREP efektif; tanpa nilai eksplisit baca job.env lewat jobcfg.
+    """Effective AUDIO_PREP; without an explicit value, read job.env via jobcfg.
 
-    Environment tetap menang atas job.env karena `jobcfg.muat()` membaca
-    environment lebih dulu. Default (job.env tidak menulis AUDIO_PREP) aktif.
-    Kalau jobcfg gagal, jangan gagalkan TTS hanya karena saklar prep: pakai
-    default aktif dengan pesan yang jelas.
+    The environment still wins over job.env because `jobcfg.load()` reads the
+    environment first. The default (job.env does not set AUDIO_PREP) is
+    enabled. If jobcfg fails, do not fail TTS just for the prep switch: use
+    the default (enabled) with a clear message.
     """
     if value is not None:
         return prep_enabled(value)
     try:
         value_job = load_jobcfg(ROOT).get("AUDIO_PREP", "1")
     except (Exception, SystemExit) as exc:
-        print(f"⚠️  jobcfg gagal membaca AUDIO_PREP ({exc}); "
-              "memakai default aktif (1).", file=sys.stderr)
+        print(f"⚠️  jobcfg failed to read AUDIO_PREP ({exc}); "
+              "using the default (1).", file=sys.stderr)
         return True
     return prep_enabled(value_job)
 
 
 def atempo_factor(duration: float, target: float) -> float:
-    """Atempo maksimal 1.10x; 1.0 kalau sudah di dalam target."""
+    """At most 1.10x atempo; 1.0 when already within the target."""
     if duration <= target:
         return 1.0
     return min(1.10, duration / target)
 
 
 def vo_prep(target: float) -> None:
-    """Atempo (maks 1.10x) + loudnorm satu pass untuk narration-clean.wav."""
+    """Atempo (max 1.10x) + one-pass loudnorm for narration-clean.wav."""
     if target <= 0:
-        sys.exit(f"ERROR: TARGET_DUR={target} harus lebih dari 0.")
+        sys.exit(f"ERROR: TARGET_DUR={target} must be greater than 0.")
 
     dur_start = audio_duration(NARRATION_CLEAN)
     faktor = atempo_factor(dur_start, target)
@@ -597,36 +601,36 @@ def vo_prep(target: float) -> None:
     dur_end = audio_duration(NARRATION_CLEAN)
     normalize_loudness(NARRATION_CLEAN)
 
-    print("→ Ringkasan audio prep")
-    print(f"  Durasi awal   : {dur_start:.2f} dtk")
-    print(f"  Faktor atempo : {faktor:.3f}x")
-    print(f"  Durasi akhir  : {dur_end:.2f} dtk")
-    print(f"  Target        : {target:.2f} dtk")
-    print("  Loudness      : -16.0 LUFS (satu pass)")
+    print("→ Audio prep summary")
+    print(f"  Start duration : {dur_start:.2f} s")
+    print(f"  Atempo factor  : {faktor:.3f}x")
+    print(f"  Final duration : {dur_end:.2f} s")
+    print(f"  Target         : {target:.2f} s")
+    print("  Loudness       : -16.0 LUFS (one pass)")
 
     if dur_end > LIMIT_HARD_DUR:
         sys.exit(
-            f"ERROR: narasi masih {dur_end:.2f} dtk setelah prep "
-            f"(batas keras {LIMIT_HARD_DUR:.0f} dtk).\n"
-            "Minta manusia memangkas naskah; jangan paksa tempo."
+            f"ERROR: the narration is still {dur_end:.2f} s after prep "
+            f"(hard limit {LIMIT_HARD_DUR:.0f} s).\n"
+            "Ask the human to trim the narration; do not force the tempo."
         )
 
     if dur_end > target:
-        print(f"  Verdict       : ⚠️  {dur_end - target:+.2f} dtk di atas "
-              "target, masih di bawah batas keras 65 dtk.")
+        print(f"  Verdict        : ⚠️  {dur_end - target:+.2f} s above "
+              "target, still below the 65 s hard limit.")
     else:
-        print("  Verdict       : ✅ di dalam target")
+        print("  Verdict        : ✅ within target")
 
 
 # ------------------------------------------------------------
-# 4. Alignment per kata
+# 4. Per-word alignment
 # ------------------------------------------------------------
 def _key_allow(word: str) -> str:
     return word.casefold().strip(".,;:!?()[]\"'")
 
 
 def _block_allow(tokens: list[str]) -> bool:
-    """True kalau seluruh blok kata termasuk istilah allowlist."""
+    """True when the whole word block is an allowlist term."""
     if not tokens:
         return False
     text = " ".join(_key_allow(t) for t in tokens)
@@ -641,7 +645,7 @@ def _block_allow(tokens: list[str]) -> bool:
 
 def print_diff(narration_text: str, whisper_words: list[dict],
                maks: int = 20) -> dict:
-    """Bandingkan kata naskah vs Whisper (setelah normalisasi)."""
+    """Compare narration words vs Whisper (after normalization)."""
     asli = narration_text.split()
     trans = transcript_tokens(whisper_words)
     a = [normalize(w) for w in asli]
@@ -663,19 +667,19 @@ def print_diff(narration_text: str, whisper_words: list[dict],
         tidak_allowed += 1
         if dicetak < maks:
             dicetak += 1
-            print(f"  {tag:9} naskah={block_narration!r} "
+            print(f"  {tag:9} narration={block_narration!r} "
                   f"whisper={block_whisper!r}")
 
     diff = len(asli) - len(trans)
     if tidak_allowed == 0 and diff:
-        print(f"  i️  Selisih {diff:+d} kata dijelaskan allowlist "
-              "(angka/akronim); bukan kegagalan.")
+        print(f"  i️  A difference of {diff:+d} words is explained by the "
+              "allowlist (numbers/acronyms); not a failure.")
     elif tidak_allowed == 0 and allowed:
-        print(f"  ℹ️  {allowed} selisih hanya pada istilah allowlist "
-              "(angka/akronim).")
+        print(f"  ℹ️  {allowed} differences are only allowlist terms "
+              "(numbers/acronyms).")
     elif tidak_allowed:
-        print(f"  ⚠️  {tidak_allowed} blok kata tidak cocok "
-              f"(ditampilkan maks {maks}).")
+        print(f"  ⚠️  {tidak_allowed} word blocks do not match "
+              f"(showing at most {maks}).")
 
     return {
         "diizinkan": allowed,
@@ -687,7 +691,7 @@ def print_diff(narration_text: str, whisper_words: list[dict],
 def validate_words(narration_text: str, word: list[dict],
                   whisper_words: list[dict] | None = None,
                   verbose: bool = True) -> dict:
-    """Cek jumlah, monoton, durasi minimum, dan gap. Perbaiki durasi pendek."""
+    """Check count, monotonic time, minimum duration, and gaps. Fix short ones."""
     count_narration = len(narration_text.split())
     word_count = len(word)
 
@@ -710,34 +714,34 @@ def validate_words(narration_text: str, word: list[dict],
     gap.sort(reverse=True)
 
     if verbose:
-        print(f"→ Validasi: {word_count} kata aligned, "
-              f"{count_narration} kata naskah")
+        print(f"→ Validation: {word_count} aligned words, "
+              f"{count_narration} narration words")
         if word_count != count_narration:
-            print(f"  ⚠️  Jumlah kata aligned {word_count} != "
-                  f"naskah {count_narration}.")
+            print(f"  ⚠️  Aligned word count {word_count} != "
+                  f"narration {count_narration}.")
         else:
-            print("  ✅ Jumlah kata aligned = naskah.")
+            print("  ✅ Aligned word count = narration.")
 
         if down:
-            print(f"  ⚠️  Waktu tidak monoton di {len(down)} titik: "
+            print(f"  ⚠️  Time is not monotonic at {len(down)} points: "
                   f"{down[:5]}")
         else:
-            print("  ✅ Waktu monoton naik.")
+            print("  ✅ Time increases monotonically.")
 
         if short:
-            print(f"  ⚠️  {len(short)} kata < {MIN_DURATION_WORD:.2f} dtk; "
-                  "durasi dirapikan.")
+            print(f"  ⚠️  {len(short)} words < {MIN_DURATION_WORD:.2f} s; "
+                  "durations were fixed.")
         else:
-            print(f"  ✅ Semua kata >= {MIN_DURATION_WORD:.2f} dtk.")
+            print(f"  ✅ Every word >= {MIN_DURATION_WORD:.2f} s.")
 
         if gap:
-            print(f"  ⚠️  {len(gap)} gap > {GAP_MAX:.2f} dtk; "
-                  "10 teratas:")
+            print(f"  ⚠️  {len(gap)} gaps > {GAP_MAX:.2f} s; "
+                  "top 10:")
             for distance, i in gap[:10]:
                 print(f"     {distance:.3f}s  "
                       f"{word[i - 1]['word']} → {word[i]['word']}")
         else:
-            print(f"  ✅ Tidak ada gap > {GAP_MAX:.2f} dtk.")
+            print(f"  ✅ No gaps > {GAP_MAX:.2f} s.")
 
     report = {
         "jumlah_naskah": count_narration,
@@ -753,8 +757,8 @@ def validate_words(narration_text: str, word: list[dict],
     if whisper_words is not None:
         count_didengar = len(transcript_tokens(whisper_words))
         if verbose:
-            print(f"→ Diff Whisper vs naskah "
-                  f"({count_didengar} kata didengar):")
+            print(f"→ Whisper vs narration diff "
+                  f"({count_didengar} words heard):")
         report["diff"] = print_diff(narration_text, whisper_words)
         report["jumlah_didengar"] = count_didengar
 
@@ -766,8 +770,8 @@ def _sids_from_script(script: dict, word_count: int) -> list[str]:
     for sentence in script["sentences"]:
         sids.extend([sentence["sid"]] * len(sentence["text"].split()))
     if len(sids) != word_count:
-        print(f"  ⚠️  Peta SID ({len(sids)}) != kata naskah "
-              f"({word_count}); kata sisa memakai SID terakhir.")
+        print(f"  ⚠️  SID map ({len(sids)}) != narration words "
+              f"({word_count}); the leftover words use the last SID.")
         sids = (sids + ["S01"] * word_count)[:word_count]
     return sids
 
@@ -789,13 +793,13 @@ def align_word(script: dict | None = None,
     except ImportError:
         sys.exit("ERROR: pip install faster-whisper")
 
-    # coba GPU dulu, fallback ke CPU
+    # try the GPU first, fall back to CPU
     try:
         model = WhisperModel("small", device="cuda", compute_type="float16")
         _ = model.transcribe(str(NARRATION_CLEAN), language="id", word_timestamps=True)
         print("  Device: cuda")
     except Exception:
-        print("  Device: cpu (cuda tidak tersedia)")
+        print("  Device: cpu (cuda is not available)")
         model = WhisperModel("small", device="cpu", compute_type="int8")
 
     segments, _ = model.transcribe(
@@ -828,7 +832,7 @@ def align_word(script: dict | None = None,
             "end": round(w["end"], 3),
         })
 
-    # Gabung kata per SID untuk rentang kalimat.
+    # Join words per SID for the sentence ranges.
     sentence_out = []
     for sentence in script["sentences"]:
         sid = sentence["sid"]
@@ -859,24 +863,24 @@ def align_word(script: dict | None = None,
         encoding="utf-8",
     )
 
-    print(f"  {len(word_out)} kata, {len(sentence_out)} kalimat "
+    print(f"  {len(word_out)} words, {len(sentence_out)} sentences "
           f"→ {WORDS_JSON}")
-    print(f"  Durasi audio: {duration:.3f} dtk")
+    print(f"  Audio duration: {duration:.3f} s")
 
     if word_out:
         diff = duration - word_out[-1]["end"]
-        # Audio biasanya punya ekor silence; itu wajar. Yang berbahaya kalau
-        # kata terakhir "melewati" durasi audio (selisih negatif).
+        # Audio usually has a silence tail; that is normal. What is dangerous
+        # is the last word "passing" the audio duration (negative difference).
         if diff < -0.3 or diff > 0.8:
-            print(f"  ⚠️  Selisih {diff:+.2f}s — cek hasil alignment manual.")
+            print(f"  ⚠️  Difference {diff:+.2f}s — check the alignment by hand.")
         else:
-            print(f"  ✅ Alignment cocok (ekor audio {diff:.2f}s)")
+            print(f"  ✅ Alignment matches (audio tail {diff:.2f}s)")
 
     if report["monoton"] and not report["durasi_pendek"]:
-        print("  ✅ Validasi alignment lulus.")
+        print("  ✅ Alignment validation passed.")
     else:
-        print("  ⚠️  Validasi alignment lulus dengan peringatan; "
-              "manusia tetap perlu mendengar narasi.")
+        print("  ⚠️  Alignment validation passed with warnings; "
+              "a human still needs to hear the narration.")
 
 
 # ------------------------------------------------------------
@@ -886,7 +890,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--production", metavar="DIR",
-        help="Folder produksi (default: MGP_PRODUCTION atau folder aktif)",
+        help="Production folder (default: MGP_PRODUCTION or the active folder)",
     )
     parser.add_argument(
         "--engine", choices=["edge", "google", "piper", "openrouter"],
@@ -895,41 +899,41 @@ def main():
     )
     parser.add_argument(
         "--piper-model", default="id_ID-voice.onnx",
-        help="Path model Piper (kalau --engine piper)",
+        help="Piper model path (with --engine piper)",
     )
     parser.add_argument(
         "--openrouter-model", default=OPENROUTER_DEFAULT_MODEL,
-        help=f"Model OpenRouter (default: {OPENROUTER_DEFAULT_MODEL})",
+        help=f"OpenRouter model (default: {OPENROUTER_DEFAULT_MODEL})",
     )
     parser.add_argument(
         "--openrouter-voice", default=OPENROUTER_DEFAULT_VOICE,
-        help=f"Voice OpenRouter (default: {OPENROUTER_DEFAULT_VOICE})",
+        help=f"OpenRouter voice (default: {OPENROUTER_DEFAULT_VOICE})",
     )
     parser.add_argument(
         "--openrouter-key", default=str(OPENROUTER_KEY),
-        help="Path file API key OpenRouter (atau set OPENROUTER_API_KEY)",
+        help="OpenRouter API key file path (or set OPENROUTER_API_KEY)",
     )
     parser.add_argument(
         "--openrouter-language", default="id",
-        help="Kode bahasa untuk provider HeyGen (default: id).",
+        help="Language code for the HeyGen provider (default: id).",
     )
     parser.add_argument(
         "--skip-tts", action="store_true",
-        help="Lewati TTS, cuma realign (kalau narasi sudah ada)",
+        help="Skip TTS, only realign (when the narration already exists)",
     )
     parser.add_argument(
         "--no-script-json", action="store_true",
-        help="Jangan tulis 04-audio/script.json",
+        help="Do not write 04-audio/script.json",
     )
     parser.add_argument(
         "--script-only", action="store_true",
-        help="Hanya tulis 04-audio/script.json dari naskah, lalu keluar. "
-             "Tidak menyentuh narasi/words.json.",
+        help="Only write 04-audio/script.json from the narration, then exit. "
+             "Does not touch the narration/words.json.",
     )
     args = parser.parse_args()
 
     if args.script_only and args.no_script_json:
-        parser.error("--script-only dan --no-script-json tidak bisa digabung")
+        parser.error("--script-only and --no-script-json cannot be combined")
 
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -939,7 +943,7 @@ def main():
         write_script_json(script, text_ucap)
 
     if args.script_only:
-        print("✅ script.json selesai (narasi/words.json tidak disentuh).")
+        print("✅ script.json done (narration/words.json untouched).")
         return
 
     prep = audio_prep_enabled()
@@ -968,7 +972,7 @@ def main():
             if NARRATION.exists():
                 tighten_pauses(prep=prep)
             else:
-                sys.exit("ERROR: --skip-tts tapi narasi belum ada.")
+                sys.exit("ERROR: --skip-tts but the narration does not exist yet.")
 
     if prep:
         vo_prep(target=target)
@@ -976,9 +980,9 @@ def main():
     align_word(script, cfg=kfg)
 
     print("")
-    print("✅ Tahap audio selesai.")
+    print("✅ Audio stage done.")
     print("")
-    print("Langkah berikutnya:")
+    print("Next step:")
     print("  .venv/bin/python scripts/05_build_overlay.py")
 
 

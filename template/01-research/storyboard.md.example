@@ -1,60 +1,73 @@
-# Rencana adegan — {judul video}
+# Storyboard — {video title}
 
-Kontrak visual untuk Gate 0. Satu baris = satu beat. Beat adalah niat
-sutradara, bukan kode: `scene.py` tetap yang menerjemahkannya menjadi objek,
-cue, dan keyframe.
+The visual contract for Gate 0. One row = one beat. A beat is the director's
+intent, not code: `scene.py` is still what turns it into objects, cues, and
+keyframes.
 
-**Rencana ini wajib detail.** Standarnya: manusia yang membaca tabel di Gate 0
-sudah bisa membayangkan frame-nya tanpa bertanya. Kalau satu beat masih bisa
-dibaca sebagai beberapa shot berbeda, beat itu belum selesai. Untuk setiap
-beat, tulis:
+**This plan must be detailed.** The standard: a human reading the table at Gate
+0 can already picture the frame without asking questions. If one beat can still
+be read as several different shots, that beat is not finished. For every beat,
+write:
 
-| Pertanyaan | Contoh isi |
+| Question | Example content |
 |---|---|
-| Benda apa yang tampil? | rice cooker putih, panel kontrol, mangkuk dalam, meja kayu |
-| Gerakannya bagaimana? | tutup terangkat pelan, panel menggeser ke kanan, kamera menahan lalu turun |
-| Ilustrasinya seperti apa? | panah biru arus listrik, garis putus-putus jalur uap, potongan membujur memperlihatkan elemen |
-| Bagian mana yang bergerak? | tutup, panel, kancing, baling-baling, angka meteran |
-| Kamera di mana dan bergerak ke mana? | close-up tiga perempat dari kanan, overhead, orbit pelan 90°, kamera menjauh |
-| Di sekitarnya ada apa? | meja, kabel, stopkontak, uap, bayangan, latar polos gelap |
+| Which objects appear? | white rice cooker, control panel, inner bowl, wooden table |
+| How do they move? | lid lifts slowly, panel slides to the right, camera holds then moves down |
+| What does the illustration look like? | blue arrow for electric current, dashed line for the steam path, cutaway showing the element |
+| Which part moves? | lid, panel, latch, fan blade, meter digits |
+| Where is the camera and where does it move? | three-quarter close-up from the right, overhead, slow 90° orbit, camera pulls back |
+| What is around it? | table, cable, socket, steam, shadow, plain dark background |
 
-Detail ini bukan hiasan: tanpa detail, `scene.py` diisi tebakan, dan Gate 0
-tidak bisa memutuskan apa pun. Tulis urutan kejadian di dalam beat, bukan
-hanya hasil akhirnya.
+This detail is not decoration: without it, `scene.py` gets filled with guesses,
+and Gate 0 cannot decide anything. Write the sequence of events inside the
+beat, not just the final result.
 
-## Tabel beat
+## Beat table
 
-Isi tabel ini. Hanya **satu** tabel beat per file; `check_storyboard.py` membaca
-tabel pertama yang punya keempat kolom wajib. Kolom tambahan (mis. `Kamera`,
-`Latar`, `Ilustrasi`, `Gerak`) ikut dihitung sebagai deskripsi shot, jadi
-pakai kalau membuat `Aksi` terlalu panjang. Sesuaikan SID dengan naskah asli —
-contoh di bawah memakai naskah template (S01–S03).
+Fill in this table. Only **one** beat table per file; `check_storyboard.py`
+reads the first table that has all four required columns. Extra columns (e.g.
+`Kamera`, `Latar`, `Ilustrasi`, `Gerak`) count as shot description too, so use
+them when `Aksi` would get too long. Match the SID to the real narration — the
+example below uses the template narration (S01–S03).
+
+The column headers stay in Indonesian because the checker matches them
+literally. Meaning of each column:
+
+| Column | Meaning |
+|---|---|
+| `SID` | Sentence ID: which narration sentence this beat covers (`S01`, or a range `S02–S04`) |
+| `Objek` | objects that appear in the frame, comma-separated |
+| `Aksi` | what happens: motion, event order, illustration (min. 8 words + camera) |
+| `Kamera` | camera position, angle, and movement for this shot |
+| `Latar` | background and the objects around the main object |
+| `Peran` | the beat's role: Hook, Cause, Mechanism, Effect, Loop/Closing |
 
 | SID | Objek | Aksi | Kamera | Latar | Peran |
 |---|---|---|---|---|---|
-| S01 | benda | Benda utuh di tengah; tangan mendekat dan menekan satu tombol; lampu indikator menyala; tidak ada bagian lain yang bergerak | Close-up tiga perempat dari kanan, kamera menahan | meja kayu, latar gelap polos | Hook |
+| S01 | benda | Benda utuh di tengah; tangan mendekat dan menekan satu tombol; lampu indikator menyala; tidak ada bagian lain yang bergerak | Close-up tiga perempat dari kanan, kamera menahan | meja kayu, latar gelap polos, alat lain di sekitarnya samar | Hook |
 | S02 | benda, panel | Panel depan dibuka ke samping; bagian dalam terlihat; satu komponen naik pelan lalu berhenti; garis ilustrasi menandai jalur di dalam | Kamera turun sedikit dan mendekat ke panel | meja kayu, alat lain samar di belakang | Mekanisme |
 | S03 | benda, panel | Panel menutup kembali; komponen turun; benda kembali utuh dan diam seperti frame pertama | Kamera kembali ke posisi awal, menahan | meja kayu, latar gelap polos | Loop |
 
-`check_storyboard.py` menandai beat yang deskripsinya di bawah 8 kata atau tidak
-menyebut kamera/sudut. Itu penanda kasar, bukan jaminan: yang menilai apakah
-shot-nya benar-benar terbayang tetap manusia di Gate 0.
+`check_storyboard.py` flags a beat whose description is under 8 words or does
+not mention a camera/angle. That is a coarse marker, not a guarantee: whether
+the shot is really imaginable is still judged by the human at Gate 0.
 
-## Aturan yang dicek
+## Rules that are checked
 
-- Setiap SID naskah punya minimal satu beat.
-- Beat pertama berperan Hook; beat terakhir berperan Loop/Penutup.
-- Objek di beat pertama muncul lagi di beat terakhir (loop visual).
-- Beat terakhir menyebut kamera/pose kembali ke frame pertama (`loop_pose`).
-  Scene merender N+1 frame; frame N+1 harus identik dengan frame 1.
-- Urutan SID tidak mundur.
-- Deskripsi shot tidak boleh berupa placeholder ("objek utuh", "bagian
-  bergerak") tanpa benda, gerak, kamera, dan sekitar yang jelas.
+- Every narration SID has at least one beat.
+- The first beat has the role Hook; the last beat has the role Loop/Closing.
+- The object in the first beat appears again in the last beat (visual loop).
+- The last beat mentions the camera/pose returning to the first frame
+  (`loop_pose`). The scene renders N+1 frames; frame N+1 must be identical to
+  frame 1.
+- SID order never goes backwards.
+- Shot descriptions must not be placeholders ("whole object", "moving part")
+  without clear objects, motion, camera, and surroundings.
 
-## Bentuk untuk film lain
+## Shape for other films
 
-Bukan tabel kedua (jangan disalin sebagai tabel; ubah isi tabel beat di
-atas). SID di bawah mengandaikan naskah 10 kalimat:
+Not a second table (do not copy it as a table; change the rows of the beat
+table above). The SIDs below assume a 10-sentence narration:
 
 ```text
 | SID      | Objek                        | Aksi                                                                                          | Kamera                                  | Peran     |
@@ -66,6 +79,10 @@ atas). SID di bawah mengandaikan naskah 10 kalimat:
 | S10      | rice cooker                  | Tutup menutup; uap hilang; rice cooker utuh dan diam seperti frame pertama                    | Kamera kembali ke posisi awal, menahan   | Loop      |
 ```
 
-Tanpa tabel beat yang detail, Gate 0 tidak lengkap: naskah boleh menyebut
-loop, tetapi tidak ada yang memastikan layar kembali ke objek hook — dan
-`scene.py` akan diisi tebakan.
+Explain the example rows: `Sebab`, `Mekanisme`, `Akibat` mean cause, mechanism,
+and effect. Any role text is allowed; only the first beat (Hook) and the last
+beat (Loop/Closing) are checked.
+
+Without a detailed beat table, Gate 0 is incomplete: the narration may mention
+a loop, but nothing makes sure the screen returns to the hook object — and
+`scene.py` will be filled with guesses.

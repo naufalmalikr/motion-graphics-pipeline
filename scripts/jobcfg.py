@@ -1,50 +1,51 @@
 #!/usr/bin/env python3
-"""jobcfg.py — satu sumber angka untuk satu produksi.
+"""jobcfg.py — one source of numbers for one production.
 
-Sumber, urut dari yang paling kuat:
+Sources, strongest first:
 
-1. environment (`FPS=24 python ...`) — menang atas file;
-2. `production/<slug>/job.env` (format `KEY=VALUE`, komentar `#`);
-3. default aman di `DEFAULTS` di bawah.
+1. environment (`FPS=24 python ...`) — wins over the file;
+2. `production/<slug>/job.env` (`KEY=VALUE` format, `#` comments);
+3. safe defaults in `DEFAULTS` below.
 
-`DUR` dihitung dari `words.json`:
+`DUR` is computed from `words.json`:
 
     DUR           = OFFSET + words.dur + TAIL
-    FRAMES        = round(DUR * FPS)   # frame yang masuk video
-    RENDER_FRAMES = FRAMES + 1         # frame guard; N+1 = frame 1
+    FRAMES        = round(DUR * FPS)   # frames that make it into the video
+    RENDER_FRAMES = FRAMES + 1         # guard frame; N+1 = frame 1
 
-Scene selalu merender `RENDER_FRAMES`; encode hanya `FRAMES`. Frame guard
-tidak masuk video: ia hanya membuktikan langkah N -> 1 adalah langkah normal,
-bukan lompatan.
+The scene always renders `RENDER_FRAMES`; the encode only takes `FRAMES`.
+The guard frame does not enter the video: it only proves that the step from
+N to 1 is a normal step, not a jump.
 
-`words.json` berbentuk `{dur, offset, tail, sentences, words}`; `words.dur`
-dipakai langsung. Kalau `words.json` belum ada, `DUR = TARGET_DUR` dan
-`words` bernilai `null` (bukan error).
+`words.json` is shaped `{dur, offset, tail, sentences, words}`; `words.dur`
+is used directly. When `words.json` does not exist yet, `DUR = TARGET_DUR`
+and `words` is `null` (not an error).
 
-`AUDIO_PREP` adalah saklar prep audio di `scripts/04_tts_align.py` dan
-disimpan sebagai string, bukan INT/FLOAT: `1` (default) memakai pangkas jeda
-0.12/0.30 dtk + atempo maks 1.10x + loudnorm prep; `0` memakai pangkas jeda
-0.15/0.4 tanpa atempo/loudnorm. `run.py` meneruskan nilai ini apa adanya ke
-script tahap lewat environment.
+`AUDIO_PREP` is the audio prep switch in `scripts/04_tts_align.py` and is
+stored as a string, not INT/FLOAT: `1` (default) trims pauses to 0.12/0.30 s
++ atempo max 1.10x + loudnorm prep; `0` trims pauses to 0.15/0.4 without
+atempo/loudnorm. `run.py` passes this value through to the stage scripts via
+the environment unchanged.
 
-Cara pakai:
+Usage:
 
     python scripts/jobcfg.py --production production/<slug>        # JSON
     python scripts/jobcfg.py --production production/<slug> --shell  # KEY='...'
     python scripts/jobcfg.py --production production/<slug> --key DUR
-    python scripts/jobcfg.py --production production/<slug> --versi-berikut
+    python scripts/jobcfg.py --production production/<slug> --next-version
 
-`--shell` selalu mengutip nilai dengan kutip tunggal, jadi aman dipakai
-dengan `eval "$(... --shell)"` / `source`.
+`--shell` always quotes values with single quotes, so it is safe to use with
+`eval "$(... --shell)"` / `source`.
 
-Versi output (P2-1):
+Output versions (P2-1):
 
-- `VERSION` opsional di `job.env` (atau environment). Kalau diisi, versi
-  dipatok ke angka itu — finalisasi ulang menimpa output versi yang sama.
-- Kalau tidak ada, `versi_berikut()` membaca `production/<slug>/history.md`
-  dan memakai versi terakhir + 1 (mulai 1).
-- `history.md` adalah tabel Markdown; `tulis_baris_riwayat()` menambah satu
-  baris atau memperbarui baris dengan versi yang sama (tidak duplikat).
+- `VERSION` is optional in `job.env` (or the environment). When set, the
+  version is pinned to that number — finalizing again overwrites the output
+  for the same version.
+- When it is absent, `next_version()` reads `production/<slug>/history.md`
+  and uses the last version + 1 (starting at 1).
+- `history.md` is a Markdown table; `write_history_row()` adds one row or
+  updates the row with the same version (no duplicate).
 """
 
 import argparse
@@ -57,7 +58,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prodpaths import production_root  # noqa: E402
 
-# Urutan ini juga urutan output --shell.
+# This order is also the --shell output order.
 DEFAULTS = {
     "NAME": "judul-produksi",
     "SCENE": "02-blender/scene.py",
@@ -66,49 +67,49 @@ DEFAULTS = {
     "OFFSET": "0.0",
     "TAIL": "0.4",
     "TARGET_DUR": "60",
-    # String, bukan INT/FLOAT: nilai diteruskan apa adanya ke 04_tts_align.py.
+    # String, not INT/FLOAT: the value is passed as-is to 04_tts_align.py.
     "AUDIO_PREP": "1",
     "CAPTION_STYLE": "karaoke",
     "CAPTION_MAX_WORDS": "6",
     "CAPTION_MAX_CHARS": "34",
     "CAPTION_BOTTOM": "300",
-    # 1 = cek kata brand terlarang sebelum render/finalisasi.
+    # 1 = check for the forbidden brand word before render/finalization.
     "BRAND_GUARD": "1",
-    # 1 = buat music.json default (tick label + thump punchline) kalau file
-    # itu belum ada.
+    # 1 = create the default music.json (label tick + punchline thump) when
+    # that file does not exist yet.
     "SFX_DEFAULT": "1",
     "SPP": "16",
 }
 
 JOB_KEYS = list(DEFAULTS)
 
-# Nilai yang harus jadi angka (bukan string) di JSON.
+# Values that must become numbers (not strings) in JSON.
 INT_KEYS = {
     "FPS", "CAPTION_MAX_WORDS", "CAPTION_MAX_CHARS",
     "CAPTION_BOTTOM", "SPP",
 }
 FLOAT_KEYS = {"OFFSET", "TAIL", "TARGET_DUR"}
 
-# Kolom history.md (P2-1). Urutan ini juga urutan sel di tabel Markdown.
+# history.md columns (P2-1). This order is also the markdown table cell order.
 HISTORY_COLUMNS = (
     "version", "date", "duration", "words",
     "changes", "score", "output", "notes",
 )
 
-# Dipakai hanya kalau template/history.md.example tidak ada.
-HISTORY_HEADER = """# Riwayat versi produksi
+# Used only when template/history.md.example does not exist.
+HISTORY_HEADER = """# Production version history
 
-Satu baris = satu finalisasi. Ditulis `scripts/06_finalize.sh`; jangan
-menghapus baris lama. Versi dipatok lewat `VERSION` di `job.env`, atau
-otomatis naik dari versi terakhir.
+One row = one finalization. Written by `scripts/06_finalize.sh`; do not
+delete old rows. The version is pinned through `VERSION` in `job.env`, or
+raised automatically from the last version.
 
-| Versi | Tanggal | Durasi | Kata | Perubahan | Skor juri | Output | Catatan |
+| Version | Date | Duration | Words | Changes | Judge score | Output | Notes |
 |---:|---|---:|---:|---|---|---|---|
 """
 
 
 def read_env_file(path: Path) -> dict[str, str]:
-    """Baca `KEY=VALUE`; komentar `#`, baris kosong, dan kutip diabaikan."""
+    """Read `KEY=VALUE`; `#` comments, empty lines, and quotes are ignored."""
     result: dict[str, str] = {}
     if not path.exists():
         return result
@@ -135,7 +136,7 @@ def read_env_file(path: Path) -> dict[str, str]:
 
 
 def read_configuration(production: Path | None = None) -> dict[str, str]:
-    """Gabungkan default → job.env → environment (environment menang)."""
+    """Merge defaults → job.env → environment (environment wins)."""
     root = Path(production).resolve() if production else production_root()
 
     value = dict(DEFAULTS)
@@ -151,25 +152,25 @@ def _to_int(key: str, raw: str) -> int:
     try:
         return int(float(raw))
     except ValueError:
-        sys.exit(f"ERROR: {key}={raw!r} bukan angka bulat.")
+        sys.exit(f"ERROR: {key}={raw!r} is not an integer.")
 
 
 def _to_float(key: str, raw: str) -> float:
     try:
         return float(raw)
     except ValueError:
-        sys.exit(f"ERROR: {key}={raw!r} bukan angka.")
+        sys.exit(f"ERROR: {key}={raw!r} is not a number.")
 
 
 @contextlib.contextmanager
 def _production_active(production: Path):
-    """Paksa production_root() sementara supaya import align_captions aman.
+    """Temporarily force production_root() so importing align_captions is safe.
 
-    `align_captions` memanggil `production_root()` saat diimpor; kalau cwd
-    bukan folder produksi dan environment kosong (mis. run.py dari akar
-    repo), import itu akan berhenti. Fungsi ini menambal sementara, jadi
-    folder uji tanpa 01-research/05-overlay pun tetap bisa membaca words.json.
-    Nilai lama dipulihkan setelahnya.
+    `align_captions` calls `production_root()` when it is imported; if the cwd
+    is not a production folder and the environment is empty (e.g. run.py from
+    the repo root), that import would stop. This function patches it
+    temporarily, so a test folder without 01-research/05-overlay can still
+    read words.json. The old value is restored afterwards.
     """
     import prodpaths
 
@@ -188,7 +189,7 @@ def _production_active(production: Path):
 
 
 def _duration_words(words_path: Path) -> tuple[float | None, dict | None]:
-    """Baca words.json lewat align_captions; return (dur, info)."""
+    """Read words.json through align_captions; return (dur, info)."""
     if not words_path.exists():
         return None, None
 
@@ -197,7 +198,7 @@ def _duration_words(words_path: Path) -> tuple[float | None, dict | None]:
 
     word, meta = load_words(words_path)
     if "dur" not in meta:
-        raise ValueError(f"{words_path}: 'dur' wajib ada di words.json")
+        raise ValueError(f"{words_path}: 'dur' is required in words.json")
 
     dur = float(meta["dur"])
     info = {
@@ -208,7 +209,7 @@ def _duration_words(words_path: Path) -> tuple[float | None, dict | None]:
 
 
 def load(production: Path | None = None) -> dict:
-    """Semua nilai job.env + DUR, FRAMES, dan info words.json."""
+    """Every job.env value plus DUR, FRAMES, and the words.json info."""
     root = Path(production).resolve() if production else production_root()
     dasar = read_configuration(root)
 
@@ -236,18 +237,18 @@ def load(production: Path | None = None) -> dict:
 
 
 # ---------------------------------------------------------------
-# Versi output + history.md (P2-1)
+# Output versions + history.md (P2-1)
 # ---------------------------------------------------------------
 def _root(production: Path | None = None) -> Path:
     return Path(production).resolve() if production else production_root()
 
 
 def parse_history_row(line: str) -> dict | None:
-    """Ubah satu baris tabel history.md jadi dict, atau None.
+    """Turn one history.md table row into a dict, or None.
 
-    Header, baris pemisah (`|---|`), dan baris yang kolom versinya bukan
-    angka bulat positif diabaikan. Sel berisi teks bebas; `|` di dalam teks
-    tidak didukung (penulis selalu membersihkannya).
+    The header, separator rows (`|---|`), and rows whose version column is not
+    a positive integer are ignored. Cells hold free text; a `|` inside the text
+    is not supported (the writer always cleans it).
     """
     text = line.strip()
     if not text.startswith("|"):
@@ -268,7 +269,7 @@ def parse_history_row(line: str) -> dict | None:
 
 
 def read_history(production: Path | None = None) -> list[dict]:
-    """Baca semua baris data history.md (urutan file dipertahankan)."""
+    """Read every history.md data row (file order is preserved)."""
     path = _root(production) / "history.md"
     if not path.exists():
         return []
@@ -282,7 +283,7 @@ def read_history(production: Path | None = None) -> list[dict]:
 
 
 def last_version(production: Path | None = None) -> int:
-    """Versi tertinggi di history.md; 0 kalau riwayat belum ada/berisi."""
+    """Highest version in history.md; 0 when the history is missing/empty."""
     return max((line["version"] for line in read_history(production)),
                default=0)
 
@@ -291,21 +292,22 @@ def _parse_version(raw: str, source: str) -> int:
     text = raw.strip()
     if not text.isdigit() or int(text) < 1:
         raise ValueError(
-            f"{source}={raw!r} bukan versi bulat >= 1."
+            f"{source}={raw!r} is not an integer version >= 1."
         )
     return int(text)
 
 
 def next_version(production: Path | None = None) -> int:
-    """Versi untuk finalisasi berikutnya.
+    """The version for the next finalization.
 
-    Urutan sumber:
-    1. environment `VERSION` (mis. `VERSION=3 bash ../../scripts/...`);
-    2. `VERSION` di `job.env`;
-    3. versi terakhir di `history.md` + 1 (mulai 1).
+    Source order:
+    1. the `VERSION` environment variable (e.g. `VERSION=3 bash ../../scripts/...`);
+    2. `VERSION` in `job.env`;
+    3. the last version in `history.md` + 1 (starting at 1).
 
-    Sumber 1 dan 2 mematok versi: finalisasi ulang memperbarui versi itu,
-    bukan menaikkannya. Tanpa VERSION, setiap finalisasi naik satu versi.
+    Sources 1 and 2 pin the version: finalizing again updates that version
+    instead of raising it. Without VERSION, every finalization goes up one
+    version.
     """
     root = _root(production)
 
@@ -321,19 +323,19 @@ def next_version(production: Path | None = None) -> int:
 
 
 def word_count(production: Path | None = None) -> int | None:
-    """Jumlah kata di words.json, atau None kalau file belum ada."""
+    """The number of words in words.json, or None when the file is missing."""
     info = load(production).get("words")
     return int(info["count"]) if info else None
 
 
 def _bersihkan_cell(value) -> str:
-    """Satu sel tabel: tanpa newline dan tanpa `|` yang merusak kolom."""
+    """One table cell: no newline and no `|` that would break the column."""
     text = str(value).replace("\r", " ").replace("\n", " ")
     return text.replace("|", "/").strip()
 
 
 def format_history_row(entri: dict) -> str:
-    """Format satu dict versi jadi baris tabel Markdown."""
+    """Format one version dict as a Markdown table row."""
     version = int(entri["version"])
     if version < 1:
         raise ValueError(f"history version must be >= 1, got {version}.")
@@ -344,15 +346,16 @@ def format_history_row(entri: dict) -> str:
 
 def write_history_row(production: Path | None = None, entri: dict | None = None,
                         template: Path | None = None) -> Path:
-    """Tambah/perbarui satu baris di production/<slug>/history.md.
+    """Add/update one row in production/<slug>/history.md.
 
-    - File belum ada: disalin dari `template` (default
-      `template/history.md.example`), atau header bawaan.
-    - Versi yang sama sudah ada: baris itu diganti di tempat (idempoten).
-    - Versi baru: ditambahkan di akhir; baris lama tidak disentuh.
+    - File missing: copied from `template` (default
+      `template/history.md.example`), or the built-in header.
+    - The same version already exists: that row is replaced in place
+      (idempotent).
+    - A new version: appended at the end; old rows are untouched.
     """
     if entri is None:
-        raise ValueError("entri riwayat kosong.")
+        raise ValueError("empty history entry.")
 
     root = _root(production)
     path = root / "history.md"
@@ -381,7 +384,7 @@ def write_history_row(production: Path | None = None, entri: dict | None = None,
             break
 
     if position is None:
-        # Buang baris kosong di ujung supaya tabel tetap rapat.
+        # Drop trailing empty lines so the table stays tight.
         while line and not line[-1].strip():
             line.pop()
         line.append(line_new)
@@ -401,7 +404,7 @@ def _text_value(value) -> str:
 
 
 def shell_quote(value) -> str:
-    """Kutip satu nilai supaya aman di `eval`/`source` bash."""
+    """Quote one value so it is safe inside bash `eval`/`source`."""
     text = _text_value(value)
     return "'" + text.replace("'", "'\\''") + "'"
 
@@ -413,24 +416,24 @@ def shell_lines(cfg: dict) -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Baca job.env + words.json sebagai satu sumber angka.",
+        description="Read job.env + words.json as one source of numbers.",
     )
     parser.add_argument(
         "--production", metavar="DIR",
-        help="Folder produksi (default: MGP_PRODUCTION atau folder aktif)",
+        help="Production folder (default: MGP_PRODUCTION or the active folder)",
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--shell", action="store_true",
-        help="cetak KEY='VALUE' satu per baris (aman untuk eval/source)",
+        help="print KEY='VALUE' one per line (safe for eval/source)",
     )
     mode.add_argument(
         "--key", metavar="NAME",
-        help="cetak satu nilai saja (contoh: --key DUR; VERSION = versi berikut)",
+        help="print a single value (e.g. --key DUR; VERSION = next version)",
     )
     mode.add_argument(
         "--next-version", action="store_true",
-        help="cetak nomor versi untuk finalisasi berikutnya (VERSION/riwayat)",
+        help="print the version number for the next finalization (VERSION/history)",
     )
     args = parser.parse_args()
 
@@ -455,8 +458,8 @@ def main() -> None:
             return
         if key not in cfg:
             sys.exit(
-                f"ERROR: kunci {args.key!r} tidak dikenal. "
-                f"Pilihan: {', '.join(JOB_KEYS + ['DUR', 'FRAMES', 'RENDER_FRAMES', 'VERSION'])}"
+                f"ERROR: unknown key {args.key!r}. "
+                f"Choices: {', '.join(JOB_KEYS + ['DUR', 'FRAMES', 'RENDER_FRAMES', 'VERSION'])}"
             )
         print(_text_value(cfg[key]))
         return

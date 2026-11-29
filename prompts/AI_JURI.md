@@ -297,7 +297,7 @@ Reply with JSON in exactly this shape:
 ```
 
 The JSON keys `konten`, `teknis`, `masalah`, `saran`, `putusan`, `detik`,
-`masalah`, `perbaikan`, and the rubric dimension names are data consumed by
+`perbaikan`, and the rubric dimension names are data consumed by
 `scripts/history.py` and by the report template; keep them exactly as written.
 
 Interpretation and tie-break:

@@ -1,13 +1,13 @@
-"""prodpaths.py — cari folder produksi yang sedang dipakai.
+"""prodpaths.py — find the production folder currently in use.
 
-Satu repo bisa berisi banyak video di `production/<judul>/`. Script tahap
-dijalankan dari folder produksi (oleh `run.py`), jadi modul ini mencari
-folder yang punya `01-research/` dan `05-overlay/`.
+One repo can hold many videos under `production/<slug>/`. Stage scripts run
+from the production folder (by `run.py`), so this module looks for the folder
+that has `01-research/` and `05-overlay/`.
 
-Urutan pencarian:
-1. environment `MGP_PRODUCTION`
-2. argumen `--production <dir>` (di mana pun posisinya)
-3. current working directory, lalu parent-nya
+Search order:
+1. the `MGP_PRODUCTION` environment variable
+2. the `--production <dir>` argument (wherever it appears)
+3. the current working directory, then its parents
 """
 
 import os
@@ -57,8 +57,8 @@ def production_root() -> Path:
             return p
 
     raise SystemExit(
-        "ERROR: folder produksi tidak ditemukan.\n"
-        "Jalankan dari dalam production/<judul>/, atau set "
-        "MGP_PRODUCTION=production/<judul>, "
-        "atau tambahkan --production production/<judul>."
+        "ERROR: production folder not found.\n"
+        "Run from inside production/<slug>/, or set "
+        "MGP_PRODUCTION=production/<slug>, "
+        "or add --production production/<slug>."
     )

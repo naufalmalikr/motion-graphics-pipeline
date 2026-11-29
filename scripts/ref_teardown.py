@@ -1,35 +1,36 @@
 #!/usr/bin/env python3
-"""Teardown video referensi: ukur angka, jangan menilai rasa.
+"""Reference video teardown: measure numbers, do not judge feel.
 
-Ditulis dari nol untuk repo ini; tidak memakai kode GPL.
+Written from scratch for this repo; does not use GPL code.
 
-Alat ini hanya mengukur hal yang bisa diukur mesin (ffprobe, ffmpeg,
-numpy, Pillow). Ia tidak bisa mendengar narasi dan tidak bisa menonton
-film; penilaian pace, ejaan, komposisi, dan loop tetap milik manusia.
+This tool only measures what a machine can measure (ffprobe, ffmpeg,
+numpy, Pillow). It cannot hear the narration and cannot watch the
+film; the judgement of pace, spelling, composition, and loop stays with
+the human.
 
-Subcommand:
-    probe     ringkasan ffprobe + cek duplikasi frame kasar
-    sheets    contact sheet berlabel waktu (sheet-001.jpg, ...)
-    captions  crop band caption + OCR opsional (ocr.json)
-    pace      kata/detik, kata per kalimat, jeda
-    motion    mean absolute diff 60 frame merata + deteksi freeze
-    audio     loudness, true peak, silence, RMS 0,5 dtk, segmen energi
+Subcommands:
+    probe     ffprobe summary + rough frame duplication check
+    sheets    time-labelled contact sheet (sheet-001.jpg, ...)
+    captions  crop the caption band + optional OCR (ocr.json)
+    pace      words/second, words per sentence, pauses
+    motion    mean absolute diff of 60 evenly spaced frames + freeze detection
+    audio     loudness, true peak, silence, RMS 0.5 s, energy segments
     all       probe + sheets + motion + audio (+ captions via flag)
 
-Contoh:
-    .venv/bin/python scripts/ref_teardown.py probe refs/contoh.mp4
-    .venv/bin/python scripts/ref_teardown.py sheets refs/contoh.mp4 out/
-    .venv/bin/python scripts/ref_teardown.py captions refs/contoh.mp4 out/ \\
+Examples:
+    .venv/bin/python scripts/ref_teardown.py probe refs/example.mp4
+    .venv/bin/python scripts/ref_teardown.py sheets refs/example.mp4 out/
+    .venv/bin/python scripts/ref_teardown.py captions refs/example.mp4 out/ \\
         --top 1300 --height 500
     .venv/bin/python scripts/ref_teardown.py pace out/ocr.json
-    .venv/bin/python scripts/ref_teardown.py pace transkrip.txt \\
-        --video refs/contoh.mp4
-    .venv/bin/python scripts/ref_teardown.py motion refs/contoh.mp4 --json
-    .venv/bin/python scripts/ref_teardown.py all refs/contoh.mp4 out/ \\
+    .venv/bin/python scripts/ref_teardown.py pace transcript.txt \\
+        --video refs/example.mp4
+    .venv/bin/python scripts/ref_teardown.py motion refs/example.mp4 --json
+    .venv/bin/python scripts/ref_teardown.py all refs/example.mp4 out/ \\
         --captions --top 1300 --height 500
 
-Tidak ada dependensi baru: numpy dan Pillow sudah dipakai pipeline.
-Semua output ditulis ke folder yang diberikan; video sumber tidak diubah.
+No new dependencies: numpy and Pillow are already used by the pipeline.
+All output is written to the given folder; the source video is not modified.
 """
 
 from __future__ import annotations
@@ -50,25 +51,25 @@ from pathlib import Path
 
 import numpy as np
 
-# Pillow hanya diimpor saat benar-benar membuat sheet/label.
+# Pillow is only imported when a sheet/label is actually built.
 try:
     from PIL import Image, ImageDraw, ImageFont
-except ImportError:  # pragma: no cover - Pillow ada di venv repo
+except ImportError:  # pragma: no cover - Pillow is present in the repo venv
     Image = None
 
 MOTION_W, MOTION_H = 160, 284
 DUP_W, DUP_H = 160, 284
-FREEZE_THRESHOLD = 0.05  # mean abs diff (skala 0-255) untuk "identik"
+FREEZE_THRESHOLD = 0.05  # mean abs diff (0-255 scale) for "identical"
 DEFAULT_SHEET_THUMB_W = 240
 DEFAULT_MAX_SHEET_FRAMES = 600
 
 
 class ToolError(RuntimeError):
-    """Kesalahan yang harus berhenti dengan exit non-zero."""
+    """Error that must stop with a non-zero exit."""
 
 
 # ---------------------------------------------------------------------------
-# Utilitas umum
+# General utilities
 # ---------------------------------------------------------------------------
 
 
@@ -79,30 +80,30 @@ def log(msg: str) -> None:
 def require_file(path: str, label: str = "file") -> Path:
     p = Path(path)
     if not p.exists():
-        raise ToolError(f"{label} tidak ditemukan: {path}")
+        raise ToolError(f"{label} not found: {path}")
     if not p.is_file():
-        raise ToolError(f"{label} bukan file biasa: {path}")
+        raise ToolError(f"{label} is not a regular file: {path}")
     if p.stat().st_size == 0:
-        raise ToolError(f"{label} kosong (0 byte): {path}")
+        raise ToolError(f"{label} is empty (0 bytes): {path}")
     return p
 
 
 def run_ffmpeg(
     cmd: list[str], *, binary: bool = False, use_stderr: bool = False
 ) -> bytes | str:
-    """Jalankan ffmpeg/ffprobe; gagal jelas kalau exit code bukan 0.
+    """Run ffmpeg/ffprobe; fail clearly if the exit code is not 0.
 
-    use_stderr=True dipakai untuk filter yang menulis log ke stderr
-    (ebur128, silencedetect). Tanpa itu, ringkasan filter tidak terbaca.
+    use_stderr=True is used for filters that write their log to stderr
+    (ebur128, silencedetect). Without it, the filter summary is unreadable.
     """
     try:
         proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except FileNotFoundError as exc:
-        raise ToolError(f"biner tidak ditemukan: {cmd[0]}") from exc
+        raise ToolError(f"binary not found: {cmd[0]}") from exc
     if proc.returncode != 0:
         tail = proc.stderr.decode("utf-8", "replace").strip().splitlines()
-        detail = " | ".join(tail[-4:]) if tail else "(tanpa stderr)"
-        raise ToolError(f"{cmd[0]} gagal (exit {proc.returncode}): {detail}")
+        detail = " | ".join(tail[-4:]) if tail else "(no stderr)"
+        raise ToolError(f"{cmd[0]} failed (exit {proc.returncode}): {detail}")
     if binary:
         return proc.stdout
     if use_stderr:
@@ -126,7 +127,7 @@ def ffprobe_json(path: Path) -> dict:
     try:
         return json.loads(out)
     except json.JSONDecodeError as exc:
-        raise ToolError(f"ffprobe mengembalikan JSON rusak: {exc}") from exc
+        raise ToolError(f"ffprobe returned broken JSON: {exc}") from exc
 
 
 def parse_rate(value: str | None) -> float | None:
@@ -173,7 +174,7 @@ def media_info(path: str) -> Media:
     streams = data.get("streams") or []
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
     if video is None:
-        raise ToolError(f"tidak ada stream video di {path}")
+        raise ToolError(f"no video stream in {path}")
     audio = [s for s in streams if s.get("codec_type") == "audio"]
 
     fmt = data.get("format") or {}
@@ -187,18 +188,18 @@ def media_info(path: str) -> Media:
             duration = value
             break
     if duration is None:
-        raise ToolError(f"durasi tidak terbaca dari ffprobe: {path}")
+        raise ToolError(f"duration unreadable from ffprobe: {path}")
 
     width = int(video.get("width") or 0)
     height = int(video.get("height") or 0)
     if width <= 0 or height <= 0:
-        raise ToolError(f"resolusi tidak terbaca: {path}")
+        raise ToolError(f"resolution unreadable: {path}")
 
     fps = parse_rate(video.get("avg_frame_rate")) or parse_rate(
         video.get("r_frame_rate")
     )
     if not fps:
-        raise ToolError(f"fps tidak terbaca: {path}")
+        raise ToolError(f"fps unreadable: {path}")
 
     nb = video.get("nb_frames")
     try:
@@ -208,7 +209,7 @@ def media_info(path: str) -> Media:
     nb_source = "container"
     if nb_frames is None:
         nb_frames = int(round(duration * fps))
-        nb_source = "estimasi durasi x fps"
+        nb_source = "estimated duration x fps"
 
     return Media(
         path=p,
@@ -232,7 +233,7 @@ def decode_gray(
     *,
     max_frames: int | None = None,
 ) -> np.ndarray:
-    """Decode frame video menjadi array (n, height, width) grayscale."""
+    """Decode video frames into a (n, height, width) grayscale array."""
     vf = f"fps={fps:.9f},scale={width}:{height}:flags=area,format=gray"
     cmd = ["ffmpeg", "-v", "error", "-i", str(path), "-vf", vf]
     if max_frames:
@@ -241,11 +242,12 @@ def decode_gray(
     raw = run_ffmpeg(cmd, binary=True)
     frame_bytes = width * height
     if not raw:
-        raise ToolError("ffmpeg tidak menghasilkan frame (decode gagal)")
+        raise ToolError("ffmpeg produced no frames (decode failed)")
     usable = len(raw) - (len(raw) % frame_bytes)
     if usable == 0:
         raise ToolError(
-            f"buffer frame tidak bulat ({len(raw)} byte untuk {frame_bytes} byte/frame)"
+            f"frame buffer is not a whole number of frames ({len(raw)} bytes for "
+            f"{frame_bytes} bytes/frame)"
         )
     arr = np.frombuffer(raw[:usable], dtype=np.uint8)
     return arr.reshape(-1, height, width)
@@ -273,7 +275,7 @@ def decode_pcm(path: Path, sample_rate: int = 16000) -> np.ndarray:
         binary=True,
     )
     if not raw:
-        raise ToolError("tidak ada sampel audio yang ter-decode")
+        raise ToolError("no audio samples were decoded")
     usable = len(raw) - (len(raw) % 2)
     return np.frombuffer(raw[:usable], dtype="<i2").astype(np.float32)
 
@@ -284,7 +286,7 @@ def silence_segments(
     min_sec: float = 0.3,
     duration: float | None = None,
 ) -> list[dict]:
-    """Deteksi jeda audio; dipakai audio dan pace (sebagai proksi)."""
+    """Detect audio pauses; used by audio and by pace (as a proxy)."""
     out = run_ffmpeg(
         [
             "ffmpeg",
@@ -380,8 +382,8 @@ def duplicate_check(media: Media, window: float) -> dict:
         ],
         "effective_fps_estimate": r3(effective),
         "method": (
-            "decode pada fps kontainer, downscale 160x284 gray, "
-            "hash per frame; duplikat = hash sama persis"
+            "decode at container fps, downscale to 160x284 gray, "
+            "hash each frame; duplicate = exactly equal hash"
         ),
         "truncated": media.duration > covered + (1.0 / media.fps),
     }
@@ -449,8 +451,8 @@ def cmd_probe(args) -> tuple[dict, list[str]]:
 
     lines = [
         f"file        : {media.path}",
-        f"durasi      : {media.duration:.3f} s",
-        f"resolusi    : {media.width}x{media.height} ({payload['aspect']})",
+        f"duration    : {media.duration:.3f} s",
+        f"resolution  : {media.width}x{media.height} ({payload['aspect']})",
         f"fps         : {media.fps:.3f} (r={media.video.get('r_frame_rate')}, "
         f"avg={media.video.get('avg_frame_rate')})",
     ]
@@ -475,21 +477,21 @@ def cmd_probe(args) -> tuple[dict, list[str]]:
                 f"{a['channels']} ch{br}"
             )
     else:
-        lines.append("audio       : tidak ada stream audio")
-    lines.append(f"ukuran      : {payload['size_bytes'] / (1024 * 1024):.2f} MiB")
+        lines.append("audio       : no audio stream")
+    lines.append(f"size        : {payload['size_bytes'] / (1024 * 1024):.2f} MiB")
     lines.append(
-        f"duplikat    : {dup['frames_checked']} frame diperiksa "
+        f"duplicates  : {dup['frames_checked']} frames checked "
         f"({dup['seconds_checked']:.2f} s, {dup['sample_size']}), "
-        f"{dup['duplicate_frames']} duplikat, {dup['duplicate_runs']} run"
+        f"{dup['duplicate_frames']} duplicates, {dup['duplicate_runs']} runs"
     )
     lines.append(
-        f"fps efektif : {dup['effective_fps_estimate']:.2f} "
-        f"(estimasi dari sampel; kontainer {media.fps:.2f})"
+        f"eff. fps    : {dup['effective_fps_estimate']:.2f} "
+        f"(estimated from the sample; container {media.fps:.2f})"
     )
     if dup["truncated"]:
         lines.append(
-            f"catatan     : duplikasi hanya diperiksa {dup['seconds_checked']:.2f} s "
-            f"pertama (--window {args.window})"
+            f"note        : duplication was only checked for the first "
+            f"{dup['seconds_checked']:.2f} s (--window {args.window})"
         )
     return payload, lines
 
@@ -519,24 +521,24 @@ def load_font(size: int, bold: bool = False):
 def cmd_sheets(args) -> tuple[dict, list[str]]:
     media = media_info(args.video)
     if Image is None:
-        raise ToolError("Pillow tidak terpasang; sheet butuh Pillow")
+        raise ToolError("Pillow is not installed; sheets need Pillow")
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     fps = float(args.fps)
     if fps <= 0:
-        raise ToolError("--fps harus > 0")
+        raise ToolError("--fps must be > 0")
     estimate = int(math.ceil(media.duration * fps))
     if estimate > args.max_frames:
         log(
-            f"PERINGATAN: {estimate} frame diminta, dibatasi {args.max_frames}; "
-            f"turunkan --fps kalau butuh seluruh durasi."
+            f"WARNING: {estimate} frames requested, capped at {args.max_frames}; "
+            f"lower --fps if you need the whole duration."
         )
         frames_wanted = args.max_frames
     else:
         frames_wanted = estimate
     if frames_wanted < 1:
-        raise ToolError("tidak ada frame untuk diambil; cek durasi/fps")
+        raise ToolError("no frames to extract; check duration/fps")
 
     tmp = Path(tempfile.mkdtemp(prefix="refsheets-"))
     try:
@@ -557,7 +559,7 @@ def cmd_sheets(args) -> tuple[dict, list[str]]:
         run_ffmpeg(cmd)
         files = sorted(tmp.glob("t*.png"))
         if not files:
-            raise ToolError("ffmpeg tidak menghasilkan frame untuk sheet")
+            raise ToolError("ffmpeg produced no frames for the sheet")
 
         cols, rows = max(1, args.cols), max(1, args.rows)
         per_sheet = cols * rows
@@ -565,7 +567,7 @@ def cmd_sheets(args) -> tuple[dict, list[str]]:
         font_small = load_font(14)
         font_bold = load_font(18, bold=True)
 
-        # Ukuran sel mengikuti frame pertama (semua frame discale ke lebar sama).
+        # Cell size follows the first frame (all frames are scaled to the same width).
         with Image.open(files[0]) as probe_img:
             cell_w, cell_h = probe_img.size
         pad, label_h, header_h = 8, 22, 36
@@ -637,17 +639,17 @@ def cmd_sheets(args) -> tuple[dict, list[str]]:
     lines = [
         f"video   : {media.path}",
         f"output  : {out_dir}",
-        f"frame   : {len(files)} (target {frames_wanted}, fps {fps:g})",
+        f"frames  : {len(files)} (target {frames_wanted}, fps {fps:g})",
         f"grid    : {args.cols}x{args.rows} per sheet, thumb {args.thumb_width}px",
-        f"sheet   : {len(sheets)} file",
+        f"sheets  : {len(sheets)} file(s)",
     ]
     for s in sheets[:8]:
         lines.append(
-            f"  - {s['file']}  ({s['frames']} frame, "
+            f"  - {s['file']}  ({s['frames']} frames, "
             f"{s['first_sec']:.2f}-{s['last_sec']:.2f} s)"
         )
     if len(sheets) > 8:
-        lines.append(f"  ... {len(sheets) - 8} sheet lain")
+        lines.append(f"  ... {len(sheets) - 8} more sheet(s)")
     return payload, lines
 
 
@@ -658,19 +660,19 @@ def cmd_sheets(args) -> tuple[dict, list[str]]:
 
 OCR_INSTALL = [
     "pip install pytesseract",
-    "sudo apt install tesseract-ocr tesseract-ocr-ind  # sesuai distro",
+    "sudo apt install tesseract-ocr tesseract-ocr-ind  # depends on the distro",
 ]
 
 
 def ocr_engine():
-    """Kembalikan (modul, alasan_gagal). Tidak pernah melempar."""
+    """Return (module, failure_reason). Never raises."""
     try:
         import pytesseract
     except ImportError:
-        return None, "pytesseract tidak terpasang"
+        return None, "pytesseract is not installed"
     exe = shutil.which("tesseract")
     if not exe:
-        return None, "biner tesseract tidak ditemukan di PATH"
+        return None, "tesseract binary not found on PATH"
     pytesseract.pytesseract.tesseract_cmd = exe
     return pytesseract, None
 
@@ -701,26 +703,26 @@ def cmd_captions(args) -> tuple[dict, list[str]]:
 
     top, height = int(args.top), int(args.height)
     if top < 0 or height <= 0:
-        raise ToolError("--top harus >= 0 dan --height harus > 0")
+        raise ToolError("--top must be >= 0 and --height must be > 0")
     if top + height > media.height:
         raise ToolError(
-            f"band {top}+{height} melewati tinggi video {media.height}px"
+            f"band {top}+{height} exceeds the video height {media.height}px"
         )
     even_height = height - (height % 2)
     if even_height != height:
-        log(f"PERINGATAN: --height {height} dibulatkan ke {even_height} (genap)")
+        log(f"WARNING: --height {height} rounded to {even_height} (even)")
         height = even_height
     crop_width = media.width - (media.width % 2)
     if crop_width != media.width:
         log(
-            f"PERINGATAN: lebar video {media.width} ganjil; crop dipotong ke "
+            f"WARNING: video width {media.width} is odd; crop trimmed to "
             f"{crop_width}px"
         )
     if height < 2:
-        raise ToolError("--height terlalu kecil")
+        raise ToolError("--height is too small")
     fps = float(args.fps)
     if fps <= 0:
-        raise ToolError("--fps harus > 0")
+        raise ToolError("--fps must be > 0")
 
     tmp = Path(tempfile.mkdtemp(prefix="refcaps-"))
     try:
@@ -742,7 +744,7 @@ def cmd_captions(args) -> tuple[dict, list[str]]:
         )
         extracted = sorted(tmp.glob("c*.png"))
         if not extracted:
-            raise ToolError("ffmpeg tidak menghasilkan crop caption")
+            raise ToolError("ffmpeg produced no caption crops")
         strips = []
         for idx, src in enumerate(extracted):
             dest = out_dir / f"caption-{idx + 1:03d}.png"
@@ -770,7 +772,7 @@ def cmd_captions(args) -> tuple[dict, list[str]]:
                 clean_ocr(engine.image_to_string(Image.open(s["file"]), lang=used_lang))
                 for s in strips
             ]
-        except Exception as exc:  # bahasa hilang, biner rusak, dll.
+        except Exception as exc:  # missing language, broken binary, etc.
             try:
                 texts = [
                     clean_ocr(engine.image_to_string(Image.open(s["file"])))
@@ -779,7 +781,7 @@ def cmd_captions(args) -> tuple[dict, list[str]]:
                 used_lang = "default"
             except Exception as exc2:
                 ok = False
-                reason = f"OCR gagal: {type(exc2).__name__}: {exc2}"
+                reason = f"OCR failed: {type(exc2).__name__}: {exc2}"
                 ocr_info["available"] = False
                 ocr_info["reason"] = reason
                 texts = []
@@ -820,8 +822,8 @@ def cmd_captions(args) -> tuple[dict, list[str]]:
                 re.findall(r"[\wÀ-ÿ'’-]+", "\n".join(deduped))
             ),
             "notes": [
-                "OCR bisa salah baca; cocokkan dengan telinga manusia.",
-                "Teks dedup hanya menghapus baris identik berurutan.",
+                "OCR can misread text; check it against a human ear.",
+                "The dedup text only removes consecutive identical lines.",
             ],
         }
         ocr_path = out_dir / "ocr.json"
@@ -834,9 +836,9 @@ def cmd_captions(args) -> tuple[dict, list[str]]:
 
     lines = [
         f"video   : {media.path}",
-        f"band    : top {top}px, tinggi {height}px, lebar {crop_width}px",
+        f"band    : top {top}px, height {height}px, width {crop_width}px",
         f"output  : {out_dir}",
-        f"strip   : {len(strips)} file (fps {fps:g})",
+        f"strips  : {len(strips)} file(s) (fps {fps:g})",
     ]
     if payload.get("ocr_json"):
         lines.append(f"ocr     : {payload['ocr_json']}")
@@ -844,14 +846,14 @@ def cmd_captions(args) -> tuple[dict, list[str]]:
         for ln in preview:
             lines.append(f"  | {ln}")
         lines.append(
-            "catatan : OCR bisa salah; periksa ulang dengan telinga/mata manusia."
+            "note    : OCR can be wrong; re-check with human ears/eyes."
         )
     else:
-        lines.append(f"ocr     : tidak dijalankan ({ocr_info['reason']})")
-        lines.append("cara pasang:")
+        lines.append(f"ocr     : not run ({ocr_info['reason']})")
+        lines.append("how to install:")
         for step in OCR_INSTALL:
             lines.append(f"  {step}")
-        lines.append("crop tetap disimpan; lanjutkan tanpa OCR.")
+        lines.append("the crop is still saved; continue without OCR.")
     return payload, lines
 
 
@@ -872,29 +874,29 @@ def split_sentences(text: str) -> list[str]:
 
 
 def load_pace_source(path: Path) -> tuple[str, str, dict | None]:
-    """Kembalikan (mode, teks, data_json)."""
+    """Return (mode, text, json_data)."""
     if path.suffix.lower() == ".json":
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as exc:
-            raise ToolError(f"JSON rusak: {path}: {exc}") from exc
+            raise ToolError(f"broken JSON: {path}: {exc}") from exc
         if not isinstance(data, dict) or "strips" not in data:
             raise ToolError(
-                f"{path} bukan ocr.json dari subcommand captions "
-                "(tidak ada field 'strips')"
+                f"{path} is not an ocr.json from the captions subcommand "
+                "(no 'strips' field)"
             )
         text = data.get("text_dedup") or data.get("text_raw") or ""
         if not text.strip():
-            raise ToolError(f"OCR di {path} tidak berisi teks; tidak bisa hitung pace")
+            raise ToolError(f"OCR in {path} has no text; cannot compute pace")
         return "ocr", text, data
     text = path.read_text(encoding="utf-8", errors="replace")
     if not text.strip():
-        raise ToolError(f"transkrip kosong: {path}")
+        raise ToolError(f"empty transcript: {path}")
     return "transcript", text, None
 
 
 def cmd_pace(args) -> tuple[dict, list[str]]:
-    src = require_file(args.source, "ocr.json/transkrip")
+    src = require_file(args.source, "ocr.json/transcript")
     mode, text, data = load_pace_source(src)
 
     duration = None
@@ -904,7 +906,7 @@ def cmd_pace(args) -> tuple[dict, list[str]]:
         duration = media.duration
         duration_source = f"ffprobe {args.video}"
         if args.duration:
-            log("PERINGATAN: --duration diabaikan karena --video diberikan")
+            log("WARNING: --duration ignored because --video was given")
     elif args.duration:
         duration = float(args.duration)
         duration_source = "--duration"
@@ -917,21 +919,21 @@ def cmd_pace(args) -> tuple[dict, list[str]]:
             duration = None
     if not duration or duration <= 0:
         raise ToolError(
-            "durasi tidak diketahui; berikan --video <file> atau --duration <detik>"
+            "duration unknown; pass --video <file> or --duration <seconds>"
         )
     if mode == "ocr" and data.get("video_duration_sec"):
         try:
             if abs(float(data["video_duration_sec"]) - duration) > 0.05:
                 log(
-                    "PERINGATAN: durasi --video beda dengan ocr.json; "
-                    "OCR mungkin dari video lain"
+                    "WARNING: --video duration differs from ocr.json; "
+                    "the OCR may come from another video"
                 )
         except (TypeError, ValueError):
             pass
 
     words = count_words(text)
     if words == 0:
-        raise ToolError("tidak ada kata yang bisa dihitung")
+        raise ToolError("no words to count")
     flow = re.sub(r"\s+", " ", text).strip()
     sentences = split_sentences(flow)
     sent_words = [count_words(s) for s in sentences]
@@ -955,7 +957,7 @@ def cmd_pace(args) -> tuple[dict, list[str]]:
                 run_start = None
         if run_start is not None:
             pauses.append((run_start, len(strips)))
-        min_gap = max(2, int(round(1.0 * fps)))  # >= ~1 detik
+        min_gap = max(2, int(round(1.0 * fps)))  # >= ~1 second
         items = [
             {
                 "start_sec": r3(a / fps),
@@ -966,12 +968,12 @@ def cmd_pace(args) -> tuple[dict, list[str]]:
             if (b - a) >= min_gap
         ]
         pauses = items
-        pause_method = "celah caption kosong (>=1 s pada fps OCR)"
-        pause_note = "celah caption bukan jeda bicara; captions hilang bisa palsu"
+        pause_method = "empty caption gap (>=1 s at the OCR fps)"
+        pause_note = "a caption gap is not a speech pause; missing captions can fake one"
     else:
         pauses = []
-        pause_method = "tidak tersedia dari transkrip"
-        pause_note = "transkrip tidak punya timestamp; pakai --video untuk jeda audio"
+        pause_method = "not available from a transcript"
+        pause_note = "a transcript has no timestamps; use --video for audio pauses"
 
     if args.video:
         try:
@@ -981,12 +983,12 @@ def cmd_pace(args) -> tuple[dict, list[str]]:
                 "count": len(silence),
                 "total_sec": r3(sum(s["duration"] for s in silence)),
                 "items": silence,
-                "note": "proksi jeda audio; bukan pengukuran jeda antar kata",
+                "note": "audio pause proxy; not a measurement of pauses between words",
             }
         except ToolError as exc:
             audio_pauses = {"available": False, "reason": str(exc)}
     else:
-        audio_pauses = {"available": False, "reason": "butuh --video"}
+        audio_pauses = {"available": False, "reason": "needs --video"}
 
     payload = {
         "command": "pace",
@@ -1015,30 +1017,30 @@ def cmd_pace(args) -> tuple[dict, list[str]]:
             "note": pause_note,
         },
         "audio_pauses": audio_pauses,
-        "syllables_note": "suku kata tidak dihitung; butuh kamus/hipotesis, bukan tebakan",
+        "syllables_note": "syllables are not counted; needs a dictionary/hypothesis, not a guess",
         "notes": [
             (
-                "Teks OCR sudah di-dedup baris identik berurutan."
+                "OCR text has had consecutive identical lines deduped."
                 if mode == "ocr"
-                else "Teks dari transkrip; bukan hasil OCR."
+                else "Text from a transcript; not OCR."
             ),
-            "Pace ini estimasi mesin; pace yang dirasa tetap dinilai manusia.",
+            "This pace is a machine estimate; the felt pace is still judged by a human.",
         ],
     }
 
     lines = [
-        f"sumber    : {src} (mode {mode})",
-        f"durasi    : {duration:.2f} s ({duration_source})",
-        f"kata      : {words}",
-        f"rate      : {payload['words_per_sec']:.2f} kata/detik "
-        f"({payload['words_per_min']:.0f} kata/menit)",
-        f"kalimat   : {len(sentences)} | rata-rata "
-        f"{payload['sentence_words']['mean'] or 0:.1f} kata, "
-        f"terpanjang {payload['sentence_words']['max'] or 0} kata",
+        f"source    : {src} (mode {mode})",
+        f"duration  : {duration:.2f} s ({duration_source})",
+        f"words     : {words}",
+        f"rate      : {payload['words_per_sec']:.2f} words/second "
+        f"({payload['words_per_min']:.0f} words/minute)",
+        f"sentences : {len(sentences)} | mean "
+        f"{payload['sentence_words']['mean'] or 0:.1f} words, "
+        f"longest {payload['sentence_words']['max'] or 0} words",
     ]
     if mode == "ocr" and pauses:
         lines.append(
-            f"celah     : {len(pauses)} celah caption >=1 s, total "
+            f"gaps      : {len(pauses)} caption gaps >=1 s, total "
             f"{payload['pauses']['total_sec']:.2f} s"
         )
         for p in pauses[:5]:
@@ -1048,12 +1050,12 @@ def cmd_pace(args) -> tuple[dict, list[str]]:
             )
     if audio_pauses.get("count"):
         lines.append(
-            f"jeda audio: {audio_pauses['count']} segmen, total "
+            f"audio     : {audio_pauses['count']} pause segments, total "
             f"{audio_pauses['total_sec']:.2f} s (silencedetect)"
         )
     for note in payload["notes"] + [pause_note]:
         if note:
-            lines.append(f"catatan   : {note}")
+            lines.append(f"note      : {note}")
     return payload, lines
 
 
@@ -1066,13 +1068,13 @@ def cmd_motion(args) -> tuple[dict, list[str]]:
     media = media_info(args.video)
     n = int(args.frames)
     if n < 2:
-        raise ToolError("--frames minimal 2")
+        raise ToolError("--frames must be at least 2")
     fps = n / media.duration
     frames = decode_gray(
         media.path, fps, MOTION_W, MOTION_H, max_frames=n
     )
     if len(frames) < 2:
-        raise ToolError("kurang dari 2 frame ter-decode; tidak bisa hitung diff")
+        raise ToolError("fewer than 2 frames decoded; cannot compute diff")
 
     diffs = np.abs(
         frames[1:].astype(np.int16) - frames[:-1].astype(np.int16)
@@ -1146,33 +1148,33 @@ def cmd_motion(args) -> tuple[dict, list[str]]:
             for i in range(len(diffs))
         ],
         "notes": [
-            "Angka gerak, bukan penilaian komposisi.",
-            "Freeze = 4+ frame sampel berurutan dengan diff <= "
-            f"{FREEZE_THRESHOLD}; bisa juga gambar diam yang disengaja.",
+            "Motion numbers, not a composition judgement.",
+            "Freeze = 4+ consecutive sample frames with diff <= "
+            f"{FREEZE_THRESHOLD}; it can also be a deliberate still frame.",
         ],
     }
 
     lines = [
         f"video     : {media.path}",
-        f"sampel    : {len(frames)} frame merata @ {fps:.2f} fps, "
+        f"sample    : {len(frames)} evenly spaced frames @ {fps:.2f} fps, "
         f"{MOTION_W}x{MOTION_H} gray",
         f"diff      : median {payload['median']:.3f}, mean {payload['mean']:.3f}, "
         f"p95 {payload['p95']:.3f}, max {payload['max']:.3f} (0-255)",
-        f"freeze    : {len(freezes)} run >3 frame identik "
-        f"({frozen_frames} frame, {payload['freeze_ratio'] * 100:.1f}%)",
+        f"freeze    : {len(freezes)} runs >3 identical frames "
+        f"({frozen_frames} frames, {payload['freeze_ratio'] * 100:.1f}%)",
     ]
     for f in freezes[:5]:
         lines.append(
             f"  - {f['start_sec']:.2f}-{f['end_sec']:.2f} s "
-            f"({f['frames']} frame, {f['duration_sec']:.2f} s)"
+            f"({f['frames']} frames, {f['duration_sec']:.2f} s)"
         )
-    lines.append("gerak terbesar:")
+    lines.append("largest motion:")
     for m in top_motion[:3]:
         lines.append(
             f"  - {m['from_sec']:.2f}-{m['to_sec']:.2f} s: "
             f"{m['mean_abs_diff']:.2f}"
         )
-    lines.append("catatan   : angka gerak bukan penilaian rasa/komposisi.")
+    lines.append("note      : motion numbers, not a judgement of feel/composition.")
     return payload, lines
 
 
@@ -1195,7 +1197,7 @@ def parse_ebur128(stderr_text: str) -> dict:
 def cmd_audio(args) -> tuple[dict, list[str]]:
     media = media_info(args.video)
     if not media.audio:
-        raise ToolError(f"tidak ada stream audio di {args.video}")
+        raise ToolError(f"no audio stream in {args.video}")
 
     stderr = run_ffmpeg(
         [
@@ -1216,7 +1218,7 @@ def cmd_audio(args) -> tuple[dict, list[str]]:
     )
     loud = parse_ebur128(stderr)
     if loud["integrated_lufs"] is None:
-        raise ToolError("ebur128 tidak mengeluarkan ringkasan loudness")
+        raise ToolError("ebur128 produced no loudness summary")
 
     silence = silence_segments(media.path, duration=media.duration)
 
@@ -1226,7 +1228,7 @@ def cmd_audio(args) -> tuple[dict, list[str]]:
     usable = (len(samples) // win) * win
     windows = samples[:usable].reshape(-1, win) if usable else np.empty((0, win))
     if len(windows) == 0:
-        raise ToolError("audio terlalu pendek untuk RMS 0,5 dtk")
+        raise ToolError("audio too short for 0.5 s RMS")
     rms = np.sqrt(np.mean(windows.astype(np.float64) ** 2, axis=1))
     db = np.where(rms > 0, 20 * np.log10(np.maximum(rms, 1e-6) / 32768.0), -100.0)
     times = np.arange(len(windows)) * 0.5
@@ -1267,11 +1269,11 @@ def cmd_audio(args) -> tuple[dict, list[str]]:
         mean_db = float(np.mean([s["rms_dbfs"] for s in segments]))
         for seg in segments:
             if seg["rms_dbfs"] >= mean_db + 3:
-                seg["label"] = "tinggi"
+                seg["label"] = "high"
             elif seg["rms_dbfs"] <= mean_db - 3:
-                seg["label"] = "rendah"
+                seg["label"] = "low"
             else:
-                seg["label"] = "sedang"
+                seg["label"] = "medium"
 
     clipping = int(np.count_nonzero(np.abs(samples) >= 32767))
     payload = {
@@ -1284,7 +1286,7 @@ def cmd_audio(args) -> tuple[dict, list[str]]:
             "channels": media.audio[0].get("channels"),
         },
         "loudness": loud,
-        "true_peak_note": "Peak ebur128 = true peak (dBTP); batas repo <= -1.5",
+        "true_peak_note": "ebur128 Peak = true peak (dBTP); repo limit <= -1.5",
         "silence": {
             "threshold_db": -35,
             "min_duration_sec": 0.3,
@@ -1300,17 +1302,17 @@ def cmd_audio(args) -> tuple[dict, list[str]]:
             "max": r3(float(np.max(db))),
         },
         "onsets": onsets,
-        "onset_note": "onset kasar: lonjakan >=3 dB dan rasio RMS >=1.4 per 0,5 dtk",
+        "onset_note": "rough onset: jump >=3 dB and RMS ratio >=1.4 per 0.5 s",
         "energy_segments": segments,
         "segment_count": len(segments),
         "clipping_samples": clipping,
         "notes": [
-            "Loudness/peak dari ffmpeg ebur128, bukan pendengaran.",
-            "Segmen energi dibagi rata; bukan deteksi bab otomatis.",
+            "Loudness/peak from ffmpeg ebur128, not from listening.",
+            "Energy segments are split evenly; not automatic chapter detection.",
             *(
                 [
-                    f"Durasi pendek: hanya {len(segments)} segmen "
-                    "(target 8-12; dibatasi jumlah jendela 0,5 dtk)."
+                    f"Short duration: only {len(segments)} segments "
+                    "(target 8-12; capped by the number of 0.5 s windows)."
                 ]
                 if len(segments) < 8
                 else []
@@ -1323,23 +1325,23 @@ def cmd_audio(args) -> tuple[dict, list[str]]:
         f"loudness  : {loud['integrated_lufs']:.2f} LUFS integrated"
         + (f", LRA {loud['lra_lu']:.1f} LU" if loud["lra_lu"] is not None else ""),
         f"true peak : {loud['true_peak_dbtp']:.2f} dBTP" if loud["true_peak_dbtp"] is not None else "true peak : ?",
-        f"silence   : {len(silence)} segmen, total "
-        f"{payload['silence']['total_sec']:.2f} s (-35 dB, >=0,3 s)",
-        f"rms 0,5s  : median {payload['rms_dbfs']['median']:.1f} dBFS, "
+        f"silence   : {len(silence)} segments, total "
+        f"{payload['silence']['total_sec']:.2f} s (-35 dB, >=0.3 s)",
+        f"rms 0.5s  : median {payload['rms_dbfs']['median']:.1f} dBFS, "
         f"min {payload['rms_dbfs']['min']:.1f}, max {payload['rms_dbfs']['max']:.1f}",
-        f"onset     : {len(onsets)} lonjakan kasar",
+        f"onset     : {len(onsets)} rough jumps",
     ]
     for o in onsets[:6]:
         lines.append(f"  - {o['time_sec']:.1f} s (+{o['delta_db']:.1f} dB)")
-    lines.append(f"segmen    : {len(segments)} segmen energi")
+    lines.append(f"segments  : {len(segments)} energy segments")
     for seg in segments:
         lines.append(
             f"  #{seg['index']:02d} {seg['start_sec']:5.1f}-{seg['end_sec']:5.1f} s  "
             f"{seg['rms_dbfs']:6.1f} dBFS  {seg['label']}"
         )
     if clipping:
-        lines.append(f"clipping  : {clipping} sampel menyentuh full scale")
-    lines.append("catatan   : angka audio bukan penilaian rasa; dengar tetap manusia.")
+        lines.append(f"clipping  : {clipping} samples hit full scale")
+    lines.append("note      : audio numbers, not a judgement of feel; listening stays with a human.")
     return payload, lines
 
 
@@ -1387,7 +1389,7 @@ def cmd_all(args) -> tuple[dict, list[str]]:
     captions_lines: list[str] = []
     if args.captions:
         if args.top is None or args.height is None:
-            raise ToolError("--captions butuh --top dan --height")
+            raise ToolError("--captions needs --top and --height")
         cap_args = argparse.Namespace(
             video=str(media.path),
             out_dir=str(out_dir / "captions"),
@@ -1411,9 +1413,9 @@ def cmd_all(args) -> tuple[dict, list[str]]:
         "audio": audio,
         "captions": captions,
         "limitations": [
-            "Tidak ada pendengaran/penontonan oleh alat ini.",
-            "Caption OCR opsional dan bisa salah baca.",
-            "Pace/beat tetap perlu dibaca manusia dari sheet dan angka.",
+            "This tool does not hear or watch.",
+            "Caption OCR is optional and can misread.",
+            "Pace/beat still has to be read by a human from the sheets and numbers.",
         ],
     }
     write_json(out_dir / "analysis.json", payload)
@@ -1422,7 +1424,7 @@ def cmd_all(args) -> tuple[dict, list[str]]:
     lines += ["", "== MOTION ==", *motion_lines, "", "== AUDIO ==", *audio_lines]
     if captions:
         lines += ["", "== CAPTIONS ==", *captions_lines]
-    lines += ["", f"ringkasan JSON: {out_dir / 'analysis.json'}"]
+    lines += ["", f"JSON summary: {out_dir / 'analysis.json'}"]
     return payload, lines
 
 
@@ -1435,7 +1437,7 @@ def add_json_flag(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--json",
         action="store_true",
-        help="cetak hasil sebagai JSON (hanya JSON di stdout)",
+        help="print the result as JSON (JSON only on stdout)",
     )
 
 
@@ -1443,27 +1445,27 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ref_teardown.py",
         description=(
-            "Teardown video referensi secara terukur: probe, contact sheet, "
-            "caption, pace, gerak, dan audio. Tidak menilai rasa."
+            "Measured teardown of a reference video: probe, contact sheet, "
+            "caption, pace, motion, and audio. Does not judge feel."
         ),
     )
     sub = parser.add_subparsers(dest="command", metavar="<subcommand>")
 
-    p = sub.add_parser("probe", help="ffprobe ringkas + cek duplikasi frame")
+    p = sub.add_parser("probe", help="compact ffprobe + frame duplication check")
     p.add_argument("video")
     p.add_argument(
         "--window",
         type=float,
         default=12.0,
-        help="detik pertama yang diperiksa untuk duplikasi (default 12)",
+        help="first seconds checked for duplication (default 12)",
     )
     add_json_flag(p)
     p.set_defaults(func=cmd_probe)
 
-    p = sub.add_parser("sheets", help="contact sheet JPEG berlabel waktu")
+    p = sub.add_parser("sheets", help="time-labelled JPEG contact sheet")
     p.add_argument("video")
     p.add_argument("out_dir")
-    p.add_argument("--fps", type=float, default=1.0, help="frame per detik (default 1)")
+    p.add_argument("--fps", type=float, default=1.0, help="frames per second (default 1)")
     p.add_argument("--cols", type=int, default=5)
     p.add_argument("--rows", type=int, default=4)
     p.add_argument("--thumb-width", type=int, default=DEFAULT_SHEET_THUMB_W)
@@ -1471,38 +1473,38 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-frames",
         type=int,
         default=DEFAULT_MAX_SHEET_FRAMES,
-        help=f"batas frame diekstrak (default {DEFAULT_MAX_SHEET_FRAMES})",
+        help=f"cap on extracted frames (default {DEFAULT_MAX_SHEET_FRAMES})",
     )
     add_json_flag(p)
     p.set_defaults(func=cmd_sheets)
 
-    p = sub.add_parser("captions", help="crop band caption + OCR opsional")
+    p = sub.add_parser("captions", help="crop the caption band + optional OCR")
     p.add_argument("video")
     p.add_argument("out_dir")
-    p.add_argument("--top", type=int, required=True, help="offset atas band (px)")
-    p.add_argument("--height", type=int, required=True, help="tinggi band (px)")
-    p.add_argument("--fps", type=float, default=2.0, help="crop per detik (default 2)")
+    p.add_argument("--top", type=int, required=True, help="band top offset (px)")
+    p.add_argument("--height", type=int, required=True, help="band height (px)")
+    p.add_argument("--fps", type=float, default=2.0, help="crops per second (default 2)")
     p.add_argument("--max-frames", type=int, default=1200)
     p.add_argument(
-        "--ocr-lang", default="eng", help="bahasa tesseract (default eng; coba ind)"
+        "--ocr-lang", default="eng", help="tesseract language (default eng; try ind)"
     )
     add_json_flag(p)
     p.set_defaults(func=cmd_captions)
 
-    p = sub.add_parser("pace", help="kata/detik, kata per kalimat, jeda")
-    p.add_argument("source", help="ocr.json dari captions, atau transkrip .txt")
-    p.add_argument("--video", help="video sumber (untuk durasi dan jeda audio)")
-    p.add_argument("--duration", type=float, help="durasi detik kalau tanpa video")
+    p = sub.add_parser("pace", help="words/second, words per sentence, pauses")
+    p.add_argument("source", help="ocr.json from captions, or a .txt transcript")
+    p.add_argument("--video", help="source video (for duration and audio pauses)")
+    p.add_argument("--duration", type=float, help="duration in seconds when there is no video")
     add_json_flag(p)
     p.set_defaults(func=cmd_pace)
 
-    p = sub.add_parser("motion", help="mean absolute diff + deteksi freeze")
+    p = sub.add_parser("motion", help="mean absolute diff + freeze detection")
     p.add_argument("video")
     p.add_argument("--frames", type=int, default=60)
     add_json_flag(p)
     p.set_defaults(func=cmd_motion)
 
-    p = sub.add_parser("audio", help="loudness, silence, RMS, segmen energi")
+    p = sub.add_parser("audio", help="loudness, silence, RMS, energy segments")
     p.add_argument("video")
     add_json_flag(p)
     p.set_defaults(func=cmd_audio)
@@ -1510,14 +1512,14 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("all", help="probe + sheets + motion + audio")
     p.add_argument("video")
     p.add_argument("out_dir")
-    p.add_argument("--fps", type=float, default=1.0, help="fps sheet (default 1)")
+    p.add_argument("--fps", type=float, default=1.0, help="sheet fps (default 1)")
     p.add_argument("--cols", type=int, default=5)
     p.add_argument("--rows", type=int, default=4)
     p.add_argument("--thumb-width", type=int, default=DEFAULT_SHEET_THUMB_W)
     p.add_argument("--max-frames", type=int, default=DEFAULT_MAX_SHEET_FRAMES)
-    p.add_argument("--frames", type=int, default=60, help="frame sampel motion")
+    p.add_argument("--frames", type=int, default=60, help="motion sample frames")
     p.add_argument("--window", type=float, default=12.0)
-    p.add_argument("--captions", action="store_true", help="ikut crop caption")
+    p.add_argument("--captions", action="store_true", help="also crop captions")
     p.add_argument("--top", type=int)
     p.add_argument("--height", type=int)
     p.add_argument("--cap-fps", type=float, default=2.0)
@@ -1541,7 +1543,7 @@ def main(argv: list[str] | None = None) -> int:
         log(f"ERROR: {exc}")
         return 2
     except KeyboardInterrupt:
-        log("DIBATALKAN")
+        log("CANCELLED")
         return 130
 
     if getattr(args, "json", False):

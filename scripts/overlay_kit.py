@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""overlay_kit.py — primitif overlay yang belum ada di `overlay_engine.py`.
+"""overlay_kit.py — overlay primitives not already in `overlay_engine.py`.
 
-Engine memegang caption karaoke, label dari `labels.json`, timeline GSAP,
-CSS dasar logam, progress bar, dan perakitan dokumen. Kit ini hanya menambah
-primitif konten yang sering disalin antar-film:
+The engine holds the karaoke caption, labels from `labels.json`, the GSAP
+timeline, the base metal CSS, the progress bar, and document assembly. This
+kit only adds content primitives that were often copied between films:
 
-- `safe_area()` — batas area aman (10% atas, 20% bawah) sebagai angka;
-- `text_card()` — kartu metal dengan title + description (kicker/body opsional);
-- `chip_row()` — deretan chip metal di atas `oe.chip`, opsional `top`;
-- `stat_counter()` + `stat_counter_js()` + `format_angka()` — kartu
-  hitungan besar dan animasinya;
-- `progress_bar()` — progress bar logam saja.
+- `safe_area()` — safe area bounds (top 10%, bottom 20%) as numbers;
+- `text_card()` — metal card with title + description (kicker/body optional);
+- `chip_row()` — a row of metal chips on top of `oe.chip`, optional `top`;
+- `stat_counter()` + `stat_counter_js()` + `format_number()` — a large
+  count card and its animation;
+- `progress_bar()` — the metal progress bar only.
 
-Semua fungsi memakai `overlay_engine` yang sudah ada; tidak ada caption
-karaoke, timeline, atau CSS dasar yang disalin ke sini. Build produksi tetap
-memanggil engine untuk caption/label:
+Every function uses the existing `overlay_engine`; no karaoke caption,
+timeline, or base CSS is copied here. A production build still calls the
+engine for caption/labels:
 
     import overlay_engine as oe
     import overlay_kit as ok
 
-    dasar = ok.progress_bar(total, tl)
-    kartu = ok.text_card("card-x", start, end, "paper", 320, 340,
-                         title="Judul", description="Isi kartu.")
-    chips = ok.chip_row("hook-chips", start, durasi, [
+    base = ok.progress_bar(total, tl)
+    card = ok.text_card("card-x", start, end, "paper", 320, 340,
+                        title="Judul", description="Isi kartu.")
+    chips = ok.chip_row("hook-chips", start, duration, [
         {"id": "hook-au", "letter": "Au", "name": "GOLD",
          "color": oe.GOLD, "ink": oe.OBSIDIAN, "large": True},
     ], top=500)
@@ -39,8 +39,8 @@ import overlay_engine as oe  # noqa: E402
 
 WIDTH, HEIGHT = oe.WIDTH, oe.HEIGHT
 
-# Area UI platform (TikTok/Reels): 10% atas, 20% bawah. Satu sumber dengan
-# `overlay_engine` supaya laporan safe-area dan kit tidak bisa divergen.
+# Platform UI area (TikTok/Reels): top 10%, bottom 20%. One source shared
+# with `overlay_engine` so the safe-area report and the kit cannot diverge.
 SAFE_TOP_PCT = oe.SAFE_TOP_PCT
 SAFE_BOTTOM_PCT = oe.SAFE_BOTTOM_PCT
 
@@ -50,7 +50,7 @@ SAFE_BOTTOM_PCT = oe.SAFE_BOTTOM_PCT
 # ------------------------------------------------------------
 @dataclass(frozen=True)
 class SafeArea:
-    """Batas area aman dalam piksel, dihitung dari tepi frame."""
+    """Safe area bounds in pixels, measured from the frame edges."""
 
     width: int
     height: int
@@ -59,23 +59,23 @@ class SafeArea:
 
     @property
     def limit_bottom(self) -> int:
-        """Koordinat-y terakhir yang masih aman untuk teks kritis."""
+        """The last y coordinate that is still safe for critical text."""
         return self.height - self.bottom
 
     def within_safe(self, top: int, height_2: int) -> bool:
-        """True kalau kotak `top`..`top+tinggi` tidak masuk area UI."""
+        """True when the `top`..`top+height` box stays out of the UI area."""
         return top >= self.top and (top + height_2) <= self.limit_bottom
 
     def summary_line(self) -> str:
-        return (f"{self.width}x{self.height}: aman y={self.top}.."
-                f"{self.limit_bottom} (atas {self.top}px, bawah "
+        return (f"{self.width}x{self.height}: safe y={self.top}.."
+                f"{self.limit_bottom} (top {self.top}px, bottom "
                 f"{self.bottom}px)")
 
 
 def safe_area(width: int = WIDTH, height: int = HEIGHT,
               top_pct: float = SAFE_TOP_PCT,
               bottom_pct: float = SAFE_BOTTOM_PCT) -> SafeArea:
-    """Batas area aman untuk teks kritis (bukan gate, hanya angka)."""
+    """Safe area bounds for critical text (not a gate, just numbers)."""
     return SafeArea(
         width=int(width),
         height=int(height),
@@ -85,16 +85,17 @@ def safe_area(width: int = WIDTH, height: int = HEIGHT,
 
 
 # ------------------------------------------------------------
-# Kartu + chip
+# Card + chip
 # ------------------------------------------------------------
 def text_card(id_, start, end, theme, top, height, *, title=None,
               description="", body="", kicker=None, kicker_style=None,
               indent=8):
-    """Kartu `oe.card` dengan isi default title + description.
+    """An `oe.card` with the default title + description content.
 
-    `title` dan `description` adalah isi kartu default. `kicker` dan `body`
-    opsional: kicker kecil di atas judul, body HTML bebas yang ditempel apa
-    adanya. Keduanya hanya ditulis kalau diisi; tidak ada `.note` default.
+    `title` and `description` are the default card content. `kicker` and
+    `body` are optional: a small kicker above the title, and free HTML body
+    pasted as-is. Both are only written when filled in; there is no default
+    `.note`.
     """
     pad = " " * indent
     content = ""
@@ -112,12 +113,13 @@ def text_card(id_, start, end, theme, top, height, *, title=None,
 
 
 def chip_row(id_, start, duration, chips, *, top=None, track=4, indent=6, large=False):
-    """Deretan chip metal dalam satu blok clip.
+    """A row of metal chips inside one clip block.
 
-    `chips` adalah daftar dict: `id`, `letter`, `name`, `color`, opsional
-    `ink` (default putih) dan `besar` (default False). `top` opsional
-    menggeser baris chip dari posisi CSS default (px), misalnya supaya
-    tidak menabrak headline multi-baris; default tidak menulis inline top.
+    `chips` is a list of dicts: `id`, `letter`, `name`, `color`, optional
+    `ink` (default white) and `large` (default False). `top` optionally
+    shifts the chip row from its default CSS position (px), for example so
+    it does not collide with a multi-line headline; by default no inline
+    top is written.
     """
     def _chip(c):
         return oe.chip(c["letter"], c["name"], c["color"],
@@ -129,9 +131,9 @@ def chip_row(id_, start, duration, chips, *, top=None, track=4, indent=6, large=
         f'{_chip(c)}</div>'
         for c in chips
     )
-    gaya = "" if top is None else f' style="top:{int(top)}px"'
+    style = "" if top is None else f' style="top:{int(top)}px"'
     return (
-        f'<div id="{id_}" class="clip chips-row"{gaya} data-start="{start:.2f}"\n'
+        f'<div id="{id_}" class="clip chips-row"{style} data-start="{start:.2f}"\n'
         f'{" " * (indent + 5)}data-duration="{max(0.2, duration):.2f}" '
         f'data-track-index="{track}">'
         f'{content}\n{" " * indent}</div>'
@@ -139,16 +141,16 @@ def chip_row(id_, start, duration, chips, *, top=None, track=4, indent=6, large=
 
 
 # ------------------------------------------------------------
-# Hitungan
+# Count
 # ------------------------------------------------------------
 def format_number(value) -> str:
-    """Format angka gaya Indonesia: 6220800 → `6.220.800`."""
+    """Format a number Indonesian-style: 6220800 → `6.220.800`."""
     return f"{int(round(float(value))):,}".replace(",", ".")
 
 
 def stat_counter(id_, start, duration, *, kicker, formula, note,
                  id_number, value=0, cls="counter", track=4, indent=6):
-    """Kartu hitungan: kicker, rumus, angka besar, catatan."""
+    """Count card: kicker, formula, large number, note."""
     pad = " " * indent
     pad2 = " " * (indent + 2)
     return (
@@ -165,7 +167,7 @@ def stat_counter(id_, start, duration, *, kicker, formula, note,
 
 def stat_counter_js(number_id, value, start_2, duration_2, *, variabel="hitung",
                     locale="id-ID"):
-    """JS GSAP: angka naik 0 → `nilai` dengan pemisah ribuan `locale`."""
+    """GSAP JS: the number climbs 0 → `value` with `locale` thousands separators."""
     return f'''
       const {variabel} = {{v: 0}};
       tl.to({variabel}, {{v: {int(value)}, duration: {duration_2:.2f}, ease: "power2.out", onUpdate: () => {{
@@ -179,11 +181,11 @@ def stat_counter_js(number_id, value, start_2, duration_2, *, variabel="hitung",
 # Progress bar
 # ------------------------------------------------------------
 def progress_bar(total, tl=None, start_2=0, *, loop=False):
-    """Progress bar logam 6 px; tween ditambahkan ke `tl` kalau ada.
+    """6 px metal progress bar; the tween is added to `tl` when given.
 
-    `loop=True` memendekkan tween supaya selesai sebelum `oe.loop_out`
-    mengosongkan bar di `total - oe.LOOP_EKOR`; tanpa ini HyperFrames
-    melaporkan tween progress yang tumpang tindih dengan reset loop.
+    `loop=True` shortens the tween so it finishes before `oe.loop_out`
+    clears the bar at `total - oe.LOOP_EKOR`; without this HyperFrames
+    reports a progress tween overlapping the loop reset.
     """
     if tl is not None:
         position = "0" if not start_2 else f"{start_2:.2f}"

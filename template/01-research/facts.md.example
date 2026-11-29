@@ -1,21 +1,21 @@
-# Fakta — {judul video}
+# Facts — {video title}
 
-Film: {durasi} detik, vertikal 1080×1920, 30 fps.
-Semua number yang muncul di layar harus bisa dicek. Label: **RESMI**,
-**MEDIA**, atau **DIMODELKAN**.
+Film: {duration} s, vertical 1080×1920, 30 fps.
+Every number that appears on screen must be verifiable. Label: **RESMI**,
+**MEDIA**, or **DIMODELKAN** (official source, media, modeled).
 
-## Inti jawaban
+## Core answer
 
-{Tulis satu paragraf: jawaban utama video ini.}
+{Write one paragraph: the main answer of this video.}
 
-## Fakta
+## Facts
 
-| Fakta | Angka / nilai | Label | Sumber |
+| Fact | Number / value | Label | Source |
 |---|---|---|---|
 |  |  |  |  |
 |  |  |  |  |
 
-## Catatan akurasi
+## Accuracy notes
 
-- {number mana yang hasil hitung, bukan spesifikasi pabrikan}
-- {klaim yang perlu diverifikasi ulang sebelum posting}
+- {which number is a computed result, not a manufacturer specification}
+- {claims that need re-checking before posting}

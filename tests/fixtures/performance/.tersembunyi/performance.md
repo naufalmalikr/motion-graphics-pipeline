@@ -1,9 +1,9 @@
-# Kinerja — Folder Tersembunyi
+# Performance — Hidden Folder
 
-Diperbarui: 2026-11-27
+Updated: 2026-11-27
 
-Tidak boleh ikut scan karena nama folder diawali titik.
+Must not be scanned because the folder name starts with a dot.
 
-| Platform | Tayang | Views 24h | Views 7d | Views 30d | Avg watch | Retensi | Simpan | Share | Komentar | Catatan |
+| Platform | Published | Views 24h | Views 7d | Views 30d | Avg watch | Retention | Saves | Shares | Comments | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|
-| TikTokTersembunyi | 2026-11-26 | 999k | - | - | 99% | 999% | 1 | 1 | 1 | harus diabaikan |
+| HiddenTikTok | 2026-11-26 | 999k | - | - | 99% | 999% | 1 | 1 | 1 | must be ignored |

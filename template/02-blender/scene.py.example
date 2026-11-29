@@ -1,33 +1,33 @@
 """
-Scene Blender minimal untuk satu produksi (contoh, bukan konten film).
+Minimal Blender scene for one production (an example, not film content).
 
-Salin file ini ke `production/<slug>/02-blender/scene.py`, lalu ganti bentuk
-objek/kamera/cahaya. Angka durasi, FPS, dan sample dibaca dari `job.env`
-lewat `scripts/jobcfg.py`, jadi jangan menulis 60/30/16 di sini.
+Copy this file to `production/<slug>/02-blender/scene.py`, then replace the
+shape of the objects/camera/light. Duration, FPS, and sample numbers are read
+from `job.env` via `scripts/jobcfg.py`, so do not write 60/30/16 here.
 
-Isi: satu kubus di atas lantai, satu teks 3D, satu kamera orthographic, satu
-area light. Semua primitif, material, kamera, dan mode render datang dari
+Content: one cube on a floor, one 3D text, one orthographic camera, one area
+light. All primitives, materials, cameras, and render modes come from
 `scripts/scene_kit.py`.
 
-Mode scene (argumen setelah `--`):
+Scene modes (arguments after `--`):
 
     blender -b --python .../scene.py                 # build (default)
-    blender -b --python .../scene.py -- blend        # simpan .blend saja
-    blender -b --python .../scene.py -- none         # bangun tanpa render
+    blender -b --python .../scene.py -- blend        # save the .blend only
+    blender -b --python .../scene.py -- none         # build without rendering
     blender -b --python .../scene.py -- still --time 12.5
     blender -b --python .../scene.py -- list --frames 1,20,40
     blender -b --python .../scene.py -- anim --range 1-300 --out-dir /tmp/plate
 
-`--dump PATH` menulis introspeksi scene untuk `scripts/qa_scene.py`.
+`--dump PATH` writes the scene introspection for `scripts/qa_scene.py`.
 
-Template ini tidak membutuhkan `words.json`; produksi yang butuh cue kata
-memanggil `jalankan(..., butuh_cues=True)` dan memakai `ktx.cues`.
+This template does not need `words.json`; a production that needs word cues
+calls `run(bangun, __file__, butuh_cues=True)` and uses `ktx.cues`.
 
-Output (relatif ke folder produksi):
-    02-blender/preview.png       (preview mode build)
+Output (relative to the production folder):
+    02-blender/preview.png       (build mode preview)
     02-blender/scene.blend
-    02-blender/stills/f_XXXX.png (mode still/list tanpa --out/--out-dir)
-    03-plate/f_XXXX.png          (mode anim tanpa --out-dir)
+    02-blender/stills/f_XXXX.png (still/list mode without --out/--out-dir)
+    03-plate/f_XXXX.png          (anim mode without --out-dir)
 """
 
 import math
@@ -40,34 +40,34 @@ for _induk in [FILE.parent, *FILE.parent.parents]:
         sys.path.insert(0, str(_induk / "scripts"))
         break
 else:
-    raise SystemExit("ERROR: scripts/scene_kit.py tidak ditemukan.")
+    raise SystemExit("ERROR: scripts/scene_kit.py not found.")
 
 from scene_kit import run  # noqa: E402
 
 
 def bangun(kit, ktx):
-    """Konten contoh: lantai, model 3D, teks, kamera, satu lampu.
+    """Example content: floor, 3D model, text, camera, one light.
 
-    Utamakan model open source: isi `01-research/models.json` lalu jalankan
-    `python scripts/model_kit.py -p production/<slug> siapkan`. Kalau manifest
-    belum diisi (mis. selftest offline), template memakai kubus sebagai
-    fallback sementara. Jangan memakai primitif untuk benda utama kalau model
-    open source tersedia.
+    Prefer an open-source model: fill `01-research/models.json` then run
+    `python scripts/model_kit.py -p production/<slug> prepare`. If the manifest
+    is still empty (e.g. an offline selftest), the template uses a cube as a
+    temporary fallback. Do not use primitives for the main object when an
+    open-source model is available.
     """
     scene = ktx.scene
 
-    # Studio silver netral: latar dan lantai memakai abu logam, bukan krem.
+    # Neutral silver studio: background and floor use metallic grey, not cream.
     kit.world((0.60, 0.62, 0.66), 0.62)
 
     kit.plane(20, (0, 0, 0),
               kit.material("floor", (0.72, 0.74, 0.78), 0.48, metallic=0.12))
 
-    model_id = "benda"  # ganti dengan id di 01-research/models.json
+    model_id = "benda"  # replace with an id from 01-research/models.json
     if kit.has_model(model_id):
         ref = kit.model(model_id, location=(0, 0, 0), size=1.8)
-        print(f"[OK] model 3D: {ref.model.title} ({ref.model.license_name})")
+        print(f"[OK] 3D model: {ref.model.title} ({ref.model.license_name})")
     else:
-        print("[!] models.json kosong: memakai kubus fallback untuk contoh.")
+        print("[!] models.json empty: using the fallback cube for the example.")
         kit.cube((1.4, 1.4, 1.6), (0, 0, 0.8),
                  kit.material("benda", (0.065, 0.070, 0.085), 0.30,
                               metallic=0.65))
@@ -81,16 +81,16 @@ def bangun(kit, ktx):
     kit.lamp((3.0, -4.0, 6.0), 400, 5.0, (1.0, 0.98, 0.95), target)
     scene.camera = cam
 
-    # Kamera siklik: frame 1 dan frame N+1 (guard) punya nilai DAN turunan
-    # yang sama. Jangan memakai push-in lalu pull-out yang berbalik arah di
-    # seam; itu hanya memindahkan freeze menjadi bounce.
-    # t = 0 di frame 1, t = 1 di frame N+1; periode gerak = N frame video.
+    # Cyclic camera: frame 1 and frame N+1 (guard) have the same value AND the
+    # same derivative. Do not use a push-in then pull-out that reverses at the
+    # seam; that only turns the freeze into a bounce.
+    # t = 0 at frame 1, t = 1 at frame N+1; motion period = N video frames.
     for frame in range(1, ktx.frame_end + 1):
         t = (frame - 1) / max(1, ktx.frame_end - 1)
         cam.data.ortho_scale = 6.1 + 0.3 * math.sin(2 * math.pi * t)
         cam.data.keyframe_insert("ortho_scale", frame=frame)
 
-    # Template sederhana: tanpa glare/raytracing, exposure netral.
+    # Simple template: no glare/raytracing, neutral exposure.
     kit.setup_render(ktx.frame_end, exposure=0.0, raytracing=False,
                      glare=False)
 

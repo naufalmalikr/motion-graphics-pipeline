@@ -1,33 +1,33 @@
 #!/usr/bin/env python3
-"""performance.py — ranking analytics produksi dari `production/*/performance.md`.
+"""performance.py — production analytics ranking from `production/*/performance.md`.
 
-Prompt pemilihan topik membaca performance.md bila ada; lihat improvement-plan P2-2.
+Topic-selection prompts read performance.md when it exists; see improvement-plan P2-2.
 
-Pakai:
+Usage:
     python3 scripts/performance.py
     python3 scripts/performance.py --root tests/fixtures/performance
     python3 scripts/performance.py --json
     python3 scripts/performance.py --min-views 1000
     python3 scripts/performance.py --today 2026-11-27
 
-Yang dibaca: satu baris tabel = satu platform untuk satu produksi. Urutan
-kolom bebas selama nama header dikenali. Angka boleh ditulis `1.2k`,
-`12,3k`, `1,5jt`, `12,3%`, `3.400`, atau `-`.
+What it reads: one table row = one platform for one production. Column order
+is free as long as the header names are recognized. Numbers may be written
+`1.2k`, `12,3k`, `1,5jt`, `12,3%`, `3.400`, or `-`.
 
-Asumsi parsing:
-- Pemisah ribuan gaya Indonesia/Inggris dikenali untuk kolom hitungan:
+Parsing assumptions:
+- Indonesian/English thousands separators are recognized for count columns:
   `1.234`, `1,234`, `1.2k`, `1,5jt`, `2M`.
-- Kolom persen memakai koma atau titik sebagai desimal: `12,3%` = 12,3.
-- Avg watch tanpa satuan dianggap **detik**. Pakai `%` kalau maksudnya
-  persen. `1:30` dianggap 90 detik, `1,5 menit` dianggap 90 detik.
-- Durasi film diambil dari `job.env` (`DUR`, lalu `OFFSET` + `words.json` +
-  `TAIL`, lalu `TARGET_DUR`), atau dari akhir kata terakhir `words.json`.
-  Tanpa durasi, avg watch hanya ditampilkan apa adanya dan tidak dipakai
-  membandingkan persen.
-- `Tayang` dan `Diperbarui` menerima `YYYY-MM-DD`, `DD/MM/YYYY`,
-  `DD-MM-YYYY`, atau `27 Nov 2026`. Tanggal `DD/MM` dianggap hari/bulan.
-- Tabel tanpa header yang dikenali dilewati dengan peringatan; script tidak
-  menebak arti kolom.
+- Percent columns accept a comma or a dot as the decimal mark: `12,3%` = 12.3.
+- Avg watch without a unit is taken as **seconds**. Use `%` when you mean
+  percent. `1:30` is read as 90 seconds, `1,5 menit` as 90 seconds.
+- Film duration comes from `job.env` (`DUR`, then `OFFSET` + `words.json` +
+  `TAIL`, then `TARGET_DUR`), or from the end of the last word in
+  `words.json`. Without a duration, avg watch is shown as-is and is not used
+  to compare percentages.
+- `Tayang` and `Diperbarui` accept `YYYY-MM-DD`, `DD/MM/YYYY`,
+  `DD-MM-YYYY`, or `27 Nov 2026`. A `DD/MM` date is read as day/month.
+- Tables without a recognized header are skipped with a warning; the script
+  does not guess what a column means.
 """
 
 from __future__ import annotations
@@ -42,11 +42,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ROOT = REPO_ROOT / "production"
 
-BUCKET_ORDER = ["24 jam", "7 hari", "30 hari", "tidak diketahui"]
+BUCKET_ORDER = ["24 hours", "7 days", "30 days", "unknown"]
 BUCKET_VIEW_FIELD = {
-    "24 jam": "views_24h",
-    "7 hari": "views_7d",
-    "30 hari": "views_30d",
+    "24 hours": "views_24h",
+    "7 days": "views_7d",
+    "30 days": "views_30d",
 }
 
 MONTHS = {
@@ -69,69 +69,83 @@ MISSING = {"", "-", "--", "–", "—", "n/a", "na", "n.a.", "belum", "belum ada
 HEADER_ALIASES = {
     "platform": "platform",
     "platfrom": "platform",
-    "tayang": "tayang",
-    "tanggal tayang": "tayang",
-    "tanggal": "tayang",
-    "tanggal upload": "tayang",
-    "upload": "tayang",
-    "published": "tayang",
-    "publish": "tayang",
+    "published": "published",
+    "publish": "published",
+    "upload": "published",
+    "upload date": "published",
+    "published date": "published",
+    "date": "published",
     "views 24h": "views_24h",
     "views 24 h": "views_24h",
     "views24h": "views_24h",
     "24h": "views_24h",
-    "views 24 jam": "views_24h",
-    "views hari 1": "views_24h",
+    "views 24 hours": "views_24h",
+    "views day 1": "views_24h",
     "views 7d": "views_7d",
     "views 7 d": "views_7d",
     "views7d": "views_7d",
     "7d": "views_7d",
-    "views 7 hari": "views_7d",
-    "views minggu 1": "views_7d",
+    "views 7 days": "views_7d",
+    "views week 1": "views_7d",
     "views 30d": "views_30d",
     "views 30 d": "views_30d",
     "views30d": "views_30d",
     "30d": "views_30d",
-    "views 30 hari": "views_30d",
-    "views bulan 1": "views_30d",
+    "views 30 days": "views_30d",
+    "views month 1": "views_30d",
     "avg watch": "avg_watch",
     "avg watch time": "avg_watch",
-    "avg watch detik": "avg_watch",
+    "avg watch seconds": "avg_watch",
     "avg watch s": "avg_watch",
     "avg watch sec": "avg_watch",
-    "avg watch persen": "avg_watch",
+    "avg watch percent": "avg_watch",
     "average watch": "avg_watch",
     "avg view duration": "avg_watch",
+    "retention": "retention",
+    "retention rate": "retention",
+    "saves": "saves",
+    "save": "saves",
+    "saved": "saves",
+    "share": "shares",
+    "shares": "shares",
+    "comments": "comments",
+    "comment": "comments",
+    "notes": "notes",
+    "note": "notes",
+    # Indonesian header spellings are still accepted: operators may write the
+    # table by hand in Indonesian even though the template is English.
+    "tayang": "published",
+    "tanggal tayang": "published",
+    "tanggal": "published",
+    "tanggal upload": "published",
+    "views 24 jam": "views_24h",
+    "views hari 1": "views_24h",
+    "views 7 hari": "views_7d",
+    "views minggu 1": "views_7d",
+    "views 30 hari": "views_30d",
+    "views bulan 1": "views_30d",
+    "avg watch detik": "avg_watch",
+    "avg watch persen": "avg_watch",
     "rata rata tonton": "avg_watch",
     "durasi tonton": "avg_watch",
     "waktu tonton": "avg_watch",
     "retensi": "retention",
     "retensi persen": "retention",
-    "retention": "retention",
-    "retention rate": "retention",
     "simpan": "saves",
-    "saves": "saves",
-    "save": "saves",
     "disimpan": "saves",
-    "share": "shares",
-    "shares": "shares",
     "bagikan": "shares",
     "dibagikan": "shares",
     "komentar": "comments",
-    "comments": "comments",
-    "comment": "comments",
     "catatan": "notes",
-    "notes": "notes",
-    "note": "notes",
     "keterangan": "notes",
 }
 
 
 # ------------------------------------------------------------
-# Parsing sel dan angka
+# Cell and number parsing
 # ------------------------------------------------------------
 def clean_cell(value) -> str:
-    """Buang spasi, penebalan markdown, dan backtick di sekitar sel."""
+    """Strip spaces, markdown bold, and backticks around a cell."""
     text = str(value).replace("\u00a0", " ").strip()
     text = re.sub(r"^\*\*(.*?)\*\*$", r"\1", text).strip()
     text = re.sub(r"^__(.*?)__$", r"\1", text).strip()
@@ -144,7 +158,7 @@ def is_missing(value) -> bool:
 
 
 def parse_count(value) -> int | None:
-    """Angka hitungan: `1.2k`, `12,3k`, `1,5jt`, `3.400`, `-`."""
+    """A count: `1.2k`, `12,3k`, `1,5jt`, `3.400`, `-`."""
     if value is None:
         return None
     text = clean_cell(value).lower()
@@ -161,7 +175,7 @@ def parse_count(value) -> int | None:
         multiplier = 1_000_000.0 if token in {"juta", "jt", "m"} else 1_000.0
         text = text[: suffix.start()].rstrip(".,")
 
-    # 1.234 / 1,234 = pemisah ribuan, bukan desimal.
+    # 1.234 / 1,234 = thousands separator, not a decimal mark.
     if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", text):
         text = re.sub(r"[.,]", "", text)
     else:
@@ -174,7 +188,7 @@ def parse_count(value) -> int | None:
 
 
 def parse_percent(value) -> float | None:
-    """Angka persen; koma atau titik sama-sama desimal."""
+    """A percentage; comma or dot both act as the decimal mark."""
     if value is None:
         return None
     text = clean_cell(value).lower()
@@ -193,7 +207,7 @@ def parse_percent(value) -> float | None:
 
 
 def parse_seconds(value) -> float | None:
-    """Waktu tonton dalam detik; `1:30` dan `1,5 menit` ikut didukung."""
+    """Watch time in seconds; `1:30` and `1,5 menit` are supported too."""
     if value is None:
         return None
     text = clean_cell(value).lower()
@@ -215,7 +229,7 @@ def parse_seconds(value) -> float | None:
 
 
 def parse_avg_watch(value) -> tuple[float | None, float | None]:
-    """Kembalikan (persen, detik). Satuan eksplisit menang atas tebakan."""
+    """Return (percent, seconds). An explicit unit wins over a guess."""
     if value is None:
         return None, None
     text = clean_cell(value)
@@ -225,12 +239,12 @@ def parse_avg_watch(value) -> tuple[float | None, float | None]:
         return parse_percent(text), None
     if re.search(r"(?:dtk|detik|sec|det|menit|mnt|min|\bs\b|:)", text, re.IGNORECASE):
         return None, parse_seconds(text)
-    # Angka tanpa satuan dianggap detik; persen wajib memakai `%`.
+    # A number without a unit is seconds; a percentage must use `%`.
     return None, parse_seconds(text)
 
 
 def parse_date(value) -> date | None:
-    """Terima beberapa format tanggal yang wajar ditulis manusia."""
+    """Accept several date formats a human would reasonably write."""
     if value is None:
         return None
     text = clean_cell(value).lower()
@@ -276,7 +290,7 @@ def parse_date(value) -> date | None:
 
 
 # ------------------------------------------------------------
-# Tabel markdown
+# Markdown tables
 # ------------------------------------------------------------
 def split_row(line: str) -> list[str]:
     text = line.strip()
@@ -301,7 +315,7 @@ def normalize_header(value: str) -> str:
 
 
 def iter_tables(text: str):
-    """Hasilkan (header, rows) untuk setiap tabel markdown di teks."""
+    """Yield (header, rows) for every markdown table in the text."""
     lines = text.splitlines()
     index = 0
     while index < len(lines):
@@ -341,7 +355,7 @@ def map_headers(header: list[str]) -> tuple[dict[int, str], list[str]]:
 
 
 # ------------------------------------------------------------
-# Durasi film
+# Film duration
 # ------------------------------------------------------------
 def read_job_env(production_dir: Path) -> dict[str, str]:
     path = production_dir / "job.env"
@@ -405,7 +419,7 @@ def _float_env(values: dict[str, str], key: str) -> float | None:
 
 
 def film_duration(production_dir: Path) -> tuple[float | None, str | None]:
-    """Durasi film (detik) dan sumbernya, kalau bisa ditemukan."""
+    """Film duration (seconds) and its source, when it can be found."""
     job = read_job_env(production_dir)
 
     explicit = _float_env(job, "DUR")
@@ -428,7 +442,7 @@ def film_duration(production_dir: Path) -> tuple[float | None, str | None]:
 
 
 # ------------------------------------------------------------
-# Analisis
+# Analysis
 # ------------------------------------------------------------
 def find_performance_files(root: Path) -> list[tuple[str, Path]]:
     if not root.is_dir():
@@ -446,7 +460,7 @@ def find_performance_files(root: Path) -> list[tuple[str, Path]]:
 def observation_date(text: str, fallback: date) -> date:
     for line in text.splitlines():
         match = re.match(
-            r"\s*(?:diperbarui|data per|data hingga|update terakhir)\s*:\s*(.+)",
+            r"\s*(?:updated|as of|data until|last update)\s*:\s*(.+)",
             line,
             re.IGNORECASE,
         )
@@ -459,18 +473,18 @@ def observation_date(text: str, fallback: date) -> date:
 
 def decide_bucket(days: int | None, views: dict[str, int | None]) -> str:
     if views["views_30d"] is not None and (days is None or days >= 30):
-        return "30 hari"
+        return "30 days"
     if views["views_7d"] is not None and (days is None or days >= 7):
-        return "7 hari"
+        return "7 days"
     if views["views_24h"] is not None:
-        return "24 jam"
+        return "24 hours"
     if days is not None:
         if days >= 30:
-            return "30 hari"
+            return "30 days"
         if days >= 7:
-            return "7 hari"
-        return "24 jam"
-    return "tidak diketahui"
+            return "7 days"
+        return "24 hours"
+    return "unknown"
 
 
 def make_record(
@@ -506,15 +520,15 @@ def make_record(
     elif avg_sec is not None and duration:
         avg_pct = avg_sec / duration * 100.0
 
-    published = parse_date(values.get("tayang"))
+    published = parse_date(values.get("published"))
     age_days = (observed - published).days if published else None
 
     warnings: list[str] = []
-    label = clean_cell(values.get("platform", "")) or "(tanpa platform)"
+    label = clean_cell(values.get("platform", "")) or "(no platform)"
     if published and age_days is not None and age_days < 0:
         warnings.append(
-            f"{slug} / {label}: Tayang ({published.isoformat()}) setelah "
-            f"Diperbarui ({observed.isoformat()})."
+            f"{slug} / {label}: published ({published.isoformat()}) after "
+            f"the data snapshot ({observed.isoformat()})."
         )
         age_days = 0
 
@@ -522,15 +536,16 @@ def make_record(
     bucket_field = BUCKET_VIEW_FIELD.get(bucket)
     if bucket_field and views[bucket_field] is None:
         warnings.append(
-            f"{slug} / {label}: umur data {bucket}, tetapi {bucket_field.replace('_', ' ')} kosong."
+            f"{slug} / {label}: data age {bucket}, but "
+            f"{bucket_field.replace('_', ' ')} is empty."
         )
 
     return {
         "slug": slug,
         "platform": label,
         "file": str(source),
-        "tayang_raw": values.get("tayang", ""),
-        "tayang": published.isoformat() if published else None,
+        "published_raw": values.get("published", ""),
+        "published": published.isoformat() if published else None,
         "observed": observed.isoformat(),
         "age_days": age_days,
         "age_bucket": bucket,
@@ -567,14 +582,14 @@ def load_records(root: Path, today: date) -> tuple[list[dict], list[str], int]:
         try:
             text = path.read_text(encoding="utf-8")
         except OSError as exc:
-            warnings.append(f"{slug}: gagal membaca performance.md ({exc}).")
+            warnings.append(f"{slug}: failed to read performance.md ({exc}).")
             continue
 
         observed = observation_date(text, today)
         duration, duration_source = film_duration(path.parent)
         tables = list(iter_tables(text))
         if not tables:
-            warnings.append(f"{slug}: tidak ada tabel markdown yang dikenali.")
+            warnings.append(f"{slug}: no recognizable markdown table.")
             continue
 
         before = len(records)
@@ -586,12 +601,13 @@ def load_records(root: Path, today: date) -> tuple[list[dict], list[str], int]:
             ):
                 if unknown:
                     warnings.append(
-                        f"{slug}: tabel dengan header tidak dikenal dilewati "
+                        f"{slug}: table with unrecognized headers skipped "
                         f"({', '.join(unknown)})."
                     )
                 continue
             if "platform" not in recognized:
-                warnings.append(f"{slug}: tabel tanpa kolom Platform; baris tetap dibaca.")
+                warnings.append(f"{slug}: table without a Platform column; "
+                                "rows are still read.")
 
             for row in rows:
                 record = make_record(
@@ -601,7 +617,7 @@ def load_records(root: Path, today: date) -> tuple[list[dict], list[str], int]:
                     records.append(record)
 
         if len(records) == before:
-            warnings.append(f"{slug}: tabel ditemukan, tetapi tidak ada baris berisi data.")
+            warnings.append(f"{slug}: table found, but no row contains data.")
 
     return records, warnings, len(files)
 
@@ -662,8 +678,9 @@ def analyze(root: Path, today: date, min_views: int = 0) -> dict:
         detail = ", ".join(f"{bucket}: {len(by_bucket[bucket])}" for bucket in buckets)
         warnings.insert(
             0,
-            "Umur data berbeda "
-            f"({detail}). Ranking dipisah per umur; jangan bandingkan lintas bagian.",
+            "Data ages differ "
+            f"({detail}). Ranking is split per age; do not compare across "
+            "sections.",
         )
 
     rankings = []
@@ -677,9 +694,9 @@ def analyze(root: Path, today: date, min_views: int = 0) -> dict:
         records = [record for ranking in rankings for record in ranking["rows"]]
         message = None
     elif excluded:
-        message = "Tidak ada baris yang lolos --min-views."
+        message = "No row passes --min-views."
     else:
-        message = "Belum ada data kinerja."
+        message = "No performance data yet."
 
     return {
         "root": str(root),
@@ -697,7 +714,7 @@ def analyze(root: Path, today: date, min_views: int = 0) -> dict:
 
 
 # ------------------------------------------------------------
-# Output teks
+# Text output
 # ------------------------------------------------------------
 def format_number(value) -> str:
     if value is None:
@@ -734,32 +751,32 @@ def render_text(result: dict) -> str:
     if not records:
         if result["excluded_by_min_views"]:
             lines = [
-                f"Tidak ada baris yang lolos --min-views "
+                f"No row passes --min-views "
                 f"{format_number(result['min_views'])}.",
-                f"{len(result['excluded_by_min_views'])} baris tersembunyi oleh filter.",
+                f"{len(result['excluded_by_min_views'])} rows hidden by the filter.",
             ]
         else:
-            lines = ["Belum ada data kinerja."]
+            lines = ["No performance data yet."]
             if result["file_count"]:
                 lines.append(
-                    f"Ditemukan {result['file_count']} file performance.md, tetapi tidak ada baris data."
+                    f"Found {result['file_count']} performance.md files, but no data rows."
                 )
             else:
-                lines.append(f"Tidak ada {result['root']}/*/performance.md.")
+                lines.append(f"No {result['root']}/*/performance.md.")
             lines.append(
-                "Isi production/<slug>/performance.md setelah film tayang; "
-                "contoh ada di template/performance.md.example."
+                "Fill in production/<slug>/performance.md after the film is "
+                "published; an example is in template/performance.md.example."
             )
         if result["warnings"]:
             lines.append("")
-            lines.append("Peringatan:")
+            lines.append("Warnings:")
             lines.extend(f"- {warning}" for warning in result["warnings"])
         return "\n".join(lines)
 
     lines = [
-        f"Kinerja produksi — {result['root']}",
-        f"{result['record_count']} baris dari {result['file_count']} produksi; "
-        f"acuan umur {result['today']}.",
+        f"Production performance — {result['root']}",
+        f"{result['record_count']} rows from {result['file_count']} productions; "
+        f"age reference {result['today']}.",
     ]
     if result["min_views"]:
         lines.append(f"Filter --min-views: {format_number(result['min_views'])} views.")
@@ -768,15 +785,15 @@ def render_text(result: dict) -> str:
     if warnings:
         lines.append("")
         for warning in warnings:
-            if warning.startswith("Umur data berbeda"):
-                lines.append(f"PERINGATAN: {warning}")
+            if warning.startswith("Data ages differ"):
+                lines.append(f"WARNING: {warning}")
             else:
-                lines.append(f"Catatan data: {warning}")
+                lines.append(f"Data note: {warning}")
 
     lines.append("")
     lines.append(
-        "Ranking diurutkan retensi menurun, lalu avg watch. "
-        "Baris tanpa retensi tetap ditampilkan di bawah."
+        "Ranking is sorted by retention descending, then avg watch. "
+        "Rows without retention are still shown at the bottom."
     )
 
     widths = {
@@ -798,22 +815,22 @@ def render_text(result: dict) -> str:
         fit("#", widths["rank"])
         + fit("Slug", widths["slug"])
         + fit("Platform", widths["platform"])
-        + fit("Umur", widths["bucket"])
+        + fit("Age", widths["bucket"])
         + fit("Views 24h", widths["views_24h"])
         + fit("Views 7d", widths["views_7d"])
         + fit("Views 30d", widths["views_30d"])
-        + fit("Retensi", widths["retention"])
+        + fit("Retention", widths["retention"])
         + fit("Avg watch", widths["avg"])
-        + fit("Simpan", widths["saves"])
-        + fit("Share", widths["shares"])
-        + fit("Komentar", widths["comments"])
-        + "Catatan"
+        + fit("Saves", widths["saves"])
+        + fit("Shares", widths["shares"])
+        + fit("Comments", widths["comments"])
+        + "Notes"
     )
 
     for ranking in result["rankings"]:
         bucket = ranking["bucket"]
         lines.append("")
-        lines.append(f"== Umur data {bucket} — {len(ranking['rows'])} baris ==")
+        lines.append(f"== Data age {bucket} — {len(ranking['rows'])} rows ==")
         lines.append(header)
         lines.append("-" * len(header))
         for record in ranking["rows"]:
@@ -837,7 +854,7 @@ def render_text(result: dict) -> str:
     if result["excluded_by_min_views"]:
         lines.append("")
         lines.append(
-            f"{len(result['excluded_by_min_views'])} baris disembunyikan oleh "
+            f"{len(result['excluded_by_min_views'])} rows hidden by "
             f"--min-views {format_number(result['min_views'])}:"
         )
         for record in result["excluded_by_min_views"]:
@@ -849,15 +866,16 @@ def render_text(result: dict) -> str:
 
     if any(record["retention"] is not None and record["retention"] > 100 for record in records):
         lines.append("")
-        lines.append("Retensi >100% berarti penonton mengulang (loop); bukan error.")
+        lines.append("Retention >100% means viewers rewatched (loop); it is "
+                     "not an error.")
 
     if any(
         record["avg_watch_sec"] is not None and record["avg_watch_pct"] is None
         for record in records
     ):
         lines.append(
-            "Avg watch tanpa durasi film hanya ditampilkan dalam detik dan tidak "
-            "dipakai membandingkan persen."
+            "Without a film duration, avg watch is only shown in seconds and "
+            "is not used to compare percentages."
         )
 
     return "\n".join(lines)
@@ -865,26 +883,29 @@ def render_text(result: dict) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Ranking retensi dan avg watch dari production/*/performance.md."
+        description="Retention and avg watch ranking from "
+                    "production/*/performance.md."
     )
     parser.add_argument(
         "--root",
         type=Path,
         default=DEFAULT_ROOT,
-        help="folder produksi yang berisi <slug>/performance.md (default: production/)",
+        help="production folder containing <slug>/performance.md "
+             "(default: production/)",
     )
-    parser.add_argument("--json", action="store_true", help="cetak JSON, bukan tabel teks")
+    parser.add_argument("--json", action="store_true",
+                        help="print JSON instead of a text table")
     parser.add_argument(
         "--min-views",
         type=int,
         default=0,
         metavar="N",
-        help="sembunyikan baris dengan views di bawah N pada umur datanya",
+        help="hide rows with views below N at their data age",
     )
     parser.add_argument(
         "--today",
         metavar="YYYY-MM-DD",
-        help="tanggal acuan umur data (default: hari ini)",
+        help="data age reference date (default: today)",
     )
     args = parser.parse_args()
 
@@ -892,19 +913,19 @@ def main() -> int:
     if not root.is_absolute():
         root = (Path.cwd() / root).resolve()
     if not root.is_dir():
-        print(f"ERROR: folder tidak ditemukan: {root}", file=sys.stderr)
+        print(f"ERROR: folder not found: {root}", file=sys.stderr)
         return 2
 
     if args.today:
         today = parse_date(args.today)
         if today is None:
-            print(f"ERROR: --today tidak valid: {args.today}", file=sys.stderr)
+            print(f"ERROR: --today is invalid: {args.today}", file=sys.stderr)
             return 2
     else:
         today = date.today()
 
     if args.min_views < 0:
-        print("ERROR: --min-views tidak boleh negatif.", file=sys.stderr)
+        print("ERROR: --min-views must not be negative.", file=sys.stderr)
         return 2
 
     result = analyze(root, today, args.min_views)
