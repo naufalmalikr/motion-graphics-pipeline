@@ -98,7 +98,7 @@ class TestLabelCheck(unittest.TestCase):
         ])
         self.assertEqual(report["verdict"], "FAIL")
         failed = [c for c in report["checks"] if c["status"] == "fail"]
-        self.assertTrue(any("melewati cue berikutnya" in c["detail"]
+        self.assertTrue(any("past the next cue" in c["detail"]
                             for c in failed))
 
     def test_overlap_style_same_fail(self):

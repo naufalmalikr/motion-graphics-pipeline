@@ -243,7 +243,7 @@ There is no other loop mode. Every production uses a cyclic scene:
 | A beat feels different from the Gate 0 picture | `check_storyboard.py --strict`; re-detail that beat in `storyboard.md` (objects, motion, illustration, moving part, camera, surroundings); ask for human approval before rendering. |
 | Caption late/early | `words.json`, `script.json`/`sentences`, `labels.json` anchors, `check_labels.py --strict`. |
 | Caption cropped | `qa-final.json` → `caption_crops`; `CAPTION_BOTTOM`; human still review. |
-| `caption_crops` WARN `setelah-hilang` | Check the last word in `words.json`; the `duration−2.8 s` heuristic can be a false positive when the narration runs to the end. Do not change the threshold; explain it in the report. |
+| `caption_crops` WARN `after-disappear` | Check the last word in `words.json`; the `duration−2.8 s` heuristic can be a false positive when the narration runs to the end. Do not change the threshold; explain it in the report. |
 | Loudness fails | `qa/loudness.txt`: source TP, mode, limiter, result. |
 | True peak > −1.5 dBTP | Limiter retry in the log; fix the source, not the threshold. |
 | Black/suspect frame | `qa_frames.py`, `scan.json`, crops; then `rerender_plate.sh --range`. |

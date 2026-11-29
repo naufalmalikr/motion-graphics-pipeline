@@ -1,81 +1,81 @@
 #!/usr/bin/env bash
-# 06_finalize.sh — mux audio (loudnorm dua pass + limiter), output ber-versi,
-# cover, caption, dan satu baris history.md
+# 06_finalize.sh — mux audio (two-pass loudnorm + limiter), versioned output,
+# cover, caption, and one history.md row.
 #
-# Pakai (dari folder produksi):
+# Usage (from the production folder):
 #   bash ../../scripts/06_finalize.sh
-#   VERSION=2 bash ../../scripts/06_finalize.sh   # finalisasi ulang versi 2
+#   VERSION=2 bash ../../scripts/06_finalize.sh   # re-finalize version 2
 #
 # Input:
-#   06-output/film-silent.mp4   (render HyperFrames, belum ada audio)
-#   06-output/film-final.mp4    (untuk finalisasi ulang tanpa render)
+#   06-output/film-silent.mp4   (HyperFrames render, no audio yet)
+#   06-output/film-final.mp4    (for re-finalizing without a re-render)
 #   04-audio/narration-clean.wav
-#   04-audio/words.json         (jumlah kata + anchor SFX + interval ducking)
-#   01-research/models.json        (opsional: model 3D open source + lisensi)
-#   05-overlay/music.json       (opsional, P2-3: musik bed + SFX)
-#   05-overlay/assets/{music,sfx}/*  (aset berlisensi; tidak di-commit)
+#   04-audio/words.json         (word count + SFX anchors + ducking intervals)
+#   01-research/models.json        (optional: open-source 3D models + licenses)
+#   05-overlay/music.json       (optional, P2-3: music bed + SFX)
+#   05-overlay/assets/{music,sfx}/*  (licensed assets; not committed)
 #
 # Output:
-#   06-output/film-final.mp4            (nama kanonik untuk QA + laporan)
-#   06-output/<slug>-v<N>.mp4           hardlink/copy dari film-final, tanpa re-encode
+#   06-output/film-final.mp4            (canonical name for QA + report)
+#   06-output/<slug>-v<N>.mp4           hardlink/copy of film-final, no re-encode
 #   06-output/<slug>-v<N>-phone.mp4     720×1280, H.264 CRF 23, AAC 128k, faststart
-#   06-output/<slug>-v<N>-nomusic.mp4   hanya kalau ada music bed (narasi + SFX)
+#   06-output/<slug>-v<N>-nomusic.mp4   only when a music bed exists (narration + SFX)
 #   06-output/cover.jpg                 1080×1920
-#   06-output/caption.txt               (draft + kredit model 3D, edit sebelum posting)
-#   06-output/model-credits.txt          (salinan audit kredit model 3D)
-#   06-output/qa/loudness.txt           (ringkasan loudness: target, pass 1, hasil)
-#   06-output/qa/loudness-nomusic.txt   (kalau -nomusic dibuat)
-#   history.md                          satu baris versi (production root)
+#   06-output/caption.txt               (draft + 3D model credit, edit before posting)
+#   06-output/model-credits.txt          (audit copy of the 3D model credit)
+#   06-output/qa/loudness.txt           (loudness summary: target, pass 1, result)
+#   06-output/qa/loudness-nomusic.txt   (when -nomusic is created)
+#   history.md                          one version row (production root)
 #
-# Versi (P2-1):
-#   VERSION di job.env mematok nomor versi. Tanpa VERSION, nomor naik dari
-#   versi terakhir di history.md (mulai 1). VERSION eksplisit bersifat
-#   idempoten: finalisasi ulang menimpa output versi itu dan memperbarui
-#   baris riwayat yang sama, bukan menambah baris baru.
+# Versions (P2-1):
+#   VERSION in job.env pins the version number. Without VERSION, the number
+#   rises from the last version in history.md (starting at 1). An explicit
+#   VERSION is idempotent: re-finalizing overwrites that version's output and
+#   updates the same history row instead of adding a new one.
 #
-#   Env opsional:
-#     RIWAYAT_CATATAN   isi kolom "Perubahan" (default: finalisasi)
+#   Optional env:
+#     RIWAYAT_CATATAN   fills the "changes" column (default: finalize)
 #
-# Musik/SFX (P2-3):
-#   `05-overlay/music.json` mendefinisikan music bed (file, gain_db,
-#   ducking_db, fade, loop) dan cue SFX (`at` detik absolut atau `anchor`
-#   "SID kata"). Skrip ini memanggil `scripts/music.py` untuk validasi +
-#   filter_complex, merender campuran ke wav sementara, lalu menjalankan
-#   loudnorm dua pass pada campuran itu (bukan pada narasi saja).
-#   - Ada music bed  → film-final + <slug>-v<N> (dengan musik) dan
-#     <slug>-v<N>-nomusic (narasi + SFX). Keduanya wajib berbeda.
-#   - Hanya SFX      → campuran tetap dipakai, -nomusic tidak dibuat.
-#   - Tanpa music.json + SFX_DEFAULT=1 → cue default (tick label + thump
-#     punchline) ditulis dulu oleh scripts/sfx_default.py.
-#   - Tanpa music.json + SFX_DEFAULT=0 → narasi saja, tanpa -nomusic.
-#   Ducking memakai volume automation dari interval kalimat, bukan
-#   sidechaincompress (lihat docstring scripts/music.py).
-#   Aset audio TIDAK di-commit: lisensi wajib dicatat di report.md.
+# Music/SFX (P2-3):
+#   `05-overlay/music.json` defines the music bed (file, gain_db, ducking_db,
+#   fade, loop) and SFX cues (`at` absolute seconds or `anchor` "SID word").
+#   This script calls `scripts/music.py` for validation + filter_complex,
+#   renders the mix to a temporary wav, then runs two-pass loudnorm on that
+#   mix (not on the narration alone).
+#   - Music bed present → film-final + <slug>-v<N> (with music) and
+#     <slug>-v<N>-nomusic (narration + SFX). The two must differ.
+#   - SFX only         → the mix is still used, -nomusic is not created.
+#   - No music.json + SFX_DEFAULT=1 → default cues (label tick + punchline
+#     thump) are written first by scripts/sfx_default.py.
+#   - No music.json + SFX_DEFAULT=0 → narration only, no -nomusic.
+#   Ducking uses volume automation from the sentence intervals, not
+#   sidechaincompress (see the scripts/music.py docstring).
+#   Audio assets are NOT committed: the license must be recorded in report.md.
 #
-# TODO (belum diimplementasikan):
-#   - `--clean-master`: master tanpa caption/audio untuk arsip. Belum ada
-#     sumber clean dari overlay, jadi jangan dibuat dulu.
+# TODO (not implemented):
+#   - `--clean-master`: a caption/audio-free master for archiving. There is no
+#     clean source from the overlay yet, so do not build it yet.
 #
 # Loudness:
-#   Pass 1  analisis: loudnorm print_format=json, baca measured_I/TP/LRA/thresh.
-#   Pass 2  terapkan: loudnorm linear=true dengan nilai terukur + alimiter.
-#   Setelah mux hasil diukur ulang dengan ebur128 (I dan true peak). Kalau di
-#   luar toleransi, dicoba sekali lagi dengan limiter 0.79; kalau masih gagal,
-#   skrip berhenti dengan ERROR (tidak pernah lolos diam-diam).
+#   Pass 1  analyse: loudnorm print_format=json, read measured_I/TP/LRA/thresh.
+#   Pass 2  apply: loudnorm linear=true with the measured values + alimiter.
+#   After mux the result is measured again with ebur128 (I and true peak). If
+#   it is out of tolerance, one more try with limiter 0.79; if it still fails,
+#   the script stops with ERROR (it never passes silently).
 #
-#   Catatan: loudnorm hanya benar-benar linear kalau gain yang dibutuhkan
-#   masih muat di bawah TP target. Kalau measured_TP sumber sudah di atas
-#   target (narasi ini ~0 dBTP), ffmpeg jatuh ke mode Dynamic dan limiter
-#   alimiter yang menahan puncak. Mode yang dipakai dicatat di loudness.txt.
+#   Note: loudnorm is only truly linear when the required gain still fits under
+#   the target TP. If the source measured_TP is already above the target (this
+#   narration is ~0 dBTP), ffmpeg falls back to Dynamic mode and the alimiter
+#   holds the peaks. The mode used is recorded in loudness.txt.
 #
-# Override lewat env (opsional):
+# Env overrides (optional):
 #   LOUDNESS_I    target integrated loudness, LUFS   (default -16)
 #   LOUDNESS_TP   target true peak, dBTP             (default -1.5)
 #   LOUDNESS_LRA  target loudness range, LU          (default 11)
-#   LIMITER       batas alimiter linear, 0..1        (default 0.84 ≈ -1.5 dBFS)
+#   LIMITER       alimiter linear limit, 0..1        (default 0.84 ≈ -1.5 dBFS)
 #
-# Render senyap dihapus setelah mux berhasil supaya tidak ada video
-# tanpa suara yang tertinggal dan dikira hasil final.
+# The silent render is deleted after a successful mux so no soundless video is
+# left behind and mistaken for the final result.
 
 set -euo pipefail
 
@@ -91,8 +91,8 @@ CAPTION="$OUT/caption.txt"
 NASKAH="$ROOT/01-research/narration.txt"
 SLUG="$(basename "$ROOT")"
 
-# Angka dari job.env lewat scripts/jobcfg.py. Jangan hardcode FPS/durasi
-# di skrip ini: job.env adalah satu sumbernya.
+# Numbers come from job.env via scripts/jobcfg.py. Do not hardcode FPS/duration
+# in this script: job.env is the single source.
 PYTHON="${PYTHON:-python3}"
 if [[ -x "$SCRIPT_DIR/../.venv/bin/python" ]]; then
   PYTHON="$SCRIPT_DIR/../.venv/bin/python"
@@ -105,19 +105,19 @@ CFG_DUR="$(jobcfg_key DUR)"
 CFG_FRAMES="$(jobcfg_key FRAMES)"
 CFG_BRAND_GUARD="$(jobcfg_key BRAND_GUARD)"
 CFG_SFX_DEFAULT="$(jobcfg_key SFX_DEFAULT)"
-echo "→ job.env: FPS ${CFG_FPS}, DUR ${CFG_DUR}s, ${CFG_FRAMES} frame"
+echo "→ job.env: FPS ${CFG_FPS}, DUR ${CFG_DUR}s, ${CFG_FRAMES} frames"
 
-# Versi untuk finalisasi ini: VERSION (env/job.env) atau riwayat terakhir + 1.
+# Version for this finalization: VERSION (env/job.env) or last history + 1.
 VERSI="$("$PYTHON" "$SCRIPT_DIR/jobcfg.py" --production "$ROOT" \
   --next-version | tr -d '[:space:]')"
 if [[ ! "$VERSI" =~ ^[1-9][0-9]*$ ]]; then
-  echo "ERROR: versi tidak valid: '${VERSI}'. Cek VERSION di job.env." >&2
+  echo "ERROR: invalid version: '${VERSI}'. Check VERSION in job.env." >&2
   exit 1
 fi
 MAIN_V="$OUT/${SLUG}-v${VERSI}.mp4"
 PHONE="$OUT/${SLUG}-v${VERSI}-phone.mp4"
 NOMUSIC="$OUT/${SLUG}-v${VERSI}-nomusic.mp4"
-echo "→ versi: v${VERSI} (${SLUG}-v${VERSI}.mp4)"
+echo "→ version: v${VERSI} (${SLUG}-v${VERSI}.mp4)"
 
 TARGET_I="${LOUDNESS_I:--16}"
 TARGET_TP="${LOUDNESS_TP:--1.5}"
@@ -133,24 +133,24 @@ if [[ -f "$SILENT" ]]; then
   FILM="$SILENT"
   CLEANUP_SOURCE=1
 elif [[ -f "$FINAL" ]]; then
-  # Finalisasi ulang (misal caption/cover berubah) tanpa render ulang.
+  # Re-finalize (e.g. caption/cover changed) without a re-render.
   FILM="$FINAL"
-  echo "ℹ️  Render senyap tidak ada — memakai video dari film-final.mp4."
+  echo "ℹ️  No silent render — using the video from film-final.mp4."
 else
-  echo "ERROR: render HyperFrames belum ada di $OUT." >&2
-  echo "Jalankan dulu: python run.py --only 7" >&2
-  echo "atau: cd 05-overlay && npx hyperframes render -o ../06-output/film-silent.mp4" >&2
+  echo "ERROR: no HyperFrames render in $OUT." >&2
+  echo "Run first: python run.py --only 7" >&2
+  echo "or: cd 05-overlay && npx hyperframes render -o ../06-output/film-silent.mp4" >&2
   exit 1
 fi
 
-# Selalu mux ke file sementara: kalau verifikasi loudness gagal, film-final.mp4
-# lama (kalau ada) tidak tertimpa file yang belum lolos.
+# Always mux to a temporary file: if loudness verification fails, the old
+# film-final.mp4 (if any) is not overwritten by a file that has not passed.
 OUTPUT="$OUT/.film-final.tmp.mp4"
 TMP_ANALYZE="$OUT/.loudnorm-pass1.log"
 TMP_MUXLOG="$OUT/.loudnorm-mux.log"
 TMP_EBUR="$OUT/.loudnorm-ebur128.log"
 TMP_PHONE="$OUT/.${SLUG}-v${VERSI}-phone.tmp.mp4"
-# Campuran musik/SFX (P2-3): wav utuh + filter_complex + master -nomusic.
+# Music/SFX mix (P2-3): full wav + filter_complex + -nomusic master.
 TMP_MIX_MAIN="$OUT/.mix-main.wav"
 TMP_MIX_NOMUSIC="$OUT/.mix-nomusic.wav"
 TMP_GRAPH_MAIN="$OUT/.mix-main.filter"
@@ -159,10 +159,10 @@ TMP_NOMUSIC_MASTER="$OUT/.nomusic-master.tmp.mp4"
 trap 'rm -f "$OUT/.film-final.tmp.mp4" "$TMP_ANALYZE" "$TMP_MUXLOG" "$TMP_EBUR" "$TMP_PHONE" "$TMP_MIX_MAIN" "$TMP_MIX_NOMUSIC" "$TMP_GRAPH_MAIN" "$TMP_GRAPH_NOMUSIC" "$TMP_NOMUSIC_MASTER"' EXIT
 
 # ------------------------------------------------------------
-# Util parsing
+# Parsing utilities
 # ------------------------------------------------------------
 
-# Ambil blok JSON terakhir di log: dari '{' terakhir sampai '}' terakhir.
+# Take the last JSON block in the log: from the last '{' to the last '}'.
 extract_loudnorm_json() {
   awk '
     { buf = buf $0 "\n" }
@@ -178,7 +178,7 @@ extract_loudnorm_json() {
   ' "$1"
 }
 
-# Ambil nilai string dari JSON satu baris per key ("key" : "value").
+# Take a string value from JSON, one line per key ("key" : "value").
 json_field() {
   local json="$1" key="$2"
   printf '%s\n' "$json" | awk -v key="$key" '
@@ -196,7 +196,7 @@ is_number() {
   [[ "${1:-}" =~ ^-?[0-9]+([.][0-9]+)?$ ]]
 }
 
-# Ukur file dengan ebur128, tulis log, kembalikan "I LRA TP".
+# Measure a file with ebur128, write the log, return "I LRA TP".
 measure_ebur128() {
   local file="$1"
   ffmpeg -hide_banner -nostats -i "$file" -map 0:a:0 \
@@ -212,7 +212,7 @@ measure_ebur128() {
   ' "$TMP_EBUR"
 }
 
-# Lulus kalau |I - target| <= 0.5 dan TP <= target.
+# Pass when |I - target| <= 0.5 and TP <= target.
 loudness_ok() {
   awk -v i="$1" -v tp="$2" -v ti="$TARGET_I" -v ttp="$TARGET_TP" -v tol="$TOL_I" '
     BEGIN {
@@ -221,53 +221,53 @@ loudness_ok() {
     }'
 }
 
-# Tulis ringkasan loudness (dipakai untuk LULUS maupun GAGAL).
-# Membaca: PASS2_NOTE, NORM_TYPE, RES_I, RES_LRA, RES_TP.
-# $1 laporan, $2 judul (mis. master nomusic), $3 verdict.
+# Write the loudness summary (used for both PASS and FAIL).
+# Reads: PASS2_NOTE, NORM_TYPE, RES_I, RES_LRA, RES_TP.
+# $1 report path, $2 title (e.g. nomusic master), $3 verdict.
 write_loudness_report() {
   local laporan="${1:-$LOUDNESS_REPORT}"
-  local judul="${2:-film-final.mp4}"
+  local title="${2:-film-final.mp4}"
   local verdict="$3"
   mkdir -p "$QA_DIR"
   {
-    echo "# Loudness — ${judul}"
-    echo "tanggal: $(date -Iseconds)"
+    echo "# Loudness — ${title}"
+    echo "date: $(date -Iseconds)"
     echo "target: I=${TARGET_I} LUFS (±${TOL_I}), TP<=${TARGET_TP} dBTP, LRA=${TARGET_LRA}"
     echo "pass1: measured_I=${MEASURED_I:-?} measured_TP=${MEASURED_TP:-?} measured_LRA=${MEASURED_LRA:-?} measured_thresh=${MEASURED_THRESH:-?} offset=${OFFSET:-?}"
     echo "pass2: ${PASS2_NOTE} / mode=${NORM_TYPE}"
-    echo "hasil akhir: I=${RES_I} LUFS, TP=${RES_TP} dBTP, LRA=${RES_LRA} LU"
+    echo "final result: I=${RES_I} LUFS, TP=${RES_TP} dBTP, LRA=${RES_LRA} LU"
     echo "verdict: ${verdict}"
   } > "$laporan"
 }
 
 # ------------------------------------------------------------
-# 1. Campur musik/SFX + mux audio: loudnorm dua pass + limiter
+# 1. Mix music/SFX + mux audio: two-pass loudnorm + limiter
 # ------------------------------------------------------------
 DUR_FILM=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$FILM")
 
-# Peringatan (bukan kegagalan): film dan job.env seharusnya sama panjang.
+# Warning (not a failure): the film and job.env should be the same length.
 if awk -v f="$DUR_FILM" -v d="$CFG_DUR" \
      'BEGIN { x = f - d; if (x < 0) x = -x; exit !(x > 0.5) }'; then
-  echo "  ⚠️  Durasi film ${DUR_FILM}s beda >0.5s dari job.env DUR ${CFG_DUR}s."
-  echo "      Cek words.json dan plate; jangan menambal dengan asumsi."
+  echo "  ⚠️  Film duration ${DUR_FILM}s differs >0.5s from job.env DUR ${CFG_DUR}s."
+  echo "      Check words.json and the plate; do not patch it on assumption."
 fi
 
 if [[ ! -f "$AUDIO" ]]; then
-  echo "ERROR: $AUDIO tidak ada — tidak bisa membuat video bersuara." >&2
-  echo "Jalankan dulu: python run.py --only 2 --skip-tts" >&2
+  echo "ERROR: $AUDIO is missing — cannot build a video with sound." >&2
+  echo "Run first: python run.py --only 2 --skip-tts" >&2
   exit 1
 fi
 
-# Musik/SFX (P2-3): satu file data di 05-overlay/music.json. `musik_ada()`
-# di scripts/music.py adalah definisi tunggal "ada music bed"; mode `sfx`
-# berarti hanya SFX, jadi -nomusic tidak dibuat (versi utama sudah tanpa
-# musik). Semua produksi (SFX_DEFAULT=1) mendapat cue default tick label +
-# thump punchline kalau music.json belum ada. Tanpa music.json dan tanpa
-# SFX default, jalur di bawah sama seperti sebelumnya: narasi saja.
+# Music/SFX (P2-3): one data file at 05-overlay/music.json. `music_present()`
+# in scripts/music.py is the single definition of "a music bed exists"; mode
+# `sfx` means SFX only, so -nomusic is not created (the main version already
+# has no music). Every production (SFX_DEFAULT=1) gets default label tick +
+# punchline thump cues when music.json does not exist yet. With no music.json
+# and no default SFX, the path below is unchanged: narration only.
 MUSIK_JSON="$ROOT/05-overlay/music.json"
 if [[ "$CFG_SFX_DEFAULT" == "1" && ! -f "$MUSIK_JSON" ]]; then
   if ! "$PYTHON" "$SCRIPT_DIR/sfx_default.py" --production "$ROOT"; then
-    echo "⚠️  SFX default gagal dibuat; lanjut tanpa SFX." >&2
+    echo "⚠️  Could not create default SFX; continuing without SFX." >&2
   fi
 fi
 MUSIK_MODE="tidak"
@@ -275,30 +275,30 @@ if [[ -f "$MUSIK_JSON" ]]; then
   MUSIK_MODE="$("$PYTHON" "$SCRIPT_DIR/music.py" mode --production "$ROOT")"
 fi
 
-# Bangun campuran ke wav utuh (48 kHz stereo PCM); loudnorm lalu bekerja pada
-# campuran itu, bukan pada narasi saja. Return 1 kalau tidak ada yang perlu
-# dicampur (mis. --nomusic sementara SFX kosong).
+# Build the mix into a full wav (48 kHz stereo PCM); loudnorm then works on
+# that mix, not the narration alone. Returns 1 when there is nothing to mix
+# (e.g. --nomusic while SFX is empty).
 siapkan_mix() {
   local nomusic="$1" wav="$2" graph="$3"
-  local keluaran
+  local output
   MIX_ADA=0
   MIX_INPUTS=()
   MIX_LABEL="mix"
-  if ! keluaran=$("$PYTHON" "$SCRIPT_DIR/music.py" graph \
+  if ! output=$("$PYTHON" "$SCRIPT_DIR/music.py" graph \
     --production "$ROOT" --duration "$DUR_FILM" \
     ${nomusic:+"$nomusic"} \
     --graph-out "$graph"); then
-    echo "ERROR: music.py graph gagal; campuran tidak bisa dibangun." >&2
+    echo "ERROR: music.py graph failed; the mix cannot be built." >&2
     exit 1
   fi
-  eval "$keluaran"
+  eval "$output"
   if [[ "${MIX_ADA:-0}" != "1" ]]; then
     return 1
   fi
   if ! ffmpeg -y -v error -nostdin -i "$AUDIO" "${MIX_INPUTS[@]}" \
     -filter_complex_script "$graph" -map "[$MIX_LABEL]" \
     -c:a pcm_s16le -ar 48000 -ac 2 "$wav"; then
-    echo "ERROR: gagal membangun campuran audio ($wav)." >&2
+    echo "ERROR: failed to build the audio mix ($wav)." >&2
     exit 1
   fi
   return 0
@@ -306,29 +306,29 @@ siapkan_mix() {
 
 AUDIO_SRC="$AUDIO"
 if [[ "$MUSIK_MODE" == "musik" ]]; then
-  echo "→ Campur musik: narasi + musik + SFX"
+  echo "→ Mix music: narration + music + SFX"
   if ! siapkan_mix "" "$TMP_MIX_MAIN" "$TMP_GRAPH_MAIN"; then
-    echo "ERROR: music.json tidak menghasilkan campuran apa pun." >&2
+    echo "ERROR: music.json produced no mix at all." >&2
     exit 1
   fi
   AUDIO_SRC="$TMP_MIX_MAIN"
 elif [[ "$MUSIK_MODE" == "sfx" ]]; then
-  echo "→ Campur SFX: narasi + SFX (tanpa music bed)"
+  echo "→ Mix SFX: narration + SFX (no music bed)"
   if siapkan_mix "" "$TMP_MIX_MAIN" "$TMP_GRAPH_MAIN"; then
     AUDIO_SRC="$TMP_MIX_MAIN"
   fi
 fi
 
 if [[ "$AUDIO_SRC" == "$AUDIO" ]]; then
-  echo "→ Mux audio narasi (loudnorm dua pass)"
+  echo "→ Mux narration audio (two-pass loudnorm)"
 else
-  echo "→ Mux audio campuran (loudnorm dua pass)"
+  echo "→ Mux mixed audio (two-pass loudnorm)"
 fi
 
-# Satu jalur loudnorm untuk master utama dan master -nomusic. Mengisi
-# RES_I/RES_LRA/RES_TP dan menulis laporan; gagal → exit 1.
+# One loudnorm path for both the main master and the -nomusic master. Fills
+# RES_I/RES_LRA/RES_TP and writes the report; failure → exit 1.
 master_audio() {
-  local SRC="$1" DEST="$2" LAPORAN="$3" JUDUL="$4"
+  local SRC="$1" DEST="$2" REPORT="$3" TITLE="$4"
   local DUR_SRC
 
   DUR_SRC=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$SRC")
@@ -338,16 +338,16 @@ master_audio() {
 
   if awk -v f="$DUR_FILM" -v a="$DUR_SRC" \
        'BEGIN { d = f - a; if (d < 0) d = -d; exit !(d > 0.5) }'; then
-    echo "  ⚠️  Selisih > 0.5s. Plat dan audio seharusnya sama panjang."
-    echo "      Render ulang plat setelah narasi final (tahap 2 → 3 → 4)."
+    echo "  ⚠️  Difference > 0.5s. The plate and audio should be the same length."
+    echo "      Re-render the plate after the narration is final (stage 2 → 3 → 4)."
   fi
 
   # ---- Pass 1: analisis ----
-  echo "  → Pass 1: analisis loudnorm"
+  echo "  → Pass 1: loudnorm analysis"
   if ! ffmpeg -hide_banner -nostats -i "$SRC" \
     -af "loudnorm=I=${TARGET_I}:TP=${TARGET_TP}:LRA=${TARGET_LRA}:print_format=json" \
     -f null - > /dev/null 2>"$TMP_ANALYZE"; then
-    echo "  ⚠️  Analisis loudnorm pass 1 gagal — fallback satu pass + limiter." >&2
+    echo "  ⚠️  loudnorm pass 1 analysis failed — falling back to one pass + limiter." >&2
     tail -n 5 "$TMP_ANALYZE" >&2 || true
   fi
 
@@ -383,10 +383,10 @@ master_audio() {
     echo "    measured I ${MEASURED_I} / TP ${MEASURED_TP} / LRA ${MEASURED_LRA} / offset ${OFFSET}"
   else
     MEASURED_I=""; MEASURED_TP=""; MEASURED_LRA=""; MEASURED_THRESH=""; OFFSET=""
-    echo "  ⚠️  JSON pass 1 tidak lengkap — fallback loudnorm satu pass + limiter." >&2
+    echo "  ⚠️  pass 1 JSON is incomplete — falling back to one-pass loudnorm + limiter." >&2
   fi
 
-  # ---- Pass 2: terapkan ----
+  # ---- Pass 2: apply ----
   build_filter() {
     local limiter="$1" vol_db="${2:-}"
     local ln
@@ -401,7 +401,7 @@ master_audio() {
     if [[ -n "$vol_db" ]]; then
       ln+=",volume=${vol_db}dB"
     fi
-    # level=false: jangan naikkan lagi gain setelah limiting.
+    # level=false: do not raise the gain again after limiting.
     ln+=",alimiter=limit=${limiter}:attack=5:release=50:level=false,apad"
     printf '%s' "$ln"
   }
@@ -417,37 +417,37 @@ master_audio() {
       -af "$filter" \
       -shortest \
       "$dest" 2>"$TMP_MUXLOG"; then
-      echo "ERROR: ffmpeg gagal mux audio. Log terakhir:" >&2
+      echo "ERROR: ffmpeg failed to mux audio. Last log:" >&2
       tail -n 20 "$TMP_MUXLOG" >&2
       exit 1
     fi
   }
 
   FILTER=$(build_filter "$LIMITER")
-  PASS2_NOTE="percobaan 1: limiter ${LIMITER}"
+  PASS2_NOTE="attempt 1: limiter ${LIMITER}"
 
-  echo "  → Pass 2: terapkan loudnorm + limiter ${LIMITER}"
+  echo "  → Pass 2: apply loudnorm + limiter ${LIMITER}"
   mux_audio "$SRC" "$DEST" "$FILTER"
 
-  # Jangan pernah bilang selesai kalau audio-nya tidak benar-benar ada.
+  # Never claim success if the audio is not really there.
   if ! ffprobe -v error -select_streams a:0 \
        -show_entries stream=codec_name -of csv=p=0 "$DEST" | grep -q .; then
-    echo "ERROR: $DEST tidak punya stream audio. Mux gagal." >&2
+    echo "ERROR: $DEST has no audio stream. Mux failed." >&2
     exit 1
   fi
 
   read -r RES_I RES_LRA RES_TP < <(measure_ebur128 "$DEST")
   NORM_TYPE=$(grep -i "Normalization Type:" "$TMP_MUXLOG" | tail -n 1 | sed 's/.*: *//' || true)
-  [[ -z "$NORM_TYPE" ]] && NORM_TYPE="tidak diketahui"
+  [[ -z "$NORM_TYPE" ]] && NORM_TYPE="unknown"
 
-  echo "    hasil I ${RES_I} LUFS / TP ${RES_TP} dBTP"
+  echo "    result I ${RES_I} LUFS / TP ${RES_TP} dBTP"
 
-  # ---- Retry sekali kalau di luar toleransi ----
+  # ---- Retry once if out of tolerance ----
   if ! loudness_ok "$RES_I" "$RES_TP"; then
-    echo "  ⚠️  Di luar toleransi (target I ${TARGET_I} ±${TOL_I}, TP ≤ ${TARGET_TP})."
-    echo "      Coba ulang dengan limiter 0.79 + offset kecil."
+    echo "  ⚠️  Out of tolerance (target I ${TARGET_I} ±${TOL_I}, TP ≤ ${TARGET_TP})."
+    echo "      Retrying with limiter 0.79 + a small offset."
 
-    # Koreksi kecil ke target I, dibatasi ±(0.5 naik / 2.0 turun).
+    # Small correction toward target I, limited to ±(0.5 up / 2.0 down).
     VOL_DB=$(awk -v m="$RES_I" -v t="$TARGET_I" '
       BEGIN {
         d = t - m
@@ -466,29 +466,29 @@ master_audio() {
 
     read -r RES_I RES_LRA RES_TP < <(measure_ebur128 "$DEST")
     NORM_TYPE=$(grep -i "Normalization Type:" "$TMP_MUXLOG" | tail -n 1 | sed 's/.*: *//' || true)
-    [[ -z "$NORM_TYPE" ]] && NORM_TYPE="tidak diketahui"
-    PASS2_NOTE="percobaan 1: limiter ${LIMITER}; percobaan 2: limiter 0.79, volume ${VOL_ARG:-0} dB"
+    [[ -z "$NORM_TYPE" ]] && NORM_TYPE="unknown"
+    PASS2_NOTE="attempt 1: limiter ${LIMITER}; attempt 2: limiter 0.79, volume ${VOL_ARG:-0} dB"
 
-    echo "    hasil I ${RES_I} LUFS / TP ${RES_TP} dBTP"
+    echo "    result I ${RES_I} LUFS / TP ${RES_TP} dBTP"
 
     if ! loudness_ok "$RES_I" "$RES_TP"; then
-      write_loudness_report "$LAPORAN" "$JUDUL" "GAGAL"
-      echo "ERROR: loudness masih di luar target setelah 2 percobaan." >&2
+      write_loudness_report "$REPORT" "$TITLE" "FAIL"
+      echo "ERROR: loudness is still out of target after 2 attempts." >&2
       echo "  I=${RES_I} LUFS (target ${TARGET_I} ±${TOL_I})" >&2
       echo "  TP=${RES_TP} dBTP (target ≤ ${TARGET_TP})" >&2
-      echo "  Detail: $LAPORAN" >&2
+      echo "  Detail: $REPORT" >&2
       exit 1
     fi
   fi
 
-  VERDICT="LULUS"
+  VERDICT="PASS"
 
-  # ---- Ringkasan loudness ----
-  write_loudness_report "$LAPORAN" "$JUDUL" "$VERDICT"
+  # ---- Loudness summary ----
+  write_loudness_report "$REPORT" "$TITLE" "$VERDICT"
 
   echo "  Target: I ${TARGET_I} ±${TOL_I} LUFS, TP ≤ ${TARGET_TP} dBTP"
-  echo "  Hasil : I ${RES_I} LUFS, TP ${RES_TP} dBTP, LRA ${RES_LRA} LU — ${VERDICT}"
-  echo "  Ringkasan: $LAPORAN"
+  echo "  Result: I ${RES_I} LUFS, TP ${RES_TP} dBTP, LRA ${RES_LRA} LU — ${VERDICT}"
+  echo "  Summary: $REPORT"
 }
 
 master_audio "$AUDIO_SRC" "$OUTPUT" "$LOUDNESS_REPORT" "film-final.mp4"
@@ -496,39 +496,39 @@ mv -f "$OUTPUT" "$FINAL"
 MAIN_I="$RES_I"
 MAIN_TP="$RES_TP"
 
-# ---- Versi -nomusic: narasi + SFX, tanpa music bed ----
-# Hanya dibuat kalau memang ada music bed. `musik_ada()` di scripts/music.py
-# adalah definisinya; mode `sfx` tidak butuh file ini.
+# ---- -nomusic version: narration + SFX, no music bed ----
+# Only created when a music bed really exists. `music_present()` in
+# scripts/music.py is the definition; mode `sfx` does not need this file.
 NOMUSIC_DIBUAT=0
 if [[ "$MUSIK_MODE" == "musik" ]]; then
-  echo "→ Versi -nomusic (narasi + SFX, tanpa musik)"
+  echo "→ -nomusic version (narration + SFX, no music)"
   NOMUSIC_SRC="$AUDIO"
   if siapkan_mix "--nomusic" "$TMP_MIX_NOMUSIC" "$TMP_GRAPH_NOMUSIC"; then
     NOMUSIC_SRC="$TMP_MIX_NOMUSIC"
   fi
-  # Loudness diukur ulang pada master -nomusic; tidak pernah diasumsikan
-  # sama dengan versi musik.
+  # Loudness is measured again on the -nomusic master; it is never assumed to
+  # match the music version.
   master_audio "$NOMUSIC_SRC" "$TMP_NOMUSIC_MASTER" \
-    "$QA_DIR/loudness-nomusic.txt" "master nomusic (narasi + SFX)"
+    "$QA_DIR/loudness-nomusic.txt" "nomusic master (narration + SFX)"
   if ln -f "$TMP_NOMUSIC_MASTER" "$NOMUSIC" 2>/dev/null; then
     echo "  hardlink: $(basename "$NOMUSIC")"
   else
     cp -p "$TMP_NOMUSIC_MASTER" "$NOMUSIC"
-    echo "  ⚠️  hardlink gagal; salinan dibuat (tanpa re-encode)"
+    echo "  ⚠️  hardlink failed; a copy was made (no re-encode)"
   fi
   rm -f "$TMP_NOMUSIC_MASTER"
 
-  # Versi utama dan -nomusic harus benar-benar berbeda. Kalau identik, musik
-  # tidak ikut ter-mix dan file "nomusic" palsu tidak boleh lolos.
+  # The main version and -nomusic must really differ. If they are identical,
+  # the music was not mixed in and the fake "nomusic" file must not pass.
   if cmp -s "$FINAL" "$NOMUSIC"; then
-    echo "ERROR: $(basename "$NOMUSIC") identik dengan film-final.mp4 — musik tidak ikut ter-mix." >&2
+    echo "ERROR: $(basename "$NOMUSIC") is identical to film-final.mp4 — the music was not mixed in." >&2
     exit 1
   fi
   NOMUSIC_DIBUAT=1
 fi
 
-# Hapus render senyap supaya tidak ada file tanpa suara di folder output.
-# Setelah -nomusic dirender, karena sumbernya ($FILM) masih dipakai di sana.
+# Delete the silent render so no soundless file is left in the output folder.
+# Done after -nomusic is rendered, because its source ($FILM) is used there.
 if [[ "$CLEANUP_SOURCE" == "1" && "${KEEP_SILENT:-0}" != "1" ]]; then
   rm -f "$SILENT"
 fi
@@ -537,7 +537,7 @@ fi
 # 2. Cover
 # ------------------------------------------------------------
 FRAME_TIME="${COVER_TIME:-1.5}"
-# Film pendek (mode tes) tidak punya detik 1.5; ambil tengahnya.
+# A short film (test mode) has no 1.5 s frame; take the midpoint.
 if awk -v f="$DUR_FILM" -v t="$FRAME_TIME" 'BEGIN { exit !(f < t) }'; then
   FRAME_TIME=$(awk -v f="$DUR_FILM" 'BEGIN { printf "%.3f", f / 2 }')
 fi
@@ -548,17 +548,17 @@ ffmpeg -y -v error \
   -frames:v 1 -q:v 2 \
   "$COVER"
 
-# Cover custom per produksi (mis. judul kuning + outline di RGB). Kalau
-# script ini gagal (frame sumber tidak ada/font hilang), cover generik di atas
-# tetap dipakai supaya finalisasi tidak menghasilkan output tanpa cover.
+# Per-production custom cover (e.g. yellow title + RGB outline). If this
+# script fails (missing source frame/missing font), the generic cover above is
+# kept so finalization never produces output without a cover.
 if [[ -f "$ROOT/07_cover.sh" ]]; then
   echo "→ Cover custom: 07_cover.sh"
   if ! bash "$ROOT/07_cover.sh"; then
-    echo "⚠️  07_cover.sh gagal; pakai cover generik di $COVER" >&2
+    echo "⚠️  07_cover.sh failed; using the generic cover at $COVER" >&2
   fi
 fi
 if [[ ! -s "$COVER" ]]; then
-  echo "ERROR: cover tidak terbentuk: $COVER" >&2
+  echo "ERROR: cover was not created: $COVER" >&2
   exit 1
 fi
 
@@ -568,47 +568,47 @@ fi
 CAPTION_SRC="$ROOT/01-research/caption.txt"
 if [[ -f "$CAPTION_SRC" ]]; then
   cp "$CAPTION_SRC" "$CAPTION"
-  echo "→ Caption dari 01-research/caption.txt"
+  echo "→ Caption from 01-research/caption.txt"
 elif [[ -f "$NASKAH" ]]; then
   {
     cat "$NASKAH"
     echo
     echo
-    echo "Mau bahas apa lagi? 👇"
+    echo "What else should we cover? 👇"
     echo
     echo "#fyp"
   } > "$CAPTION"
-  echo "→ Caption draft: $CAPTION (edit dulu sebelum posting)"
+  echo "→ Caption draft: $CAPTION (edit before posting)"
 fi
 
-# Kredit model 3D open source. Metadata ada di 01-research/models.json; blok
-# kredit disisipkan sebelum hashtag supaya hashtag tetap di akhir caption.
+# Open-source 3D model credit. Metadata is in 01-research/models.json; the
+# credit block is inserted before the hashtags so hashtags stay at the end.
 if ! "$PYTHON" "$SCRIPT_DIR/model_kit.py" --production "$ROOT" \
      credit --caption "$CAPTION"; then
-  echo "ERROR: gagal menulis kredit model 3D ke caption." >&2
+  echo "ERROR: failed to write the 3D model credit to the caption." >&2
   exit 1
 fi
 
-# Caption final menolak kata brand terlarang saat BRAND_GUARD=1.
+# The final caption rejects forbidden brand words when BRAND_GUARD=1.
 if [[ "$CFG_BRAND_GUARD" == "1" ]]; then
   if ! "$PYTHON" "$SCRIPT_DIR/check_brand.py" --production "$ROOT" \
        --caption "$CAPTION"; then
-    echo "ERROR: caption/konten memuat kata brand terlarang." >&2
+    echo "ERROR: caption/content contains a forbidden brand word." >&2
     exit 1
   fi
 fi
 
 # ------------------------------------------------------------
-# 4. Output ber-versi + riwayat
+# 4. Versioned output + history
 # ------------------------------------------------------------
 DUR_FINAL=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$FINAL")
 
-echo "→ Versi utama: $(basename "$MAIN_V")"
+echo "→ Main version: $(basename "$MAIN_V")"
 if ln -f "$FINAL" "$MAIN_V" 2>/dev/null; then
-  echo "  hardlink dari film-final (tanpa re-encode)"
+  echo "  hardlink of film-final (no re-encode)"
 else
   cp -p "$FINAL" "$MAIN_V"
-  echo "  ⚠️  hardlink gagal; salinan dibuat (tanpa re-encode)"
+  echo "  ⚠️  hardlink failed; a copy was made (no re-encode)"
 fi
 
 echo "→ Phone 720×1280 (H.264 CRF 23, AAC 128k, faststart)"
@@ -621,7 +621,7 @@ if ! ffmpeg -y -v error -nostdin \
   -c:a aac -b:a 128k \
   -movflags +faststart \
   "$TMP_PHONE"; then
-  echo "ERROR: transcode phone gagal." >&2
+  echo "ERROR: phone transcode failed." >&2
   exit 1
 fi
 mv -f "$TMP_PHONE" "$PHONE"
@@ -629,28 +629,28 @@ mv -f "$TMP_PHONE" "$PHONE"
 DUR_PHONE=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$PHONE")
 if awk -v a="$DUR_FINAL" -v b="$DUR_PHONE" \
      'BEGIN { d = a - b; if (d < 0) d = -d; exit !(d > 0.10) }'; then
-  echo "  ⚠️  Durasi phone ${DUR_PHONE}s beda >0.10s dari final ${DUR_FINAL}s."
+  echo "  ⚠️  Phone duration ${DUR_PHONE}s differs >0.10s from final ${DUR_FINAL}s."
 fi
 
-# Riwayat mencatat apakah versi ini memakai musik (P2-3). Definisi "ada
-# musik" adalah `musik_ada()` di scripts/music.py — bukan fungsi salinan di
-# bash, supaya tidak ada dua definisi yang bisa berbeda.
+# History records whether this version uses music (P2-3). The definition of
+# "has music" is `music_present()` in scripts/music.py — not a copied bash
+# function, so there are never two definitions that can drift.
 OUTPUT_LIST="film-final.mp4, $(basename "$MAIN_V"), $(basename "$PHONE"), cover.jpg, caption.txt"
 CATATAN="I=${MAIN_I:-$RES_I} LUFS, TP=${MAIN_TP:-$RES_TP} dBTP"
 if [[ "$NOMUSIC_DIBUAT" == "1" ]]; then
   OUTPUT_LIST="$OUTPUT_LIST, $(basename "$NOMUSIC")"
-  CATATAN="$CATATAN; music: ya"
+  CATATAN="$CATATAN; music: yes"
 else
-  CATATAN="$CATATAN; music: tidak"
+  CATATAN="$CATATAN; music: no"
 fi
 if [[ "$MUSIK_MODE" == "tidak" ]]; then
-  echo "i️  Tanpa musik: $(basename "$NOMUSIC") tidak applicable."
+  echo "i️  No music: $(basename "$NOMUSIC") is not applicable."
 elif [[ "$MUSIK_MODE" == "sfx" ]]; then
-  echo "i️  Hanya SFX (tanpa music bed): $(basename "$NOMUSIC") tidak applicable."
+  echo "i️  SFX only (no music bed): $(basename "$NOMUSIC") is not applicable."
 fi
 CATATAN="$CATATAN; phone 720x1280"
 
-echo "→ Riwayat v${VERSI}"
+echo "→ History v${VERSI}"
 "$PYTHON" "$SCRIPT_DIR/history.py" \
   --production "$ROOT" \
   --version "$VERSI" \
@@ -661,14 +661,14 @@ echo "→ Riwayat v${VERSI}"
   --template "$SCRIPT_DIR/../template/history.md.example"
 
 # ------------------------------------------------------------
-# 5. Laporan
+# 5. Report
 # ------------------------------------------------------------
 echo ""
-echo "✅ Selesai — film versi v${VERSI}:"
+echo "✅ Done — film version v${VERSI}:"
 ls -lh "$FINAL" "$MAIN_V" "$PHONE" "$COVER" | awk '{print "   " $9 " — " $5}'
 echo ""
-echo "Cek sebelum posting:"
-echo "   - Tonton sampai habis, dua kali"
-echo "   - Pastikan tidak ada angka yang salah"
-echo "   - Edit caption.txt (hook + CTA + hashtag)"
-echo "   - Bandingkan dengan film sebelumnya di umur yang sama"
+echo "Check before posting:"
+echo "   - Watch all the way through, twice"
+echo "   - Make sure no number is wrong"
+echo "   - Edit caption.txt (hook + question + hashtags)"
+echo "   - Compare with the previous film at the same age"

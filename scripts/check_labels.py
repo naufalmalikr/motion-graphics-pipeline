@@ -94,7 +94,7 @@ def number_label(text: str) -> list[str]:
 
 
 def number_in_facts(token: str, facts: str) -> bool:
-    """Cocokkan angka label dengan facts.md (titik/ribuan dinormalisasi)."""
+    """Match a label number against facts.md (thousands/dots are normalized)."""
     if not facts:
         return False
     kandidat = {token, token.replace(".", "").replace(",", "")}
@@ -106,7 +106,7 @@ def number_in_facts(token: str, facts: str) -> bool:
 
 
 def resolve_production(explicit: str | None) -> Path:
-    """Cari folder produksi lewat prodpaths, fallback ke --production."""
+    """Find the production folder via prodpaths, falling back to --production."""
     eksplisit: Path | None = None
     if explicit:
         p = Path(explicit).expanduser()
@@ -120,8 +120,8 @@ def resolve_production(explicit: str | None) -> Path:
             return eksplisit
         if eksplisit is not None:
             raise SystemExit(
-                f"ERROR: folder produksi tidak ditemukan: {eksplisit}\n"
-                "Cek --production production/<slug>."
+                f"ERROR: production folder not found: {eksplisit}\n"
+                "Check --production production/<slug>."
             )
         raise
 
@@ -130,8 +130,8 @@ def _load_words(production: Path) -> tuple[Cues, float]:
     words_path = production / "04-audio" / "words.json"
     if not words_path.is_file():
         raise SystemExit(
-            f"ERROR: {words_path} tidak ada. Jalankan tahap 2 (TTS + alignment) "
-            "dulu; tanpa words.json anchor label tidak bisa dicek."
+            f"ERROR: {words_path} does not exist. Run stage 2 (TTS + alignment) "
+            "first; without words.json the label anchors cannot be checked."
         )
     script_path = production / "04-audio" / "script.json"
     C = Cues(
@@ -146,7 +146,7 @@ def _load_words(production: Path) -> tuple[Cues, float]:
 
 
 def lint_labels(production: Path, strict: bool = False) -> dict:
-    """Periksa labels.json satu produksi. Tidak mencetak; dipakai unit test."""
+    """Check one production's labels.json. Does not print; used by unit tests."""
     production = Path(production)
     labels_path = production / "01-research" / "labels.json"
     facts_path = production / "01-research" / "facts.md"
@@ -160,29 +160,29 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         checks.append(_check(
             "labels_json", "labels.json",
             "fail" if strict else "warn",
-            f"{labels_path} belum ada; produksi wajib punya labels.json. "
-            "Build overlay akan gagal sampai file itu dibuat.",
+            f"{labels_path} does not exist yet; a production must have "
+            "labels.json. The overlay build will fail until that file is made.",
         ))
     else:
         try:
             data = json.loads(labels_path.read_text(encoding="utf-8-sig"))
             label_list = data.get("labels") if isinstance(data, dict) else data
             if not isinstance(label_list, list):
-                raise ValueError("kunci 'labels' harus berupa list")
+                raise ValueError("the 'labels' key must be a list")
             checks.append(_check(
                 "labels_json", "labels.json", "ok",
-                f"{len(label_list)} label dari {labels_path}",
+                f"{len(label_list)} labels from {labels_path}",
             ))
             if not label_list:
                 checks.append(_check(
-                    "labels_kosong", "Label kosong", "warn",
-                    "labels.json tidak berisi label; overlay tidak akan "
-                    "menampilkan label.",
+                    "labels_kosong", "Empty labels", "warn",
+                    "labels.json contains no labels; the overlay will not "
+                    "show any labels.",
                 ))
         except (ValueError, json.JSONDecodeError) as exc:
             checks.append(_check(
                 "labels_json", "labels.json", "fail",
-                f"{labels_path} tidak bisa dibaca: {exc}",
+                f"{labels_path} cannot be read: {exc}",
             ))
             label_list = []
 
@@ -191,8 +191,8 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
     if label_list:
         C, total = _load_words(production)
         checks.append(_check(
-            "durasi_film", "Durasi film", "ok",
-            f"DUR {_fmt(total)} dtk (job.env/words.json)",
+            "durasi_film", "Film duration", "ok",
+            f"DUR {_fmt(total)} s (job.env/words.json)",
         ))
 
     valid: list[dict] = []
@@ -200,7 +200,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         if not isinstance(lab, dict):
             checks.append(_check(
                 f"label_{i}", f"Label #{i + 1}", "fail",
-                "entri label harus objek JSON",
+                "a label entry must be a JSON object",
             ))
             continue
 
@@ -210,18 +210,18 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         anchor_end = lab.get("anchor_end")
         anchor_end = str(anchor_end).strip() if anchor_end is not None else ""
         style = str(lab.get("style", "headline")).strip().lower()
-        # Area visual label; default-nya style kalau area tidak diisi.
+        # Label visual area; defaults to style when area is not set.
         area = str(lab.get("area") or style).strip() or style
 
         if not text:
             checks.append(_check(f"label_{i}_teks", name, "fail",
-                                 "field 'text' kosong"))
+                                 "empty 'text' field"))
             continue
         if style not in oe.LABEL_STYLES:
             checks.append(_check(
                 f"label_{i}_style", name, "fail",
-                f"style {style!r} tidak didukung "
-                f"(pilih {', '.join(oe.LABEL_STYLES)})",
+                f"style {style!r} is not supported "
+                f"(choose {', '.join(oe.LABEL_STYLES)})",
             ))
             continue
 
@@ -231,35 +231,35 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         except (KeyError, SystemExit, ValueError) as exc:
             checks.append(_check(
                 f"label_{i}_anchor", name, "fail",
-                f"anchor {anchor!r} tidak ditemukan di words.json/script.json: "
+                f"anchor {anchor!r} not found in words.json/script.json: "
                 f"{exc}",
             ))
             continue
         checks.append(_check(
             f"label_{i}_anchor", name, "ok",
-            f"anchor {anchor!r} = {_fmt(anchor_time)} dtk",
+            f"anchor {anchor!r} = {_fmt(anchor_time)} s",
         ))
 
         try:
             offset = float(lab.get("offset", 0.0) or 0.0)
         except (TypeError, ValueError):
             checks.append(_check(f"label_{i}_offset", name, "fail",
-                                 "offset bukan angka"))
+                                 "offset is not a number"))
             continue
         if abs(offset) > OFFSET_TOLERAN + 1e-9:
             checks.append(_check(
                 f"label_{i}_offset", name, "fail",
-                f"offset {offset:+.2f} dtk di luar ±{OFFSET_TOLERAN} dtk "
-                "dari kata anchor",
+                f"offset {offset:+.2f} s is outside ±{OFFSET_TOLERAN} s "
+                "from the anchor word",
             ))
         else:
             checks.append(_check(
                 f"label_{i}_offset", name, "ok",
-                f"mulai {_fmt(anchor_time + offset)} dtk "
-                f"(offset {offset:+.2f}, toleransi ±{OFFSET_TOLERAN})",
+                f"starts {_fmt(anchor_time + offset)} s "
+                f"(offset {offset:+.2f}, tolerance ±{OFFSET_TOLERAN})",
             ))
 
-        # --- akhir / durasi ---
+        # --- end / duration ---
         start = anchor_time + offset
         duration_field = lab.get("duration")
         try:
@@ -267,7 +267,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
                             else float(duration_field))
         except (TypeError, ValueError):
             checks.append(_check(f"label_{i}_durasi", name, "fail",
-                                 "duration bukan angka"))
+                                 "duration is not a number"))
             continue
 
         end_cue = None
@@ -277,7 +277,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
             except (KeyError, SystemExit, ValueError) as exc:
                 checks.append(_check(
                     f"label_{i}_anchor_end", name, "fail",
-                    f"anchor_end {anchor_end!r} tidak ditemukan: {exc}",
+                    f"anchor_end {anchor_end!r} not found: {exc}",
                 ))
                 continue
 
@@ -287,8 +287,8 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
             if end > limit:
                 checks.append(_check(
                     f"label_{i}_durasi", name, "fail",
-                    f"selesai {_fmt(end)} dtk melewati cue berikutnya "
-                    f"{anchor_end!r} pada {_fmt(end_cue)} dtk",
+                    f"ends {_fmt(end)} s, past the next cue "
+                    f"{anchor_end!r} at {_fmt(end_cue)} s",
                 ))
                 continue
         elif end_cue is not None:
@@ -298,7 +298,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         else:
             checks.append(_check(
                 f"label_{i}_durasi", name, "fail",
-                "tidak ada 'anchor_end' atau 'duration'; akhir label tidak jelas",
+                "no 'anchor_end' or 'duration'; label end is unclear",
             ))
             continue
 
@@ -306,22 +306,22 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         if duration <= DURATION_MIN:
             checks.append(_check(
                 f"label_{i}_durasi", name, "fail",
-                f"durasi {_fmt(duration)} dtk <= {DURATION_MIN} dtk",
+                f"duration {_fmt(duration)} s <= {DURATION_MIN} s",
             ))
             continue
         if end > total + LIMIT_TOLERAN:
             checks.append(_check(
                 f"label_{i}_durasi", name, "fail",
-                f"selesai {_fmt(end)} dtk melewati durasi film "
-                f"{_fmt(total)} dtk",
+                f"ends {_fmt(end)} s, past the film duration "
+                f"{_fmt(total)} s",
             ))
             continue
         checks.append(_check(
             f"label_{i}_durasi", name, "ok",
-            f"{_fmt(start)}–{_fmt(end)} dtk ({_fmt(duration)} dtk)",
+            f"{_fmt(start)}–{_fmt(end)} s ({_fmt(duration)} s)",
         ))
 
-        # --- angka vs facts.md ---
+        # --- numbers vs facts.md ---
         number = number_label(text)
         if number:
             unique = list(dict.fromkeys(number))
@@ -330,18 +330,18 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
                 checks.append(_check(
                     f"label_{i}_angka", name,
                     "fail" if strict else "warn",
-                    "facts.md tidak ada; angka label tidak bisa dicek: "
+                    "facts.md missing; label numbers cannot be checked: "
                     + _cut(unique),
                 ))
             elif hilang:
                 checks.append(_check(
                     f"label_{i}_angka", name, "fail",
-                    "angka tidak ada di facts.md: " + _cut(hilang),
+                    "numbers not in facts.md: " + _cut(hilang),
                 ))
             else:
                 checks.append(_check(
                     f"label_{i}_angka", name, "ok",
-                    "angka ada di facts.md: " + _cut(unique),
+                    "numbers found in facts.md: " + _cut(unique),
                 ))
 
         valid.append({
@@ -349,9 +349,9 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
             "start": start, "end": end, "anchor": anchor,
         })
 
-    # --- overlap hanya di area yang sama ---
-    # Default area = style, jadi data label tetap dicek per gaya. Dua style
-    # berbeda yang sengaja ditaruh di area yang sama tetap gagal.
+    # --- overlap only within the same area ---
+    # Default area = style, so label data is still checked per style. Two
+    # different styles deliberately placed in the same area still fail.
     tumpang: list[str] = []
     for a in range(len(valid)):
         for b in range(a + 1, len(valid)):
@@ -363,20 +363,20 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
             if width > OVERLAP_TOLERAN:
                 tumpang.append(
                     f"{left['teks']!r} vs {right['teks']!r} "
-                    f"({_fmt(width)} dtk, area {left['area']})"
+                    f"({_fmt(width)} s, area {left['area']})"
                 )
     if len(valid) >= 2:
         if tumpang:
             checks.append(_check(
-                "overlap", "Overlap label", "fail",
-                "label bertumpang tindih di area yang sama: "
+                "overlap", "Label overlap", "fail",
+                "labels overlap in the same area: "
                 + _cut(tumpang, 4),
             ))
         else:
             checks.append(_check(
-                "overlap", "Overlap label", "ok",
-                f"tidak ada overlap >{OVERLAP_TOLERAN:g} dtk pada area "
-                "yang sama",
+                "overlap", "Label overlap", "ok",
+                f"no overlap >{OVERLAP_TOLERAN:g} s in the same "
+                "area",
             ))
 
     summary = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
@@ -400,42 +400,42 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
 
 
 def print_human_report(report: dict) -> None:
-    print(f"Produksi : {report['production']}")
-    print(f"Labels   : {report['labels_path'] or '(tidak ditemukan)'}")
-    print(f"Fakta    : {report['fakta_path'] or '(tidak ditemukan)'}")
-    print(f"Mode     : {'strict' if report['strict'] else 'normal'}")
-    print(f"Ukur     : {report['jumlah_label']} label, "
+    print(f"Production : {report['production']}")
+    print(f"Labels     : {report['labels_path'] or '(not found)'}")
+    print(f"Facts      : {report['fakta_path'] or '(not found)'}")
+    print(f"Mode       : {'strict' if report['strict'] else 'normal'}")
+    print(f"Measure    : {report['jumlah_label']} labels, "
           f"{report['label_valid']} valid")
     print()
     for c in report["checks"]:
         print(f"[{c['status']}]".ljust(7) + f"{c['nama']:<34} {c['detail']}")
     print()
     r = report["ringkasan"]
-    print(f"Ringkasan: {r['ok']} ok, {r['warn']} warn, "
+    print(f"Summary: {r['ok']} ok, {r['warn']} warn, "
           f"{r['fail']} fail, {r['info']} info")
     if report["verdict"] == "FAIL":
-        print(f"VERDICT: FAIL — perbaiki labels.json/anchor sebelum build "
+        print(f"VERDICT: FAIL — fix labels.json/anchors before building the "
               f"overlay (strict={report['strict']}).")
     elif r["warn"]:
-        print(f"VERDICT: PASS — {r['warn']} peringatan "
-              "(catat; pakai --strict untuk menggagalkan).")
+        print(f"VERDICT: PASS — {r['warn']} warnings "
+              "(note them; use --strict to fail).")
     else:
-        print("VERDICT: PASS — tidak ada peringatan")
+        print("VERDICT: PASS — no warnings")
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Lint label overlay dari 01-research/labels.json (P1-5).",
+        description="Lint overlay labels from 01-research/labels.json (P1-5).",
     )
     parser.add_argument(
         "--production",
-        help="Folder produksi, mis. production/<slug> (default: cari otomatis)",
+        help="Production folder, e.g. production/<slug> (default: find automatically)",
     )
     parser.add_argument(
         "--strict", action="store_true",
-        help="WARN juga menggagalkan (mis. labels.json atau facts.md tidak ada)",
+        help="WARN also fails (e.g. labels.json or facts.md missing)",
     )
-    parser.add_argument("--json", action="store_true", help="Keluaran JSON")
+    parser.add_argument("--json", action="store_true", help="JSON output")
     args = parser.parse_args(argv)
 
     production = resolve_production(args.production)
