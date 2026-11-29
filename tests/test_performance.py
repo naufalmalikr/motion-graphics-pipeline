@@ -39,7 +39,7 @@ def run_json(*args):
     proc = run_performance(*args, "--json")
     if proc.returncode != 0:
         raise AssertionError(
-            f"performance.py gagal (exit {proc.returncode}):\n{proc.stderr}\n{proc.stdout}"
+            f"performance.py failed (exit {proc.returncode}):\n{proc.stderr}\n{proc.stdout}"
         )
     return json.loads(proc.stdout)
 
@@ -169,7 +169,7 @@ class PerformanceWithoutDataTest(unittest.TestCase):
         self.assertIn("No performance data yet", proc.stdout)
 
     def test_missing_root_exit_two(self):
-        proc = run_performance("--root", REPO_ROOT / "tests" / "tidak-ada")
+        proc = run_performance("--root", REPO_ROOT / "tests" / "does-not-exist")
         self.assertEqual(proc.returncode, 2)
         self.assertIn("folder not found", proc.stderr)
 

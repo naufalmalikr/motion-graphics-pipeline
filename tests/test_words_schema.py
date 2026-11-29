@@ -141,7 +141,7 @@ class TestWordValidation(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             report = tts.print_diff("Layar RGB Full HD", whisper)
         self.assertEqual(report["not_allowed"], 0)
-        self.assertGreater(report["diizinkan"], 0)
+        self.assertGreater(report["allowed"], 0)
 
     def test_diff_normal_word_not_allowed(self):
         whisper = [

@@ -654,7 +654,7 @@ def print_diff(narration_text: str, whisper_words: list[dict],
     sm = SequenceMatcher(None, a, b, autojunk=False)
 
     allowed = 0
-    tidak_allowed = 0
+    not_allowed = 0
     printed = 0
 
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
@@ -665,27 +665,27 @@ def print_diff(narration_text: str, whisper_words: list[dict],
         if _block_allow(block_narration):
             allowed += 1
             continue
-        tidak_allowed += 1
+        not_allowed += 1
         if printed < limit:
             printed += 1
             print(f"  {tag:9} narration={block_narration!r} "
                   f"whisper={block_whisper!r}")
 
     diff = len(original) - len(trans)
-    if tidak_allowed == 0 and diff:
+    if not_allowed == 0 and diff:
         print(f"  i️  A difference of {diff:+d} words is explained by the "
               "allowlist (numbers/acronyms); not a failure.")
-    elif tidak_allowed == 0 and allowed:
+    elif not_allowed == 0 and allowed:
         print(f"  ℹ️  {allowed} differences are only allowlist terms "
               "(numbers/acronyms).")
-    elif tidak_allowed:
-        print(f"  ⚠️  {tidak_allowed} word blocks do not match "
+    elif not_allowed:
+        print(f"  ⚠️  {not_allowed} word blocks do not match "
               f"(showing at most {limit}).")
 
     return {
-        "diizinkan": allowed,
-        "not_allowed": tidak_allowed,
-        "jumlah": len(trans),
+        "allowed": allowed,
+        "not_allowed": not_allowed,
+        "transcript_count": len(trans),
     }
 
 

@@ -40,7 +40,7 @@ WORDS_FIXTURE = {
     ],
 }
 
-FACTS_TEXT = "# Fakta\n\n| Fakta | Angka |\n|---|---|\n| Subpiksel | 3 subpiksel |\n"
+FACTS_TEXT = "# Facts\n\n| Fact | Number / value |\n|---|---|\n| Subpixel | 3 subpixels |\n"
 
 
 def create_production(tmp: str, labels, facts: str = FACTS_TEXT) -> Path:

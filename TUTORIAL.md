@@ -125,7 +125,7 @@ Every number must be in `facts.md` with a label:
 | **MEDIA** | Third-party review/measurement; name the source. |
 | **DIMODELKAN** | Our own computed result; shown on screen only together with its formula. |
 
-Minimum facts table: `| Fakta | Angka | Label | Sumber |`.
+Minimum facts table: `| Fact | Number / value | Label | Source |`.
 
 Narration:
 
