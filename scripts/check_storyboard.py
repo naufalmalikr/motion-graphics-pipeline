@@ -97,10 +97,10 @@ def _check(check_id: str, name: str, status: str, detail: str) -> dict:
     return {"id": check_id, "name": name, "status": status, "detail": detail}
 
 
-def _cut(items: list[str], maks: int = 6) -> str:
-    if len(items) <= maks:
+def _cut(items: list[str], limit: int = 6) -> str:
+    if len(items) <= limit:
         return ", ".join(items)
-    return ", ".join(items[:maks]) + f", ... (+{len(items) - maks})"
+    return ", ".join(items[:limit]) + f", ... (+{len(items) - limit})"
 
 
 def _norm_sid(token: str) -> str:
@@ -214,7 +214,7 @@ def _report(production: Path, storyboard_path: Path, narration_path: Path,
     summary = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
     for c in checks:
         summary[c["status"]] = summary.get(c["status"], 0) + 1
-    gagal = summary["fail"] > 0 or (strict and summary["warn"] > 0)
+    failed = summary["fail"] > 0 or (strict and summary["warn"] > 0)
     return {
         "production": str(production),
         "adegan_path": str(storyboard_path),
@@ -223,8 +223,8 @@ def _report(production: Path, storyboard_path: Path, narration_path: Path,
         "jumlah_beat": len(beats),
         "checks": checks,
         "ringkasan": summary,
-        "verdict": "FAIL" if gagal else "PASS",
-        "exit_code": 1 if gagal else 0,
+        "verdict": "FAIL" if failed else "PASS",
+        "exit_code": 1 if failed else 0,
     }
 
 

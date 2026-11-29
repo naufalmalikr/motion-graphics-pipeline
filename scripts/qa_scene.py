@@ -412,16 +412,16 @@ def _magnitudo_scale(s) -> float:
 
 def _cocok_registri(obj_name: str, frame: int, registri: list[dict],
                     fps: int = 30) -> bool:
-    for entri in registri or []:
-        name = entri.get("object") or entri.get("name") or entri.get("obj")
+    for entry in registri or []:
+        name = entry.get("object") or entry.get("name") or entry.get("obj")
         if name != obj_name:
             continue
-        if entri.get("frame") is not None:
-            if abs(int(entri["frame"]) - frame) <= 1:
+        if entry.get("frame") is not None:
+            if abs(int(entry["frame"]) - frame) <= 1:
                 return True
-        elif entri.get("time") is not None:
+        elif entry.get("time") is not None:
             # tolerance of ±1 frame expressed in seconds
-            if abs(float(entri["time"]) - (frame - 1) / float(fps)) <= 0.05:
+            if abs(float(entry["time"]) - (frame - 1) / float(fps)) <= 0.05:
                 return True
     return False
 
@@ -484,11 +484,11 @@ def analyze_flash(objects: list[dict], fps: int,
     unregistered = [p for p in peaks if not p["registered"]]
     detected = {(p["object"], p["frame"]) for p in peaks}
     missing = []
-    for entri in registri:
-        name = entri.get("object") or entri.get("name") or entri.get("obj")
-        frame = entri.get("frame")
-        if frame is None and entri.get("time") is not None:
-            frame = round(float(entri["time"]) * fps) + 1
+    for entry in registri:
+        name = entry.get("object") or entry.get("name") or entry.get("obj")
+        frame = entry.get("frame")
+        if frame is None and entry.get("time") is not None:
+            frame = round(float(entry["time"]) * fps) + 1
         if frame is None:
             continue
         if not any(name == n and abs(int(frame) - f) <= 1
@@ -751,10 +751,10 @@ def print_human_report(report: dict) -> None:
               f"camera velocity OK {velocity_ok}/{len(kam_seam)}")
 
     kam = report["camera"]
-    maks = kam["max_step"]
-    if maks.get("camera"):
-        print(f"camera: largest step {maks['step']} by {maks['camera']} "
-              f"at frame {maks['frame']}")
+    limit = kam["max_step"]
+    if limit.get("camera"):
+        print(f"camera: largest step {limit['step']} by {limit['camera']} "
+              f"at frame {limit['frame']}")
     else:
         print("camera: no motion data")
     if kam["jumps"]:
@@ -861,8 +861,8 @@ def main(argv: list[str] | None = None) -> int:
         print_human_report(report)
         print(f"report: {out}")
 
-    gagal = bool(report["defects"]) or (args.strict and report["warnings"])
-    return 1 if gagal else 0
+    failed = bool(report["defects"]) or (args.strict and report["warnings"])
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

@@ -331,8 +331,8 @@ class Kit:
         _need_bpy()
         import model_kit
 
-        entri = model_kit.find(self.root, model_id)
-        path = entri.path(self.root)
+        entry = model_kit.find(self.root, model_id)
+        path = entry.path(self.root)
         if not path.is_file():
             raise SystemExit(
                 f"ERROR: model {model_id!r} is not in the cache yet: {path}\n"
@@ -412,24 +412,24 @@ class Kit:
                 obj.data.materials.clear()
                 obj.data.materials.append(material)
 
-        meta = entri.meta()
-        root["model_id"] = entri.id
-        root["model_title"] = entri.title
-        root["model_author"] = entri.author
-        root["model_license"] = entri.license
-        root["model_source"] = entri.source
-        root["model_credit"] = entri.credit
-        if not any(m.get("id") == entri.id for m in self.models_used):
+        meta = entry.meta()
+        root["model_id"] = entry.id
+        root["model_title"] = entry.title
+        root["model_author"] = entry.author
+        root["model_license"] = entry.license
+        root["model_source"] = entry.source
+        root["model_credit"] = entry.credit
+        if not any(m.get("id") == entry.id for m in self.models_used):
             self.models_used.append(meta)
         bpy.context.scene["models_used_json"] = json.dumps(
             self.models_used, ensure_ascii=False
         )
         bpy.context.view_layer.update()
         print(
-            f"[OK] 3D model: {entri.id} — {entri.title} "
-            f"({entri.license_name})"
+            f"[OK] 3D model: {entry.id} — {entry.title} "
+            f"({entry.license_name})"
         )
-        return ModelRef(root=root, objects=tuple(new), model=entri, path=path)
+        return ModelRef(root=root, objects=tuple(new), model=entry, path=path)
 
     # ------------------------------------------------------------
     # Duration + cues

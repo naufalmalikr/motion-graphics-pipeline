@@ -145,9 +145,9 @@ def extract_frames(video: Path, frame_nos: list[int], outdir: Path,
 
 def font(size: int):
     from PIL import ImageFont
-    for kandidat in FONT_CANDIDATES:
-        if Path(kandidat).is_file():
-            return ImageFont.truetype(kandidat, size)
+    for candidates in FONT_CANDIDATES:
+        if Path(candidates).is_file():
+            return ImageFont.truetype(candidates, size)
     return ImageFont.load_default()
 
 
@@ -752,7 +752,7 @@ def check_colour(video: Path, root: Path, duration: float) -> dict:
     value = sorted(s["mean_abs_diff"] for s in sample)
     median = value[len(value) // 2] if len(value) % 2 else (
         (value[len(value) // 2 - 1] + value[len(value) // 2]) / 2)
-    maks = value[-1]
+    limit = value[-1]
     detail = {
         "plate": rel(plate),
         "samples": len(sample),
@@ -761,7 +761,7 @@ def check_colour(video: Path, root: Path, duration: float) -> dict:
         "mean_abs_diff": round(mean, 2),
         "median_abs_diff": round(median, 2),
         "min_abs_diff": value[0],
-        "max_abs_diff": maks,
+        "max_abs_diff": limit,
         "threshold_warn": COLOUR_WARN,
         "per_sample": sample,
     }

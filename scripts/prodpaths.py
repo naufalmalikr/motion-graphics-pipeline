@@ -48,8 +48,8 @@ def _kandidat() -> list[Path]:
 
 
 def production_root() -> Path:
-    for kandidat in _kandidat():
-        p = kandidat if kandidat.is_absolute() else REPO_ROOT / kandidat
+    for candidates in _kandidat():
+        p = candidates if candidates.is_absolute() else REPO_ROOT / candidates
         p = p.resolve()
         if p == TEMPLATE_DIR:
             continue

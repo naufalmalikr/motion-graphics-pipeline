@@ -644,7 +644,7 @@ def _block_allow(tokens: list[str]) -> bool:
 
 
 def print_diff(narration_text: str, whisper_words: list[dict],
-               maks: int = 20) -> dict:
+               limit: int = 20) -> dict:
     """Compare narration words vs Whisper (after normalization)."""
     asli = narration_text.split()
     trans = transcript_tokens(whisper_words)
@@ -665,7 +665,7 @@ def print_diff(narration_text: str, whisper_words: list[dict],
             allowed += 1
             continue
         tidak_allowed += 1
-        if dicetak < maks:
+        if dicetak < limit:
             dicetak += 1
             print(f"  {tag:9} narration={block_narration!r} "
                   f"whisper={block_whisper!r}")
@@ -679,7 +679,7 @@ def print_diff(narration_text: str, whisper_words: list[dict],
               "(numbers/acronyms).")
     elif tidak_allowed:
         print(f"  ⚠️  {tidak_allowed} word blocks do not match "
-              f"(showing at most {maks}).")
+              f"(showing at most {limit}).")
 
     return {
         "diizinkan": allowed,

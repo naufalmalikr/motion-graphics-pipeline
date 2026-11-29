@@ -167,9 +167,9 @@ def _impor_align(production: Path):
 
     old_env = os.environ.get("MGP_PRODUCTION")
     old_fn = getattr(prodpaths, "production_root", None)
-    kandidat = Path(production).resolve()
-    os.environ["MGP_PRODUCTION"] = str(kandidat)
-    prodpaths.production_root = lambda: kandidat
+    candidates = Path(production).resolve()
+    os.environ["MGP_PRODUCTION"] = str(candidates)
+    prodpaths.production_root = lambda: candidates
     try:
         import align_captions
         return align_captions
@@ -254,9 +254,9 @@ class Cues:
                 "sentences": [
                     {
                         "sid": sid,
-                        "text": " ".join(str(w["word"]) for w in daftar),
+                        "text": " ".join(str(w["word"]) for w in items),
                     }
-                    for sid, daftar in self._kata_per_sid.items()
+                    for sid, items in self._kata_per_sid.items()
                 ],
             }
 
@@ -265,13 +265,13 @@ class Cues:
             for s in (self.meta.get("sentences") or [])
         }
         self.sentences: dict[str, dict] = {}
-        for sid, daftar in self._kata_per_sid.items():
+        for sid, items in self._kata_per_sid.items():
             info = meta_sent.get(sid, {})
             self.sentences[sid] = {
                 "text": info.get("text")
-                        or " ".join(str(w["word"]) for w in daftar),
-                "start": float(info.get("start", daftar[0]["start"])),
-                "end": float(info.get("end", daftar[-1]["end"])),
+                        or " ".join(str(w["word"]) for w in items),
+                "start": float(info.get("start", items[0]["start"])),
+                "end": float(info.get("end", items[-1]["end"])),
             }
 
         # SIDs present in the script but with no words (e.g. an empty sentence)
@@ -295,14 +295,14 @@ class Cues:
     def T(self, sid: str, word: str, end: bool = False):
         """Time of word ``word`` in sentence ``sid`` (start/end)."""
         sid = str(sid).strip().upper()
-        daftar = self._kata_per_sid.get(sid)
-        if daftar:
-            stream = _norm_list_word([str(w["word"]) for w in daftar])
+        items = self._kata_per_sid.get(sid)
+        if items:
+            stream = _norm_list_word([str(w["word"]) for w in items])
             rentang = _find_order(stream, _norm_tokens(word))
             if rentang:
                 start, akhir = rentang
-                return float(daftar[akhir]["end"] if end
-                             else daftar[start]["start"])
+                return float(items[akhir]["end"] if end
+                             else items[start]["start"])
         return self._gagal(sid, word)
 
     def sentence(self, sid: str, end: bool = False):

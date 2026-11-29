@@ -700,12 +700,12 @@ def audio_overlay(overlay_dir: Path, total: float, *,
             ' if (!bed) return; ' + " ".join(step) + ' })();'
         )
 
-    for i, entri in enumerate(sfx, start=1):
-        old = duration_plate(Path(entri["path"])) or 1.0
+    for i, entry in enumerate(sfx, start=1):
+        old = duration_plate(Path(entry["path"])) or 1.0
         clip_html.append(
             f'<audio id="sfx-{i}" class="clip" '
-            f'src="{html.escape(entri["file"], quote=True)}" '
-            f'data-start="{float(entri["start"]):.2f}" data-duration="{old:.2f}" '
+            f'src="{html.escape(entry["file"], quote=True)}" '
+            f'data-start="{float(entry["start"]):.2f}" data-duration="{old:.2f}" '
             f'data-track-index="2" preload="auto"></audio>'
         )
 

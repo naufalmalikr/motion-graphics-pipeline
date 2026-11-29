@@ -78,10 +78,10 @@ def _check(check_id: str, name: str, status: str, detail: str) -> dict:
     return {"id": check_id, "name": name, "status": status, "detail": detail}
 
 
-def _cut(items: list[str], maks: int = 6) -> str:
-    if len(items) <= maks:
+def _cut(items: list[str], limit: int = 6) -> str:
+    if len(items) <= limit:
         return ", ".join(items)
-    return ", ".join(items[:maks]) + f", ... (+{len(items) - maks})"
+    return ", ".join(items[:limit]) + f", ... (+{len(items) - limit})"
 
 
 def _fmt(value: float) -> str:
@@ -97,9 +97,9 @@ def number_in_facts(token: str, facts: str) -> bool:
     """Match a label number against facts.md (thousands/dots are normalized)."""
     if not facts:
         return False
-    kandidat = {token, token.replace(".", "").replace(",", "")}
-    for varian in kandidat:
-        pattern = rf"(?<![\d.,]){re.escape(varian)}(?![\d.,])"
+    candidates = {token, token.replace(".", "").replace(",", "")}
+    for variant in candidates:
+        pattern = rf"(?<![\d.,]){re.escape(variant)}(?![\d.,])"
         if re.search(pattern, facts):
             return True
     return False
@@ -383,7 +383,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
     for c in checks:
         summary[c["status"]] = summary.get(c["status"], 0) + 1
 
-    gagal = summary["fail"] > 0 or (strict and summary["warn"] > 0)
+    failed = summary["fail"] > 0 or (strict and summary["warn"] > 0)
     report = {
         "production": str(production),
         "labels_path": str(path_used) if path_used else None,
@@ -393,8 +393,8 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         "label_valid": len(valid),
         "checks": checks,
         "ringkasan": summary,
-        "verdict": "FAIL" if gagal else "PASS",
-        "exit_code": 1 if gagal else 0,
+        "verdict": "FAIL" if failed else "PASS",
+        "exit_code": 1 if failed else 0,
     }
     return report
 

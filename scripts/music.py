@@ -173,9 +173,9 @@ def _number(value, name: str, *,
     return value
 
 
-def _key_tak_dikenal(entri: dict, dikenal: set[str], name: str) -> None:
+def _key_tak_dikenal(entry: dict, dikenal: set[str], name: str) -> None:
     """Reject typos, except note keys that start with `_`."""
-    for key in entri:
+    for key in entry:
         if key in dikenal or key.startswith("_"):
             continue
         raise MusikError(
@@ -291,18 +291,18 @@ def validate(data: dict, root, *, allow_missing: bool = False) -> dict:
     if len(sfx) > _MAX_SFX:
         raise MusikError(f"too many SFX ({len(sfx)}); max {_MAX_SFX}.")
 
-    for i, entri in enumerate(sfx):
+    for i, entry in enumerate(sfx):
         name = f"sfx[{i}]"
-        if not isinstance(entri, dict):
-            raise MusikError(f"{name} must be an object, not {type(entri).__name__}.")
+        if not isinstance(entry, dict):
+            raise MusikError(f"{name} must be an object, not {type(entry).__name__}.")
         _key_tak_dikenal(
-            entri, {"file", "at", "anchor", "offset", "gain_db"}, name
+            entry, {"file", "at", "anchor", "offset", "gain_db"}, name
         )
-        rel, p = _rel_file(entri.get("file"), name)
+        rel, p = _rel_file(entry.get("file"), name)
         _cek_ada(overlay / p, name, allow_missing)
 
-        has_at = "at" in entri
-        has_anchor = "anchor" in entri
+        has_at = "at" in entry
+        has_anchor = "anchor" in entry
         if has_at == has_anchor:
             raise MusikError(
                 f"{name} must have exactly one of 'at' (seconds) or "
@@ -313,9 +313,9 @@ def validate(data: dict, root, *, allow_missing: bool = False) -> dict:
         at = None
         anchor = None
         if has_at:
-            at = _number(entri["at"], f"{name}.at", minimum=0.0)
+            at = _number(entry["at"], f"{name}.at", minimum=0.0)
         else:
-            text = entri["anchor"]
+            text = entry["anchor"]
             if not isinstance(text, str) or not text.strip():
                 raise MusikError(
                     f"{name}.anchor must be a string \"SID\" or \"SID word\", "
@@ -339,9 +339,9 @@ def validate(data: dict, root, *, allow_missing: bool = False) -> dict:
                 )
             anchor = (sid, word)
 
-        offset = _number(entri.get("offset", 0.0), f"{name}.offset",
+        offset = _number(entry.get("offset", 0.0), f"{name}.offset",
                         minimum=-10.0, maximum=10.0)
-        gain = _number(entri.get("gain_db", SFX_GAIN_DB), f"{name}.gain_db",
+        gain = _number(entry.get("gain_db", SFX_GAIN_DB), f"{name}.gain_db",
                       minimum=GAIN_MIN, maximum=0.0)
 
         result["sfx"].append({
@@ -374,11 +374,11 @@ def resolve_sfx(data: dict, cues=None, duration: float | None = None) -> list[di
     re-sorted.
     """
     result = []
-    for i, entri in enumerate(data.get("sfx") or []):
-        if entri.get("at") is not None:
-            start = float(entri["at"]) + float(entri.get("offset", 0.0))
+    for i, entry in enumerate(data.get("sfx") or []):
+        if entry.get("at") is not None:
+            start = float(entry["at"]) + float(entry.get("offset", 0.0))
         else:
-            anchor = entri.get("anchor")
+            anchor = entry.get("anchor")
             if not anchor:
                 raise MusikError(f"sfx[{i}] has no 'at' or 'anchor'.")
             if cues is None:
@@ -388,10 +388,10 @@ def resolve_sfx(data: dict, cues=None, duration: float | None = None) -> list[di
                 )
             sid, word = anchor
             time = cues.T(sid, word) if word else cues.sentence(sid)
-            start = float(time) + float(entri.get("offset", 0.0))
+            start = float(time) + float(entry.get("offset", 0.0))
         if start < 0:
             raise MusikError(
-                f"sfx[{i}] ({entri['file']}) starts negative ({start:.3f}s). "
+                f"sfx[{i}] ({entry['file']}) starts negative ({start:.3f}s). "
                 "Reduce the offset or use 'at' >= 0."
             )
         if duration is not None and start > duration:
@@ -400,7 +400,7 @@ def resolve_sfx(data: dict, cues=None, duration: float | None = None) -> list[di
                 f"({duration:.2f}s); it will not be heard.",
                 file=sys.stderr,
             )
-        result.append(dict(entri, start=start, index=i))
+        result.append(dict(entry, start=start, index=i))
     return result
 
 
@@ -516,12 +516,12 @@ def filter_graph(music_data: dict | None, sfx: list[dict], duration: float, *,
         label_mix.append("[musik]")
         index += 1
 
-    for i, entri in enumerate(sfx or []):
-        inputs.append(["-i", entri["path"]])
-        delay = int(round(float(entri["start"]) * 1000))
+    for i, entry in enumerate(sfx or []):
+        inputs.append(["-i", entry["path"]])
+        delay = int(round(float(entry["start"]) * 1000))
         chain.append(
             f"[{index}:a]{_AUDIO_FMT},adelay={delay}|{delay},"
-            f"volume={float(entri['gain_db']):.2f}dB[sfx{i}]"
+            f"volume={float(entry['gain_db']):.2f}dB[sfx{i}]"
         )
         label_mix.append(f"[sfx{i}]")
         index += 1
@@ -571,12 +571,12 @@ def _cmd_graph(args) -> int:
 
     cues = None
     try:
-        if any(entri.get("anchor") for entri in norm["sfx"]) or music_data:
+        if any(entry.get("anchor") for entry in norm["sfx"]) or music_data:
             cues = _cues_for(root)
     except MusikError:
         # Anchors require cues; ducking may fall back to "always duck"
         # rather than stopping finalization just because words.json is missing.
-        if any(entri.get("anchor") for entri in norm["sfx"]):
+        if any(entry.get("anchor") for entry in norm["sfx"]):
             raise
         print("⚠️  words.json is missing: music is ducked for the whole film.",
               file=sys.stderr)
@@ -672,15 +672,15 @@ def main(argv=None) -> int:
                 print(f"  music: {music['file']} gain {music['gain_db']:g} dB, "
                       f"ducking {music['ducking_db']:g} dB, "
                       f"loop={str(music['loop']).lower()}")
-            for entri in norm["sfx"]:
-                if entri["at"] is not None:
-                    cue = f"at {entri['at']}s"
-                elif entri["anchor"][1]:
-                    cue = f"anchor {entri['anchor'][0]} {entri['anchor'][1]!r}"
+            for entry in norm["sfx"]:
+                if entry["at"] is not None:
+                    cue = f"at {entry['at']}s"
+                elif entry["anchor"][1]:
+                    cue = f"anchor {entry['anchor'][0]} {entry['anchor'][1]!r}"
                 else:
-                    cue = f"anchor {entri['anchor'][0]}"
-                print(f"  sfx: {entri['file']} {cue} "
-                      f"gain {entri['gain_db']:g} dB")
+                    cue = f"anchor {entry['anchor'][0]}"
+                print(f"  sfx: {entry['file']} {cue} "
+                      f"gain {entry['gain_db']:g} dB")
         elif args.cmd == "graph":
             return _cmd_graph(args)
         else:  # pragma: no cover - argparse already rejects this

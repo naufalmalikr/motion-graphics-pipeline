@@ -71,7 +71,7 @@ def cue_important(cues: Cues, frame_end: int, fps: int,
     the number of stills.
     """
     urut = sorted(cues.sentences.items(), key=lambda kv: kv[1]["start"])
-    kandidat = []
+    candidates = []
     for i, (sid, info) in enumerate(urut):
         if i == 0:
             label = "hook"
@@ -80,15 +80,15 @@ def cue_important(cues: Cues, frame_end: int, fps: int,
         else:
             label = f"section {sid}"
         frame = frame_from_seconds(info["start"], frame_end, fps)
-        kandidat.append({"frame": frame, "sid": sid, "label": label})
+        candidates.append({"frame": frame, "sid": sid, "label": label})
 
     loop = {"frame": frame_end, "sid": "loop", "label": "loop"}
-    if not kandidat or kandidat[-1]["frame"] != loop["frame"]:
-        kandidat.append(loop)
+    if not candidates or candidates[-1]["frame"] != loop["frame"]:
+        candidates.append(loop)
 
     # Drop frames that are too close (within 2 frames), prefer the earlier one.
     unique = []
-    for item in kandidat:
+    for item in candidates:
         if any(abs(item["frame"] - u["frame"]) <= 1 for u in unique):
             continue
         unique.append(item)
@@ -304,8 +304,8 @@ def color_sample(path: Path, column: int = 3, line: int = 4) -> list[dict]:
             r = sum(p[0] for p in piksel) / len(piksel)
             g = sum(p[1] for p in piksel) / len(piksel)
             b = sum(p[2] for p in piksel) / len(piksel)
-            maks, mini = max(r, g, b), min(r, g, b)
-            sat = 0.0 if maks <= 0 else (maks - mini) / maks
+            limit, mini = max(r, g, b), min(r, g, b)
+            sat = 0.0 if limit <= 0 else (limit - mini) / limit
             lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
             result.append({
                 "x": bx,

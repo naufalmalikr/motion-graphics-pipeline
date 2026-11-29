@@ -334,17 +334,17 @@ def _bersihkan_cell(value) -> str:
     return text.replace("|", "/").strip()
 
 
-def format_history_row(entri: dict) -> str:
+def format_history_row(entry: dict) -> str:
     """Format one version dict as a Markdown table row."""
-    version = int(entri["version"])
+    version = int(entry["version"])
     if version < 1:
         raise ValueError(f"history version must be >= 1, got {version}.")
-    value = dict(entri, version=str(version))
+    value = dict(entry, version=str(version))
     cell = [_bersihkan_cell(value.get(key, "")) for key in HISTORY_COLUMNS]
     return "| " + " | ".join(cell) + " |"
 
 
-def write_history_row(production: Path | None = None, entri: dict | None = None,
+def write_history_row(production: Path | None = None, entry: dict | None = None,
                         template: Path | None = None) -> Path:
     """Add/update one row in production/<slug>/history.md.
 
@@ -354,20 +354,20 @@ def write_history_row(production: Path | None = None, entri: dict | None = None,
       (idempotent).
     - A new version: appended at the end; old rows are untouched.
     """
-    if entri is None:
+    if entry is None:
         raise ValueError("empty history entry.")
 
     root = _root(production)
     path = root / "history.md"
-    line_new = format_history_row(entri)
+    line_new = format_history_row(entry)
 
     if path.exists():
         text = path.read_text(encoding="utf-8")
     else:
-        kandidat = template or (Path(__file__).resolve().parent.parent
+        candidates = template or (Path(__file__).resolve().parent.parent
                                 / "template" / "history.md.example")
-        if kandidat and Path(kandidat).is_file():
-            text = Path(kandidat).read_text(encoding="utf-8")
+        if candidates and Path(candidates).is_file():
+            text = Path(candidates).read_text(encoding="utf-8")
         else:
             text = HISTORY_HEADER
 
@@ -375,7 +375,7 @@ def write_history_row(production: Path | None = None, entri: dict | None = None,
     if not line:
         line = HISTORY_HEADER.splitlines()
 
-    version = int(entri["version"])
+    version = int(entry["version"])
     position = None
     for i, old in enumerate(line):
         data = parse_history_row(old)

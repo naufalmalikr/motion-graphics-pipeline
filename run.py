@@ -446,9 +446,9 @@ def create_production(name: str) -> Path:
 
 
 def resolve_production(target: str) -> Path:
-    kandidat = [Path(target).expanduser(), PRODUCTIONS / target]
+    candidates = [Path(target).expanduser(), PRODUCTIONS / target]
 
-    for p in kandidat:
+    for p in candidates:
         if not p.is_dir():
             continue
         p = p.resolve()

@@ -195,8 +195,8 @@ def main(argv=None) -> int:
               f"({len(warnings)} warning)")
         print(f"report: {out}")
 
-    gagal = bool(defects) or (args.strict and bool(warnings))
-    return 1 if gagal else 0
+    failed = bool(defects) or (args.strict and bool(warnings))
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
