@@ -125,7 +125,8 @@ ALLOWLIST_JOIN = {
     "1920×1080×3", "full hd", "cmyk", "rgb", "nm", "khz", "dbtp", "lufs",
 }
 
-SINGKATAN = {
+# Indonesian abbreviations (the narration is written in Bahasa Indonesia).
+ABBREVIATIONS = {
     "dll", "dsb", "dst", "dkk", "no", "nomor", "hlm", "hal", "vol", "th",
     "jl", "prof", "dr", "drs", "ir", "a.n", "u.p", "s.d", "d.a", "d.h",
 }
@@ -152,7 +153,7 @@ def split_sentences(text: str) -> list[str]:
             previous = re.search(r"(\S+)$", text[:m.start()])
             if previous:
                 word = previous.group(1).casefold().strip("\"'([{")
-                if word.rstrip(".") in SINGKATAN:
+                if word.rstrip(".") in ABBREVIATIONS:
                     continue
         cut = text[start_2:end_2].strip()
         if cut:
