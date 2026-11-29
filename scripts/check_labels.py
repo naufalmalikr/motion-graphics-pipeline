@@ -1,47 +1,49 @@
 #!/usr/bin/env python3
-"""check_labels.py — lint label overlay dari `01-research/labels.json` (P1-5).
+"""check_labels.py — lint overlay labels from `01-research/labels.json` (P1-5).
 
-Label overlay (chip, headline) sekarang berasal dari data, bukan dari daftar
-hardcoded di `05-overlay/build.py`. Script ini memastikan data itu
-masih cocok dengan naskah, audio, dan fakta sebelum overlay dirender.
+Overlay labels (chip, headline) now come from data, not from a hardcoded list
+in `05-overlay/build.py`. This script ensures that data still matches the
+narration, audio, and facts before the overlay is rendered.
 
-Yang diperiksa:
+What is checked:
 
-1. `labels.json` ada dan bisa dibaca (skema `{"labels": [...]}`).
-2. Semua `anchor`/`anchor_end` ditemukan di `words.json`/`script.json`
-   (lewat `scripts/cues.py`, aturan yang sama dengan build overlay).
-3. Label mulai dalam ±0,3 detik dari kata/kalimat anchor (`offset`).
-4. Durasi label > 0,3 detik; kalau ada `anchor_end` + `duration`, label tidak
-   melewati cue berikutnya; label juga tidak melewati durasi film.
-5. Tidak ada dua label di area yang sama yang tumpang tindih > 0,05 detik.
-   `area` opsional dan default-nya `style`; chip dan headline di area berbeda
-   boleh tampil bersamaan, tetapi dua style berbeda di `area` yang sama tidak.
-6. Semua digit di teks label ada di `01-research/facts.md`; tidak ada angka
-   yang dikecualikan.
+1. `labels.json` exists and can be read (schema `{"labels": [...]}`).
+2. Every `anchor`/`anchor_end` is found in `words.json`/`script.json`
+   (via `scripts/cues.py`, the same rules as the overlay build).
+3. Labels start within ±0.3 s of the anchor word/sentence (`offset`).
+4. Label duration > 0.3 s; if `anchor_end` + `duration` is given, the label
+   does not pass the next cue; labels also do not pass the film duration.
+5. No two labels in the same area overlap more than 0.05 s. `area` is
+   optional and defaults to `style`; chip and headline in different areas may
+   show at the same time, but two different styles in the same `area` may not.
+6. Every digit in the label text is in `01-research/facts.md`; no number is
+   exempted.
 
-Contoh:
+Examples:
 
     python scripts/check_labels.py --production production/<slug>
     python scripts/check_labels.py --production production/<slug> --strict
     python scripts/check_labels.py --production production/<slug> --json
 
-Exit 1 kalau ada FAIL. `--strict` juga menggagalkan WARN (mis. `labels.json`
-hilang atau `facts.md` tidak ada). Tanpa `--strict`, peringatan hanya dicatat.
+Exit 1 if there is a FAIL. `--strict` also fails on WARN (e.g. `labels.json`
+missing or `facts.md` not present). Without `--strict`, warnings are only
+recorded.
 
-Skema satu label:
+Schema of one label:
 
     {"text": "SUBPIKSEL", "anchor": "S12 tiga subpiksel",
      "offset": 0.0, "duration": 1.5, "style": "headline", "area": "headline"}
 
-`anchor` boleh SID kalimat (`S12`), `SID kata/frasa` (`S12 tiga subpiksel`),
-frasa lintas SID, atau `END` (akhir film). `anchor_end` opsional; kalau diisi,
-label berakhir di cue itu (kecuali `duration` juga diisi). `area` opsional;
-default-nya `style`. Lihat `template/01-research/labels.json.example`.
+`anchor` may be a sentence SID (`S12`), a `SID word/phrase` (`S12 tiga
+subpiksel`), a phrase spanning SIDs, or `END` (end of film). `anchor_end` is
+optional; when given, the label ends at that cue (unless `duration` is also
+given). `area` is optional; it defaults to `style`. See
+`template/01-research/labels.json.example`.
 
-Integrasi: `run.py` menjalankan `check_labels.py --production <dir> --strict`
-tepat sebelum tahap 6 (build overlay), setelah `words.json` siap. Gagal =
-jangan build overlay. Script ini juga bisa dijalankan manual dari root repo
-dengan `--production` atau dari folder produksi tanpa argumen.
+Integration: `run.py` runs `check_labels.py --production <dir> --strict` right
+before stage 6 (build overlay), after `words.json` is ready. Failure = do not
+build the overlay. This script can also be run manually from the repo root
+with `--production`, or from the production folder without arguments.
 """
 
 from __future__ import annotations
@@ -52,9 +54,9 @@ import re
 import sys
 from pathlib import Path
 
-try:  # diimpor sebagai `scripts.cek_label` (unit test)
+try:  # imported as `scripts.check_labels` (unit tests)
     from scripts import prodpaths
-except ImportError:  # dijalankan langsung: python scripts/check_labels.py
+except ImportError:  # run directly: python scripts/check_labels.py
     import prodpaths
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -68,7 +70,7 @@ DURATION_MIN = 0.3
 OVERLAP_TOLERAN = 0.05
 LIMIT_TOLERAN = 0.05
 
-# Semua digit di label adalah klaim yang harus ada di facts.md.
+# Every digit in a label is a claim that must exist in facts.md.
 DIGIT_RE = re.compile(r"\d+(?:[.,]\d+)*")
 
 
@@ -83,11 +85,11 @@ def _cut(items: list[str], maks: int = 6) -> str:
 
 
 def _fmt(value: float) -> str:
-    return f"{value:.2f}".replace(".", ",")
+    return f"{value:.2f}"
 
 
 def number_label(text: str) -> list[str]:
-    """Angka digit di teks label; semua wajib ada di facts.md."""
+    """Digit numbers in the label text; all must exist in facts.md."""
     return DIGIT_RE.findall(str(text))
 
 

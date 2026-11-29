@@ -365,7 +365,7 @@ def load_qa(production: Path, blender: str | None, timeout: int) -> dict | None:
 
 
 def _name_safe(text: str) -> str:
-    return re.sub(r"[^a-zA-Z0-9_-]+", "-", text).strip("-") or "objek"
+    return re.sub(r"[^a-zA-Z0-9_-]+", "-", text).strip("-") or "object"
 
 
 # ============================================================

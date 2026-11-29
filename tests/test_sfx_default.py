@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_sfx_default.py — cue SFX default (tick label + thump punchline)."""
+"""test_sfx_default.py — default SFX cues (label tick + punchline thump)."""
 
 import contextlib
 import io
@@ -86,15 +86,15 @@ class SfxDefaultTest(unittest.TestCase):
         self.assertEqual(data["sfx"][0]["anchor"], "S01")
         self.assertEqual(data["sfx"][2]["anchor"], "S03")
 
-    def test_label_near_punchline_tidak_ditumpuk(self):
-        # Label S03 tepat di awal kalimat terakhir: tick-nya dibuang,
-        # thump tetap ada.
+    def test_label_near_punchline_not_stacked(self):
+        # The S03 label sits exactly at the start of the last sentence: its
+        # tick is dropped, the thump stays.
         cue = sfx_default.build_cues(self.root)
         anchors = [c.get("anchor") for c in cue]
         self.assertEqual(anchors, ["S01", "S02 klik", "S03"])
         self.assertEqual(cue[-1]["file"], sfx_default.THUMP_FILE)
 
-    def test_phrase_so_at(self):
+    def test_phrase_becomes_at(self):
         labels = [{"text": "PRINTER", "anchor": "halo printer"}]
         root = _production(Path(self._tmp.name) / "phrase", labels)
         cue = sfx_default.build_cues(root)
@@ -103,14 +103,14 @@ class SfxDefaultTest(unittest.TestCase):
         self.assertNotIn("anchor", cue[0])
         self.assertEqual(cue[1]["anchor"], "S03")
 
-    def test_offset_negatif_dijepit_to_zero(self):
+    def test_negative_offset_clamped_to_zero(self):
         labels = [{"text": "AWAL", "anchor": "S01", "offset": -0.3}]
         root = _production(Path(self._tmp.name) / "offset", labels)
         cue = sfx_default.build_cues(root)
         self.assertEqual(cue[0]["offset"], 0.0)
         self.assertEqual(cue[0]["anchor"], "S01")
 
-    def test_anchor_hilang_only_melewati_label(self):
+    def test_missing_anchor_only_skips_label(self):
         labels = [
             {"text": "HANTU", "anchor": "S09 hantu"},
             {"text": "MULAI", "anchor": "S01"},
@@ -123,7 +123,7 @@ class SfxDefaultTest(unittest.TestCase):
         self.assertNotIn("S09 hantu", anchors)
         self.assertEqual(cue[-1]["anchor"], "S03")
 
-    def test_music_json_tidak_ditimpa(self):
+    def test_music_json_not_overwritten(self):
         path = self.root / "05-overlay" / "music.json"
         path.write_text('{"sfx": [{"file": "x.wav", "at": 1.0}]}\n',
                         encoding="utf-8")

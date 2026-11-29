@@ -1,6 +1,6 @@
-"""Tes schema words.json, validasi alignment, dan pemecahan naskah.
+"""Tests for the words.json schema, alignment validation, and narration splitting.
 
-Jalankan dari akar repo:
+Run from the repo root:
     .venv/bin/python -m unittest tests.test_words_schema -v
 """
 
@@ -36,7 +36,7 @@ def _load_module_tts():
 tts = _load_module_tts()
 
 
-class TestSchemaWords(unittest.TestCase):
+class TestWordsSchema(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
@@ -68,7 +68,7 @@ class TestSchemaWords(unittest.TestCase):
         self.assertEqual(meta["tail"], 0.4)
         self.assertEqual(len(meta["sentences"]), 1)
 
-    def test_load_words_list_datar_rejected(self):
+    def test_load_flat_word_list_rejected(self):
         path = self._write([
             {"word": "Halo", "start": 0.0, "end": 0.4},
             {"word": "dunia.", "start": 0.4, "end": 0.9},
@@ -76,14 +76,14 @@ class TestSchemaWords(unittest.TestCase):
         with self.assertRaises(ValueError):
             ac.load_words(path)
 
-    def test_load_fixture_selftest(self):
+    def test_load_selftest_fixture(self):
         words, meta = ac.load_words(WORDS_FIXTURE)
         self.assertGreater(len(words), 0)
         self.assertTrue(all("sid" in word for word in words))
         self.assertEqual(len(meta["sentences"]), 2)
         self.assertAlmostEqual(meta["dur"], 2.0)
 
-    def test_sid_word_interpolasi_mengikuti_narration(self):
+    def test_sid_word_interpolation_follows_narration(self):
         result = ac.align(
             "satu dua tiga",
             [
@@ -95,13 +95,13 @@ class TestSchemaWords(unittest.TestCase):
         self.assertEqual([k["sid"] for k in result], ["S01", "S01", "S02"])
         self.assertGreaterEqual(result[1]["end"], result[1]["start"] + 0.08)
 
-    def test_sid_wrong_count_rejected(self):
+    def test_wrong_sid_count_rejected(self):
         with self.assertRaises(ValueError):
             ac.align("satu dua", [], sids=["S01"])
 
 
-class TestValidasiKata(unittest.TestCase):
-    def test_time_tidak_monoton_detected(self):
+class TestWordValidation(unittest.TestCase):
+    def test_non_monotonic_time_detected(self):
         word = [
             {"word": "a", "start": 0.0, "end": 0.5},
             {"word": "b", "start": 0.6, "end": 0.8},
@@ -111,7 +111,7 @@ class TestValidasiKata(unittest.TestCase):
         self.assertFalse(report["monoton"])
         self.assertEqual(len(report["turun"]), 1)
 
-    def test_duration_short_dirapikan(self):
+    def test_short_duration_fixed(self):
         word = [
             {"word": "a", "start": 0.0, "end": 0.5},
             {"word": "b", "start": 0.5, "end": 0.52},
@@ -123,7 +123,7 @@ class TestValidasiKata(unittest.TestCase):
             tts.MIN_DURATION_WORD - 1e-9,
         )
 
-    def test_gap_large_computed(self):
+    def test_large_gap_computed(self):
         word = [
             {"word": "a", "start": 0.0, "end": 0.4},
             {"word": "b", "start": 1.0, "end": 1.4},
@@ -132,7 +132,7 @@ class TestValidasiKata(unittest.TestCase):
         self.assertEqual(report["gap_besar"], 1)
         self.assertAlmostEqual(report["gap"][0][0], 0.6, places=3)
 
-    def test_diff_allowlist_istilah_technical(self):
+    def test_diff_allowlist_technical_term(self):
         whisper = [
             {"word": "Layar", "start": 0.0, "end": 0.2},
             {"word": "RGB", "start": 0.2, "end": 0.4},
@@ -143,7 +143,7 @@ class TestValidasiKata(unittest.TestCase):
         self.assertEqual(report["tidak_diizinkan"], 0)
         self.assertGreater(report["diizinkan"], 0)
 
-    def test_diff_word_normal_tidak_allowed(self):
+    def test_diff_normal_word_not_allowed(self):
         whisper = [
             {"word": "Kalimat", "start": 0.0, "end": 0.2},
             {"word": "salah", "start": 0.2, "end": 0.4},
@@ -153,18 +153,18 @@ class TestValidasiKata(unittest.TestCase):
         self.assertGreater(report["tidak_diizinkan"], 0)
 
 
-class TestFaktorAtempo(unittest.TestCase):
-    def test_at_bottom_target_tidak_dipercepat(self):
+class TestAtempoFactor(unittest.TestCase):
+    def test_at_lower_target_not_sped_up(self):
         self.assertEqual(tts.atempo_factor(58.0, 60.0), 1.0)
 
-    def test_clamped_maksimal_110(self):
+    def test_clamped_to_max_110(self):
         self.assertAlmostEqual(tts.atempo_factor(70.0, 60.0), 1.10)
 
-    def test_faktor_sesuai_rasio(self):
+    def test_factor_follows_ratio(self):
         self.assertAlmostEqual(tts.atempo_factor(63.0, 60.0), 1.05)
 
 
-class TestPemecahanNaskah(unittest.TestCase):
+class TestNarrationSplitting(unittest.TestCase):
     def test_split_per_sentence(self):
         result = tts.split_sentences(
             "Coba dekatkan mata ke layar. Titiknya cuma merah, hijau, biru.",
@@ -173,7 +173,7 @@ class TestPemecahanNaskah(unittest.TestCase):
         self.assertTrue(result[0].endswith("layar."))
         self.assertTrue(result[1].endswith("biru."))
 
-    def test_singkatan_tidak_dipecah(self):
+    def test_abbreviations_not_split(self):
         result = tts.split_sentences(
             "Ini dll. masih satu kalimat. No. 5 juga! Kok bisa?",
         )
@@ -197,7 +197,7 @@ class TestPemecahanNaskah(unittest.TestCase):
         self.assertEqual([k["sid"] for k in sentence], ["S01", "S02", "S03"])
         self.assertEqual(sentence[1]["text"], "Ini paragraf kedua?")
 
-    def test_gabungan_tts_without_id(self):
+    def test_tts_join_without_id(self):
         sentence = tts.parse_narration("S01|Halo.\nS02|Dunia!")
         text = " ".join(k["text"] for k in sentence)
         self.assertEqual(text, "Halo. Dunia!")
