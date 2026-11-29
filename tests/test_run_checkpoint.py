@@ -78,21 +78,21 @@ class ChecklistTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             production = Path(tmp)
             (production / "CHECKPOINTS.md").write_text(
-                "# Titik periksa\n\n"
-                "## Gate 1 — setelah tahap 2\n\n"
-                "- [ ] dengar di HP\n"
-                "- [ ] cek pace\n\n"
-                "## Gate 2 — setelah tahap 3\n\n"
-                "- [ ] buka preview\n",
+                "# Checkpoints\n\n"
+                "## Gate 1 — after stage 2\n\n"
+                "- [ ] listen on a phone\n"
+                "- [ ] check the pace\n\n"
+                "## Gate 2 — after stage 3\n\n"
+                "- [ ] open the preview\n",
                 encoding="utf-8",
             )
             self.assertEqual(
                 run.read_gate_checklist(production, 2),
-                ["- [ ] dengar di HP", "- [ ] cek pace"],
+                ["- [ ] listen on a phone", "- [ ] check the pace"],
             )
             self.assertEqual(
                 run.read_gate_checklist(production, 3),
-                ["- [ ] buka preview"],
+                ["- [ ] open the preview"],
             )
             self.assertIsNone(run.read_gate_checklist(production, 6))
 
@@ -110,11 +110,11 @@ class ChecklistTest(unittest.TestCase):
                     self.assertTrue(all(b.startswith("- [") for b in line))
             self.assertIsNone(run.read_gate_checklist(production, 4))
 
-            # Gate 0 uses the phrase "sebelum tahap 2"; make sure it is not
+            # Gate 0 uses the phrase "before stage 2"; make sure it is not
             # picked up as the checklist after stage 2 (Gate 1).
             gate_2 = run.read_gate_checklist(production, 2)
             self.assertTrue(any("Listen to the narration on a phone" in b for b in gate_2))
-            self.assertFalse(any("Naskah 115" in b for b in gate_2))
+            self.assertFalse(any("one core question approved" in b for b in gate_2))
 
     def test_missing_file_uses_default(self):
         with tempfile.TemporaryDirectory() as tmp:

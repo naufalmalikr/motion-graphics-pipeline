@@ -1,7 +1,8 @@
 # Intentional Indonesian — data contracts and content language
 
-This repo's code, scripts, templates, and agent docs are in English. Three
-things stay Indonesian on purpose. Do not "fix" them: they are data, not prose.
+This repo's code, scripts, templates, and agent docs are in English. The
+sections below list what stays Indonesian on purpose. Do not "fix" them: they
+are data or film content, not prose.
 
 ## 1. Narrated content (the film itself)
 
@@ -122,3 +123,11 @@ when an operator runs the gate.
 `going_backwards`, `short_duration`, `large_gap`, `not_allowed`. These are
 contract keys asserted by `tests/test_words_schema.py`; do not rename them
 without updating that test.
+
+## 10. Storyboard headings accepted by `run.py`
+
+`read_gate_checklist()` matches a `CHECKPOINTS.md` heading either by Gate
+number (`GATE_FOR_STAGE`) or by the text `after stage N`. The template writes
+`## Gate N — after stage 2`, and the older Indonesian `setelah tahap N` form is
+no longer accepted. A heading that says `before stage N` deliberately does not
+match, so the Gate 0 section is never mistaken for the Gate 1 checklist.

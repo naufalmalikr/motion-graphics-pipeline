@@ -70,7 +70,7 @@ PAUSE_GATE = (2, 3, 6, 8)
 GATE_FOR_STAGE = {2: 1, 3: 2, 6: 3, 8: 4}
 
 # Used when production/<slug>/CHECKPOINTS.md does not exist yet.
-CHECKLIST_BAWAAN = {
+BUILTIN_CHECKLIST = {
     2: [
         "- [ ] Listen to the narration on a phone, not a laptop speaker.",
         "- [ ] Pace and pauses feel natural.",
@@ -198,9 +198,8 @@ def read_gate_checklist(production: Path, number: int) -> list[str] | None:
     """Take the '- [ ]' lines from the Gate section matching the stage number.
 
     Gates are mapped via GATE_FOR_STAGE (stage 2 → Gate 1, etc.). A title that
-    says 'setelah tahap N' (after stage N) is also accepted, so the file may
-    carry extra notes. 'sebelum tahap N' (before stage N) intentionally does
-    not match (that is Gate 0).
+    says 'after stage N' is also accepted, so the file may carry extra notes.
+    'before stage N' intentionally does not match (that is Gate 0).
     """
     path = production / "CHECKPOINTS.md"
     if not path.exists():
@@ -219,7 +218,7 @@ def read_gate_checklist(production: Path, number: int) -> list[str] | None:
         description = title_match.group(2).casefold()
         matches = (
             (gate is not None and gate_number == gate)
-            or f"setelah tahap {number}" in description
+            or f"after stage {number}" in description
         )
         if not matches:
             continue
@@ -236,7 +235,7 @@ def read_gate_checklist(production: Path, number: int) -> list[str] | None:
 
 
 def default_checklist(number: int) -> list[str]:
-    return CHECKLIST_BAWAAN.get(
+    return BUILTIN_CHECKLIST.get(
         number,
         [
             f"- [ ] Check the output of stage {number} before continuing.",

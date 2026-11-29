@@ -635,7 +635,7 @@ def lint_text(
         "important_numbers_missing": text_important,
         "numbers_ignored": text_ignored,
         "unit_numbers_missing": text_with_unit,
-        "label_baris": line_label,
+        "line_labels": line_label,
         "checks": checks,
         "summary": summary,
         "verdict": "FAIL" if summary["fail"] else "PASS",

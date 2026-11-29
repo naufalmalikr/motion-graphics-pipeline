@@ -245,18 +245,18 @@ class Cues:
                 "rerun stage 2 to produce the current schema."
             )
 
-        self._kata_per_sid: dict[str, list[dict]] = {}
+        self._words_by_sid: dict[str, list[dict]] = {}
         for w in self.words:
-            self._kata_per_sid.setdefault(str(w["sid"]), []).append(w)
+            self._words_by_sid.setdefault(str(w["sid"]), []).append(w)
 
-        if self.script is None and self._kata_per_sid:
+        if self.script is None and self._words_by_sid:
             self.script = {
                 "sentences": [
                     {
                         "sid": sid,
                         "text": " ".join(str(w["word"]) for w in items),
                     }
-                    for sid, items in self._kata_per_sid.items()
+                    for sid, items in self._words_by_sid.items()
                 ],
             }
 
@@ -265,7 +265,7 @@ class Cues:
             for s in (self.meta.get("sentences") or [])
         }
         self.sentences: dict[str, dict] = {}
-        for sid, items in self._kata_per_sid.items():
+        for sid, items in self._words_by_sid.items():
             info = meta_sent.get(sid, {})
             self.sentences[sid] = {
                 "text": info.get("text")
@@ -295,7 +295,7 @@ class Cues:
     def T(self, sid: str, word: str, end: bool = False):
         """Time of word ``word`` in sentence ``sid`` (start/end)."""
         sid = str(sid).strip().upper()
-        items = self._kata_per_sid.get(sid)
+        items = self._words_by_sid.get(sid)
         if items:
             stream = _norm_list_word([str(w["word"]) for w in items])
             rentang = _find_order(stream, _norm_tokens(word))
@@ -303,14 +303,14 @@ class Cues:
                 start, akhir = rentang
                 return float(items[akhir]["end"] if end
                              else items[start]["start"])
-        return self._gagal(sid, word)
+        return self._missing(sid, word)
 
     def sentence(self, sid: str, end: bool = False):
         """Start/end time of sentence ``sid``."""
         sid = str(sid).strip().upper()
         info = self.sentences.get(sid)
         if info is None:
-            return self._gagal_sid(sid)
+            return self._missing_sid(sid)
         return float(info["end"] if end else info["start"])
 
     def phrase(self, text: str, end: bool = False):
@@ -351,13 +351,13 @@ class Cues:
                 return str(s.get("text", ""))
         return "(unknown sentence)"
 
-    def _gagal(self, sid: str, word: str):
+    def _missing(self, sid: str, word: str):
         message = (
             f"cue not found: SID {sid}, word {word!r}, "
             f"sentence {self._text_sentence(sid)!r}"
         )
         raise CueError(message)
 
-    def _gagal_sid(self, sid: str):
+    def _missing_sid(self, sid: str):
         message = f"cue not found: SID {sid} is not in words.json/script.json"
         raise CueError(message)
