@@ -270,9 +270,9 @@ if [[ "$CFG_SFX_DEFAULT" == "1" && ! -f "$MUSIK_JSON" ]]; then
     echo "⚠️  Could not create default SFX; continuing without SFX." >&2
   fi
 fi
-MUSIK_MODE="tidak"
+MUSIC_MODE="none"
 if [[ -f "$MUSIK_JSON" ]]; then
-  MUSIK_MODE="$("$PYTHON" "$SCRIPT_DIR/music.py" mode --production "$ROOT")"
+  MUSIC_MODE="$("$PYTHON" "$SCRIPT_DIR/music.py" mode --production "$ROOT" | tr -d '[:space:]')"
 fi
 
 # Build the mix into a full wav (48 kHz stereo PCM); loudnorm then works on
@@ -305,14 +305,14 @@ siapkan_mix() {
 }
 
 AUDIO_SRC="$AUDIO"
-if [[ "$MUSIK_MODE" == "musik" ]]; then
+if [[ "$MUSIC_MODE" == "music" ]]; then
   echo "→ Mix music: narration + music + SFX"
   if ! siapkan_mix "" "$TMP_MIX_MAIN" "$TMP_GRAPH_MAIN"; then
     echo "ERROR: music.json produced no mix at all." >&2
     exit 1
   fi
   AUDIO_SRC="$TMP_MIX_MAIN"
-elif [[ "$MUSIK_MODE" == "sfx" ]]; then
+elif [[ "$MUSIC_MODE" == "sfx" ]]; then
   echo "→ Mix SFX: narration + SFX (no music bed)"
   if siapkan_mix "" "$TMP_MIX_MAIN" "$TMP_GRAPH_MAIN"; then
     AUDIO_SRC="$TMP_MIX_MAIN"
@@ -499,8 +499,8 @@ MAIN_TP="$RES_TP"
 # ---- -nomusic version: narration + SFX, no music bed ----
 # Only created when a music bed really exists. `music_present()` in
 # scripts/music.py is the definition; mode `sfx` does not need this file.
-NOMUSIC_DIBUAT=0
-if [[ "$MUSIK_MODE" == "musik" ]]; then
+NOMUSIC_CREATED=0
+if [[ "$MUSIC_MODE" == "music" ]]; then
   echo "→ -nomusic version (narration + SFX, no music)"
   NOMUSIC_SRC="$AUDIO"
   if siapkan_mix "--nomusic" "$TMP_MIX_NOMUSIC" "$TMP_GRAPH_NOMUSIC"; then
@@ -524,7 +524,7 @@ if [[ "$MUSIK_MODE" == "musik" ]]; then
     echo "ERROR: $(basename "$NOMUSIC") is identical to film-final.mp4 — the music was not mixed in." >&2
     exit 1
   fi
-  NOMUSIC_DIBUAT=1
+  NOMUSIC_CREATED=1
 fi
 
 # Delete the silent render so no soundless file is left in the output folder.
@@ -542,7 +542,7 @@ if awk -v f="$DUR_FILM" -v t="$FRAME_TIME" 'BEGIN { exit !(f < t) }'; then
   FRAME_TIME=$(awk -v f="$DUR_FILM" 'BEGIN { printf "%.3f", f / 2 }')
 fi
 
-echo "→ Cover dari frame @ ${FRAME_TIME}s"
+echo "→ Cover from frame @ ${FRAME_TIME}s"
 ffmpeg -y -v error \
   -ss "$FRAME_TIME" -i "$FINAL" \
   -frames:v 1 -q:v 2 \
@@ -637,15 +637,15 @@ fi
 # function, so there are never two definitions that can drift.
 OUTPUT_LIST="film-final.mp4, $(basename "$MAIN_V"), $(basename "$PHONE"), cover.jpg, caption.txt"
 CATATAN="I=${MAIN_I:-$RES_I} LUFS, TP=${MAIN_TP:-$RES_TP} dBTP"
-if [[ "$NOMUSIC_DIBUAT" == "1" ]]; then
+if [[ "$NOMUSIC_CREATED" == "1" ]]; then
   OUTPUT_LIST="$OUTPUT_LIST, $(basename "$NOMUSIC")"
   CATATAN="$CATATAN; music: yes"
 else
   CATATAN="$CATATAN; music: no"
 fi
-if [[ "$MUSIK_MODE" == "tidak" ]]; then
+if [[ "$MUSIC_MODE" == "none" ]]; then
   echo "i️  No music: $(basename "$NOMUSIC") is not applicable."
-elif [[ "$MUSIK_MODE" == "sfx" ]]; then
+elif [[ "$MUSIC_MODE" == "sfx" ]]; then
   echo "i️  SFX only (no music bed): $(basename "$NOMUSIC") is not applicable."
 fi
 CATATAN="$CATATAN; phone 720x1280"

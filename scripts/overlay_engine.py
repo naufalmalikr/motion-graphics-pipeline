@@ -852,7 +852,7 @@ def html_document(total, css, content: list[str], js: list[str]) -> str:
 # CLI + production loading
 # ------------------------------------------------------------
 @dataclass(frozen=True)
-class Konteks:
+class Context:
     """Everything content needs to build one overlay."""
 
     production: Path
@@ -949,7 +949,7 @@ def run(build, production=None, argv=None, description=None) -> Result:
     # from jobcfg (OFFSET + words.dur + TAIL).
     total = max(duration_plate(plate) or 0.0, configuration["DUR"])
 
-    context = Konteks(
+    context = Context(
         production=root,
         overlay_dir=overlay_dir,
         configuration=configuration,

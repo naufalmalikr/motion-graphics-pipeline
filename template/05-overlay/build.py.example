@@ -24,26 +24,26 @@ import sys
 from pathlib import Path
 
 
-def _cari_repo(mulai: Path) -> Path:
-    for p in [mulai, *mulai.parents]:
+def _find_repo(start: Path) -> Path:
+    for p in [start, *start.parents]:
         if (p / "scripts" / "overlay_engine.py").is_file():
             return p
-    raise SystemExit("ERROR: scripts/overlay_engine.py tidak ditemukan.")
+    raise SystemExit("ERROR: scripts/overlay_engine.py not found.")
 
 
-REPO_ROOT = _cari_repo(Path(__file__).resolve().parent)
+REPO_ROOT = _find_repo(Path(__file__).resolve().parent)
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import cues as cue_mod  # noqa: E402
 import overlay_engine as oe  # noqa: E402
 import overlay_kit as ok  # noqa: E402
 
 
-def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
-    word = konteks.word
-    total = konteks.total
+def build(context: "oe.Context") -> "oe.Result":
+    word = context.word
+    total = context.total
 
-    words_path = konteks.production / "04-audio" / "words.json"
-    script_path = konteks.production / "04-audio" / "script.json"
+    words_path = context.production / "04-audio" / "words.json"
+    script_path = context.production / "04-audio" / "script.json"
     C = cue_mod.Cues(
         words_path=words_path,
         script_path=script_path if script_path.is_file() else None,
@@ -51,74 +51,74 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     # Example cue from data. A missing anchor fails hard; there is no 2.0.
     cues = {"label": C.sentence("S01")}
 
-    chunks = oe.make_chunks(word, max_word=konteks.max_word,
-                            max_char=konteks.max_char)
+    chunks = oe.make_chunks(word, max_word=context.max_word,
+                            max_char=context.max_char)
     caps = oe.caption_clips(chunks, total)
 
     tl = oe.Timeline()
 
     # Progress bar at the top only. `loop=True` makes the tween finish before
     # `loop_out` empties the bar.
-    dasar = ok.progress_bar(total, tl, loop=True)
+    base = ok.progress_bar(total, tl, loop=True)
 
     # No loop still here. The scene renders frame N+1 (= frame 1) as a guard,
     # but the video only uses frames 1..N; frame N -> 1 is a normal motion
     # step. The overlay only has to make sure the last frame is clean of
     # text/progress.
-    konten_mulai = max(0.20, cues["label"])
+    content_start = max(0.20, cues["label"])
 
     # One headline below the top safe zone; the top holds only the progress bar.
     headline = oe.headline(
-        "headline-contoh", konten_mulai, total,
-        'CONTOH <span class="hl">LOGAM.</span>',
+        "headline-example", content_start, total,
+        'EXAMPLE <span class="hl">METAL.</span>',
         top=220, size=76,
     )
-    tl.slide_in("#headline-contoh", konten_mulai, dur=0.45)
+    tl.slide_in("#headline-example", content_start, dur=0.45)
 
     # One silver card: title + description only.
-    kartu = ok.text_card(
-        "card-contoh", konten_mulai + 0.3, total, "paper", 600, 260,
-        title="Judul kartu.",
-        description="Ganti title dan description dengan isi naskah.",
+    card_block = ok.text_card(
+        "card-example", content_start + 0.3, total, "paper", 600, 260,
+        title="Card title.",
+        description="Replace title and description with the narration content.",
     )
-    tl.slide_in("#card-contoh", konten_mulai + 0.3, dur=0.5, scale=0.96)
+    tl.slide_in("#card-example", content_start + 0.3, dur=0.5, scale=0.96)
 
     # One metallic chip row at the default CSS position (top 340).
     chips = ok.chip_row(
-        "chips-contoh", konten_mulai + 0.2,
-        max(0.2, total - (konten_mulai + 0.2)),
+        "chips-example", content_start + 0.2,
+        max(0.2, total - (content_start + 0.2)),
         [
             {"id": "chip-gold", "letter": "Au", "name": "GOLD",
-             "color": oe.GOLD, "ink": oe.OBSIDIAN, "besar": True},
+             "color": oe.GOLD, "ink": oe.OBSIDIAN, "large": True},
             {"id": "chip-bronze", "letter": "Br", "name": "BRONZE",
-             "color": oe.BRONZE_DEEP, "ink": oe.SILVER_2, "besar": True},
+             "color": oe.BRONZE_DEEP, "ink": oe.SILVER_2, "large": True},
             {"id": "chip-silver", "letter": "Ag", "name": "SILVER",
-             "color": oe.SILVER_3, "ink": oe.OBSIDIAN, "besar": True},
+             "color": oe.SILVER_3, "ink": oe.OBSIDIAN, "large": True},
             {"id": "chip-steel", "letter": "Fe", "name": "STEEL",
-             "color": oe.STEEL, "ink": oe.OBSIDIAN_3, "besar": True},
+             "color": oe.STEEL, "ink": oe.OBSIDIAN_3, "large": True},
         ],
     )
-    tl.slide_in("#chips-contoh", konten_mulai + 0.2, dur=0.4)
+    tl.slide_in("#chips-example", content_start + 0.2, dur=0.4)
 
     caption_html = oe.caption_html(caps, tl)
 
     # Fade all content and reset progress before the last video frame.
     oe.loop_out(tl, total)
 
-    isi = [
-        dasar,
+    content = [
+        base,
         headline,
-        kartu,
+        card_block,
         chips,
         caption_html,
     ]
-    css = oe.base_css(konteks.caption_bottom)
-    html_out = oe.html_document(total, css, isi, tl.lines)
+    css = oe.base_css(context.caption_bottom)
+    html_out = oe.html_document(total, css, content, tl.lines)
     return oe.Result(html_out, cues, chunks, caps)
 
 
 def main(argv=None):
-    return oe.run(bangun, argv=argv, description=__doc__)
+    return oe.run(build, argv=argv, description=__doc__)
 
 
 if __name__ == "__main__":

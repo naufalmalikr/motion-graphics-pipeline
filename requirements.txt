@@ -1,16 +1,16 @@
-# Pipeline inti
+# Core pipeline
 faster-whisper>=1.2.1
 edge-tts>=7.0.0
 soundfile>=0.13.0
 numpy>=2.0
 
-# faster-whisper 1.2.1 memakai av.open(metadata_errors=...), yang dihapus
-# di PyAV 19. Pin ke 18.x sampai faster-whisper menyesuaikan.
+# faster-whisper 1.2.1 calls av.open(metadata_errors=...), which was removed
+# in PyAV 19. Pin to 18.x until faster-whisper catches up.
 av>=11,<19
 
-# Opsional — pasang hanya kalau memakai engine terkait:
+# Optional — install only when using the related engine:
 #   google-cloud-texttospeech   (--engine google)
 #   piper-tts                   (--engine piper)
 
-# QA — contact sheet dan crop caption di scripts/qa_final.py
+# QA — contact sheet and caption crop in scripts/qa_final.py
 pillow>=10

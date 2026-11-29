@@ -1,9 +1,9 @@
-# Hasil render & audio (regenerable lewat run.py)
+# Render and audio output (regenerable via run.py)
 02-blender/*
 !02-blender/.gitkeep
 !02-blender/scene.py
 !02-blender/scene.py.example
-# Cache model 3D open source: regenerable lewat scripts/model_kit.py.
+# Open-source 3D model cache: regenerable via scripts/model_kit.py.
 02-blender/assets/models/*
 
 03-plate/*
@@ -19,28 +19,28 @@
 05-overlay/.hyperframes/
 05-overlay/assets/plate.mp4
 
-# Aset musik/SFX berlisensi milik produksi: TIDAK di-commit (P2-3).
-# music.json (data cue) tetap di-commit; file audionya tidak.
+# Licensed music/SFX assets belong to the production: NOT committed (P2-3).
+# music.json (cue data) stays committed; the audio files do not.
 05-overlay/assets/music/*
 !05-overlay/assets/music/.gitkeep
 05-overlay/assets/sfx/*
 !05-overlay/assets/sfx/.gitkeep
-# README + manifest berisi provenance/lisensi kit; file audionya tetap
-# tidak di-commit.
+# The README + manifest carry kit provenance/licensing; the audio files stay
+# uncommitted.
 !05-overlay/assets/sfx/README.md
 !05-overlay/assets/sfx/manifest.json
 
 06-output/*
 !06-output/.gitkeep
-# Skor juri adalah keputusan, bukan output regenerable. Simpan di repo
-# supaya laporan/riwayat bisa diverifikasi (P0-5).
+# The judge score is a decision, not regenerable output. Keep it in the repo
+# so the report/history can be verified (P0-5).
 !06-output/judge/
 !06-output/judge/*.json
 
-# Output ber-versi (P2-1) — semua isi 06-output regenerable.
-# Pola ini eksplisit supaya nama file versi tidak ikut ter-commit.
+# Versioned output (P2-1) — everything in 06-output is regenerable.
+# These patterns are explicit so versioned file names are never committed.
 06-output/*-v*.mp4
 06-output/*-phone.mp4
 06-output/*-nomusic.mp4
 
-# history.md sengaja TIDAK di-ignore: catatan versi ikut di-commit.
+# history.md is deliberately NOT ignored: the version record is committed.

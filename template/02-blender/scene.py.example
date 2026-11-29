@@ -21,7 +21,7 @@ Scene modes (arguments after `--`):
 `--dump PATH` writes the scene introspection for `scripts/qa_scene.py`.
 
 This template does not need `words.json`; a production that needs word cues
-calls `run(bangun, __file__, butuh_cues=True)` and uses `ktx.cues`.
+calls `run(build, __file__, need_cues=True)` and uses `ktx.cues`.
 
 Output (relative to the production folder):
     02-blender/preview.png       (build mode preview)
@@ -35,17 +35,17 @@ import sys
 from pathlib import Path
 
 FILE = Path(__file__).resolve()
-for _induk in [FILE.parent, *FILE.parent.parents]:
-    if (_induk / "scripts" / "scene_kit.py").is_file():
-        sys.path.insert(0, str(_induk / "scripts"))
+for _parent in [FILE.parent, *FILE.parent.parents]:
+    if (_parent / "scripts" / "scene_kit.py").is_file():
+        sys.path.insert(0, str(_parent / "scripts"))
         break
 else:
-    raise SystemExit("ERROR: scripts/scene_kit.py tidak ditemukan.")
+    raise SystemExit("ERROR: scripts/scene_kit.py not found.")
 
 from scene_kit import run  # noqa: E402
 
 
-def bangun(kit, ktx):
+def build(kit, ktx):
     """Example content: floor, 3D model, text, camera, one light.
 
     Prefer an open-source model: fill `01-research/models.json` then run
@@ -67,12 +67,12 @@ def bangun(kit, ktx):
         ref = kit.model(model_id, location=(0, 0, 0), size=1.8)
         print(f"[OK] model 3D: {ref.model.title} ({ref.model.license_name})")
     else:
-        print("[!] models.json kosong: memakai kubus fallback untuk contoh.")
+        print("[!] models.json is empty: using the fallback cube for the example.")
         kit.cube((1.4, 1.4, 1.6), (0, 0, 0.8),
                  kit.material("benda", (0.065, 0.070, 0.085), 0.30,
                               metallic=0.65))
 
-    kit.text("CONTOH", (-1.0, 1.2, 0.05),
+    kit.text("EXAMPLE", (-1.0, 1.2, 0.05),
              kit.material("tinta", (0.78, 0.52, 0.10), 0.30,
                           metallic=0.40), size=0.45)
 
@@ -96,4 +96,4 @@ def bangun(kit, ktx):
 
 
 if __name__ == "__main__":
-    run(bangun, __file__)
+    run(build, __file__)

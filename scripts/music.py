@@ -56,7 +56,7 @@ CLI (used by `06_finalize.sh` and `overlay_engine.py`):
     python scripts/music.py graph --production production/<slug> \
         --duration 60.13 --graph-out /tmp/mix.filter --shell [--nomusic]
 
-`mode` prints `tidak` (no music.json), `music` (there is a music bed), or
+`mode` prints `none` (no music.json), `music` (there is a music bed), or
 `sfx` (SFX only). `music_present()` means there is a music bed — one
 definition used by finalize, overlay, and tests, so `-nomusic` is never
 created when it would be identical to the main version.
@@ -143,16 +143,16 @@ def music_present(root) -> bool:
 
 
 def mode(root) -> str:
-    """`tidak` | `music` | `sfx` — validated first so typos are caught."""
+    """`none` | `music` | `sfx` — validated first so typos are caught."""
     data = load(music_path(root))
     if data is None:
-        return "tidak"
+        return "none"
     norm = validate(data, root)
     if norm["music"] is not None:
         return "music"
     if norm["sfx"]:
         return "sfx"
-    return "tidak"
+    return "none"
 
 
 # ------------------------------------------------------------
@@ -619,7 +619,7 @@ def main(argv=None) -> int:
                         help="Production folder (default: current folder)")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_mode = sub.add_parser("mode", help="print tidak|music|sfx")
+    p_mode = sub.add_parser("mode", help="print none|music|sfx")
     p_mode.add_argument("--production", metavar="DIR", default=argparse.SUPPRESS)
 
     p_ada = sub.add_parser("present",

@@ -309,7 +309,7 @@ class TestMusicPresent(unittest.TestCase):
 
     def test_without_music_json(self):
         self.assertFalse(music.music_present(self.root))
-        self.assertEqual(music.mode(self.root), "tidak")
+        self.assertEqual(music.mode(self.root), "none")
 
     def test_only_sfx_not_music(self):
         _production(self.root, bed=False, sfx=True)

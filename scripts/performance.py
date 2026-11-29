@@ -719,23 +719,20 @@ def analyze(root: Path, today: date, min_views: int = 0) -> dict:
 def format_number(value) -> str:
     if value is None:
         return "-"
-    text = f"{value:,}".replace(",", ".")
-    return text
+    return f"{value:,}"
 
 
 def format_percent(value) -> str:
     if value is None:
         return "-"
-    text = f"{value:.1f}".replace(".", ",")
-    return f"{text}%"
+    return f"{value:.1f}%"
 
 
 def format_avg(record: dict) -> str:
     if record["avg_watch_pct"] is not None:
         return format_percent(record["avg_watch_pct"])
     if record["avg_watch_sec"] is not None:
-        seconds = f"{record['avg_watch_sec']:.1f}".replace(".", ",")
-        return f"{seconds} dtk"
+        return f"{record['avg_watch_sec']:.1f} s"
     return "-"
 
 

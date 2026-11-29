@@ -216,7 +216,7 @@ def visibility_schedule(ranges, fps: int, frame_end: int,
 # Production configuration + paths
 # ============================================================
 @dataclass(frozen=True)
-class Konteks:
+class Context:
     """What scene content needs once the kit is ready."""
 
     kit: "Kit"
@@ -830,7 +830,7 @@ class Kit:
         os.makedirs(self.blend_dir, exist_ok=True)
         cues = self.cues() if need_cues else None
 
-        context = Konteks(
+        context = Context(
             self, scene, duration, source, frame_end, cues,
             frame_video=frame_video,
         )

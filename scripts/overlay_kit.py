@@ -21,7 +21,7 @@ engine for caption/labels:
 
     base = ok.progress_bar(total, tl)
     card = ok.text_card("card-x", start, end, "paper", 320, 340,
-                        title="Judul", description="Isi kartu.")
+                        title="Title", description="Card body.")
     chips = ok.chip_row("hook-chips", start, duration, [
         {"id": "hook-au", "letter": "Au", "name": "GOLD",
          "color": oe.GOLD, "ink": oe.OBSIDIAN, "large": True},

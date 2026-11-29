@@ -95,7 +95,7 @@ class TestTemplateUsesKit(unittest.TestCase):
     def test_template_scene_imports_kit(self):
         source = SCENE_TPL.read_text(encoding="utf-8")
         self.assertIn("from scene_kit import", source)
-        self.assertIn("run(bangun", source)
+        self.assertIn("run(build", source)
         self.assertIn("kit.model(", source)
         self.assertNotIn("primitive_cube_add", source)
         self.assertNotIn("read_factory_settings", source)

@@ -30,13 +30,13 @@
   },
   "sfx": [
     {
-      "file": "assets/sfx/klik.wav",
+      "file": "assets/sfx/click-soft.wav",
       "at": 0.4,
       "gain_db": -6,
       "_catatan": "Hook: a click right after the first word. 'at' = absolute seconds."
     },
     {
-      "file": "assets/sfx/nging.wav",
+      "file": "assets/sfx/type-tick.wav",
       "anchor": "S01 printer",
       "offset": 0.0,
       "gain_db": -8,
