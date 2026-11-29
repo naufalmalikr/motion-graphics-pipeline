@@ -37,11 +37,16 @@ DEFAULT_BUILD = "05-overlay/build.py"
 
 def find_build(root: Path, rel: str = DEFAULT_BUILD) -> Path | None:
     """The production overlay path (from job.env `OVERLAY`), or None."""
-    kandidat = Path(root) / rel
-    return kandidat if kandidat.is_file() else None
+    candidate = Path(root) / rel
+    return candidate if candidate.is_file() else None
 
 
 def main() -> None:
+    # `--help` must work outside a production folder: the production path is
+    # only resolved once we really need to dispatch.
+    if any(arg in ("-h", "--help") for arg in sys.argv[1:]):
+        print(__doc__)
+        return
     root = production_root()
     rel = load_jobcfg(root).get("OVERLAY", DEFAULT_BUILD)
     build = find_build(root, rel)
