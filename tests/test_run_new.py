@@ -45,7 +45,7 @@ class CreateProductionTest(unittest.TestCase):
 
             job_env = (target / "job.env").read_text(encoding="utf-8")
             self.assertIn("NAME=tes-judul", job_env)
-            self.assertNotIn("NAME=judul-produksi", job_env)
+            self.assertNotIn("NAME=production-title", job_env)
             # Only the NAME line is replaced; other values stay from the template.
             self.assertIn("SCENE=02-blender/scene.py", job_env)
             self.assertIn("TARGET_DUR=60", job_env)

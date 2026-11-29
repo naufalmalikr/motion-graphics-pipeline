@@ -60,7 +60,7 @@ from prodpaths import production_root  # noqa: E402
 
 # This order is also the --shell output order.
 DEFAULTS = {
-    "NAME": "judul-produksi",
+    "NAME": "production-title",
     "SCENE": "02-blender/scene.py",
     "OVERLAY": "05-overlay/build.py",
     "FPS": "30",

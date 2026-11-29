@@ -411,13 +411,13 @@ def create_production(name: str) -> Path:
             continue
         file.rename(file.with_name(file.name[:-len(".example")]))
 
-    # NAME in the template is still "judul-produksi". Replace only that line so
+    # NAME in the template is still "production-title". Replace only that line so
     # the film label matches the slug; other job.env values must not change.
     job_env = target_2 / "job.env"
     if job_env.exists():
         line = job_env.read_text(encoding="utf-8").splitlines(keepends=True)
         for i, b in enumerate(line):
-            if b.strip() == "NAME=judul-produksi":
+            if b.strip() == "NAME=production-title":
                 end = b[len(b.rstrip("\r\n")):]
                 line[i] = f"NAME={slug}{end}"
                 break
