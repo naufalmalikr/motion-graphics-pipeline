@@ -88,7 +88,7 @@ AUDIO="$ROOT/04-audio/narration-clean.wav"
 FINAL="$OUT/film-final.mp4"
 COVER="$OUT/cover.jpg"
 CAPTION="$OUT/caption.txt"
-NASKAH="$ROOT/01-research/narration.txt"
+NARRATION="$ROOT/01-research/narration.txt"
 SLUG="$(basename "$ROOT")"
 
 # Numbers come from job.env via scripts/jobcfg.py. Do not hardcode FPS/duration
@@ -108,16 +108,16 @@ CFG_SFX_DEFAULT="$(jobcfg_key SFX_DEFAULT)"
 echo "→ job.env: FPS ${CFG_FPS}, DUR ${CFG_DUR}s, ${CFG_FRAMES} frames"
 
 # Version for this finalization: VERSION (env/job.env) or last history + 1.
-VERSI="$("$PYTHON" "$SCRIPT_DIR/jobcfg.py" --production "$ROOT" \
+VERSION_NUM="$("$PYTHON" "$SCRIPT_DIR/jobcfg.py" --production "$ROOT" \
   --next-version | tr -d '[:space:]')"
-if [[ ! "$VERSI" =~ ^[1-9][0-9]*$ ]]; then
-  echo "ERROR: invalid version: '${VERSI}'. Check VERSION in job.env." >&2
+if [[ ! "$VERSION_NUM" =~ ^[1-9][0-9]*$ ]]; then
+  echo "ERROR: invalid version: '${VERSION_NUM}'. Check VERSION in job.env." >&2
   exit 1
 fi
-MAIN_V="$OUT/${SLUG}-v${VERSI}.mp4"
-PHONE="$OUT/${SLUG}-v${VERSI}-phone.mp4"
-NOMUSIC="$OUT/${SLUG}-v${VERSI}-nomusic.mp4"
-echo "→ version: v${VERSI} (${SLUG}-v${VERSI}.mp4)"
+MAIN_V="$OUT/${SLUG}-v${VERSION_NUM}.mp4"
+PHONE="$OUT/${SLUG}-v${VERSION_NUM}-phone.mp4"
+NOMUSIC="$OUT/${SLUG}-v${VERSION_NUM}-nomusic.mp4"
+echo "→ version: v${VERSION_NUM} (${SLUG}-v${VERSION_NUM}.mp4)"
 
 TARGET_I="${LOUDNESS_I:--16}"
 TARGET_TP="${LOUDNESS_TP:--1.5}"
@@ -149,7 +149,7 @@ OUTPUT="$OUT/.film-final.tmp.mp4"
 TMP_ANALYZE="$OUT/.loudnorm-pass1.log"
 TMP_MUXLOG="$OUT/.loudnorm-mux.log"
 TMP_EBUR="$OUT/.loudnorm-ebur128.log"
-TMP_PHONE="$OUT/.${SLUG}-v${VERSI}-phone.tmp.mp4"
+TMP_PHONE="$OUT/.${SLUG}-v${VERSION_NUM}-phone.tmp.mp4"
 # Music/SFX mix (P2-3): full wav + filter_complex + -nomusic master.
 TMP_MIX_MAIN="$OUT/.mix-main.wav"
 TMP_MIX_NOMUSIC="$OUT/.mix-nomusic.wav"
@@ -225,7 +225,7 @@ loudness_ok() {
 # Reads: PASS2_NOTE, NORM_TYPE, RES_I, RES_LRA, RES_TP.
 # $1 report path, $2 title (e.g. nomusic master), $3 verdict.
 write_loudness_report() {
-  local laporan="${1:-$LOUDNESS_REPORT}"
+  local report_path="${1:-$LOUDNESS_REPORT}"
   local title="${2:-film-final.mp4}"
   local verdict="$3"
   mkdir -p "$QA_DIR"
@@ -237,7 +237,7 @@ write_loudness_report() {
     echo "pass2: ${PASS2_NOTE} / mode=${NORM_TYPE}"
     echo "final result: I=${RES_I} LUFS, TP=${RES_TP} dBTP, LRA=${RES_LRA} LU"
     echo "verdict: ${verdict}"
-  } > "$laporan"
+  } > "$report_path"
 }
 
 # ------------------------------------------------------------
@@ -569,9 +569,9 @@ CAPTION_SRC="$ROOT/01-research/caption.txt"
 if [[ -f "$CAPTION_SRC" ]]; then
   cp "$CAPTION_SRC" "$CAPTION"
   echo "→ Caption from 01-research/caption.txt"
-elif [[ -f "$NASKAH" ]]; then
+elif [[ -f "$NARRATION" ]]; then
   {
-    cat "$NASKAH"
+    cat "$NARRATION"
     echo
     echo
     echo "What else should we cover? 👇"
@@ -650,10 +650,10 @@ elif [[ "$MUSIC_MODE" == "sfx" ]]; then
 fi
 CATATAN="$CATATAN; phone 720x1280"
 
-echo "→ History v${VERSI}"
+echo "→ History v${VERSION_NUM}"
 "$PYTHON" "$SCRIPT_DIR/history.py" \
   --production "$ROOT" \
-  --version "$VERSI" \
+  --version "$VERSION_NUM" \
   --duration "$DUR_FINAL" \
   --changes "${RIWAYAT_CATATAN:-finalize}" \
   --output "$OUTPUT_LIST" \
@@ -664,7 +664,7 @@ echo "→ History v${VERSI}"
 # 5. Report
 # ------------------------------------------------------------
 echo ""
-echo "✅ Done — film version v${VERSI}:"
+echo "✅ Done — film version v${VERSION_NUM}:"
 ls -lh "$FINAL" "$MAIN_V" "$PHONE" "$COVER" | awk '{print "   " $9 " — " $5}'
 echo ""
 echo "Check before posting:"
