@@ -15,36 +15,34 @@ Format naskah (01-riset/naskah.txt):
 
     Satu baris = satu kalimat, prefix S01|, S02|, ... opsional. Tanpa
     prefix, teks dipecah per kalimat (. ? !) dan ID dibuat otomatis.
-    Baris komentar yang diawali # diabaikan. Format paragraf lama
-    (satu paragraf tanpa ID) tetap didukung.
+    Baris komentar yang diawali # diabaikan. Paragraf tanpa ID juga
+    didukung (dipecah per kalimat).
 
     ID dan teks kalimat ditulis ke 04-audio/script.json:
         {"sentences": [{"sid": "S01", "text": "..."}], "text": "..."}
     ``text`` adalah gabungan tanpa ID yang dipakai untuk TTS (sudah
     melewati ejaan.json). Pakai --no-script-json untuk melewatinya.
     Pakai --script-only untuk hanya menulis script.json dari naskah (mis.
-    produksi lama yang words.json-nya sudah disetujui); narasi dan
-    words.json tidak disentuh.
+    produksi yang words.json-nya sudah disetujui); narasi dan words.json
+    tidak disentuh.
 
 Output:
     04-audio/narasi.wav
     04-audio/narasi-rapi.wav    (jeda dipangkas)
     04-audio/script.json        (kalimat + SID)
-    04-audio/words.json         schema baru:
+    04-audio/words.json         schema:
         {
           "dur": 59.999, "offset": 0.0, "tail": 0.4,
           "sentences": [{"sid": "S01", "text": "...", "start": 0.0, "end": 3.2}],
           "words": [{"sid": "S01", "word": "Coba", "start": 0.0, "end": 0.48}]
         }
-        Schema lama ([{word, start, end}, ...]) masih bisa dibaca oleh
-        align_captions.muat_words().
 
 Environment:
     TARGET_DUR   target durasi narasi dalam detik (default 60)
     AUDIO_PREP   default aktif (1): pangkas jeda ke 0.12/0.30 dtk, atempo
                  maks 1.10x kalau > TARGET_DUR, lalu loudnorm satu pass ke
-                 -16 LUFS. Set AUDIO_PREP=0/false/no/off untuk perilaku
-                 lama: pangkas jeda 0.15/0.4 tanpa atempo/loudnorm prep.
+                 -16 LUFS. Set AUDIO_PREP=0/false/no/off untuk mematikan
+                 prep: pangkas jeda 0.15/0.4 tanpa atempo/loudnorm.
                  Kalau setelah prep masih >65 dtk, script berhenti dan
                  meminta manusia memangkas naskah — tempo tidak dipaksa.
     OFFSET       metadata offset di words.json (default 0.0)
@@ -167,7 +165,7 @@ def pecah_kalimat(teks: str) -> list[str]:
 
 
 def parse_naskah(teks: str) -> list[dict]:
-    """Return [{"sid", "text"}] dari naskah prefixed atau paragraf lama."""
+    """Return [{"sid", "text"}] dari naskah prefixed atau paragraf tanpa ID."""
     baris = [
         b.strip() for b in teks.splitlines()
         if b.strip() and not b.strip().startswith("#")

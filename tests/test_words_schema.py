@@ -1,11 +1,11 @@
-"""Tes schema words.json lama/baru, validasi alignment, dan pemecahan naskah.
+"""Tes schema words.json, validasi alignment, dan pemecahan naskah.
 
 Jalankan dari akar repo:
     .venv/bin/python -m unittest tests.test_words_schema -v
 """
 
-import contextlib
 import importlib.util
+import contextlib
 import io
 import json
 import os
@@ -15,11 +15,10 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-PRODUCTION = REPO / "production" / "kenapa-layar-rgb-printer-cmy"
-NASKAH = PRODUCTION / "01-riset" / "naskah.txt"
-WORDS_PRODUKSI = PRODUCTION / "04-audio" / "words.json"
+FIXTURE = REPO / "tests" / "fixtures" / "selftest"
+WORDS_FIXTURE = FIXTURE / "04-audio" / "words.json"
 
-os.environ.setdefault("MGP_PRODUCTION", str(PRODUCTION))
+os.environ.setdefault("MGP_PRODUCTION", str(FIXTURE))
 sys.path.insert(0, str(REPO / "scripts"))
 
 import align_captions as ac  # noqa: E402
@@ -37,7 +36,7 @@ def _muat_modul_tts():
 tts = _muat_modul_tts()
 
 
-class TestSchemaLama(unittest.TestCase):
+class TestSchemaWords(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
@@ -45,40 +44,7 @@ class TestSchemaLama(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def _tulis_lama(self) -> Path:
-        path = self.dir / "words.json"
-        path.write_text(json.dumps([
-            {"word": "Halo", "start": 0.0, "end": 0.4},
-            {"word": "dunia.", "start": 0.4, "end": 0.9},
-        ]), encoding="utf-8")
-        return path
-
-    def test_muat_words_list_datar(self):
-        words, meta = ac.muat_words(self._tulis_lama())
-        self.assertIsInstance(words, list)
-        self.assertGreater(len(words), 0)
-        self.assertEqual(meta, {})
-        self.assertEqual(set(words[0]), {"word", "start", "end"})
-        self.assertLessEqual(words[0]["start"], words[0]["end"])
-
-    def test_muat_kompatibel_dengan_schema_lama(self):
-        words = self._tulis_lama()
-        naskah = self.dir / "naskah.txt"
-        naskah.write_text("Halo dunia.", encoding="utf-8")
-        kata, teks = ac.muat(naskah, words)
-        self.assertEqual(len(kata), len(teks.split()))
-        self.assertIn("start", kata[0])
-
-
-class TestSchemaBaru(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.dir = Path(self.tmp.name)
-
-    def tearDown(self):
-        self.tmp.cleanup()
-
-    def _tulis(self, data: dict) -> Path:
+    def _tulis(self, data) -> Path:
         path = self.dir / "words.json"
         path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return path
@@ -102,13 +68,20 @@ class TestSchemaBaru(unittest.TestCase):
         self.assertEqual(meta["tail"], 0.4)
         self.assertEqual(len(meta["sentences"]), 1)
 
-    def test_muat_schema_baru_produksi(self):
-        kata, naskah = ac.muat(NASKAH, WORDS_PRODUKSI)
-        self.assertEqual(len(kata), len(naskah.split()))
-        self.assertEqual(len(kata), 124)
-        words, meta = ac.muat_words(WORDS_PRODUKSI)
-        self.assertTrue(all("sid" in k for k in words))
-        self.assertEqual(len(meta["sentences"]), 20)
+    def test_muat_words_list_datar_ditolak(self):
+        path = self._tulis([
+            {"word": "Halo", "start": 0.0, "end": 0.4},
+            {"word": "dunia.", "start": 0.4, "end": 0.9},
+        ])
+        with self.assertRaises(ValueError):
+            ac.muat_words(path)
+
+    def test_muat_fixture_selftest(self):
+        words, meta = ac.muat_words(WORDS_FIXTURE)
+        self.assertGreater(len(words), 0)
+        self.assertTrue(all("sid" in kata for kata in words))
+        self.assertEqual(len(meta["sentences"]), 2)
+        self.assertAlmostEqual(meta["dur"], 2.0)
 
     def test_sid_kata_interpolasi_mengikuti_naskah(self):
         hasil = ac.selaraskan(
@@ -159,7 +132,7 @@ class TestValidasiKata(unittest.TestCase):
         self.assertEqual(laporan["gap_besar"], 1)
         self.assertAlmostEqual(laporan["gap"][0][0], 0.6, places=3)
 
-    def test_diff_allowlist_rgb_full_hd(self):
+    def test_diff_allowlist_istilah_teknis(self):
         whisper = [
             {"word": "Layar", "start": 0.0, "end": 0.2},
             {"word": "RGB", "start": 0.2, "end": 0.4},

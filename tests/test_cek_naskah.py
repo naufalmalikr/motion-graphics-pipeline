@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -12,38 +13,19 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import cek_naskah  # noqa: E402
 
-RGB = ROOT / "production" / "kenapa-layar-rgb-printer-cmy"
-RGB_NASKAH = (
-    ROOT
-    / "production"
-    / "kenapa-layar-rgb-printer-cmy"
-    / "01-riset"
-    / "naskah.txt"
-)
-RGB_FAKTA = (
-    ROOT
-    / "production"
-    / "kenapa-layar-rgb-printer-cmy"
-    / "01-riset"
-    / "fakta.md"
-)
-
 
 def check(laporan, cek_id):
     return next(c for c in laporan["checks"] if c["id"] == cek_id)
 
 
 class TestCekNaskah(unittest.TestCase):
-    def test_naskah_124_kata_bukan_fail(self):
-        teks, prefix = cek_naskah.read_naskah(RGB_NASKAH)
-        fakta = RGB_FAKTA.read_text(encoding="utf-8")
-        laporan = cek_naskah.lint_text(teks, fakta=fakta, mode="normal")
+    def test_naskah_150_kata_bukan_fail(self):
+        teks = " ".join(["kata"] * 150)
+        laporan = cek_naskah.lint_text(teks, mode="normal")
 
-        self.assertEqual(laporan["metrik"]["kata"], 124)
-        self.assertFalse(prefix)
-        self.assertIn(laporan["verdict"], ("PASS",))
-        self.assertNotEqual(laporan["exit_code"], 1)
-        self.assertNotEqual(check(laporan, "jumlah_kata")["status"], "fail")
+        self.assertEqual(laporan["metrik"]["kata"], 150)
+        self.assertEqual(check(laporan, "jumlah_kata")["status"], "ok")
+        self.assertEqual(laporan["exit_code"], 0)
 
     def test_naskah_lebih_165_kata_fail(self):
         teks = " ".join(["kata"] * 180)
@@ -131,24 +113,33 @@ class TestCekNaskah(unittest.TestCase):
         self.assertEqual(cek_naskah.kata_list(teks), ["Satu", "dua", "tiga", "Empat", "lima"])
 
     def test_cli_tail_dibaca_dari_job_env(self):
-        env = {
-            kunci: nilai
-            for kunci, nilai in os.environ.items()
-            if kunci not in ("TAIL", "MGP_PRODUCTION")
-        }
-        hasil = subprocess.run(
-            [
-                sys.executable,
-                str(ROOT / "scripts" / "cek_naskah.py"),
-                "--production",
-                str(RGB),
-                "--json",
-            ],
-            capture_output=True,
-            text=True,
-            cwd=str(ROOT),
-            env=env,
-        )
+        with tempfile.TemporaryDirectory() as tmp:
+            produksi = Path(tmp) / "produksi"
+            (produksi / "01-riset").mkdir(parents=True)
+            (produksi / "01-riset" / "naskah.txt").write_text(
+                " ".join(["kata"] * 150) + "\n", encoding="utf-8"
+            )
+            (produksi / "job.env").write_text(
+                "TAIL=0.134\n", encoding="utf-8"
+            )
+            env = {
+                kunci: nilai
+                for kunci, nilai in os.environ.items()
+                if kunci not in ("TAIL", "MGP_PRODUCTION")
+            }
+            hasil = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "cek_naskah.py"),
+                    "--production",
+                    str(produksi),
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                cwd=str(ROOT),
+                env=env,
+            )
 
         self.assertEqual(hasil.returncode, 0, hasil.stderr)
         laporan = json.loads(hasil.stdout)

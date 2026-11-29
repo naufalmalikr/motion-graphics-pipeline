@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """cek_label.py — lint label overlay dari `01-riset/labels.json` (P1-5).
 
-Label overlay (tag bab, chip, headline kecil) sekarang berasal dari data, bukan
-dari daftar hardcoded di `05-overlay/build.py`. Script ini memastikan data itu
+Label overlay (chip, headline) sekarang berasal dari data, bukan dari daftar
+hardcoded di `05-overlay/build.py`. Script ini memastikan data itu
 masih cocok dengan naskah, audio, dan fakta sebelum overlay dirender.
 
 Yang diperiksa:
@@ -14,10 +14,10 @@ Yang diperiksa:
 4. Durasi label > 0,3 detik; kalau ada `anchor_end` + `duration`, label tidak
    melewati cue berikutnya; label juga tidak melewati durasi film.
 5. Tidak ada dua label di area yang sama yang tumpang tindih > 0,05 detik.
-   `area` opsional dan default-nya `style`; tag dan headline di area berbeda
+   `area` opsional dan default-nya `style`; chip dan headline di area berbeda
    boleh tampil bersamaan, tetapi dua style berbeda di `area` yang sama tidak.
-6. Angka di teks label ada di `01-riset/fakta.md`. Nomor bab di awal teks
-   (`01 / LAYAR`, `08 / JAWABAN`) bukan klaim fakta dan tidak dicek.
+6. Semua digit di teks label ada di `01-riset/fakta.md`; tidak ada angka
+   yang dikecualikan.
 
 Contoh:
 
@@ -31,7 +31,7 @@ hilang atau `fakta.md` tidak ada). Tanpa `--strict`, peringatan hanya dicatat.
 Skema satu label:
 
     {"text": "SUBPIKSEL", "anchor": "S12 tiga subpiksel",
-     "offset": 0.0, "duration": 1.5, "style": "tag", "area": "tag"}
+     "offset": 0.0, "duration": 1.5, "style": "headline", "area": "headline"}
 
 `anchor` boleh SID kalimat (`S12`), `SID kata/frasa` (`S12 tiga subpiksel`),
 frasa lintas SID, atau `END` (akhir film). `anchor_end` opsional; kalau diisi,
@@ -68,8 +68,7 @@ DURASI_MIN = 0.3
 OVERLAP_TOLERAN = 0.05
 BATAS_TOLERAN = 0.05
 
-# Nomor bab di awal tag: "01 / LAYAR". Bukan angka fakta.
-ORDINAL_RE = re.compile(r"^\s*\d{1,2}\s*/\s*")
+# Semua digit di label adalah klaim yang harus ada di fakta.md.
 DIGIT_RE = re.compile(r"\d+(?:[.,]\d+)*")
 
 
@@ -88,8 +87,8 @@ def _fmt(nilai: float) -> str:
 
 
 def angka_label(teks: str) -> list[str]:
-    """Angka digit di teks label, tanpa nomor bab di awal."""
-    return DIGIT_RE.findall(ORDINAL_RE.sub("", str(teks)))
+    """Angka digit di teks label; semua wajib ada di fakta.md."""
+    return DIGIT_RE.findall(str(teks))
 
 
 def angka_ada_di_fakta(token: str, fakta: str) -> bool:
@@ -159,9 +158,8 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         checks.append(_check(
             "labels_json", "labels.json",
             "fail" if strict else "warn",
-            f"{labels_path} belum ada; produksi baru wajib punya labels.json. "
-            "Build overlay tanpa fallback akan gagal (fallback hanya untuk "
-            "legacy dengan --allow-fallback).",
+            f"{labels_path} belum ada; produksi wajib punya labels.json. "
+            "Build overlay akan gagal sampai file itu dibuat.",
         ))
     else:
         try:
@@ -177,7 +175,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
                 checks.append(_check(
                     "labels_kosong", "Label kosong", "warn",
                     "labels.json tidak berisi label; overlay tidak akan "
-                    "menampilkan tag bab.",
+                    "menampilkan label.",
                 ))
         except (ValueError, json.JSONDecodeError) as exc:
             checks.append(_check(
@@ -209,8 +207,8 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         anchor = str(lab.get("anchor", "")).strip()
         anchor_end = lab.get("anchor_end")
         anchor_end = str(anchor_end).strip() if anchor_end is not None else ""
-        style = str(lab.get("style", "tag")).strip().lower()
-        # Area visual label; default-nya style supaya data lama tetap jalan.
+        style = str(lab.get("style", "headline")).strip().lower()
+        # Area visual label; default-nya style kalau area tidak diisi.
         area = str(lab.get("area") or style).strip() or style
 
         if not teks:
@@ -350,7 +348,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         })
 
     # --- overlap hanya di area yang sama ---
-    # Default area = style, jadi data lama tetap dicek per gaya. Dua style
+    # Default area = style, jadi data label tetap dicek per gaya. Dua style
     # berbeda yang sengaja ditaruh di area yang sama tetap gagal.
     tumpang: list[str] = []
     for a in range(len(valid)):

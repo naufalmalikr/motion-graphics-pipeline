@@ -462,7 +462,7 @@ def filter_graph(music: dict | None, sfx: list[dict], durasi: float, *,
     """Bangun input + filter_complex + label untuk campuran audio.
 
     Return None kalau tidak ada musik dan tidak ada SFX: pemanggil harus
-    memakai narasi apa adanya (jalur lama), bukan graph kosong.
+    memakai narasi apa adanya, bukan graph kosong.
 
     - musik : `-stream_loop -1` (kalau `loop`) + `atrim` ke durasi + fade
       in/out + `volume` (ducking dari `duck_intervals`);

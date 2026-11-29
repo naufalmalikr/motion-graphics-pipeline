@@ -19,7 +19,6 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import jobcfg  # noqa: E402
 
-RGB = ROOT / "production" / "kenapa-layar-rgb-printer-cmy"
 SKRIP = ROOT / "scripts" / "jobcfg.py"
 
 
@@ -76,13 +75,11 @@ class TestPrioritas(BasisJobCfg):
         # Yang tidak ada di file tetap default.
         self.assertEqual(cfg["CAPTION_MAX_CHARS"], 34)
 
-    def test_brand_guard_default_lama_nonaktif(self):
-        # Produksi lama harus tetap bisa direproduksi; template baru set 1.
+    def test_brand_guard_dan_sfx_default_aktif(self):
         self.assertIn("BRAND_GUARD", jobcfg.URUTAN)
-        self.assertEqual(jobcfg.DEFAULTS["BRAND_GUARD"], "0")
+        self.assertEqual(jobcfg.DEFAULTS["BRAND_GUARD"], "1")
         self.assertIn("SFX_DEFAULT", jobcfg.URUTAN)
-        self.assertEqual(jobcfg.DEFAULTS["SFX_DEFAULT"], "0")
-        self.assertEqual(jobcfg.DEFAULTS["TOPBAR_LABEL"], "SAINS")
+        self.assertEqual(jobcfg.DEFAULTS["SFX_DEFAULT"], "1")
 
     def test_audio_prep_ada_di_urutan_dan_default_aktif(self):
         self.assertIn("AUDIO_PREP", jobcfg.URUTAN)
@@ -156,21 +153,6 @@ class TestShell(BasisJobCfg):
 
 
 class TestSchemaWords(BasisJobCfg):
-    def test_schema_lama_dur_dari_kata_terakhir(self):
-        self.tulis_job_env(OFFSET="0.2", TAIL="0.4")
-        self.tulis_words([
-            {"word": "satu", "start": 0.0, "end": 1.0},
-            {"word": "dua", "start": 1.0, "end": 2.5},
-        ])
-
-        cfg = jobcfg.muat(self.dir)
-
-        self.assertAlmostEqual(cfg["DUR"], 3.1)
-        self.assertEqual(cfg["FRAMES"], 93)
-        self.assertEqual(cfg["words"]["schema"], "lama")
-        self.assertEqual(cfg["words"]["count"], 2)
-        self.assertAlmostEqual(cfg["words"]["dur"], 2.5)
-
     def test_schema_baru_dur_dari_meta(self):
         self.tulis_job_env(TAIL="0.4")
         self.tulis_words({
@@ -187,7 +169,6 @@ class TestSchemaWords(BasisJobCfg):
 
         self.assertAlmostEqual(cfg["DUR"], 10.4)
         self.assertEqual(cfg["FRAMES"], 312)
-        self.assertEqual(cfg["words"]["schema"], "baru")
         self.assertEqual(cfg["words"]["count"], 1)
 
     def test_tanpa_words_json_pakai_target_dur(self):
@@ -201,9 +182,13 @@ class TestSchemaWords(BasisJobCfg):
 
     def test_frames_pembulatan(self):
         self.tulis_job_env(FPS=30, OFFSET="0.0", TAIL="0.0")
-        self.tulis_words([
-            {"word": "a", "start": 0.0, "end": 2.517},
-        ])
+        self.tulis_words({
+            "dur": 2.517,
+            "sentences": [{"sid": "S01", "text": "a", "start": 0.0,
+                           "end": 2.517}],
+            "words": [{"sid": "S01", "word": "a", "start": 0.0,
+                       "end": 2.517}],
+        })
 
         cfg = jobcfg.muat(self.dir)
 
@@ -213,9 +198,9 @@ class TestSchemaWords(BasisJobCfg):
 
 
 class TestNilaiCaptionDisetujui(unittest.TestCase):
-    """Selftest dan template harus memakai 300/54 yang disetujui manusia."""
+    """Selftest dan template harus memakai 300 yang disetujui manusia."""
 
-    def test_caption_bottom_dan_topbar_300_54(self):
+    def test_caption_bottom_300(self):
         berkas = (
             ROOT / "tests" / "fixtures" / "selftest" / "job.env",
             ROOT / "template" / "job.env.example",
@@ -224,45 +209,6 @@ class TestNilaiCaptionDisetujui(unittest.TestCase):
             with self.subTest(path=str(path.relative_to(ROOT))):
                 nilai = jobcfg.baca_env_file(path)
                 self.assertEqual(nilai["CAPTION_BOTTOM"], "300")
-                self.assertEqual(nilai["TOPBAR_TOP"], "54")
-
-
-class TestProduksiRgb(unittest.TestCase):
-    def setUp(self):
-        self.patch_env = mock.patch.dict(os.environ, {}, clear=False)
-        self.patch_env.start()
-        for kunci in jobcfg.URUTAN:
-            os.environ.pop(kunci, None)
-
-    def tearDown(self):
-        self.patch_env.stop()
-
-    def test_angka_produksi_rgb(self):
-        cfg = jobcfg.muat(RGB)
-
-        self.assertEqual(cfg["FPS"], 30)
-        # Produksi RGB memakai TAIL=0.134 (bukan default 0.4) supaya DUR
-        # tetap cocok dengan plate 1804 frame yang sudah dirender:
-        #   0.0 + 59.999 + 0.134 = 60.133 dtk -> 1804 frame.
-        self.assertAlmostEqual(cfg["TAIL"], 0.134)
-        self.assertAlmostEqual(cfg["DUR"], 60.133, places=3)
-        self.assertEqual(cfg["FRAMES"], 1804)
-        self.assertEqual(cfg["CAPTION_MAX_WORDS"], 6)
-        self.assertEqual(cfg["CAPTION_MAX_CHARS"], 34)
-        self.assertEqual(cfg["CAPTION_BOTTOM"], 300)
-        self.assertEqual(cfg["TOPBAR_TOP"], 54)
-        self.assertEqual(cfg["SPP"], 16)
-        self.assertEqual(cfg["AUDIO_PREP"], "1")
-        self.assertEqual(cfg["words"]["count"], 124)
-
-    def test_tail_words_json_selaras_job_env(self):
-        cfg = jobcfg.muat(RGB)
-        words = json.loads(
-            (RGB / "04-audio" / "words.json").read_text(encoding="utf-8")
-        )
-
-        self.assertAlmostEqual(words["tail"], cfg["TAIL"])
-        self.assertAlmostEqual(words["tail"], 0.134)
 
 
 if __name__ == "__main__":

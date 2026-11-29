@@ -43,7 +43,7 @@ Yang perlu diisi sebelum menjalankan pipeline:
 |---|---|---|
 | `TITIK_PERIKSA.md` | checklist Gate 0–4 untuk produksi ini | `template/TITIK_PERIKSA.md.example` |
 | `laporan.md` | laporan produksi | `template/laporan.md.example` |
-| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `TOPBAR_LABEL`, `BRAND_GUARD`, `SFX_DEFAULT`, `SPP` | `template/job.env.example` |
+| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `BRAND_GUARD`, `SFX_DEFAULT`, `SPP` | `template/job.env.example` |
 | `02-blender/scene.py` | scene minimal produksi | `template/02-blender/scene.py.example` |
 | `05-overlay/build.py` | konten overlay minimal | `template/05-overlay/build.py.example` |
 | `01-riset/labels.json` | label + kata anchor | `template/01-riset/labels.json.example` |
@@ -111,14 +111,13 @@ Sejak **P2-7**, keduanya bertumpuk di kit bersama:
 | Kit | Isi |
 |---|---|
 | `scripts/scene_kit.py` | material, primitif, kamera/tracking, lampu, visibilitas shot, setup render, mode scene (`build/blend/none/still/list/anim`), dump `qa_scene.py` |
-| `scripts/overlay_kit.py` | `safe_area`, `text_card`, `chip_row`, `stat_counter`, `progress_bar`, `label_tag` di atas `overlay_engine` |
+| `scripts/overlay_kit.py` | `safe_area`, `text_card` (title + description), `chip_row` metalik, `stat_counter`, `progress_bar` di atas `overlay_engine` |
 
 Mesin overlay (`buat_chunks`, `caption_html`, `Timeline`, `label_clips`,
 `css_dasar`, `dokumen_html`) tetap di `scripts/overlay_engine.py`; kit tidak
 menyalin caption karaoke atau timeline. Caption tetap karaoke, maks **6 kata /
-34 karakter** per blok. Kalau produksi belum punya `05-overlay/build.py`,
-`scripts/05_build_overlay.py` memakai konten legacy RGB supaya produksi lama
-tetap bisa direproduksi.
+34 karakter** per blok. Setiap produksi wajib punya `05-overlay/build.py`;
+kalau tidak ada, build gagal dengan pesan jelas.
 
 
 Batas keras yang tidak boleh dilanggar: durasi final **58–62 detik**

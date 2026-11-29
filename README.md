@@ -114,9 +114,8 @@ pipeline tetap mencantumkannya; CC BY wajib menyebut penulis, lisensi, sumber,
 dan perubahan. Kalau metadata tidak lengkap atau lisensinya tidak diizinkan,
 `model_kit.py` berhenti dan finalisasi tidak jalan.
 
-Produksi baru memakai `BRAND_GUARD=1` di `job.env`: kata **bedah** dan
-turunannya ditolak di naskah, caption, label, cover, dan teks 3D. Produksi lama
-default `0` supaya output yang sudah disetujui tetap bisa direproduksi.
+Semua produksi memakai `BRAND_GUARD=1` di `job.env`: kata **bedah** dan
+turunannya ditolak di naskah, caption, label, cover, dan teks 3D.
 
 ## Audio
 

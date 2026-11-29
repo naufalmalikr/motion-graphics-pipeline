@@ -6,14 +6,13 @@
 #   bash ../../scripts/02_render_plate.sh --resume         # lanjutkan render terputus
 #   bash ../../scripts/02_render_plate.sh --range 6-6      # render satu rentang saja
 #   bash ../../scripts/02_render_plate.sh --dry-run ...    # cetak rencana, tidak render
-#   bash ../../scripts/02_render_plate.sh 1 30             # cara lama = --range 1-30
 #
 # Opsi:
 #   --resume      Lewati frame yang sudah ada, HANYA kalau manifest cocok:
 #                 sha256 scene.blend + jumlah frame + fps + samples sama, dan
 #                 plate tidak ditandai partial. Tanpa manifest = render penuh
 #                 (dengan peringatan).
-#   --range A-B   Render hanya frame A–B. Frame lama di rentang itu dipindah ke
+#   --range A-B   Render hanya frame A–B. Frame sebelumnya di rentang itu dipindah ke
 #                 03-plate.old/<timestamp>/ sebelum render (tidak dihapus).
 #   --dry-run     Cetak rencana: frame yang dirender, arsip, isi manifest.
 #                 Tidak memindahkan frame, tidak merender, tidak menulis
@@ -21,14 +20,14 @@
 #   --force       Izinkan render penuh non-interaktif saat hash scene berubah,
 #                 dan izinkan --clean-old. Tanpa ini, perubahan hash di TTY
 #                 minta konfirmasi; di non-TTY script berhenti dengan pesan.
-#   --clean-old   Hapus frame lama, bukan arsipkan. Hanya berlaku bersama
+#   --clean-old   Hapus frame sebelumnya, bukan arsipkan. Hanya berlaku bersama
 #                 --force.
 #   -h, --help    Bantuan.
 #
 # Manifest: 03-plate/manifest.json (ditulis atomik), berisi:
 #   scene_sha256, frames, fps, samples, first, last, started_at, finished_at,
 #   blender, mode ("full" | "range" | "resume"), partial, ranges.
-#   partial=true berarti plate campuran (sebagian frame dari scene lama),
+#   partial=true berarti plate campuran (sebagian frame dari scene sebelumnya),
 #   sehingga --resume berikutnya tidak boleh melompati frame.
 #
 # Output: 03-plate/f_0001.png, f_0002.png, ...
@@ -47,7 +46,6 @@ FORCE=0
 CLEAN_OLD=0
 DRY_RUN=0
 RANGES=()
-POSITIONAL=()
 
 usage() {
   sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -64,19 +62,9 @@ while [[ $# -gt 0 ]]; do
       RANGES+=("$2"); shift 2 ;;
     --range=*) RANGES+=("${1#--range=}"); shift ;;
     -h|--help) usage; exit 0 ;;
-    --) shift; POSITIONAL+=("$@"); break ;;
-    -*) echo "ERROR: opsi tidak dikenal: $1" >&2; exit 1 ;;
-    *) POSITIONAL+=("$1"); shift ;;
+    *) echo "ERROR: argumen/opsi tidak dikenal: $1" >&2; exit 1 ;;
   esac
 done
-
-# Cara lama: `02_render_plate.sh 1 30`.
-if [[ ${#POSITIONAL[@]} -ge 2 ]]; then
-  RANGES+=("${POSITIONAL[0]}-${POSITIONAL[1]}")
-elif [[ ${#POSITIONAL[@]} -eq 1 ]]; then
-  echo "ERROR: argumen posisi harus dua angka: START END." >&2
-  exit 1
-fi
 
 if [[ ${#RANGES[@]} -gt 1 ]]; then
   echo "ERROR: hanya satu --range per pemanggilan." >&2
@@ -114,7 +102,7 @@ if [[ ! -f "$BLEND" ]]; then
     echo "⚠️  $BLEND tidak ada — dry-run lanjut tanpa metadata scene." >&2
   else
     echo "ERROR: $BLEND tidak ada." >&2
-    echo "Jalankan dulu: blender -b --python ../../scripts/01_scene_template.py" >&2
+    echo "Jalankan dulu: blender -b --python 02-blender/scene.py" >&2
     exit 1
   fi
 fi
@@ -233,7 +221,7 @@ archive_range() {
     fi
   done
   if (( moved > 0 )); then
-    echo "→ $moved frame lama diarsipkan ke $dest/"
+    echo "→ $moved frame sebelumnya diarsipkan ke $dest/"
   fi
 }
 
@@ -255,7 +243,7 @@ delete_range() {
     fi
   done
   if (( deleted > 0 )); then
-    echo "→ $deleted frame lama dihapus (--clean-old --force)"
+    echo "→ $deleted frame sebelumnya dihapus (--clean-old --force)"
   fi
 }
 
@@ -391,9 +379,9 @@ if [[ -n "$RANGE_A" ]]; then
 
   echo "→ Mode: range $RANGE_A–$RANGE_B"
   if (( CLEAN_OLD )); then
-    echo "   Frame lama di rentang akan dihapus (--clean-old --force)."
+    echo "   Frame sebelumnya di rentang akan dihapus (--clean-old --force)."
   else
-    echo "   Frame lama di rentang diarsipkan ke 03-plate.old/ dulu."
+    echo "   Frame sebelumnya di rentang diarsipkan ke 03-plate.old/ dulu."
   fi
   if (( CLEAN_OLD )); then
     if (( ! FORCE )); then
@@ -414,7 +402,7 @@ if [[ -n "$RANGE_A" ]]; then
     PARTIAL="false"
   else
     PARTIAL="true"
-    echo "⚠️  Plate jadi campuran: frame di luar $RANGE_A–$RANGE_B berasal dari scene lama." >&2
+    echo "⚠️  Plate jadi campuran: frame di luar $RANGE_A–$RANGE_B berasal dari scene sebelumnya." >&2
     echo "    Jangan encode sebelum render penuh kalau scene memang berubah." >&2
   fi
 
@@ -437,7 +425,7 @@ fi
 if (( RESUME )); then
   if [[ ! -f "$MANIFEST" ]]; then
     echo "⚠️  --resume: manifest tidak ada di $MANIFEST." >&2
-    echo "    Tidak bisa memastikan frame lama cocok; render penuh." >&2
+    echo "    Tidak bisa memastikan frame sebelumnya cocok; render penuh." >&2
     STARTED=$(now_iso)
     if (( EXISTING > 0 )); then
       archive_range 0 999999999
@@ -456,7 +444,7 @@ if (( RESUME )); then
     echo "    manifest : sha=${MH:0:12} frames=$(manifest_get frames || true) fps=$(manifest_get fps || true) samples=$(manifest_get samples || true) partial=$(manifest_get partial || true)" >&2
     echo "    sekarang : sha=${SCENE_SHA:0:12} frames=$FRAMES fps=$FPS samples=$SAMPLES" >&2
     if [[ "$MH" != "$SCENE_SHA" ]]; then
-      confirm_or_die "Scene berubah (hash berbeda). Render penuh dan arsipkan frame lama?"
+      confirm_or_die "Scene berubah (hash berbeda). Render penuh dan arsipkan frame sebelumnya?"
     fi
     STARTED=$(now_iso)
     if (( EXISTING > 0 )); then
@@ -534,23 +522,23 @@ if (( EXISTING > 0 )); then
     exit 1
   fi
   if (( CLEAN_OLD )); then
-    AKSI_LAMA="dihapus (--clean-old --force)"
+    AKSI_FRAME="dihapus (--clean-old --force)"
   else
-    AKSI_LAMA="diarsipkan ke 03-plate.old/ (tidak dihapus)"
+    AKSI_FRAME="diarsipkan ke 03-plate.old/ (tidak dihapus)"
   fi
   if [[ -f "$MANIFEST" ]]; then
     MH=$(manifest_get scene_sha256 || true)
     if [[ "$MH" != "$SCENE_SHA" ]]; then
       echo "⚠️  scene.blend berubah sejak render terakhir." >&2
-      echo "    lama: ${MH:0:12}…  baru: ${SCENE_SHA:0:12}…" >&2
-      echo "    Frame lama akan $AKSI_LAMA." >&2
-      confirm_or_die "Render penuh ulang? $EXISTING frame lama akan $AKSI_LAMA."
+      echo "    sebelumnya: ${MH:0:12}…  baru: ${SCENE_SHA:0:12}…" >&2
+      echo "    Frame sebelumnya akan $AKSI_FRAME." >&2
+      confirm_or_die "Render penuh ulang? $EXISTING frame sebelumnya akan $AKSI_FRAME."
     else
-      echo "→ Hash scene sama dengan manifest; frame lama tetap diarsipkan sebelum render."
+      echo "→ Hash scene sama dengan manifest; frame sebelumnya tetap diarsipkan sebelum render."
     fi
   else
-    echo "⚠️  Manifest tidak ada; status frame lama tidak diketahui." >&2
-    echo "    Frame lama akan $AKSI_LAMA." >&2
+    echo "⚠️  Manifest tidak ada; status frame sebelumnya tidak diketahui." >&2
+    echo "    Frame sebelumnya akan $AKSI_FRAME." >&2
   fi
 
   if (( CLEAN_OLD )); then

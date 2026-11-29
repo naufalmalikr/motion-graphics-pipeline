@@ -4,26 +4,26 @@
     "anchor: SID kalimat ('S12'), 'SID kata/frasa' ('S12 tiga subpiksel'), frasa lintas SID, atau 'END' (akhir film).",
     "anchor_end: opsional, penanda cue berikutnya. Kalau ada, label berakhir di situ; kalau tidak, isi duration.",
     "offset: geser waktu (detik) dari anchor. Jaga |offset| <= 0.3 supaya cek_label PASS.",
-    "style: tag | chip | headline. chip/headline boleh punya field tampilan opsional (top, size, color, letter, name, left, ink).",
+    "style: chip | headline. chip/headline boleh punya field tampilan opsional (top, size, color, letter, name, left, ink).",
     "area: opsional, default = style. Dua label hanya dianggap bentrok kalau area-nya sama.",
-    "Teks label yang memuat angka (selain nomor bab '01 / ...') harus ada di 01-riset/fakta.md."
+    "Teks label yang memuat angka harus ada di 01-riset/fakta.md."
   ],
   "labels": [
     {
-      "text": "01 / MULAI",
+      "text": "MULAI",
       "anchor": "S01",
       "anchor_end": "S02",
       "offset": 0.0,
-      "style": "tag",
-      "area": "tag"
+      "style": "headline",
+      "area": "headline"
     },
     {
-      "text": "02 / CARA KERJA",
+      "text": "CARA KERJA",
       "anchor": "S02",
       "anchor_end": "S03",
       "offset": 0.0,
-      "style": "tag",
-      "area": "tag"
+      "style": "headline",
+      "area": "headline"
     }
   ]
 }

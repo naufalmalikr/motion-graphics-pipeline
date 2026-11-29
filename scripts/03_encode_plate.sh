@@ -50,10 +50,13 @@ ffmpeg -y -v warning \
   -movflags +faststart \
   "$DEST"
 
-# Frame pertama dipakai overlay sebagai loop halus di detik terakhir.
-if [[ -f "$SRC/f_0001.png" ]]; then
-  cp -f "$SRC/f_0001.png" "$DEST_DIR/loop-frame.png"
-  echo "→ Loop frame: $DEST_DIR/loop-frame.png"
+# Frame pertama dari plate TERENKODE dipakai overlay sebagai loop di frame
+# terakhir. Ambil dari video, bukan PNG sumber, supaya warna/kompresi loop
+# sama dengan frame 0 yang dilihat pemutar.
+if [[ -f "$DEST" ]]; then
+  ffmpeg -y -v error -i "$DEST" -frames:v 1 -update 1 \
+    "$DEST_DIR/loop-frame.png"
+  echo "→ Loop frame: $DEST_DIR/loop-frame.png (dari plate terenkode)"
 fi
 
 SIZE=$(du -h "$DEST" | cut -f1)

@@ -2,7 +2,7 @@
 
 Test ini sengaja hanya memindai dokumen arus utama (README, TUTORIAL, AGENTS,
 template/README). Catatan historis di `laporan.md` tidak dipindai karena angka
-lama di sana memang bagian dari riwayat produksi.
+di sana memang bagian dari riwayat produksi.
 """
 
 from __future__ import annotations
@@ -17,10 +17,8 @@ MAIN_DOCS = (
     "AGENTS.md",
     "template/README.md",
 )
-PRODUCTION = ROOT / "production" / "kenapa-layar-rgb-printer-cmy"
 TITIK_FILES = (
     ROOT / "template" / "TITIK_PERIKSA.md.example",
-    PRODUCTION / "TITIK_PERIKSA.md",
 )
 
 # Frasa yang sudah tidak benar setelah P0-8/P1-2/P0-5 mendarat.
@@ -30,7 +28,6 @@ STALE_PHRASES = (
     "naskah 95-130",
     "Threshold: kalau rata-rata < 7",
     "Setelah semua branch P0 digabung",
-    "Jalankan `../../scripts/01_scene_template.py`",
 )
 
 
@@ -56,26 +53,13 @@ class DocsConsistencyTest(unittest.TestCase):
             with self.subTest(doc=nama):
                 self.assertIn("script.json", self._read(ROOT / nama))
 
-    def test_artefak_produksi_dan_gitignore(self) -> None:
-        self.assertTrue(
-            (PRODUCTION / "04-audio" / "script.json").is_file(),
-            "04-audio/script.json harus ada dan committed",
+    def test_template_gitignore_menyimpan_script_json(self) -> None:
+        nama = ROOT / "template" / ".gitignore"
+        self.assertIn(
+            "!04-audio/script.json",
+            self._read(nama),
+            "script.json harus dikecualikan dari pola ignore audio",
         )
-        self.assertTrue(
-            (PRODUCTION / "TITIK_PERIKSA.md").is_file(),
-            "TITIK_PERIKSA.md produksi harus ada",
-        )
-
-        for nama in (
-            PRODUCTION / ".gitignore",
-            ROOT / "template" / ".gitignore",
-        ):
-            with self.subTest(gitignore=str(nama.relative_to(ROOT))):
-                self.assertIn(
-                    "!04-audio/script.json",
-                    self._read(nama),
-                    "script.json harus dikecualikan dari pola ignore audio",
-                )
 
     def test_titik_periksa_memakai_perintah_nyata(self) -> None:
         for path in TITIK_FILES:

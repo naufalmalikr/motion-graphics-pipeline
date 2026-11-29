@@ -12,15 +12,14 @@ Sumber, urut dari yang paling kuat:
     DUR    = OFFSET + words.dur + TAIL
     FRAMES = round(DUR * FPS)
 
-Schema lama (`[{word, start, end}, ...]`): `words.dur` = `end` kata terakhir.
-Schema baru (`{dur, offset, tail, sentences, words}`): `words.dur` = `dur`.
-Kalau `words.json` belum ada, `DUR = TARGET_DUR` dan `words` bernilai `null`
-(bukan error).
+`words.json` berbentuk `{dur, offset, tail, sentences, words}`; `words.dur`
+dipakai langsung. Kalau `words.json` belum ada, `DUR = TARGET_DUR` dan
+`words` bernilai `null` (bukan error).
 
 `AUDIO_PREP` adalah saklar prep audio di `scripts/04_tts_align.py` dan
 disimpan sebagai string, bukan INT/FLOAT: `1` (default) memakai pangkas jeda
-0.12/0.30 dtk + atempo maks 1.10x + loudnorm prep; `0` memakai perilaku lama
-(0.15/0.4 tanpa atempo/loudnorm). `run.py` meneruskan nilai ini apa adanya ke
+0.12/0.30 dtk + atempo maks 1.10x + loudnorm prep; `0` memakai pangkas jeda
+0.15/0.4 tanpa atempo/loudnorm. `run.py` meneruskan nilai ini apa adanya ke
 script tahap lewat environment.
 
 Cara pakai:
@@ -68,16 +67,11 @@ DEFAULTS = {
     "CAPTION_MAX_WORDS": "6",
     "CAPTION_MAX_CHARS": "34",
     "CAPTION_BOTTOM": "300",
-    "TOPBAR_TOP": "54",
-    # Label kanal di topbar/cover. Jangan memakai nama brand; isi kata netral
-    # seperti "SAINS", "SAINS WARNA", atau "SAINS DAPUR".
-    "TOPBAR_LABEL": "SAINS",
-    # 1 = cek kata brand terlarang sebelum render/finalisasi. Produksi lama
-    # default 0 supaya tetap bisa direproduksi; template baru memakai 1.
-    "BRAND_GUARD": "0",
+    # 1 = cek kata brand terlarang sebelum render/finalisasi.
+    "BRAND_GUARD": "1",
     # 1 = buat musik.json default (tick label + thump punchline) kalau file
-    # itu belum ada. Produksi lama default 0; template baru memakai 1.
-    "SFX_DEFAULT": "0",
+    # itu belum ada.
+    "SFX_DEFAULT": "1",
     "SPP": "16",
 }
 
@@ -86,7 +80,7 @@ URUTAN = list(DEFAULTS)
 # Nilai yang harus jadi angka (bukan string) di JSON.
 INT_KEYS = {
     "FPS", "CAPTION_MAX_WORDS", "CAPTION_MAX_CHARS",
-    "CAPTION_BOTTOM", "TOPBAR_TOP", "SPP",
+    "CAPTION_BOTTOM", "SPP",
 }
 FLOAT_KEYS = {"OFFSET", "TAIL", "TARGET_DUR"}
 
@@ -197,21 +191,13 @@ def _durasi_words(words_path: Path) -> tuple[float | None, dict | None]:
         from align_captions import muat_words
 
     kata, meta = muat_words(words_path)
+    if "dur" not in meta:
+        raise ValueError(f"{words_path}: 'dur' wajib ada di words.json")
 
-    if meta and "dur" in meta:
-        schema = "baru"
-        dur = float(meta["dur"])
-    elif kata:
-        schema = "lama"
-        dur = float(kata[-1]["end"])
-    else:
-        schema = "baru" if meta else "lama"
-        dur = None
-
+    dur = float(meta["dur"])
     info = {
-        "schema": schema,
         "count": len(kata),
-        "dur": round(dur, 3) if dur is not None else None,
+        "dur": round(dur, 3),
     }
     return dur, info
 

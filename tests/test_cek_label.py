@@ -59,7 +59,7 @@ def buat_produksi(tmp: str, labels, fakta: str = FAKTA) -> Path:
 
 def label(**ubah):
     data = {"text": "PRINTER", "anchor": "S01 printer",
-            "offset": 0.0, "duration": 0.6, "style": "tag"}
+            "offset": 0.0, "duration": 0.6, "style": "chip"}
     data.update(ubah)
     return data
 
@@ -122,7 +122,7 @@ class TestCekLabel(unittest.TestCase):
     def test_overlap_style_beda_area_sama_fail(self):
         laporan = self._lint([
             label(text="A", anchor="S01 printer", duration=1.0,
-                  style="tag", area="kanan-atas"),
+                  style="chip", area="kanan-atas"),
             label(text="B", anchor="S01 sekarang", duration=1.0,
                   style="headline", area="kanan-atas"),
         ])
@@ -134,7 +134,7 @@ class TestCekLabel(unittest.TestCase):
     def test_overlap_style_beda_area_beda_tidak_fail(self):
         laporan = self._lint([
             label(text="A", anchor="S01 printer", duration=1.0,
-                  style="tag", area="kanan-atas"),
+                  style="chip", area="kanan-atas"),
             label(text="B", anchor="S01 sekarang", duration=1.0,
                   style="headline", area="tengah"),
         ])
@@ -154,9 +154,11 @@ class TestCekLabel(unittest.TestCase):
         ])
         self.assertEqual(laporan["verdict"], "PASS", laporan["checks"])
 
-    def test_nomor_bab_bukan_angka_fakta(self):
-        laporan = self._lint([label(text="01 / LAYAR", duration=0.6)])
-        self.assertEqual(laporan["verdict"], "PASS", laporan["checks"])
+    def test_angka_awal_wajib_ada_di_fakta(self):
+        laporan = self._lint([label(text="01 LAYAR", duration=0.6)])
+        self.assertEqual(laporan["verdict"], "FAIL")
+        gagal = [c for c in laporan["checks"] if c["status"] == "fail"]
+        self.assertTrue(any("01" in c["detail"] for c in gagal))
 
     def test_offset_di_luar_toleransi_fail(self):
         laporan = self._lint([label(offset=0.4)])

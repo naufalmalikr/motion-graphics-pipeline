@@ -84,10 +84,15 @@ class TestVersiBerikut(Basis):
     def test_jumlah_kata_dari_words_json(self):
         audio = self.root / "04-audio"
         audio.mkdir()
-        words = [
-            {"word": "satu", "start": 0.0, "end": 0.5},
-            {"word": "dua", "start": 0.5, "end": 1.0},
-        ]
+        words = {
+            "dur": 1.0,
+            "sentences": [{"sid": "S01", "text": "satu dua",
+                           "start": 0.0, "end": 1.0}],
+            "words": [
+                {"sid": "S01", "word": "satu", "start": 0.0, "end": 0.5},
+                {"sid": "S01", "word": "dua", "start": 0.5, "end": 1.0},
+            ],
+        }
         (audio / "words.json").write_text(json.dumps(words), encoding="utf-8")
         self.assertEqual(jobcfg.jumlah_kata(self.root), 2)
         self.assertIsNone(jobcfg.jumlah_kata(self.root / "kosong"))

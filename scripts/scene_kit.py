@@ -114,11 +114,7 @@ def argumen_skrip(argv=None) -> list[str]:
 
 
 def parser_scene() -> argparse.ArgumentParser:
-    """Parser argumen mode scene.
-
-    Sengaja toleran terhadap pemanggilan lama: tanpa argumen berarti `build`,
-    dan `--no-render` berarti `none`.
-    """
+    """Parser argumen mode scene; tanpa argumen berarti `build`."""
     p = argparse.ArgumentParser(
         prog="scene.py",
         description="Bangun scene produksi dan render sesuai mode.",
@@ -148,8 +144,6 @@ def parser_scene() -> argparse.ArgumentParser:
     p.add_argument("--dump", help="tulis introspeksi scene ke JSON")
     p.add_argument("--save-blend", action="store_true",
                    help="simpan .blend juga pada mode still/list/anim")
-    p.add_argument("--no-render", action="store_true",
-                   help="alias lama untuk mode none")
     return p
 
 
@@ -201,10 +195,10 @@ def jadwal_visibilitas(ranges, fps: int, frame_end: int,
                        durasi: float) -> list[tuple[int, bool]]:
     """Keyframe visibilitas `(frame, terlihat)` untuk satu objek.
 
-    Aturannya sama dengan scene RGB: objek tersembunyi di frame 1, muncul di
-    awal tiap rentang shot, lalu hilang di akhir shot (kecuali shot terakhir
-    menyentuh akhir film). Objek tetap `hide_render=False` setelah semua
-    keyframe supaya pratinjau di frame terakhir benar.
+    Aturannya: objek tersembunyi di frame 1, muncul di awal tiap rentang
+    shot, lalu hilang di akhir shot (kecuali shot terakhir menyentuh akhir
+    film). Objek tetap `hide_render=False` setelah semua keyframe supaya
+    pratinjau di frame terakhir benar.
     """
     jadwal: list[tuple[int, bool]] = [(1, False)]
     for start_s, end_s in ranges:
@@ -288,16 +282,13 @@ class Kit:
 
         self.konfigurasi = muat_jobcfg(self.root)
         self.cli = parser_scene().parse_args(argumen_skrip(argv))
-        self.mode = "none" if self.cli.no_render else self.cli.mode
+        self.mode = self.cli.mode
 
         self.res_x = int(os.environ.get("PLATE_WIDTH", 1080))
         self.res_y = int(os.environ.get("PLATE_HEIGHT", 1920))
-        # PLATE_FPS/PLATE_SAMPLES adalah nama lama; jobcfg sudah membaca
-        # FPS/SPP (environment menang atas job.env), jadi keduanya tetap
-        # kompatibel.
-        self.fps = int(os.environ.get("PLATE_FPS", self.konfigurasi["FPS"]))
-        self.samples = int(os.environ.get("PLATE_SAMPLES",
-                                          self.konfigurasi["SPP"]))
+        # FPS/SPP dibaca jobcfg; environment sudah menang di sana.
+        self.fps = int(self.konfigurasi["FPS"])
+        self.samples = int(self.konfigurasi["SPP"])
         self.preview_frame = int(os.environ.get("PREVIEW_FRAME", 1))
 
     # ------------------------------------------------------------
@@ -448,7 +439,7 @@ class Kit:
         if self.words_json.exists():
             return self.konfigurasi["DUR"], "jobcfg (words.json)"
 
-        # Kompatibilitas lama: belum ada words.json tapi narasi sudah ada.
+        # Cadangan: words.json belum ada, narasi sudah ada.
         if self.narasi_rapi.exists():
             try:
                 with wave.open(str(self.narasi_rapi), "rb") as wav:

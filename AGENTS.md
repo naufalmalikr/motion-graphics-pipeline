@@ -82,7 +82,7 @@ Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget";
 |---|---|
 | Durasi final | **58–62 dtk**. **>65 dtk = gagal**; perbaiki, jangan tayangkan. |
 | Naskah | **150–158 kata**. **>165 kata = gagal**. |
-| Kata brand | **Kata "bedah" dan turunannya dilarang** di naskah, caption, label overlay, cover, dan teks 3D untuk produksi (`BRAND_GUARD=1`). Pakai kata netral: dibongkar, dibuka, dijelaskan. Produksi lama yang sudah tayang tidak diubah tanpa izin. |
+| Kata brand | **Kata "bedah" dan turunannya dilarang** di naskah, caption, label overlay, cover, dan teks 3D untuk produksi (`BRAND_GUARD=1`). Pakai kata netral: dibongkar, dibuka, dijelaskan. |
 | Model 3D | Benda utama wajib dari model open source (CC0/CC BY/Public Domain) kalau tersedia; primitif hanya untuk set, teks, dan grafis. Metadata di `01-riset/models.json`; kredit otomatis di caption. |
 | Caption karaoke | Maks **6 kata / 34 karakter per blok**. Jangan ganti style (`cards`/`phrases` dilarang). |
 | Narator | **Satu narator, satu request TTS**. Maks **2 take** tanpa persetujuan manusia. |
@@ -98,7 +98,7 @@ Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget";
 | Render | Lokal, **satu proses**, EEVEE, GTX 1050 Ti. Tanpa Cycles, GPU rental, atau render paralel. |
 | Arsitektur | Jangan merombak alur render yang sudah terbukti. |
 
-Default `CAPTION_BOTTOM=300`/`TOPBAR_TOP=54` adalah exception yang disetujui manusia; jangan ubah tanpa persetujuan dan tinjauan still.
+Default `CAPTION_BOTTOM=300` adalah exception yang disetujui manusia; jangan ubah tanpa persetujuan dan tinjauan still. Template hanya menampilkan progress bar di bagian atas.
 
 Naskah produksi **150–158 kata**. Pace target ~154 WPM: edge-tts `--rate +15%` (diukur 150 kata = 58,3 dtk). `cek_naskah.py` memakai ambang yang sama dengan kontrak; bukan satu-satunya gate.
 
@@ -158,7 +158,7 @@ Berhenti, tulis pertanyaan jelas, tunggu manusia bila:
 - Ada angka di layar yang tidak ada di `fakta.md`, atau label sumber tidak cocok.
 - Lisensi model 3D tidak jelas, NC/ND/SA, atau atribusi tidak lengkap.
 - Perlu mengubah gaya caption, font, warna, atau arsitektur render.
-- Perlu menghapus/menimpa produksi lama atau output yang sudah disetujui.
+- Perlu menghapus/menimpa output yang sudah disetujui.
 - Perlu posting atau menyentuh akun/platform.
 - Perlu take TTS ketiga, narator berbeda, atau mengubah `ejaan.json` yang disetujui.
 - Loudness/true peak gagal setelah perbaikan wajar.
@@ -186,7 +186,7 @@ Tulis angka apa adanya. QA `WARN` bukan `PASS`; jangan membulatkan atau melongga
 - Memakai model 3D tanpa lisensi jelas atau menghapus kredit model dari caption.
 - Memakai kata "bedah" di naskah, caption, label, cover, atau teks 3D.
 - Memposting ke platform mana pun.
-- Menghapus/menimpa produksi lama tanpa izin.
+- Menghapus/menimpa output yang sudah disetujui tanpa izin.
 - Mengubah caption style, font, warna, atau mekanisme karaoke.
 - Menambah aset musik/SFX tanpa lisensi jelas dan persetujuan manusia.
 - Merombak arsitektur render atau menambah tool/GPU/credit baru.

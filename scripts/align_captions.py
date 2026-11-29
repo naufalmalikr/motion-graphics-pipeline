@@ -5,14 +5,10 @@ Whisper sering menulis "sian" untuk "cyan", "cel" untuk "sel",
 mengembalikan waktu per kata untuk kata-kata NASKAH ASLI, supaya
 caption di layar tetap ejaan yang benar.
 
-words.json punya dua schema yang sama-sama dibaca di sini:
-
-- lama: list datar ``[{word, start, end}, ...]``
-- baru: objek ``{dur, offset, tail, sentences, words}``; tiap kata
-  membawa ``sid`` (ID kalimat).
-
-Pakai ``muat_words(path)`` kalau butuh metadata. ``muat()`` tetap
-mengembalikan ``(kata_naskah, teks_naskah)`` untuk kedua schema.
+words.json selalu berbentuk objek
+``{dur, offset, tail, sentences, words}``; tiap kata membawa ``sid``
+(ID kalimat). Pakai ``muat_words(path)`` kalau butuh metadata. ``muat()``
+mengembalikan ``(kata_naskah, teks_naskah)``.
 """
 
 import json
@@ -210,42 +206,34 @@ def waktu_frasa(kata: list[dict], frasa: str) -> float | None:
 
 
 def muat_words(words_path: Path = WORDS_JSON) -> tuple[list[dict], dict]:
-    """Baca words.json schema lama (list) atau baru (objek).
+    """Baca words.json schema objek.
 
-    Return ``(words, meta)``. Untuk schema lama ``meta`` kosong; untuk
-    schema baru ``meta`` berisi ``dur``, ``offset``, ``tail``, dan
-    ``sentences``.
+    Return ``(words, meta)``; ``meta`` berisi ``dur``, ``offset``, ``tail``,
+    dan ``sentences``.
     """
     data = json.loads(words_path.read_text(encoding="utf-8"))
 
-    if isinstance(data, list):
-        words = []
-        for w in data:
-            words.append({
-                "word": w["word"],
-                "start": float(w["start"]),
-                "end": float(w["end"]),
-            })
-        return words, {}
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"{words_path}: words.json harus objek "
+            "{dur, offset, tail, sentences, words}"
+        )
 
-    if isinstance(data, dict):
-        kata = data.get("words")
-        if not isinstance(kata, list):
-            raise ValueError(f"{words_path}: 'words' bukan list")
-        words = []
-        for w in kata:
-            item = {
-                "word": w["word"],
-                "start": float(w["start"]),
-                "end": float(w["end"]),
-            }
-            if "sid" in w:
-                item["sid"] = w["sid"]
-            words.append(item)
-        meta = {k: v for k, v in data.items() if k != "words"}
-        return words, meta
-
-    raise ValueError(f"{words_path}: schema tidak dikenal ({type(data).__name__})")
+    kata = data.get("words")
+    if not isinstance(kata, list):
+        raise ValueError(f"{words_path}: 'words' bukan list")
+    words = []
+    for w in kata:
+        item = {
+            "word": w["word"],
+            "start": float(w["start"]),
+            "end": float(w["end"]),
+        }
+        if "sid" in w:
+            item["sid"] = w["sid"]
+        words.append(item)
+    meta = {k: v for k, v in data.items() if k != "words"}
+    return words, meta
 
 
 def muat(naskah_path: Path = NASKAH,

@@ -44,9 +44,9 @@ def _produksi(tmp: Path, labels: list[dict] | None = None,
         json.dumps(_words()), encoding="utf-8")
     if labels is None:
         labels = [
-            {"text": "01 / MULAI", "anchor": "S01"},
-            {"text": "02 / MESIN", "anchor": "S02 klik", "offset": 0.1},
-            {"text": "03 / AKHIR", "anchor": "S03"},
+            {"text": "MULAI", "anchor": "S01"},
+            {"text": "MESIN", "anchor": "S02 klik", "offset": 0.1},
+            {"text": "AKHIR", "anchor": "S03"},
             {"text": "akhir film", "anchor": "END"},
         ]
     (tmp / "01-riset" / "labels.json").write_text(

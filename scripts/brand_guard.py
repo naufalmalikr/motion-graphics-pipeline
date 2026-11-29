@@ -8,7 +8,7 @@ murni string: tidak membaca file dan tidak butuh Blender.
 Dipakai oleh:
 - `cek_naskah.py` (naskah + caption produksi);
 - `cek_brand.py` (scan file aktif produksi);
-- `overlay_engine.topbar` (label overlay tidak bisa lolos).
+- label overlay dan teks 3D di produksi.
 """
 
 from __future__ import annotations

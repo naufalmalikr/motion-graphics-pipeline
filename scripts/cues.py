@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """cues.py — cue scene/overlay berbasis kata, bukan detik hardcoded.
 
-Satu sumber waktu adalah ``04-audio/words.json`` (schema baru dengan ``sid``
-per kata dan metadata ``sentences``). ``04-audio/script.json`` opsional: kalau
-ada, teks/ID kalimat diambil dari sana; kalau tidak, metadata ``sentences`` di
-``words.json`` dipakai. Konten produksi memanggil anchor kata atau kalimat;
-kalau naskah berubah dan audio di-align ulang, cue ikut bergeser sendiri.
+Satu sumber waktu adalah ``04-audio/words.json`` schema
+``{dur, offset, tail, sentences, words}``; tiap kata wajib punya ``sid``.
+``04-audio/script.json`` opsional: kalau ada, teks/ID kalimat diambil dari
+sana; kalau tidak, metadata ``sentences`` di ``words.json`` dipakai. Konten
+produksi memanggil anchor kata atau kalimat; kalau naskah berubah dan audio
+di-align ulang, cue ikut bergeser sendiri.
 
 API:
 
@@ -26,21 +27,15 @@ dengan digit (``satu`` → ``1`` … ``dua puluh`` → ``20``). Jadi ``"6 juta"`
 cocok dengan ``"enam juta"``, dan ``"1920"``/``"1080"`` tetap digit.
 
 Anchor yang tidak ditemukan **gagal keras** (``CueError`` turunan ``KeyError``
-dan ``SystemExit``) dengan pesan SID + kata + kalimat. Mode legacy boleh
-memakai ``allow_fallback=True``: hasilnya ``None`` plus peringatan di stderr,
-bukan cue diam-diam yang salah. Jangan pakai fallback untuk produksi baru.
-
-Schema lama ``[{word, start, end}, ...]`` tetap bisa dipakai: SID diturunkan
-dari ``script.json`` lewat ``align_captions.selaraskan``. Tanpa script, schema
-lama tidak punya batas kalimat dan ditolak dengan pesan jelas.
+dan ``SystemExit``) dengan pesan SID + kata + kalimat. Tidak ada nilai
+cadangan diam-diam: perbaiki anchor atau naskahnya.
 
 Tidak ada dependensi baru; modul ini hanya memakai stdlib dan
-``align_captions.muat_words`` / ``align_captions.selaraskan``.
+``align_captions.muat_words``.
 """
 
 from __future__ import annotations
 
-import difflib
 import json
 import os
 import re
@@ -191,15 +186,13 @@ class Cues:
     """Cue berbasis kata untuk satu produksi.
 
     ``words`` boleh berupa path, objek ``{dur, sentences, words}``, atau list
-    kata schema lama. ``script`` boleh path/dict ``script.json``; kalau tidak
-    diberi, ``sentences`` di metadata ``words.json`` dipakai.
+    kata schema saat ini yang masing-masing punya ``sid``. ``script`` boleh
+    path/dict ``script.json``; kalau tidak diberi, ``sentences`` di metadata
+    ``words.json`` dipakai.
     """
 
     def __init__(self, words=None, script=None, *, words_path=None,
-                 script_path=None, allow_fallback: bool = False,
-                 produksi=None):
-        self.allow_fallback = bool(allow_fallback)
-
+                 script_path=None, produksi=None):
         if words is None:
             words = words_path
         if words is None:
@@ -247,7 +240,10 @@ class Cues:
     # ------------------------------------------------------------
     def _siapkan(self) -> None:
         if any("sid" not in w for w in self.words):
-            self._turunan_sid()
+            raise ValueError(
+                "words.json wajib punya 'sid' di setiap kata; "
+                "jalankan ulang tahap 2 untuk membuat schema saat ini."
+            )
 
         self._kata_per_sid: dict[str, list[dict]] = {}
         for w in self.words:
@@ -293,29 +289,6 @@ class Cues:
             [str(w.get("word", "")) for w in self.words]
         )
 
-    def _turunan_sid(self) -> None:
-        kalimat = (self.script or {}).get("sentences") or []
-        if not kalimat:
-            raise ValueError(
-                "words.json schema lama tanpa 'sid' butuh script.json "
-                "(atau script=...) untuk menurunkan SID kalimat."
-            )
-
-        sids: list[str] = []
-        for s in kalimat:
-            sids.extend([str(s["sid"])] * len(str(s["text"]).split()))
-
-        teks = " ".join(str(s["text"]) for s in kalimat)
-        align = _impor_align(self.produksi)
-
-        if len(sids) == len(self.words):
-            for w, sid in zip(self.words, sids):
-                w["sid"] = sid
-            return
-
-        # Jumlah token bisa beda karena Whisper menggabung/memecah kata.
-        self.words = align.selaraskan(teks, self.words, sids=sids)
-
     # ------------------------------------------------------------
     # API publik
     # ------------------------------------------------------------
@@ -352,28 +325,10 @@ class Cues:
             return float(self.words[akhir]["end"] if end
                          else self.words[awal]["start"])
 
-        if not self.allow_fallback:
-            raise CueError(
-                f"cue frasa tidak ditemukan: {teks!r} "
-                f"(word count {len(self.words)})"
-            )
-
-        terdekat = self._kalimat_terdekat(teks)
-        if terdekat is None:
-            print(
-                f"⚠️  cue fallback: frasa {teks!r} tidak ditemukan dan "
-                "tidak ada kalimat untuk fallback → None",
-                file=sys.stderr,
-            )
-            return None
-
-        _, sid, info = terdekat
-        print(
-            f"⚠️  cue fallback: frasa {teks!r} tidak ditemukan; "
-            f"pakai kalimat terdekat {sid} {info['start']:.2f}s",
-            file=sys.stderr,
+        raise CueError(
+            f"cue frasa tidak ditemukan: {teks!r} "
+            f"(word count {len(self.words)})"
         )
-        return float(info["end"] if end else info["start"])
 
     @property
     def dur(self) -> float:
@@ -385,7 +340,7 @@ class Cues:
         return 0.0
 
     # ------------------------------------------------------------
-    # Error & fallback
+    # Error
     # ------------------------------------------------------------
     def _teks_kalimat(self, sid: str) -> str:
         info = self.sentences.get(sid)
@@ -401,26 +356,8 @@ class Cues:
             f"cue tidak ditemukan: SID {sid}, kata {kata!r}, "
             f"kalimat {self._teks_kalimat(sid)!r}"
         )
-        if self.allow_fallback:
-            print(f"⚠️  {pesan} → fallback None", file=sys.stderr)
-            return None
         raise CueError(pesan)
 
     def _gagal_sid(self, sid: str):
         pesan = f"cue tidak ditemukan: SID {sid} tidak ada di words.json/script.json"
-        if self.allow_fallback:
-            print(f"⚠️  {pesan} → fallback None", file=sys.stderr)
-            return None
         raise CueError(pesan)
-
-    def _kalimat_terdekat(self, teks: str):
-        if not self.sentences:
-            return None
-        target = " ".join(_norm_tokens(teks))
-        terbaik = None
-        for sid, info in self.sentences.items():
-            sumber = " ".join(_norm_tokens(info["text"]))
-            skor = difflib.SequenceMatcher(None, target, sumber).ratio()
-            if terbaik is None or skor > terbaik[0]:
-                terbaik = (skor, sid, info)
-        return terbaik

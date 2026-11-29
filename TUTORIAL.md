@@ -76,7 +76,7 @@ Flag:
 | `--from N` | Mulai tahap N; default 2. |
 | `--only N` | Hanya tahap N. |
 | `--skip-tts` | Lewati TTS, tetap realign. |
-| `--skip-cek-naskah` / `--legacy` | Lewati/longgarkan Gate 0; hanya untuk produksi lama. |
+| `--skip-cek-naskah` | Lewati Gate 0 (lint naskah). |
 | `--skip-qa` / `--skip-qa-scene` / `--skip-cek-label` | Lewati QA terkait; jangan untuk produksi baru. |
 | `--strict-qa-scene` | Warning `qa_scene` dianggap gagal. |
 | `--pause 2,3,6,8` | Berhenti di gate; default TTY. |
@@ -139,7 +139,7 @@ Naskah:
 {"magic com": "mejikom", "timer": "taimer", "103 °C": "seratus tiga derajat", "CVT": "ce-fe-te"}
 ```
 
-`labels.json`: `text`, `anchor` (`S02`, `S02 komponen`, frasa, atau `END`), `anchor_end`/`duration` opsional, `offset` (|offset| ≤ 0,3), `style` (`tag/chip/headline`), `area` opsional. Angka di label wajib ada di `fakta.md`.
+`labels.json`: `text`, `anchor` (`S02`, `S02 komponen`, frasa, atau `END`), `anchor_end`/`duration` opsional, `offset` (|offset| ≤ 0,3), `style` (`chip/headline`), `area` opsional. Angka di label wajib ada di `fakta.md`.
 
 Gate 0: manusia menyetujui topik, fakta, label, caption, ejaan. Alat: `cek_naskah.py --strict`; rencana label ditinjau manusia, dan `cek_label.py --strict` dijalankan nanti sebelum tahap 6.
 
@@ -162,7 +162,7 @@ Output:
 | `words.json` | `{dur, offset, tail, sentences, words}`; tiap kata punya `sid`. |
 | `script.json` | kalimat + SID; default ditulis tahap 2. |
 
-`AUDIO_PREP=1` (default): pangkas jeda 0,12/0,30 dtk, atempo maks 1,10×, loudnorm satu pass ke −16 LUFS. Set `0` hanya untuk perilaku lama. Jika setelah prep masih >65 dtk, script berhenti; pangkas naskah, jangan paksa tempo.
+`AUDIO_PREP=1` (default): pangkas jeda 0,12/0,30 dtk, atempo maks 1,10×, loudnorm satu pass ke −16 LUFS. Set `0` untuk mematikan prep. Jika setelah prep masih >65 dtk, script berhenti; pangkas naskah, jangan paksa tempo.
 
 Cek:
 
@@ -275,7 +275,7 @@ C.T("S02", "komponen", end=True)   # akhir kata
 C.phrase("Buka panel")             # frasa lintas SID
 ```
 
-Anchor tidak ditemukan = gagal keras. Jangan pakai `--allow-fallback` untuk produksi baru. Scene memakai cue untuk batas shot, marker, visibilitas.
+Anchor tidak ditemukan = gagal keras. Scene memakai cue untuk batas shot, marker, visibilitas.
 
 Gate 2: `qa_scene.py` memeriksa lompatan kamera, HUD anak kamera, flash tak terdaftar; `preview_cues.py` membuat contact sheet/motion strip. Manusia membuka `preview.png` + 3–5 still.
 
@@ -290,7 +290,7 @@ python run.py <slug> --only 4
 bash ../../scripts/02_render_plate.sh --resume
 ```
 
-Manifest `03-plate/manifest.json` mencatat `scene_sha256`, `frames`, `fps`, `samples`, `first`, `last`, `partial`, `ranges`. `--resume` hanya melompati frame bila hash + jumlah + fps + samples cocok dan bukan `partial`. Scene berubah → TTY minta konfirmasi, non-TTY berhenti; `--force` mengizinkan render penuh dan mengarsipkan frame lama ke `03-plate.old/<timestamp>/` (bukan menghapus). `--clean-old --force` satu-satunya cara menghapus.
+Manifest `03-plate/manifest.json` mencatat `scene_sha256`, `frames`, `fps`, `samples`, `first`, `last`, `partial`, `ranges`. `--resume` hanya melompati frame bila hash + jumlah + fps + samples cocok dan bukan `partial`. Scene berubah → TTY minta konfirmasi, non-TTY berhenti; `--force` mengizinkan render penuh dan mengarsipkan frame sebelumnya ke `03-plate.old/<timestamp>/` (bukan menghapus). `--clean-old --force` satu-satunya cara menghapus.
 
 ```bash
 bash ../../scripts/02_render_plate.sh --range 420-480
@@ -325,8 +325,8 @@ Menghasilkan `05-overlay/assets/plate.mp4` (H.264, CRF 18, yuv420p) + `loop-fram
 
 | Modul | Isi |
 |---|---|
-| `overlay_engine.py` | caption karaoke, label dari `labels.json`, Timeline GSAP, CSS dasar, topbar, `dokumen_html`, CLI. |
-| `overlay_kit.py` | `safe_area`, `text_card`, `chip_row`, `stat_counter`, `progress_bar`, `label_tag`. |
+| `overlay_engine.py` | caption karaoke, label dari `labels.json`, Timeline GSAP, CSS metalik (silver/obsidian/gold/bronze), `dokumen_html`, CLI. |
+| `overlay_kit.py` | `safe_area`, `text_card` (title + description), `chip_row` metalik, `stat_counter`, `progress_bar`. |
 
 Jangan salin caption/timeline ke kit; caption tetap `buat_chunks`/`caption_clips`/`caption_html`, label tetap `label_clips`.
 
@@ -354,7 +354,7 @@ Caption:
 
 - Karaoke, maks 6 kata / 34 karakter per blok; jangan ganti style.
 - Sumber waktu `words.json`; potong dengan `oe.buat_chunks(kata, 6, 34)`.
-- CSS default: caption `bottom: 300px`, topbar `top: 54px` (`CAPTION_BOTTOM=300`, `TOPBAR_TOP=54`). Caption masih di bottom 20% (butuh ≥384 px); topbar masih di top 10% (0–192 px). Dua-duanya exception yang disetujui manusia, bukan safe-area penuh. Jangan ubah tanpa persetujuan + tinjau still.
+- CSS default revamp: palet metalik (ground silver `#e9ebee`, teks obsidian `#17181c`, highlight gold `#e8b923`, progress bronze `#a97142`), caption `bottom: 300px` tanpa background dengan outline obsidian, dan hanya progress bar di bagian atas. `CAPTION_BOTTOM=300` masih di bottom 20% (butuh ≥384 px); ini exception yang disetujui manusia, bukan safe-area penuh. Jangan ubah tanpa persetujuan + tinjau still.
 - Tes render 3 detik di Gate 3.
 
 Label: `cek_label.py --strict` sebelum build; anchor hilang = FAIL, bukan label diam-diam.

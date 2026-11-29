@@ -3,28 +3,34 @@
 
 Engine memegang hal yang sama untuk semua film:
 
-- CSS dasar (variabel palet, tipografi, kartu, chip, stamp);
+- CSS dasar gaya logam: palet perak/bronze/emas, kartu metal, chip metal,
+  caption karaoke, dan progress bar;
 - caption karaoke: `buat_chunks` (maks kata/karakter), `caption_clips`,
   dan `caption_html` yang menulis fade + sorot per kata;
 - label dari data: `muat_labels`, `waktu_anchor`, dan `label_clips` membaca
   `01-riset/labels.json` (teks, anchor, offset, duration, style). Tidak ada
-  mapping label hardcoded di `build.py`; `labels.json` yang hilang gagal keras.
-  `LABEL_FALLBACK` hanya dipakai kalau pemanggil legacy meminta eksplisit
-  `fallback=True`, dan selalu dengan peringatan;
-- timeline GSAP (`Timeline.masuk`, `.keluar`, `.tambah`) dan perakitan
-  dokumen HTML (`dokumen_html`);
+  mapping label hardcoded di `build.py`; `labels.json` yang hilang gagal keras;
+- timeline GSAP (`Timeline.masuk`, `.keluar`, `.tambah`), loop penutup
+  (`loop_frame`, `loop_out`), dan perakitan dokumen HTML (`dokumen_html`);
 - pembacaan produksi: `muat_jobcfg`, `muat_konten`, `durasi_plate`,
   `jalankan` (parser CLI + tulis `05-overlay/index.html`).
+
+Default produksi hanya menampilkan progress bar di atas frame.
 
 Konten film tinggal di `production/<slug>/05-overlay/build.py`:
 
     import overlay_engine as oe
 
     def bangun(konteks):
-        ...
-        labels = oe.label_clips(None, C, total, id_prefix="tag")
-        ...
-        return oe.Hasil(html, cues, chunks, caps)
+        tl = oe.Timeline()
+        chunks = oe.buat_chunks(konteks.kata)
+        caps = oe.caption_clips(chunks, konteks.total)
+        isi = [oe.progress(), oe.caption_html(caps, tl)]
+        css = oe.css_dasar(konteks.caption_bottom)
+        return oe.Hasil(
+            oe.dokumen_html(konteks.total, css, isi, tl.baris),
+            {}, chunks, caps,
+        )
 
     if __name__ == "__main__":
         oe.jalankan(bangun, deskripsi=__doc__)
@@ -52,21 +58,40 @@ from prodpaths import REPO_ROOT, production_root  # noqa: E402
 
 WIDTH, HEIGHT = 1080, 1920
 
-# Palet gaya rumah — dipakai CSS dasar dan boleh dipakai konten.
-INK = "#1a1a1a"
-GROUND = "#f3efe6"
-PAPER = "#fbf8f0"
-DARK = "#151517"
-HOT = "#e03b2f"
-HL = "#ffd84d"
+# Palet logam (sRGB) — satu sumber untuk CSS dasar dan konten.
+SILVER = "#e9ebee"        # ground / halaman, perak terang
+SILVER_2 = "#f4f5f7"      # atas kartu perak / logam terang
+SILVER_3 = "#c9cdd4"      # bawah kartu perak / garis
+OBSIDIAN = "#17181c"      # teks utama, outline caption
+OBSIDIAN_2 = "#24262c"    # dasar kartu gelap
+OBSIDIAN_3 = "#0d0e11"    # ujung gelap kartu
+STEEL = "#8a9099"         # abu logam tengah
+BRONZE = "#a97142"        # dasar progress bar
+BRONZE_DEEP = "#7a4e2b"   # ujung gelap progress / chip bronze
+BRONZE_LIGHT = "#d0a06a"  # kilau progress bar
+GOLD = "#e8b923"          # dasar kilau emas
+GOLD_BRIGHT = "#ffd75e"   # kata karaoke aktif / emas terang
+GOLD_DEEP = "#b8860b"     # ujung gelap gradien emas
+MUTED = "#5b5f67"         # teks sekunder bila diizinkan
+
+# Alias pendek untuk token yang dipakai CSS dan helper tema.
+# GREEN/BLUE tidak punya padanan logam; jangan dipakai di konten baru.
+INK = OBSIDIAN
+GROUND = SILVER
+PAPER = SILVER_2
+DARK = OBSIDIAN_2
+HOT = BRONZE
+HL = GOLD_BRIGHT
 GREEN = "#128a4e"
 BLUE = "#1a4fd6"
-MUTED = "#7d776d"
 
 # Posisi overlay (px dari tepi frame). job.env bisa menimpanya lewat
-# CAPTION_BOTTOM / TOPBAR_TOP.
+# CAPTION_BOTTOM.
 CAPTION_BOTTOM = 300
-TOPBAR_TOP = 54
+
+# Event loop 50 ms sebelum akhir: frame terakhir 30 fps (2,9667 dtk untuk
+# film 3 dtk) sudah melihat loop-frame dan progress kosong.
+LOOP_EKOR = 0.05
 
 # Batas area aman teks kritis (persen tinggi frame). Dipakai bersama oleh
 # laporan safe-area di sini dan `overlay_kit.safe_area()`.
@@ -204,8 +229,12 @@ def caption_clips(chunks, total_duration):
     return blocks
 
 
-def caption_html(caps, tl, warna=HL) -> str:
-    """HTML blok caption + animasi fade dan sorot karaoke per kata."""
+def caption_html(caps, tl, warna=GOLD_BRIGHT) -> str:
+    """HTML blok caption + animasi fade dan sorot karaoke per kata.
+
+    Teks dasar caption berwarna `GOLD` (lihat `css_dasar`); kata yang sudah
+    diucapkan berubah ke `warna` (default `GOLD_BRIGHT`) lewat GSAP.
+    """
     bagian = []
     for i, start, end, spans, ch in caps:
         bagian.append(
@@ -278,28 +307,25 @@ class Timeline:
 # HTML: potongan yang dipakai semua film
 # ------------------------------------------------------------
 def chip(letter, name, color, ink="#ffffff", besar=False):
+    """Satu chip metal: warna dasar `color` + kilau gradient dari CSS.
+
+    Warna dan tinta masuk sebagai custom property supaya `.chip` di CSS
+    dasar yang memegang gradient, tepi terang, dan tepi gelap.
+    """
     cls = "chip chip-lg" if besar else "chip"
     return (
-        f'<div class="{cls}" style="background:{color};color:{ink}">'
+        f'<div class="{cls}" style="--chip:{color};--chip-ink:{ink}">'
         f'<div class="big">{letter}</div>'
         f'<div class="sub">{name}</div>'
         f"</div>"
     )
 
 
-def headline(id_, start, end, isi, top=150, size=76, color=INK):
+def headline(id_, start, end, isi, top=220, size=76, color=INK):
     return (
         f'<div id="{id_}" class="clip headline" data-start="{start:.2f}" '
         f'data-duration="{max(0.2, end - start):.2f}" data-track-index="3" '
         f'style="top:{top}px;font-size:{size}px;color:{color};">{isi}</div>'
-    )
-
-
-def tag(id_, start, end, isi):
-    return (
-        f'<div id="{id_}" class="clip tag" data-start="{start:.2f}" '
-        f'data-duration="{max(0.2, end - start):.2f}" data-track-index="6">'
-        f"{isi}</div>"
     )
 
 
@@ -323,21 +349,8 @@ def final_card(id_, start, end, theme, left, inner):
 # ------------------------------------------------------------
 # Label dari data (01-riset/labels.json)
 # ------------------------------------------------------------
-LABEL_STYLES = ("tag", "chip", "headline")
+LABEL_STYLES = ("chip", "headline")
 LABEL_END = "END"  # anchor_end khusus: akhir film (total)
-
-# Label film lama sebelum labels.json ada (P1-5). Dipakai hanya sebagai
-# fallback dengan peringatan; produksi baru wajib punya labels.json.
-LABEL_FALLBACK = (
-    {"text": "01 / LAYAR", "anchor": "S01", "anchor_end": "S03"},
-    {"text": "02 / PRINTER", "anchor": "S03", "anchor_end": "S05"},
-    {"text": "03 / MATA", "anchor": "S05", "anchor_end": "S07"},
-    {"text": "04 / CAHAYA", "anchor": "S07", "anchor_end": "S09"},
-    {"text": "05 / TINTA", "anchor": "S09", "anchor_end": "S13"},
-    {"text": "06 / KENAPA", "anchor": "S13", "anchor_end": "S17"},
-    {"text": "07 / PIKSEL", "anchor": "S17", "anchor_end": "S19"},
-    {"text": "08 / JAWABAN", "anchor": "S19", "anchor_end": LABEL_END},
-)
 
 _SID_RE = re.compile(r"^(S\d{1,3})(?:\s+(.*))?$", re.IGNORECASE)
 
@@ -366,7 +379,6 @@ class LabelSet:
     clips: tuple[LabelClip, ...]
     html: str
     path: Path | None
-    fallback: bool
 
     def __len__(self) -> int:
         return len(self.clips)
@@ -405,15 +417,12 @@ def waktu_anchor(cues, anchor: str, total: float):
     return float(cues.phrase(teks))
 
 
-def muat_labels(judul_labels=None, produksi=None, *, fallback: bool = False):
+def muat_labels(judul_labels=None, produksi=None):
     """Baca label dari path/dict/list; kembalikan dict berisi ``labels``.
 
     ``None`` berarti cari ``<produksi>/01-riset/labels.json``. Kalau file itu
-    tidak ada, fungsi ini **gagal keras** (``FileNotFoundError``): produksi
-    baru wajib punya ``labels.json``. ``fallback=True`` adalah jalur legacy
-    eksplisit — label lama `LABEL_FALLBACK` dipakai dan peringatan
-    ``labels.json belum ada`` dicetak ke stderr. Jangan pakai fallback untuk
-    produksi baru.
+    tidak ada, fungsi ini **gagal keras** (``FileNotFoundError``): setiap
+    produksi wajib punya ``labels.json``.
     """
     path = None
     if isinstance(judul_labels, (str, os.PathLike)):
@@ -426,39 +435,25 @@ def muat_labels(judul_labels=None, produksi=None, *, fallback: bool = False):
         labels = data.get("labels") if isinstance(data, dict) else data
         if not isinstance(labels, list):
             raise ValueError(f"{path}: kunci 'labels' harus berupa list")
-        return {"labels": labels, "path": path, "fallback": False}
+        return {"labels": labels, "path": path}
 
     if isinstance(judul_labels, dict):
         labels = judul_labels.get("labels")
         if not isinstance(labels, list):
             raise ValueError("objek labels harus punya kunci 'labels' (list)")
-        return {"labels": labels, "path": None, "fallback": False}
+        return {"labels": labels, "path": None}
     if isinstance(judul_labels, list):
-        return {"labels": judul_labels, "path": None, "fallback": False}
+        return {"labels": judul_labels, "path": None}
 
-    if not fallback:
-        raise FileNotFoundError(path or "labels.json")
-
-    print(
-        f"⚠️  labels.json belum ada ({path or 'tanpa path produksi'}); "
-        "pakai label hardcoded lama.",
-        file=sys.stderr,
-    )
-    return {
-        "labels": [dict(item) for item in LABEL_FALLBACK],
-        "path": path,
-        "fallback": True,
-    }
+    raise FileNotFoundError(path or "labels.json")
 
 
 def _label_html(clip: LabelClip, data: dict) -> str:
     """HTML satu label sesuai ``style``-nya (tanpa animasi)."""
-    if clip.style == "tag":
-        return tag(clip.id, clip.start, clip.end, esc(clip.text))
     if clip.style == "headline":
         return headline(
             clip.id, clip.start, clip.end, esc(clip.text),
-            top=int(data.get("top", 145)),
+            top=int(data.get("top", 220)),
             size=int(data.get("size", 76)),
             color=data.get("color", INK),
         )
@@ -484,7 +479,7 @@ def _label_html(clip: LabelClip, data: dict) -> str:
 
 
 def label_clips(judul_labels, cues, total, *, produksi=None,
-                id_prefix="lbl", fallback: bool = False) -> LabelSet:
+                id_prefix="lbl") -> LabelSet:
     """Bangun label overlay dari ``labels.json``.
 
     ``judul_labels`` boleh path, dict ``{"labels": [...]}``, list, atau
@@ -493,21 +488,17 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
     ``anchor``/``anchor_end``; anchor yang hilang gagal keras. ``total``
     dipakai untuk anchor khusus ``END`` dan batas akhir film.
 
-    ``fallback`` default ``False``: ``labels.json`` yang hilang melempar
-    ``FileNotFoundError``. Hanya build legacy yang boleh meminta
-    ``fallback=True``; itu memakai `LABEL_FALLBACK` dengan peringatan.
-
     Skema satu label::
 
         {"text": "SUBPIKSEL", "anchor": "S12 tiga subpiksel",
-         "offset": 0.0, "duration": 1.5, "style": "tag"}
+         "offset": 0.0, "duration": 1.5, "style": "headline"}
 
     - ``anchor`` wajib: SID kalimat, ``SID kata``, frasa, atau ``END``.
     - ``anchor_end`` opsional: penanda cue berikutnya; kalau ada, label
       berakhir di situ (kecuali ``duration`` juga diisi).
     - ``duration`` opsional: panjang label dalam detik.
     - ``offset`` opsional: geser mulai/akhir dari anchor (detik).
-    - ``style``: ``tag``, ``chip``, atau ``headline``.
+    - ``style``: ``chip`` atau ``headline``.
 
     Tidak ada mapping label di build.py: teks, urutan, waktu, dan gaya semua
     berasal dari data. Animasi masuk/keluar tetap tugas konten (loop atas
@@ -519,7 +510,7 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
         total = getattr(cues, "dur", 0.0)
     produksi = produksi or getattr(cues, "produksi", None)
 
-    data = muat_labels(judul_labels, produksi, fallback=fallback)
+    data = muat_labels(judul_labels, produksi)
     clips: list[LabelClip] = []
     bagian: list[str] = []
 
@@ -536,7 +527,7 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
         if anchor_end is not None:
             anchor_end = str(anchor_end).strip() or None
 
-        style = str(lab.get("style", "tag")).strip().lower()
+        style = str(lab.get("style", "headline")).strip().lower()
         if style not in LABEL_STYLES:
             raise ValueError(
                 f"label {teks!r}: style {style!r} tidak didukung "
@@ -558,21 +549,9 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
                 f"label {teks!r}: isi 'anchor_end' atau 'duration'"
             )
         if akhir <= mulai:
-            # Mode legacy (fallback=True/allow_fallback=True eksplisit)
-            # sengaja memetakan anchor hilang ke 0.0. Jangan gagalkan build
-            # lama; pakai durasi minimum supaya HTML tetap valid. Produksi
-            # normal tetap gagal keras di sini.
-            if getattr(cues, "legacy", False):
-                print(
-                    f"⚠️  label {teks!r}: anchor legacy tidak diketahui; "
-                    "pakai durasi minimum 0.2 dtk.",
-                    file=sys.stderr,
-                )
-                akhir = mulai + 0.2
-            else:
-                raise ValueError(
-                    f"label {teks!r}: akhir {akhir:.2f}s <= mulai {mulai:.2f}s"
-                )
+            raise ValueError(
+                f"label {teks!r}: akhir {akhir:.2f}s <= mulai {mulai:.2f}s"
+            )
 
         clip = LabelClip(
             id=f"{id_prefix}{i}",
@@ -590,22 +569,12 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
         clips=tuple(clips),
         html="".join(bagian),
         path=data.get("path"),
-        fallback=bool(data.get("fallback")),
     )
 
 
-def topbar(total, teks="SAINS"):
-    """Progress bar + label kanal di atas frame.
-
-    Default netral untuk produksi baru. Produksi lama boleh tetap memakai
-    label lamanya; `cek_brand.py` yang memeriksa produksi baru.
-    """
-    return (
-        f'<div id="progress" class="progress"><div id="progress-fill"></div></div>'
-        f'<div class="clip topbar" data-start="0" data-duration="{total:.2f}" data-track-index="20">'
-        f'<div class="eyebrow"><span class="dot"></span> {teks}</div>'
-        f"</div>"
-    )
+def progress():
+    """Markup progress bar: track + fill, tanpa label kanal."""
+    return '<div id="progress" class="progress"><div id="progress-fill"></div></div>'
 
 
 def lapisan_gelap(total):
@@ -617,24 +586,66 @@ def lapisan_gelap(total):
 
 
 def loop_frame(overlay_dir: Path, total, tl, mulai=None):
-    """Tag <img> frame loop + fade-in; string kosong kalau asetnya tidak ada.
+    """Tandai <img> frame loop + fade-in; string kosong kalau asetnya tidak ada.
 
-    ``mulai`` default ``max(0, total - 0.25)``, yaitu ekor 0,25 dtk sebelum
-    akhir film. Jangan memakai asumsi 60 dtk: film pendek dan panjang punya
-    ``total`` berbeda. Produksi yang butuh titik lain mengisi ``mulai``
-    eksplisit (film RGB memakai ``total - 0.65``).
+    ``mulai`` default ``max(0, total - 0.05)`` supaya frame terakhir (30 fps)
+    sudah memakai frame pertama plat. Jangan memakai asumsi 60 dtk: film
+    pendek dan panjang punya ``total`` berbeda.
     """
     path = Path(overlay_dir) / "assets" / "loop-frame.png"
     if not path.exists():
         return ""
     if mulai is None:
-        mulai = max(0.0, float(total) - 0.25)
+        mulai = max(0.0, float(total) - 0.05)
     tl.tambah(f'tl.to("#loop-frame", {{opacity:1, duration:0.01}}, {mulai:.2f});')
     return (
         f'<img id="loop-frame" class="clip loop-frame" src="assets/loop-frame.png" '
-        f'data-start="{mulai:.2f}" data-duration="{max(0.2, total - mulai):.2f}" '
+        f'data-start="{mulai:.2f}" data-duration="{max(0.01, total - mulai):.2f}" '
         f'data-track-index="1" alt="">'
     )
+
+
+def loop_start(overlay_dir: Path, total, tl, dur=0.05):
+    """Tutup frame 0 dengan gambar loop yang sama seperti frame terakhir.
+
+    Tanpa ini, frame 0 berasal dari decode video sedangkan frame terakhir
+    dari PNG; beda ±1 LSB kompresi membuat loop tidak bit-identik. Gambar
+    pembuka hanya tampil ``dur`` detik pertama, lalu GSAP menyembunyikannya.
+    """
+    path = Path(overlay_dir) / "assets" / "loop-frame.png"
+    if not path.exists():
+        return ""
+    dur = max(0.01, min(float(dur), float(total)))
+    tl.tambah(f'tl.set("#loop-frame-start", {{opacity:0}}, {dur:.2f});')
+    return (
+        f'<img id="loop-frame-start" class="clip loop-frame loop-frame-start" '
+        f'src="assets/loop-frame.png" data-start="0" data-duration="{dur:.2f}" '
+        f'data-track-index="1" alt="">'
+    )
+
+
+def loop_out(tl, total, *, fade=0.22):
+    """Fade semua konten dan kosongkan progress sebelum frame terakhir.
+
+    Event loop sengaja di ``total - 0.05``, bukan ``total - 1/fps``: frame
+    terakhir 30 fps (2,9667 dtk untuk film 3 dtk) harus sudah melihat frame
+    loop dan progress kosong. Fade mulai ``max(0, loop_at - fade)`` dan
+    berakhir di ``loop_at``, jadi kata caption terakhir tidak terpotong.
+
+    Tween progress dari ``progress_bar(..., loop=True)`` sudah selesai
+    sebelum ``loop_at``, jadi satu ``tl.set`` cukup untuk mengosongkan bar
+    di frame terakhir.
+    """
+    total = float(total)
+    loop_at = max(0.0, total - LOOP_EKOR)
+    mulai = max(0.0, loop_at - max(0.0, float(fade)))
+    durasi = max(0.0, loop_at - mulai)
+
+    tl.tambah(
+        f'tl.to(".caption, .card, .headline, .chips-row, .stamp", '
+        f'{{opacity:0, duration:{durasi:.2f}, ease:"power2.in"}}, {mulai:.2f});'
+    )
+    tl.tambah(f'tl.set("#progress-fill", {{scaleX:0}}, {loop_at:.2f});')
 
 
 # ------------------------------------------------------------
@@ -771,55 +782,67 @@ def sisipkan_audio(dokumen: str, audio_html: str, audio_js: str = "") -> str:
 # ------------------------------------------------------------
 # CSS dasar
 # ------------------------------------------------------------
-def css_dasar(caption_bottom=CAPTION_BOTTOM, topbar_top=TOPBAR_TOP,
-              tambahan=""):
-    """CSS gaya rumah + `tambahan` (CSS konten) sebelum aturan caption.
+def css_dasar(caption_bottom=CAPTION_BOTTOM, tambahan=""):
+    """CSS gaya rumah logam + `tambahan` (CSS konten) sebelum caption.
 
-    Urutan ini sengaja: aturan `.caption` tetap paling akhir seperti versi
-    lama, supaya `index.html` produksi RGB byte-identik.
+    `tambahan` sengaja ditulis sebelum aturan `.caption` supaya gaya caption
+    karaoke (emas + outline obsidian, tanpa kartu) tidak bisa ditimpa CSS
+    konten biasa.
     """
     return f'''
       :root {{
         --ground: {GROUND};
+        --silver: {SILVER};
+        --silver-2: {SILVER_2};
+        --silver-3: {SILVER_3};
         --ink: {INK};
-        --hot: {HOT};
-        --hot-ink: #a82018;
-        --hl: {HL};
+        --obsidian: {OBSIDIAN};
+        --obsidian-2: {OBSIDIAN_2};
+        --obsidian-3: {OBSIDIAN_3};
         --paper: {PAPER};
         --dark: {DARK};
+        --steel: {STEEL};
+        --bronze: {BRONZE};
+        --bronze-deep: {BRONZE_DEEP};
+        --bronze-light: {BRONZE_LIGHT};
+        --gold: {GOLD};
+        --gold-bright: {GOLD_BRIGHT};
+        --gold-deep: {GOLD_DEEP};
+        --hl: {HL};
+        --hot: {HOT};
+        --hot-ink: {BRONZE_DEEP};
         --muted: {MUTED};
         --font: Lato, "Liberation Sans", Arial, sans-serif;
         --mono: "DejaVu Sans Mono", "Liberation Mono", monospace;
       }}
       * {{ margin:0; padding:0; box-sizing:border-box; }}
       html, body {{ width:{WIDTH}px; height:{HEIGHT}px; overflow:hidden; background:var(--ground); font-family:var(--font); }}
-      #root {{ width:100%; height:100%; position:relative; overflow:hidden; }}
+      #root {{ width:100%; height:100%; position:relative; overflow:hidden; background:var(--ground); }}
       .plate {{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }}
       .dim-dark {{ position:absolute; inset:0; background:#08080a; opacity:0; pointer-events:none; }}
       .loop-frame {{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:13; opacity:0; pointer-events:none; }}
-      .progress {{ position:absolute; left:0; top:0; width:100%; height:5px; background:rgba(26,26,26,.10); z-index:40; }}
-      #progress-fill {{ width:100%; height:100%; background:var(--hot); transform-origin:left center; transform:scaleX(0); }}
-      .topbar {{ position:absolute; left:70px; right:70px; top:{topbar_top}px; display:flex; justify-content:space-between; z-index:35; }}
-      .eyebrow {{ font-family:var(--mono); font-size:20px; letter-spacing:4px; color:var(--ink); opacity:.55; text-shadow:0 2px 12px rgba(243,239,230,.9); }}
-      .eyebrow .dot {{ display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--hot); margin-right:10px; vertical-align:1px; }}
-      .tag {{ position:absolute; right:70px; top:{topbar_top}px; font-family:var(--mono); font-size:20px; letter-spacing:3px; color:var(--hot-ink); background:rgba(243,239,230,.85); padding:6px 12px; border-radius:8px; z-index:36; }}
-      .headline {{ position:absolute; left:70px; width:940px; font-weight:900; line-height:.98; letter-spacing:-2px; color:var(--ink); z-index:12; }}
-      .headline .hl {{ color:var(--hot-ink); }}
-      .headline .box, .final-line .box {{ background:var(--hl); color:var(--ink); padding:0 12px; border-radius:12px; }}
-      .card {{ position:absolute; left:60px; width:960px; border-radius:36px; padding:38px 46px; z-index:10; isolation:isolate; }}
-      .card.dark {{ background:var(--dark); color:#f6f1e7; box-shadow:0 34px 90px rgba(0,0,0,.30); border:1px solid rgba(255,255,255,.14); }}
-      .card.paper {{ background:var(--paper); color:var(--ink); box-shadow:0 34px 90px rgba(0,0,0,.16); border:1px solid rgba(26,26,26,.08); }}
+      .loop-frame.loop-frame-start {{ opacity:1; }}
+      .progress {{ position:absolute; left:0; top:0; width:100%; height:6px; background:rgba(13,14,17,.18); z-index:40; }}
+      #progress-fill {{ width:100%; height:100%; background:linear-gradient(90deg, var(--bronze-deep) 0%, var(--bronze) 42%, var(--bronze-light) 76%, var(--bronze) 100%); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 0 12px rgba(169,113,66,.35); transform-origin:left center; }}
+      .headline {{ position:absolute; left:70px; width:940px; font-weight:900; line-height:.98; letter-spacing:-2px; color:var(--obsidian); z-index:12; }}
+      .headline .hl {{ color:var(--obsidian); background:linear-gradient(180deg, var(--gold-bright) 0%, var(--gold) 58%, var(--gold-deep) 100%); padding:0 14px 4px; border-radius:12px; -webkit-box-decoration-break:clone; box-decoration-break:clone; box-shadow:inset 0 2px 0 rgba(255,255,255,.55), inset 0 -3px 0 rgba(0,0,0,.18); }}
+      .headline .box, .final-line .box {{ background:var(--gold-bright); color:var(--obsidian); padding:0 12px; border-radius:12px; }}
+      .card {{ position:absolute; left:60px; width:960px; border-radius:36px; padding:38px 46px; z-index:10; isolation:isolate; overflow:hidden; }}
+      .card.paper {{ background:linear-gradient(180deg, rgba(255,255,255,.92) 0%, rgba(255,255,255,0) 24%), linear-gradient(160deg, var(--silver-2) 0%, var(--silver) 56%, var(--silver-3) 100%); color:var(--obsidian); border:1px solid rgba(23,24,28,.18); box-shadow:inset 0 3px 0 rgba(255,255,255,.92), inset 0 -4px 0 rgba(23,24,28,.10), 0 34px 80px rgba(23,24,28,.18); }}
+      .card.steel {{ background:linear-gradient(180deg, rgba(255,255,255,.45) 0%, rgba(255,255,255,0) 24%), linear-gradient(160deg, #aab0b8 0%, var(--steel) 52%, #626973 100%); color:var(--silver-2); border:1px solid rgba(255,255,255,.32); box-shadow:inset 0 3px 0 rgba(255,255,255,.55), inset 0 -4px 0 rgba(0,0,0,.30), 0 34px 80px rgba(23,24,28,.24); }}
+      .card.dark {{ background:linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 18%), linear-gradient(160deg, var(--obsidian-2) 0%, var(--obsidian) 56%, var(--obsidian-3) 100%); color:var(--silver); border:1px solid rgba(255,255,255,.14); box-shadow:inset 0 2px 0 rgba(255,255,255,.20), inset 0 -4px 0 rgba(0,0,0,.50), 0 34px 90px rgba(0,0,0,.36); }}
       .kicker {{ font-family:var(--mono); font-size:20px; letter-spacing:3px; opacity:.62; margin-bottom:8px; }}
       .title {{ font-size:42px; font-weight:900; letter-spacing:-1px; line-height:1.02; }}
+      .description {{ margin-top:12px; font-size:26px; font-weight:500; line-height:1.35; opacity:.82; max-width:820px; }}
       .note {{ font-family:var(--mono); font-size:20px; letter-spacing:.5px; opacity:.68; line-height:1.4; }}
-      .chips-row {{ position:absolute; left:70px; top:318px; width:940px; display:flex; justify-content:center; gap:18px; z-index:14; }}
-      .chip-wrap {{ display:flex; border-radius:24px; background:rgba(26,26,26,.035); outline:2px dashed rgba(26,26,26,.12); outline-offset:-2px; }}
-      .chip {{ min-width:150px; height:165px; border-radius:24px; display:flex; flex-direction:column; align-items:center; justify-content:center; box-shadow:0 16px 34px rgba(0,0,0,.16); }}
+      .chips-row {{ position:absolute; left:70px; top:340px; width:940px; display:flex; justify-content:center; gap:18px; padding:14px 16px; border-radius:34px; background:linear-gradient(180deg, var(--silver-2) 0%, var(--silver) 55%, var(--silver-3) 100%); border:1px solid rgba(23,24,28,.16); box-shadow:inset 0 3px 0 rgba(255,255,255,.9), inset 0 -4px 0 rgba(23,24,28,.12), 0 24px 50px rgba(23,24,28,.14); z-index:14; }}
+      .chip-wrap {{ display:flex; border-radius:24px; background:transparent; }}
+      .chip {{ --chip:{STEEL}; --chip-ink:#ffffff; min-width:150px; height:165px; border-radius:24px; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--chip-ink); background:linear-gradient(180deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.14) 20%, rgba(0,0,0,.08) 56%, rgba(0,0,0,.34) 100%), var(--chip); border:1px solid rgba(255,255,255,.24); box-shadow:inset 0 3px 0 rgba(255,255,255,.65), inset 0 -5px 0 rgba(0,0,0,.35), 0 18px 36px rgba(23,24,28,.18); text-shadow:0 1px 2px rgba(0,0,0,.22); }}
       .chip .big {{ font-size:54px; font-weight:900; line-height:1; }}
       .chip .sub {{ font-family:var(--mono); font-size:15px; letter-spacing:2px; margin-top:8px; opacity:.85; }}
       .chip.chip-lg {{ min-width:150px; height:165px; }}
-      .stamp {{ position:absolute; left:50%; top:760px; transform:translateX(-50%) rotate(-7deg); background:var(--hl); color:var(--ink); font-size:56px; font-weight:900; letter-spacing:-1px; padding:16px 30px; border-radius:18px; z-index:16; box-shadow:0 14px 34px rgba(0,0,0,.2); }}
-''' + tambahan + f'''      .caption {{ position:absolute; left:80px; right:80px; bottom:{caption_bottom}px; background:rgba(18,18,20,.94); color:#fff; border-radius:30px; padding:26px 36px; font-size:50px; font-weight:700; line-height:1.26; text-align:center; z-index:30; box-shadow:0 20px 50px rgba(0,0,0,.22); }}
+      .stamp {{ position:absolute; left:50%; top:760px; transform:translateX(-50%) rotate(-7deg); background:linear-gradient(180deg, var(--gold-bright) 0%, var(--gold) 58%, var(--gold-deep) 100%); color:var(--obsidian); font-size:56px; font-weight:900; letter-spacing:-1px; padding:16px 30px; border-radius:18px; z-index:16; box-shadow:inset 0 2px 0 rgba(255,255,255,.55), inset 0 -3px 0 rgba(0,0,0,.18), 0 14px 34px rgba(0,0,0,.2); }}
+''' + tambahan + f'''      .caption {{ position:absolute; left:80px; right:80px; bottom:{caption_bottom}px; background:none; border:0; padding:0; color:var(--gold); font-size:50px; font-weight:700; line-height:1.26; text-align:center; z-index:30; -webkit-text-stroke: 3px var(--obsidian); paint-order: stroke fill; text-shadow:0 4px 16px rgba(23,24,28,.45); }}
       .caption span {{ display:inline-block; margin:0 5px; }}
     '''
 
@@ -875,11 +898,9 @@ class Konteks:
     naskah: str
     total: float
     caption_bottom: int
-    topbar_top: int
     max_kata: int
     max_char: int
     argumen: argparse.Namespace | None = None
-    allow_fallback: bool = False
 
 
 @dataclass
@@ -912,53 +933,30 @@ def parser_cli(deskripsi: str | None = None) -> argparse.ArgumentParser:
     parser.add_argument("--chunk", type=int, default=None,
                         help="kata maksimum per blok caption "
                              "(default: job.env CAPTION_MAX_WORDS)")
-    parser.add_argument("--karaoke", action="store_true", default=True,
-                        help="mode kata-per-kata (default aktif)")
-    parser.add_argument("--per-kalimat", action="store_true",
-                        help="dipertahankan untuk kompatibilitas")
     parser.add_argument("--caption-bottom", type=int, default=None, metavar="PX",
                         help="jarak tepi bawah caption dari bawah frame "
                              "(default: job.env CAPTION_BOTTOM)")
-    parser.add_argument("--topbar-top", type=int, default=None, metavar="PX",
-                        help="jarak tepi atas topbar/tag dari atas frame "
-                             "(default: job.env TOPBAR_TOP)")
-    parser.add_argument(
-        "--allow-fallback", action="store_true",
-        help="legacy saja: anchor cue yang hilang menghasilkan None + "
-             "peringatan, bukan gagal keras",
-    )
     return parser
 
 
-def laporkan_safe_area(caption_bottom: int, topbar_top: int) -> None:
-    """Cetak posisi terpakai dan verdict safe-zone sederhana (bukan gate)."""
+def laporkan_safe_area(caption_bottom: int) -> None:
+    """Cetak posisi caption dan verdict safe-zone sederhana (bukan gate)."""
     bawah_pct = caption_bottom / HEIGHT * 100
-    atas_pct = topbar_top / HEIGHT * 100
-    batas_atas = HEIGHT * SAFE_TOP_PCT
     batas_bawah = HEIGHT * SAFE_BOTTOM_PCT
 
     print(f"→ Caption bottom: {caption_bottom}px ({bawah_pct:.1f}% dari tinggi frame)")
-    print(f"→ Topbar/tag top: {topbar_top}px ({atas_pct:.1f}% dari atas frame)")
     print("   Perkiraan safe zone TikTok/Reels: 10% atas "
-          f"({batas_atas:.0f}px) + 20% bawah ({batas_bawah:.0f}px).")
+          f"({HEIGHT * SAFE_TOP_PCT:.0f}px) + 20% bawah ({batas_bawah:.0f}px).")
 
     if caption_bottom < 180:
         print(f"   PERINGATAN: caption {caption_bottom}px < 180px — tepi bawah "
               f"caption sangat dekat tepi frame ({bawah_pct:.1f}% dari bawah).")
-    if topbar_top < 100:
-        print(f"   PERINGATAN: topbar {topbar_top}px < 100px — label masuk "
-              f"area UI atas ({atas_pct:.1f}% dari atas).")
 
     if caption_bottom >= batas_bawah:
         print("   Verdict caption: di luar area UI bawah 20%.")
     else:
         print("   Verdict caption: tepi bawah masih di area UI bawah; "
               f"butuh ≥{batas_bawah:.0f}px untuk keluar dari 20%.")
-    if topbar_top >= batas_atas:
-        print("   Verdict topbar: di luar area UI atas 10%.")
-    else:
-        print("   Verdict topbar: masih di area UI atas 10%; "
-              f"butuh ≥{batas_atas:.0f}px untuk keluar.")
 
 
 def jalankan(bangun, produksi=None, argv=None, deskripsi=None) -> Hasil:
@@ -969,12 +967,10 @@ def jalankan(bangun, produksi=None, argv=None, deskripsi=None) -> Hasil:
 
     caption_bottom = (args.caption_bottom if args.caption_bottom is not None
                       else konfigurasi["CAPTION_BOTTOM"])
-    topbar_top = (args.topbar_top if args.topbar_top is not None
-                  else konfigurasi["TOPBAR_TOP"])
     max_kata = (args.chunk if args.chunk is not None
                 else konfigurasi["CAPTION_MAX_WORDS"])
     max_char = konfigurasi["CAPTION_MAX_CHARS"]
-    if caption_bottom < 0 or topbar_top < 0:
+    if caption_bottom < 0:
         sys.exit("ERROR: posisi overlay tidak boleh negatif.")
     if max_kata < 1 or max_char < 1:
         sys.exit("ERROR: batas caption harus lebih dari 0.")
@@ -996,11 +992,9 @@ def jalankan(bangun, produksi=None, argv=None, deskripsi=None) -> Hasil:
         naskah=naskah,
         total=total,
         caption_bottom=caption_bottom,
-        topbar_top=topbar_top,
         max_kata=max_kata,
         max_char=max_char,
         argumen=args,
-        allow_fallback=bool(getattr(args, "allow_fallback", False)),
     )
     hasil = bangun(konteks)
 
@@ -1021,7 +1015,7 @@ def jalankan(bangun, produksi=None, argv=None, deskripsi=None) -> Hasil:
     print(f"→ Caption: maks {max_kata} kata / {max_char} karakter")
     print(f"→ {len(kata)} kata → {len(hasil.caps)} blok caption")
     print(f"→ Durasi: {total:.2f} detik")
-    laporkan_safe_area(caption_bottom, topbar_top)
+    laporkan_safe_area(caption_bottom)
     for nama, waktu in hasil.cues.items():
         print(f"   {nama:14s} {waktu:6.2f}s")
     print(f"→ Output: {overlay_dir / 'index.html'}")

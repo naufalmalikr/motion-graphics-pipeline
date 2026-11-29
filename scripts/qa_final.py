@@ -811,17 +811,11 @@ def hitung_verdict(checks: dict) -> str:
 def pilih_video(root: Path) -> Path:
     out = root / "06-output"
     final = out / "film-final.mp4"
-    lama = out / "film.mp4"
     if final.is_file():
         return final
-    if lama.is_file():
-        print("i  film-final.mp4 tidak ada — memakai 06-output/film.mp4",
-              file=sys.stderr)
-        return lama
     raise SystemExit(
         "ERROR: video final tidak ditemukan.\n"
         f"  dicari: {rel(final)}\n"
-        f"          {rel(lama)}\n"
         "Render & mux dulu: python run.py --only 7 && python run.py --only 8"
     )
 

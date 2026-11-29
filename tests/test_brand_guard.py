@@ -28,7 +28,7 @@ class TestBrandGuard(unittest.TestCase):
 
     def test_pastikan_bersih_melempar_valueerror(self):
         with self.assertRaises(ValueError):
-            brand_guard.pastikan_bersih("BEDAH DAPUR", "topbar")
+            brand_guard.pastikan_bersih("BEDAH DAPUR", "label")
 
 
 class TestCekBrandProduksi(unittest.TestCase):
@@ -55,7 +55,7 @@ class TestCekBrandProduksi(unittest.TestCase):
 
     def test_laporan_historis_tidak_dipindai(self):
         self.tulis("01-riset/naskah.txt", "Naskah bersih tanpa kata terlarang.")
-        self.tulis("laporan.md", "Laporan lama: badge BEDAH DAPUR.")
+        self.tulis("laporan.md", "Laporan historis: badge BEDAH DAPUR.")
         self.assertEqual(cek_brand.periksa(self.root), [])
 
     def test_caption_final_ikut_dipindai(self):
@@ -76,14 +76,6 @@ class TestCekNaskahBrand(unittest.TestCase):
         check = next(c for c in laporan["checks"] if c["id"] == "brand")
         self.assertEqual(check["status"], "fail")
         self.assertEqual(laporan["verdict"], "FAIL")
-
-    def test_legacy_brand_hanya_info(self):
-        laporan = cek_naskah.lint_text(
-            "Layar ini dibedah dari dekat. " + " ".join(["kata"] * 118),
-            mode="legacy",
-        )
-        check = next(c for c in laporan["checks"] if c["id"] == "brand")
-        self.assertEqual(check["status"], "info")
 
     def test_caption_baru_diperiksa_saat_brand_guard_aktif(self):
         with tempfile.TemporaryDirectory() as tmp:

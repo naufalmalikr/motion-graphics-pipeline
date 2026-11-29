@@ -4,7 +4,7 @@ Prompt untuk membahas video referensi menjadi **angka dan grammar format**,
 lalu memutuskan apa yang layak ditiru secara struktur. Bukan untuk menyalin
 isi.
 
-Referensi bisa video sendiri (mis. potongan produksi lama) atau video pihak
+Referensi bisa video sendiri (mis. potongan film yang sudah ada) atau video pihak
 ketiga. Untuk pihak ketiga, aturan lisensi di bawah wajib dibaca lebih dulu.
 
 ---

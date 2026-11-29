@@ -60,7 +60,7 @@ flowchart LR
 | Frame rate | **30 fps** | Selain 30/1 = FAIL. |
 | Resolusi | **1080×1920** | Selain itu = FAIL. |
 | Safe area | top 10% = 192 px; bottom 20% = 384 px | Teks kritis jangan di area UI platform. |
-| Caption default | `CAPTION_BOTTOM=300`, `TOPBAR_TOP=54` | Masih di area UI (caption 15,6% dari bawah; topbar 2,8% dari atas). Exception disetujui manusia, bukan safe-area penuh. |
+| Caption default | `CAPTION_BOTTOM=300` | Caption masih di area UI (15,6% dari bawah). Exception disetujui manusia, bukan safe-area penuh. |
 | Audio | default: tanpa musik, SFX label + punchline (`SFX_DEFAULT=1`); musik opt-in | `music.gain_db` maks **−18 dB**; aset tidak di-commit; anchor SFX hilang = gagal keras. |
 | Narator | satu suara, satu request | Maks 2 take tanpa persetujuan. |
 
@@ -119,9 +119,9 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 ### 6.1 Schema `words.json`
 
-- Lama: list `[{word,start,end}]`; baru: `{dur, offset, tail, sentences, words}`, tiap kata punya `sid`.
-- `align_captions.muat_words()` mengembalikan `(kata, meta)` untuk kedua schema; `token_transkrip()` butuh **list kata**, bukan objek.
-- `cues.Cues` butuh `script.json` untuk schema lama; produksi baru pakai schema baru + `sentences`.
+- `words.json` selalu objek `{dur, offset, tail, sentences, words}`; tiap kata punya `sid`.
+- `align_captions.muat_words()` mengembalikan `(kata, meta)`; `token_transkrip()` butuh **list kata**, bukan objek.
+- `cues.Cues` memakai `sentences` di `words.json` atau `script.json`; anchor yang hilang gagal keras.
 - Jangan edit `words.json` tangan; ulangi TTS/alignment.
 
 ### 6.2 HyperFrames
@@ -143,7 +143,7 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 - `--resume` cocokkan `scene_sha256`, jumlah frame, fps, samples, dan `partial=false`.
 - Menyimpan ulang `scene.blend` bisa mengubah hash walau isi sama.
-- TTY minta konfirmasi; non-TTY berhenti. Frame lama diarsipkan ke `03-plate.old/`.
+- TTY minta konfirmasi; non-TTY berhenti. Frame sebelumnya diarsipkan ke `03-plate.old/`.
 - `--clean-old --force` satu-satunya cara menghapus.
 
 ### 6.5 `--resume` tidak memeriksa isi frame
@@ -202,8 +202,7 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 ### 6.11 Kata brand
 
 - Kata `bedah` dan turunannya dilarang di naskah, caption, label, cover, dan teks 3D.
-- Produksi baru punya `BRAND_GUARD=1`; `run.py` dan `06_finalize.sh` menolak kata itu.
-- Produksi lama default `BRAND_GUARD=0` supaya output lama tetap bisa direproduksi.
+- Semua produksi punya `BRAND_GUARD=1`; `run.py` dan `06_finalize.sh` menolak kata itu.
 - `cek_brand.py -p production/<slug>` bisa dijalankan manual; `laporan.md`/`riwayat.md` tidak dipindai karena historis.
 
 ## 7. Gejala → cek

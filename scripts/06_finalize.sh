@@ -8,7 +8,6 @@
 #
 # Input:
 #   06-output/film-silent.mp4   (render HyperFrames, belum ada audio)
-#   06-output/film.mp4          (nama lama, masih didukung)
 #   06-output/film-final.mp4    (untuk finalisasi ulang tanpa render)
 #   04-audio/narasi-rapi.wav
 #   04-audio/words.json         (jumlah kata + anchor SFX + interval ducking)
@@ -17,7 +16,7 @@
 #   05-overlay/assets/{music,sfx}/*  (aset berlisensi; tidak di-commit)
 #
 # Output:
-#   06-output/film-final.mp4            (nama lama dipertahankan: QA + laporan)
+#   06-output/film-final.mp4            (nama kanonik untuk QA + laporan)
 #   06-output/<slug>-v<N>.mp4           hardlink/copy dari film-final, tanpa re-encode
 #   06-output/<slug>-v<N>-phone.mp4     720×1280, H.264 CRF 23, AAC 128k, faststart
 #   06-output/<slug>-v<N>-nomusic.mp4   hanya kalau ada music bed (narasi + SFX)
@@ -85,7 +84,6 @@ source "$SCRIPT_DIR/lib.sh"
 ROOT="$(production_root)"
 OUT="$ROOT/06-output"
 SILENT="$OUT/film-silent.mp4"
-LEGACY="$OUT/film.mp4"
 AUDIO="$ROOT/04-audio/narasi-rapi.wav"
 FINAL="$OUT/film-final.mp4"
 COVER="$OUT/cover.jpg"
@@ -130,15 +128,10 @@ TOL_I=0.5
 QA_DIR="$OUT/qa"
 LOUDNESS_REPORT="$QA_DIR/loudness.txt"
 
-# Nama lama (film.mp4) masih diterima supaya skrip tidak pecah.
 CLEANUP_SOURCE=0
 if [[ -f "$SILENT" ]]; then
   FILM="$SILENT"
   CLEANUP_SOURCE=1
-elif [[ -f "$LEGACY" ]]; then
-  FILM="$LEGACY"
-  CLEANUP_SOURCE=1
-  echo "ℹ️  Memakai nama lama: 06-output/film.mp4"
 elif [[ -f "$FINAL" ]]; then
   # Finalisasi ulang (misal caption/cover berubah) tanpa render ulang.
   FILM="$FINAL"
@@ -268,7 +261,7 @@ fi
 # Musik/SFX (P2-3): satu file data di 05-overlay/musik.json. `musik_ada()`
 # di scripts/musik.py adalah definisi tunggal "ada music bed"; mode `sfx`
 # berarti hanya SFX, jadi -nomusic tidak dibuat (versi utama sudah tanpa
-# musik). Produksi baru (SFX_DEFAULT=1) mendapat cue default tick label +
+# musik). Semua produksi (SFX_DEFAULT=1) mendapat cue default tick label +
 # thump punchline kalau musik.json belum ada. Tanpa musik.json dan tanpa
 # SFX default, jalur di bawah sama seperti sebelumnya: narasi saja.
 MUSIK_JSON="$ROOT/05-overlay/musik.json"
@@ -537,7 +530,7 @@ fi
 # Hapus render senyap supaya tidak ada file tanpa suara di folder output.
 # Setelah -nomusic dirender, karena sumbernya ($FILM) masih dipakai di sana.
 if [[ "$CLEANUP_SOURCE" == "1" && "${KEEP_SILENT:-0}" != "1" ]]; then
-  rm -f "$SILENT" "$LEGACY"
+  rm -f "$SILENT"
 fi
 
 # ------------------------------------------------------------
@@ -596,8 +589,7 @@ if ! "$PYTHON" "$SCRIPT_DIR/model_kit.py" --production "$ROOT" \
   exit 1
 fi
 
-# Produksi baru menolak kata brand terlarang di caption final. Produksi lama
-# (BRAND_GUARD=0) tetap bisa direproduksi tanpa perubahan output.
+# Caption final menolak kata brand terlarang saat BRAND_GUARD=1.
 if [[ "$CFG_BRAND_GUARD" == "1" ]]; then
   if ! "$PYTHON" "$SCRIPT_DIR/cek_brand.py" --production "$ROOT" \
        --caption "$CAPTION"; then

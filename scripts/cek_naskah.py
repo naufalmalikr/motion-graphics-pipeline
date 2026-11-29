@@ -9,11 +9,9 @@ label sumber, dan kata brand terlarang. Caption ikut diperiksa kalau
 Contoh:
     python scripts/cek_naskah.py --production production/<slug>
     python scripts/cek_naskah.py --production production/<slug> --strict
-    python scripts/cek_naskah.py --production production/<slug> --legacy
     python scripts/cek_naskah.py --production production/<slug> --json
 
-Exit 1 kalau ada FAIL, 0 kalau PASS (termasuk WARN). `--legacy` hanya untuk
-film lama saat migrasi: CTA, pembuka, dan angka dilonggarkan jadi info.
+Exit 1 kalau ada FAIL, 0 kalau PASS (termasuk WARN).
 
 TAIL estimasi durasi dibaca dari `production/<slug>/job.env` lewat
 `scripts/jobcfg.py` kalau `--tail` tidak diberikan, supaya angka di sini sama
@@ -120,7 +118,7 @@ def read_naskah(path: Path) -> tuple[str, bool]:
 
 
 def parse_naskah(raw: str) -> tuple[str, bool]:
-    """Parse naskah. Dukung paragraf lama dan prefix `S01|...` per baris."""
+    """Parse naskah. Dukung paragraf tanpa ID dan prefix `S01|...` per baris."""
     baris: list[str] = []
     pakai_prefix = False
     for line in raw.splitlines():
@@ -306,7 +304,7 @@ def lint_text(
     pakai_prefix: bool = False,
 ) -> dict:
     """Periksa teks naskah. Tidak membaca file; dipakai juga oleh unit test."""
-    if mode not in ("normal", "strict", "legacy"):
+    if mode not in ("normal", "strict"):
         raise ValueError(f"mode tidak dikenal: {mode}")
     if pace <= 0:
         raise ValueError("pace harus > 0")
@@ -389,12 +387,6 @@ def lint_text(
         if mode == "strict":
             status = "fail"
             detail = f"CTA ditemukan: {_potong_daftar(cta)}"
-        elif mode == "legacy":
-            status = "info"
-            detail = (
-                f"mode legacy: CTA ditemukan ({_potong_daftar(cta)}), "
-                "tidak digagalkan"
-            )
         else:
             status = "warn"
             detail = f"CTA ditemukan: {_potong_daftar(cta)}"
@@ -403,19 +395,15 @@ def lint_text(
         detail = "tidak ada CTA (follow/like/subscribe/share/komen/link)"
     checks.append(_check("cta", "CTA", status, detail))
 
-    # 4b. Kata brand terlarang. Produksi baru (normal/strict) FAIL; mode
-    # legacy hanya info supaya naskah film lama tidak dipaksa ditulis ulang.
+    # 4b. Kata brand terlarang selalu FAIL.
     brand = brand_guard.temukan(text)
     if brand:
-        status = "info" if mode == "legacy" else "fail"
-        detail = (
-            f"kata terlarang: {_potong_daftar(brand)}. "
-            "Ganti dengan kata netral (mis. dibongkar, dibuka)."
-        )
-        if mode == "legacy":
-            detail = "mode legacy: " + detail
         checks.append(
-            _check("brand", "Kata brand terlarang", status, detail)
+            _check(
+                "brand", "Kata brand terlarang", "fail",
+                f"kata terlarang: {_potong_daftar(brand)}. "
+                "Ganti dengan kata netral (mis. dibongkar, dibuka).",
+            )
         )
     else:
         checks.append(
@@ -429,12 +417,6 @@ def lint_text(
         if mode == "strict":
             status = "fail"
             detail = f"pembuka bukan hook: {_potong_daftar(pembuka)}"
-        elif mode == "legacy":
-            status = "info"
-            detail = (
-                f"mode legacy: pembuka bukan hook ({_potong_daftar(pembuka)}), "
-                "tidak digagalkan"
-            )
         else:
             status = "warn"
             detail = f"pembuka bukan hook: {_potong_daftar(pembuka)}"
@@ -533,17 +515,6 @@ def lint_text(
                 "fail",
                 "angka bersatuan/kuantitatif tidak ada di fakta.md: "
                 + _potong_daftar(teks_penting),
-            )
-        )
-    elif mode == "legacy":
-        checks.append(
-            _check(
-                "angka",
-                "Angka & fakta",
-                "info",
-                "mode legacy: angka tidak ditemukan di fakta.md ("
-                + _potong_daftar(teks_hilang)
-                + "), tidak digagalkan",
             )
         )
     elif not hilang_penting:
@@ -742,13 +713,11 @@ def analyze(
     laporan["naskah_path"] = str(naskah_path)
     laporan["fakta_path"] = str(fakta_path) if fakta_path.is_file() else None
 
-    # Caption posting juga diperiksa untuk produksi baru (BRAND_GUARD=1).
-    # Produksi lama default 0 supaya caption lamanya tetap bisa diverifikasi
-    # tanpa mengubah output yang sudah disetujui.
+    # Caption posting ikut diperiksa saat BRAND_GUARD=1.
     try:
-        brand_guard_aktif = jobcfg.muat(production).get("BRAND_GUARD", "0")
+        brand_guard_aktif = jobcfg.muat(production).get("BRAND_GUARD", "1")
     except (Exception, SystemExit):
-        brand_guard_aktif = "0"
+        brand_guard_aktif = "1"
     caption_path = production / "01-riset" / "caption.txt"
     if brand_guard_aktif == "1" and caption_path.is_file():
         caption = caption_path.read_text(encoding="utf-8-sig")
@@ -769,10 +738,6 @@ def analyze(
         )
         laporan["exit_code"] = 1 if laporan["ringkasan"]["fail"] else 0
 
-    if mode == "legacy":
-        laporan["catatan_mode"] = (
-            "mode legacy: gate dilonggarkan, jangan dipakai untuk produksi baru"
-        )
     return laporan
 
 
@@ -783,8 +748,6 @@ def cetak_manusia(laporan: dict) -> None:
     print(f"Fakta    : {fakta_path if fakta_path else '(tidak ditemukan)'}")
     mode = laporan["mode"]
     print(f"Mode     : {mode}")
-    if laporan.get("catatan_mode"):
-        print(f"Catatan  : {laporan['catatan_mode']}")
     if laporan.get("prefix_baris"):
         print("Format   : prefix baris S01|... terdeteksi (diabaikan saat hitung kata)")
     m = laporan["metrik"]
@@ -826,12 +789,7 @@ def main(argv: list[str] | None = None) -> int:
     grup.add_argument(
         "--strict",
         action="store_true",
-        help="Produksi baru: CTA/pembuka/angka bersatuan tanpa sumber = FAIL",
-    )
-    grup.add_argument(
-        "--legacy",
-        action="store_true",
-        help="Film lama saat migrasi: CTA/pembuka/angka jadi info",
+        help="CTA/pembuka/angka bersatuan tanpa sumber = FAIL",
     )
     parser.add_argument("--json", action="store_true", help="Keluaran JSON")
     parser.add_argument(
@@ -855,7 +813,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.tail is not None and args.tail < 0:
         parser.error("--tail tidak boleh negatif")
 
-    mode = "strict" if args.strict else "legacy" if args.legacy else "normal"
+    mode = "strict" if args.strict else "normal"
     production = resolve_production(args.production)
     tail = args.tail
     if tail is None:

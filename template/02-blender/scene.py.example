@@ -7,7 +7,7 @@ lewat `scripts/jobcfg.py`, jadi jangan menulis 60/30/16 di sini.
 
 Isi: satu kubus di atas lantai, satu teks 3D, satu kamera orthographic, satu
 area light. Semua primitif, material, kamera, dan mode render datang dari
-`scripts/scene_kit.py` — produksi lain (RGB) memakai kit yang sama.
+`scripts/scene_kit.py`.
 
 Mode scene (argumen setelah `--`):
 
@@ -19,11 +19,9 @@ Mode scene (argumen setelah `--`):
     blender -b --python .../scene.py -- anim --range 1-300 --out-dir /tmp/plate
 
 `--dump PATH` menulis introspeksi scene untuk `scripts/qa_scene.py`.
-`--no-render` tetap didukung dan sama dengan mode `none`.
 
 Template ini tidak membutuhkan `words.json`; produksi yang butuh cue kata
-memanggil `jalankan(..., butuh_cues=True)` dan memakai `ktx.cues` seperti
-scene RGB.
+memanggil `jalankan(..., butuh_cues=True)` dan memakai `ktx.cues`.
 
 Output (relatif ke folder produksi):
     02-blender/preview.png       (preview mode build)
@@ -57,10 +55,11 @@ def bangun(kit, ktx):
     """
     scene = ktx.scene
 
-    kit.dunia((0.925, 0.905, 0.855), 0.55)
+    # Studio silver netral: latar dan lantai memakai abu logam, bukan krem.
+    kit.dunia((0.60, 0.62, 0.66), 0.62)
 
     kit.plane(20, (0, 0, 0),
-              kit.material("floor", (0.885, 0.865, 0.820), 0.86))
+              kit.material("floor", (0.72, 0.74, 0.78), 0.48, metallic=0.12))
 
     model_id = "benda"  # ganti dengan id di 01-riset/models.json
     if kit.ada_model(model_id):
@@ -69,20 +68,25 @@ def bangun(kit, ktx):
     else:
         print("[!] models.json kosong: memakai kubus fallback untuk contoh.")
         kit.cube((1.4, 1.4, 1.6), (0, 0, 0.8),
-                 kit.material("benda", (0.105, 0.110, 0.125), 0.38))
+                 kit.material("benda", (0.065, 0.070, 0.085), 0.30,
+                              metallic=0.65))
 
     kit.text("CONTOH", (-1.0, 1.2, 0.05),
-             kit.material("tinta", (0.878, 0.180, 0.145), 0.5), size=0.45)
+             kit.material("tinta", (0.78, 0.52, 0.10), 0.30,
+                          metallic=0.40), size=0.45)
 
     cam, target = kit.kamera("cam_utama", (4.5, -5.5, 3.8),
                              (0, 0, 0.8), 6.0)
-    kit.lampu((3.0, -4.0, 6.0), 400, 5.0, (1.0, 1.0, 1.0), target)
+    kit.lampu((3.0, -4.0, 6.0), 400, 5.0, (1.0, 0.98, 0.95), target)
     scene.camera = cam
 
-    # Kamera push-in pelan sepanjang film (opsional, contoh animasi).
+    # Kamera push-in lalu kembali: frame 1 = frame terakhir untuk loop.
+    tengah = max(2, ktx.frame_end // 2)
     cam.data.ortho_scale = 6.4
     cam.data.keyframe_insert("ortho_scale", frame=1)
     cam.data.ortho_scale = 5.8
+    cam.data.keyframe_insert("ortho_scale", frame=tengah)
+    cam.data.ortho_scale = 6.4
     cam.data.keyframe_insert("ortho_scale", frame=ktx.frame_end)
 
     # Template sederhana: tanpa glare/raytracing, exposure netral.

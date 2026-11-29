@@ -12,15 +12,12 @@ Jalankan dari root repo:
 
 ```bash
 python scripts/cek_naskah.py --production production/<slug>
-python scripts/cek_naskah.py --production production/<slug> --strict   # produksi baru
-python scripts/cek_naskah.py --production production/<slug> --legacy   # hanya film lama
+python scripts/cek_naskah.py --production production/<slug> --strict
 ```
 
 `--strict` menggagalkan CTA, pembuka bukan hook, dan angka bersatuan yang tidak
-ada di `fakta.md`. `--legacy` hanya untuk produksi lama saat migrasi; output-nya
-menyatakan bahwa gate dilonggarkan. Script ini tidak menilai loop; loop dicek
-manusia di Gate 4. Angka durasi di script adalah **estimasi** kata/pace, bukan
-hasil render.
+ada di `fakta.md`. Script ini tidak menilai loop; loop dicek manusia di Gate 4.
+Angka durasi di script adalah **estimasi** kata/pace, bukan hasil render.
 
 ---
 

@@ -56,7 +56,7 @@ Manifest sudah mencatat `samples`, tetapi tidak `glare_quality`, `persistent_dat
 
 **Acceptance:** mengubah `GLARE_QUALITY` lalu `--resume` menolak melompati frame (atau meminta konfirmasi), bukan diam-diam mencampur plate.
 
-**Risiko:** rendah, tetapi `--resume` pada produksi lama akan menolak sekali (manifest lama tidak punya kunci). Beri pesan jelas, jangan `--force` otomatis.
+**Risiko:** rendah. Manifest tanpa kunci baru akan dirender ulang sekali; beri pesan jelas, jangan `--force` otomatis.
 
 ## 4. R-3. Benchmark 10 frame sebelum render penuh
 
@@ -77,7 +77,7 @@ Runbook menyebut "ukur 10 frame pertama di mesin lain" tetapi tidak ada alatnya.
 
 **File:** `TUTORIAL.md` (§ benchmark), `docs/RUNBOOK.md` (§ anggaran waktu)
 
-Angka sekarang: "2–3 dtk/frame; 1.804 frame ≈ 60–90 menit; frame pertama ~46 dtk". Terukur: **1,94 dtk/frame** untuk scene ini di 16 samples, 58 menit untuk 1.801 frame. Angka lama tidak salah untuk scene lain, tetapi tidak menyebut bahwa 26% waktu adalah CPU tail.
+Angka: "2–3 dtk/frame; 1.804 frame ≈ 60–90 menit; frame pertama ~46 dtk". Terukur: **1,94 dtk/frame** untuk scene ini di 16 samples, 58 menit untuk 1.801 frame.
 
 - Tulis dekomposisi fase (raster / glare / PNG) supaya operator tahu ke mana waktu pergi.
 - Tulis bahwa duty GPU ~60–74% adalah normal.

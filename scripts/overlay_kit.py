@@ -2,30 +2,30 @@
 """overlay_kit.py — primitif overlay yang belum ada di `overlay_engine.py`.
 
 Engine memegang caption karaoke, label dari `labels.json`, timeline GSAP,
-CSS dasar, topbar, dan perakitan dokumen. Kit ini hanya menambah primitif
-konten yang sering disalin antar-film:
+CSS dasar logam, progress bar, dan perakitan dokumen. Kit ini hanya menambah
+primitif konten yang sering disalin antar-film:
 
 - `safe_area()` — batas area aman (10% atas, 20% bawah) sebagai angka;
-- `text_card()` — kartu dengan kicker/title/body di atas `oe.card`;
-- `chip_row()` — deretan chip (R/G/B, C/M/Y/K) di atas `oe.chip`;
+- `text_card()` — kartu metal dengan title + description (kicker/body opsional);
+- `chip_row()` — deretan chip metal di atas `oe.chip`, opsional `top`;
 - `stat_counter()` + `stat_counter_js()` + `format_angka()` — kartu
   hitungan besar dan animasinya;
-- `progress_bar()` — progress bar + label kanal di atas `oe.topbar`;
-- `label_tag()` — tag chapter di atas `oe.tag`.
+- `progress_bar()` — progress bar logam saja.
 
 Semua fungsi memakai `overlay_engine` yang sudah ada; tidak ada caption
 karaoke, timeline, atau CSS dasar yang disalin ke sini. Build produksi tetap
 memanggil engine untuk caption/label:
 
+    import overlay_engine as oe
     import overlay_kit as ok
 
-    dasar = ok.progress_bar(total, tl, "SAINS")
-    kartu = ok.text_card("card-x", start, end, "dark", 320, 640,
-                         kicker="JUDUL", title="Isi", body=isi)
+    dasar = ok.progress_bar(total, tl)
+    kartu = ok.text_card("card-x", start, end, "paper", 320, 340,
+                         title="Judul", description="Isi kartu.")
     chips = ok.chip_row("hook-chips", start, durasi, [
-        {"id": "hook-r", "letter": "R", "name": "MERAH",
-         "color": oe.HOT, "besar": True},
-    ])
+        {"id": "hook-au", "letter": "Au", "name": "GOLD",
+         "color": oe.GOLD, "ink": oe.OBSIDIAN, "besar": True},
+    ], top=500)
 """
 
 from __future__ import annotations
@@ -87,29 +87,37 @@ def safe_area(width: int = WIDTH, height: int = HEIGHT,
 # ------------------------------------------------------------
 # Kartu + chip
 # ------------------------------------------------------------
-def text_card(id_, start, end, theme, top, height, *, kicker, title=None,
-              body="", kicker_style=None, indent=8):
-    """Kartu `oe.card` dengan struktur kicker/title/body.
+def text_card(id_, start, end, theme, top, height, *, title=None,
+              description="", body="", kicker=None, kicker_style=None,
+              indent=8):
+    """Kartu `oe.card` dengan isi default title + description.
 
-    `body` adalah HTML sisa (grafik, persamaan, catatan) dan ditempel apa
-    adanya, jadi konten tetap milik produksi.
+    `title` dan `description` adalah isi kartu default. `kicker` dan `body`
+    opsional: kicker kecil di atas judul, body HTML bebas yang ditempel apa
+    adanya. Keduanya hanya ditulis kalau diisi; tidak ada `.note` default.
     """
     pad = " " * indent
-    isi = f'\n{pad}<div class="kicker"'
-    if kicker_style:
-        isi += f' style="{kicker_style}"'
-    isi += f">{kicker}</div>"
-    if title is not None:
+    isi = ""
+    if kicker is not None:
+        isi += f'\n{pad}<div class="kicker"'
+        if kicker_style:
+            isi += f' style="{kicker_style}"'
+        isi += f">{kicker}</div>"
+    if title:
         isi += f'\n{pad}<div class="title">{title}</div>'
+    if description:
+        isi += f'\n{pad}<div class="description">{description}</div>'
     isi += body
     return oe.card(id_, start, end, theme, top, height, isi)
 
 
-def chip_row(id_, start, duration, chips, *, track=4, indent=6):
-    """Deretan chip dalam satu blok clip.
+def chip_row(id_, start, duration, chips, *, top=None, track=4, indent=6):
+    """Deretan chip metal dalam satu blok clip.
 
     `chips` adalah daftar dict: `id`, `letter`, `name`, `color`, opsional
-    `ink` (default putih) dan `besar` (default False).
+    `ink` (default putih) dan `besar` (default False). `top` opsional
+    menggeser baris chip dari posisi CSS default (px), misalnya supaya
+    tidak menabrak headline multi-baris; default tidak menulis inline top.
     """
     def _chip(c):
         return oe.chip(c["letter"], c["name"], c["color"],
@@ -121,8 +129,9 @@ def chip_row(id_, start, duration, chips, *, track=4, indent=6):
         f'{_chip(c)}</div>'
         for c in chips
     )
+    gaya = "" if top is None else f' style="top:{int(top)}px"'
     return (
-        f'<div id="{id_}" class="clip chips-row" data-start="{start:.2f}"\n'
+        f'<div id="{id_}" class="clip chips-row"{gaya} data-start="{start:.2f}"\n'
         f'{" " * (indent + 5)}data-duration="{max(0.2, duration):.2f}" '
         f'data-track-index="{track}">'
         f'{isi}\n{" " * indent}</div>'
@@ -167,23 +176,21 @@ def stat_counter_js(angka_id, nilai, mulai, durasi, *, variabel="hitung",
 
 
 # ------------------------------------------------------------
-# Topbar + tag
+# Progress bar
 # ------------------------------------------------------------
-def progress_bar(total, tl=None, label="SAINS", mulai=0):
-    """Progress bar + label kanal; tween ditambahkan ke `tl` kalau ada.
+def progress_bar(total, tl=None, mulai=0, *, loop=False):
+    """Progress bar logam 6 px; tween ditambahkan ke `tl` kalau ada.
 
-    Label produksi baru tidak boleh memuat nama brand; `cek_brand.py` yang
-    memeriksa, bukan fungsi ini.
+    `loop=True` memendekkan tween supaya selesai sebelum `oe.loop_out`
+    mengosongkan bar di `total - oe.LOOP_EKOR`; tanpa ini HyperFrames
+    melaporkan tween progress yang tumpang tindih dengan reset loop.
     """
     if tl is not None:
         posisi = "0" if not mulai else f"{mulai:.2f}"
+        durasi = (max(0.01, total - oe.LOOP_EKOR - 0.01) if loop
+                  else total)
         tl.tambah(
             f'tl.fromTo("#progress-fill", {{scaleX:0}}, '
-            f'{{scaleX:1, duration:{total:.2f}, ease:"none"}}, {posisi});'
+            f'{{scaleX:1, duration:{durasi:.2f}, ease:"none"}}, {posisi});'
         )
-    return oe.topbar(total, label)
-
-
-def label_tag(id_, start, end, isi, *, escape=True):
-    """Tag chapter kanan atas (di atas `oe.tag`)."""
-    return oe.tag(id_, start, end, oe.esc(isi) if escape else isi)
+    return oe.progress()

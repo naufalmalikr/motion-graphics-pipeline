@@ -336,7 +336,7 @@ Contoh perintah penyalinan (manual, bukan otomatis):
 
 ```bash
 # dari root repo; simpan jawaban LLM ke /tmp/opencode/juri.json dulu
-PROD=production/kenapa-layar-rgb-printer-cmy
+PROD=production/<slug>
 N=1
 mkdir -p "$PROD/06-output/juri"
 cp /tmp/opencode/juri.json "$PROD/06-output/juri/juri-v$N.json"

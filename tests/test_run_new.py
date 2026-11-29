@@ -51,7 +51,6 @@ class UjiBuatProduksi(unittest.TestCase):
             self.assertIn("AUDIO_PREP=1", job_env)
             self.assertIn("BRAND_GUARD=1", job_env)
             self.assertIn("SFX_DEFAULT=1", job_env)
-            self.assertIn("TOPBAR_LABEL=SAINS", job_env)
 
             # Kit SFX lokal ikut tersalin; cue musik.json baru dibuat nanti.
             self.assertTrue(
@@ -76,7 +75,7 @@ class UjiCekLabelOverlay(unittest.TestCase):
         (produksi / "01-riset").mkdir(parents=True)
         return produksi
 
-    def test_non_legacy_tanpa_labels_gagal(self):
+    def test_tanpa_labels_gagal(self):
         with tempfile.TemporaryDirectory() as tmp:
             produksi = self._produksi(tmp)
             keluaran = io.StringIO()
@@ -88,19 +87,7 @@ class UjiCekLabelOverlay(unittest.TestCase):
             pesan = keluaran.getvalue()
             self.assertIn("labels.json", pesan)
             self.assertIn("--strict", pesan)
-            self.assertIn("non-legacy", pesan)
-
-    def test_legacy_tanpa_labels_cukup_peringatan(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            produksi = self._produksi(tmp)
-            keluaran = io.StringIO()
-            with redirect_stdout(keluaran):
-                hasil = run.cek_label_overlay(produksi, "python", legacy=True)
-
-            self.assertIsNone(hasil)
-            pesan = keluaran.getvalue()
-            self.assertIn("labels.json", pesan)
-            self.assertIn("legacy", pesan)
+            self.assertIn("wajib", pesan)
 
     def test_labels_ada_tetap_jalankan_cek_strict(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -124,6 +111,8 @@ class UjiCekPrasyarat(unittest.TestCase):
     def _produksi(self, tmp: str) -> Path:
         produksi = Path(tmp) / "produksi"
         (produksi / "02-blender").mkdir(parents=True)
+        (produksi / "02-blender" / "scene.py").write_text(
+            "# scene\n", encoding="utf-8")
         return produksi
 
     def test_hint_tahap_4_pakai_scene_produksi(self):
@@ -139,7 +128,6 @@ class UjiCekPrasyarat(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 1)
             pesan = keluaran.getvalue()
             self.assertIn("blender -b --python 02-blender/scene.py", pesan)
-            self.assertNotIn("01_scene_template.py", pesan)
 
     def test_hint_tahap_4_mengikuti_scene_rel(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -188,16 +176,18 @@ class UjiCekPrasyarat(unittest.TestCase):
             self.assertNotIn("95-130", pesan)
 
 
-class UjiAlurMainLegacy(unittest.TestCase):
-    """Pastikan `--legacy` diteruskan ke Gate label dan build overlay."""
+class UjiAlurMainBuild(unittest.TestCase):
+    """Pastikan tahap 6 memakai build.py produksi, bukan konten cadangan."""
 
-    def _jalankan_main(self, argumen):
+    def test_build_overlay_produksi_dipanggil(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         produksi = root / "production" / "uji"
         for sub in ("01-riset", "05-overlay", "06-output"):
             (produksi / sub).mkdir(parents=True)
+        build = produksi / "05-overlay" / "build.py"
+        build.write_text("# build\n", encoding="utf-8")
 
         tahap = []
         gate_label = []
@@ -208,43 +198,31 @@ class UjiAlurMainLegacy(unittest.TestCase):
                 nomor, nama, cmd, run.sekarang(), run.sekarang(), 0.01,
             )
 
-        def cek_label_palsu(production, py, legacy=False):
-            gate_label.append(legacy)
+        def cek_label_palsu(production, py):
+            gate_label.append(True)
 
         with mock.patch.object(run, "pakai_venv"), \
                 mock.patch.object(run, "pilih_produksi",
                                   return_value=produksi), \
                 mock.patch.object(run, "pastikan_aset_overlay"), \
                 mock.patch.object(run, "cek_prasyarat"), \
+                mock.patch.object(run, "cek_brand_produksi"), \
+                mock.patch.object(run, "siapkan_sfx_default"), \
                 mock.patch.object(run, "cek_label_overlay",
                                   side_effect=cek_label_palsu), \
                 mock.patch.object(run, "jalankan", side_effect=jalankan_palsu), \
                 mock.patch.object(run, "ROOT", root), \
-                mock.patch.object(run.sys, "argv", ["run.py", *argumen]), \
+                mock.patch.object(run.sys, "argv",
+                                  ["run.py", "uji", "--only", "6", "--yes"]), \
                 mock.patch.object(run.sys.stdin, "isatty",
                                   return_value=True), \
                 redirect_stdout(io.StringIO()):
             run.main()
 
-        return tahap, gate_label
-
-    def test_legacy_pakai_allow_fallback(self):
-        tahap, gate_label = self._jalankan_main(
-            ["uji", "--only", "6", "--yes", "--legacy"]
-        )
         self.assertEqual(gate_label, [True])
         self.assertEqual(len(tahap), 1)
         self.assertEqual(tahap[0][0], 6)
-        self.assertIn("--allow-fallback", tahap[0][1])
-
-    def test_non_legacy_tanpa_allow_fallback(self):
-        tahap, gate_label = self._jalankan_main(
-            ["uji", "--only", "6", "--yes"]
-        )
-        self.assertEqual(gate_label, [False])
-        self.assertEqual(len(tahap), 1)
-        self.assertEqual(tahap[0][0], 6)
-        self.assertNotIn("--allow-fallback", tahap[0][1])
+        self.assertEqual(tahap[0][1][1], str(build))
 
 
 if __name__ == "__main__":

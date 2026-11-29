@@ -4,8 +4,6 @@ Jalankan dari akar repo:
     .venv/bin/python -m unittest tests.test_cues -v
 """
 
-import contextlib
-import io
 import json
 import sys
 import tempfile
@@ -109,8 +107,9 @@ class TestCueKataDanKalimat(unittest.TestCase):
         self.assertAlmostEqual(self.C.dur, 7.0)
 
     def test_dur_dari_kata_terakhir_tanpa_meta(self):
-        C = Cues([{"word": "a", "start": 0.0, "end": 2.5}],
-                 {"sentences": [{"sid": "S01", "text": "a"}]})
+        C = Cues({"words": [
+            {"sid": "S01", "word": "a", "start": 0.0, "end": 2.5},
+        ]}, {"sentences": [{"sid": "S01", "text": "a"}]})
         self.assertAlmostEqual(C.dur, 2.5)
 
 
@@ -138,19 +137,6 @@ class TestAnchorHilang(unittest.TestCase):
         with self.assertRaises(KeyError):
             self.C.phrase("kalimat yang tidak ada")
 
-    def test_allow_fallback_mengembalikan_none(self):
-        C = Cues(WORDS_BARU, SCRIPT, allow_fallback=True)
-        with contextlib.redirect_stderr(io.StringIO()) as err:
-            self.assertIsNone(C.T("S02", "ungu"))
-            self.assertIsNone(C.sentence("S99"))
-        self.assertIn("fallback", err.getvalue())
-
-    def test_allow_fallback_frasa_memakai_kalimat_terdekat(self):
-        C = Cues(WORDS_BARU, SCRIPT, allow_fallback=True)
-        with contextlib.redirect_stderr(io.StringIO()) as err:
-            self.assertIsNotNone(C.phrase("kalimat yang tidak ada"))
-        self.assertIn("fallback", err.getvalue())
-
 
 class TestFrasaLintasSid(unittest.TestCase):
     def setUp(self):
@@ -161,33 +147,12 @@ class TestFrasaLintasSid(unittest.TestCase):
         self.assertAlmostEqual(self.C.phrase("sekarang tiga"), 0.9)
         self.assertAlmostEqual(self.C.phrase("sekarang tiga", end=True), 1.9)
 
-    def test_phrase_fallback_kalimat_terdekat(self):
-        C = Cues(WORDS_BARU, SCRIPT, allow_fallback=True)
-        with contextlib.redirect_stderr(io.StringIO()) as err:
-            waktu = C.phrase("warna ungu")
-        self.assertIsNotNone(waktu)
-        self.assertIn("fallback", err.getvalue())
 
-
-class TestSchemaLama(unittest.TestCase):
-    def test_list_tanpa_sid_memakai_sid_dari_script(self):
-        lama = [
-            {"word": "Buka", "start": 0.0, "end": 0.4},
-            {"word": "printer", "start": 0.4, "end": 0.9},
-            {"word": "sekarang.", "start": 0.9, "end": 1.4},
-        ]
-        C = Cues(lama, {"sentences": [
-            {"sid": "S01", "text": "Buka printer sekarang."},
-        ]})
-        self.assertAlmostEqual(C.T("S01", "printer"), 0.4)
-        self.assertAlmostEqual(C.sentence("S01"), 0.0)
-        self.assertAlmostEqual(C.dur, 1.4)
-
-    def test_schema_lama_tanpa_script_ditolak(self):
+class TestSchemaWajibSid(unittest.TestCase):
+    def test_kata_tanpa_sid_ditolak(self):
         with self.assertRaises(ValueError):
-            Cues([{"word": "a", "start": 0.0, "end": 0.5}])
-
-
+            Cues([{"word": "a", "start": 0.0, "end": 0.5}],
+                 {"sentences": [{"sid": "S01", "text": "a"}]})
 class TestMuatDariBerkas(unittest.TestCase):
     def test_words_path_dan_script_path(self):
         with tempfile.TemporaryDirectory() as tmp:

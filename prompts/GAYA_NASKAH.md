@@ -139,7 +139,7 @@ daripada kepadatan angka.
 - Risiko: istilah teknis lebih sulit dicerna; Gate 1 wajib dengar di HP.
 
 Rencana evaluasi: setelah 2–3 produksi, bandingkan retensi dan average watch
-dengan produksi lama. Kalau istilah teknis sering tidak masuk, turunkan pace
+antar produksi. Kalau istilah teknis sering tidak masuk, turunkan pace
 ke +10% sebelum mengubah struktur naskah.
 
 ---

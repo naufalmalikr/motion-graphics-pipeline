@@ -11,8 +11,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-RGB = ROOT / "production" / "kenapa-layar-rgb-printer-cmy"
-SCENE_RGB = RGB / "02-blender" / "scene.py"
 SCENE_TPL = ROOT / "template" / "02-blender" / "scene.py.example"
 
 sys.path.insert(0, str(SCRIPTS))
@@ -31,7 +29,7 @@ def fungsi(path: Path) -> set[str]:
 
 class TestKonfigurasiMurni(unittest.TestCase):
     def test_cari_repo(self):
-        self.assertEqual(sk.cari_repo(RGB / "02-blender"), ROOT)
+        self.assertEqual(sk.cari_repo(SCENE_TPL.parent), ROOT)
 
     def test_daftar_frame_urut_unik_dan_clamp(self):
         self.assertEqual(sk.daftar_frame("1,5-7,3,99", 10),
@@ -78,29 +76,32 @@ class TestVisibilitas(unittest.TestCase):
 
 class TestKitTanpaBlender(unittest.TestCase):
     def test_kit_baca_produksi(self):
-        kit = sk.Kit(SCENE_RGB, argv=[])
-        self.assertEqual(kit.root, RGB)
+        kit = sk.Kit(SCENE_TPL, argv=[])
+        self.assertEqual(kit.root, ROOT / "template")
         self.assertEqual(kit.fps, 30)
         self.assertEqual((kit.res_x, kit.res_y), (1080, 1920))
         self.assertEqual(kit.path_aset("04-audio", "words.json"),
-                         RGB / "04-audio" / "words.json")
+                         ROOT / "template" / "04-audio" / "words.json")
 
     def test_tanpa_bpy_gagal_jelas(self):
-        kit = sk.Kit(SCENE_RGB, argv=[])
+        kit = sk.Kit(SCENE_TPL, argv=[])
         if sk.bpy is not None:  # test dijalankan di dalam Blender
             self.skipTest("bpy tersedia; jalur non-Blender tidak diuji")
         with self.assertRaises(SystemExit):
             kit.reset()
 
 
-class TestProduksiMemakaiKit(unittest.TestCase):
-    def test_scene_rgb_impor_kit(self):
-        sumber = SCENE_RGB.read_text(encoding="utf-8")
+class TestTemplateMemakaiKit(unittest.TestCase):
+    def test_template_scene_impor_kit(self):
+        sumber = SCENE_TPL.read_text(encoding="utf-8")
         self.assertIn("from scene_kit import", sumber)
         self.assertIn("jalankan(bangun", sumber)
+        self.assertIn("kit.model(", sumber)
+        self.assertNotIn("primitive_cube_add", sumber)
+        self.assertNotIn("read_factory_settings", sumber)
 
-    def test_scene_rgb_tidak_menyalin_helper(self):
-        nama = fungsi(SCENE_RGB)
+    def test_template_scene_tidak_menyalin_helper(self):
+        nama = fungsi(SCENE_TPL)
         dilarang = {
             "reset_scene", "make_material", "make_emissive", "add_cube",
             "add_cylinder", "add_torus", "add_sphere", "add_camera",
@@ -109,15 +110,6 @@ class TestProduksiMemakaiKit(unittest.TestCase):
             "render_frame", "parser_scene",
         }
         self.assertEqual(nama & dilarang, set())
-        self.assertLess(len(SCENE_RGB.read_text().splitlines()), 600)
-
-    def test_template_scene_impor_kit(self):
-        sumber = SCENE_TPL.read_text(encoding="utf-8")
-        self.assertIn("from scene_kit import", sumber)
-        self.assertIn("jalankan(bangun", sumber)
-        self.assertIn("kit.model(", sumber)
-        self.assertNotIn("primitive_cube_add", sumber)
-        self.assertNotIn("read_factory_settings", sumber)
 
     def test_kit_bisa_diimpor_tanpa_bpy(self):
         # Modul sudah diimpor di atas; pastikan permukaan publik ada.

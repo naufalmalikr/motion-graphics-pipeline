@@ -136,7 +136,6 @@ def buat_cue(root: Path) -> list[dict] | None:
         C = cue_mod.Cues(
             words_path=words,
             script_path=script if script.is_file() else None,
-            allow_fallback=False,
         )
     except (KeyError, SystemExit, ValueError, OSError) as e:
         print(f"⚠️  sfx default: words.json tidak siap ({e}); "

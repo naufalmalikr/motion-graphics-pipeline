@@ -2,18 +2,18 @@
 """build.py minimal untuk satu produksi (contoh, bukan konten film).
 
 Salin file ini ke `production/<slug>/05-overlay/build.py`, lalu ganti teks
-label dan tambahkan kartu/animasi sesuai naskah. Mesin caption, CSS dasar,
-timeline GSAP, dan penulisan `index.html` ada di `scripts/overlay_engine.py`;
-primitif kartu/chip/topbar ada di `scripts/overlay_kit.py`.
+headline, judul/deskripsi kartu, chip, dan animasi sesuai naskah. Mesin
+caption, CSS logam, timeline GSAP, loop, dan penulisan `index.html` ada di
+`scripts/overlay_engine.py`; primitif kartu/chip/progress ada di
+`scripts/overlay_kit.py`.
 
-Isi contoh: topbar, tag dari `labels.json`, satu headline, satu kartu, satu
-baris chip, dan caption karaoke 6 kata / 34 karakter.
+Isi contoh: progress bar saja di atas frame, satu headline, satu kartu perak
+(title + description), satu baris chip metal, caption karaoke 6 kata / 34
+karakter, dan loop penutup (`loop_frame` + `loop_out`).
 
-Contoh ini memakai `scripts/cues.py` dengan `allow_fallback=False` dan
-`oe.label_clips(..., fallback=False)`: `words.json` dan `labels.json` wajib
-ada, dan anchor `S01`/`S02` wajib cocok. Build berhenti dengan pesan jelas
-kalau data belum siap — tidak ada fallback senyap `or 2.0`. Lihat overlay
-produksi RGB sebagai acuan.
+Contoh ini memakai `scripts/cues.py`: `words.json` wajib ada dan anchor `S01`
+wajib cocok. Build berhenti dengan pesan jelas kalau data belum siap — tidak
+ada nilai cadangan senyap `or 2.0`.
 
 Cara pakai:
     python production/<slug>/05-overlay/build.py --production production/<slug>
@@ -46,14 +46,9 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     C = cue_mod.Cues(
         words_path=words_path,
         script_path=script_path if script_path.is_file() else None,
-        allow_fallback=False,
     )
     # Cue contoh dari data. Anchor yang hilang gagal keras; tidak ada 2.0.
-    cues = {
-        "hook": 0.0,
-        "label": C.sentence("S01"),
-        "end": total,
-    }
+    cues = {"label": C.sentence("S01")}
 
     chunks = oe.buat_chunks(kata, max_kata=konteks.max_kata,
                             max_char=konteks.max_char)
@@ -61,66 +56,71 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
 
     tl = oe.Timeline()
 
-    # Progress bar + label kanal (topbar). Label diambil dari job.env
-    # TOPBAR_LABEL supaya tidak di-hardcode dan tidak memuat nama brand.
-    label_kanal = konteks.konfigurasi.get("TOPBAR_LABEL", "SAINS")
-    dasar = ok.progress_bar(total, tl, label_kanal)
+    # Hanya progress bar di bagian atas. `loop=True` membuat tween selesai
+    # sebelum `loop_out` mengosongkan bar.
+    dasar = ok.progress_bar(total, tl, loop=True)
 
-    # Tag chapter dari 01-riset/labels.json (bukan hardcoded di build.py).
-    # Anchor yang salah harus gagal; fallback=False tidak memakai label lama.
-    labels = oe.label_clips(None, C, total, id_prefix="tag", fallback=False)
-    tag_html = labels.html
-    for klip in labels.clips:
-        tl.masuk(f"#{klip.id}", klip.start, dur=0.4)
-        tl.keluar(f"#{klip.id}", klip.end, dur=0.3)
-
-    # Satu headline di atas frame; waktunya ikut kalimat S01.
-    headline = oe.headline("label-contoh", cues["label"], total,
-                           'CONTOH <span class="hl">LABEL.</span>',
-                           top=150, size=72)
-    tl.masuk("#label-contoh", cues["label"], dur=0.45)
-    tl.keluar("#label-contoh", total, dur=0.3)
-
-    # Kartu contoh (kicker + title + body).
-    kartu = ok.text_card(
-        "card-contoh", cues["label"], total, "paper", 420, 260,
-        kicker="KARTU CONTOH",
-        title="Isi kartu di sini.",
-        body=(
-            '\n        <div class="note">Body kartu milik produksi, '
-            "bukan milik kit.</div>\n        "
-        ),
+    # Frame pertama dipakai untuk menutup frame terakhir (loop mulus).
+    # `loop_start` menutup frame 0 dengan gambar yang sama, jadi loop
+    # bit-identik meski frame video berasal dari decode H.264.
+    loop_awal = oe.loop_start(konteks.overlay_dir, total, tl)
+    loop = oe.loop_frame(
+        konteks.overlay_dir, total, tl,
+        mulai=max(0.0, total - 0.05),
     )
-    tl.masuk("#card-contoh", cues["label"], dur=0.5, scale=0.96)
-    tl.keluar("#card-contoh", total, dur=0.3)
 
-    # Baris chip warna.
+    # Jangan mulai di 0.0: frame 0 harus sama dengan frame terakhir (hanya
+    # progress + plat), jadi konten baru masuk setelah 0,20 dtk.
+    konten_mulai = max(0.20, cues["label"])
+
+    # Satu headline di bawah zona aman atas; bagian atas hanya progress bar.
+    headline = oe.headline(
+        "headline-contoh", konten_mulai, total,
+        'CONTOH <span class="hl">LOGAM.</span>',
+        top=220, size=76,
+    )
+    tl.masuk("#headline-contoh", konten_mulai, dur=0.45)
+
+    # Satu kartu perak: hanya title + description.
+    kartu = ok.text_card(
+        "card-contoh", konten_mulai + 0.3, total, "paper", 600, 260,
+        title="Judul kartu.",
+        description="Ganti title dan description dengan isi naskah.",
+    )
+    tl.masuk("#card-contoh", konten_mulai + 0.3, dur=0.5, scale=0.96)
+
+    # Satu baris chip metal di posisi CSS default (top 340).
     chips = ok.chip_row(
-        "chips-contoh", cues["label"], max(0.2, total - cues["label"]),
+        "chips-contoh", konten_mulai + 0.2,
+        max(0.2, total - (konten_mulai + 0.2)),
         [
-            {"id": "chip-r", "letter": "R", "name": "MERAH",
-             "color": oe.HOT, "besar": True},
-            {"id": "chip-g", "letter": "G", "name": "HIJAU",
-             "color": oe.GREEN, "besar": True},
-            {"id": "chip-b", "letter": "B", "name": "BIRU",
-             "color": oe.BLUE, "besar": True},
+            {"id": "chip-gold", "letter": "Au", "name": "GOLD",
+             "color": oe.GOLD, "ink": oe.OBSIDIAN, "besar": True},
+            {"id": "chip-bronze", "letter": "Br", "name": "BRONZE",
+             "color": oe.BRONZE_DEEP, "ink": oe.SILVER_2, "besar": True},
+            {"id": "chip-silver", "letter": "Ag", "name": "SILVER",
+             "color": oe.SILVER_3, "ink": oe.OBSIDIAN, "besar": True},
+            {"id": "chip-steel", "letter": "Fe", "name": "STEEL",
+             "color": oe.STEEL, "ink": oe.OBSIDIAN_3, "besar": True},
         ],
     )
-    tl.masuk("#chips-contoh", cues["label"] + 0.2, dur=0.4)
+    tl.masuk("#chips-contoh", konten_mulai + 0.2, dur=0.4)
 
     caption_html = oe.caption_html(caps, tl)
 
+    # Fade semua konten dan reset progress sebelum frame terakhir.
+    oe.loop_out(tl, total)
+
     isi = [
-        "",                        # tanpa loop-frame
-        oe.lapisan_gelap(total),
+        loop_awal,
+        loop,
         dasar,
-        tag_html,
         headline,
         kartu,
         chips,
         caption_html,
     ]
-    css = oe.css_dasar(konteks.caption_bottom, konteks.topbar_top)
+    css = oe.css_dasar(konteks.caption_bottom)
     html_out = oe.dokumen_html(total, css, isi, tl.baris)
     return oe.Hasil(html_out, cues, chunks, caps)
 

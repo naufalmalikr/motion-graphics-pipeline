@@ -13,7 +13,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SKRIP = ROOT / "scripts" / "04_tts_align.py"
-RGB = ROOT / "production" / "kenapa-layar-rgb-printer-cmy"
+FIXTURE = ROOT / "tests" / "fixtures" / "selftest"
 
 
 def muat_modul_tts():
@@ -27,9 +27,9 @@ class TestAudioPrep(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # 04_tts_align.py memanggil production_root() saat diimpor; arahkan
-        # ke produksi RGB supaya import tidak berhenti.
+        # ke fixture selftest supaya import tidak berhenti.
         cls.patch_mgp = mock.patch.dict(
-            os.environ, {"MGP_PRODUCTION": str(RGB)}, clear=False
+            os.environ, {"MGP_PRODUCTION": str(FIXTURE)}, clear=False
         )
         cls.patch_mgp.start()
         cls.modul = muat_modul_tts()
@@ -74,7 +74,7 @@ class TestAudioPrep(unittest.TestCase):
         self.assertIn("persetujuan manusia", teks)
 
     def test_default_baca_job_env(self):
-        # Tanpa override environment, AUDIO_PREP=1 di job.env produksi RGB
+        # Tanpa override environment, AUDIO_PREP=1 di job.env fixture
         # yang dipakai lewat jobcfg.
         with mock.patch.dict(os.environ, {"AUDIO_PREP": ""}, clear=False):
             self.assertTrue(self.modul.audio_prep_aktif())
