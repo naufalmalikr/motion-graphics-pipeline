@@ -39,7 +39,7 @@ import overlay_kit as ok  # noqa: E402
 
 
 def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
-    kata = konteks.kata
+    word = konteks.word
     total = konteks.total
 
     words_path = konteks.produksi / "04-audio" / "words.json"
@@ -51,7 +51,7 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     # Cue contoh dari data. Anchor yang hilang gagal keras; tidak ada 2.0.
     cues = {"label": C.sentence("S01")}
 
-    chunks = oe.buat_chunks(kata, max_kata=konteks.max_kata,
+    chunks = oe.make_chunks(word, max_kata=konteks.max_kata,
                             max_char=konteks.max_char)
     caps = oe.caption_clips(chunks, total)
 
@@ -73,7 +73,7 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         'CONTOH <span class="hl">LOGAM.</span>',
         top=220, size=76,
     )
-    tl.masuk("#headline-contoh", konten_mulai, dur=0.45)
+    tl.slide_in("#headline-contoh", konten_mulai, dur=0.45)
 
     # Satu kartu perak: hanya title + description.
     kartu = ok.text_card(
@@ -81,7 +81,7 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         title="Judul kartu.",
         description="Ganti title dan description dengan isi naskah.",
     )
-    tl.masuk("#card-contoh", konten_mulai + 0.3, dur=0.5, scale=0.96)
+    tl.slide_in("#card-contoh", konten_mulai + 0.3, dur=0.5, scale=0.96)
 
     # Satu baris chip metal di posisi CSS default (top 340).
     chips = ok.chip_row(
@@ -98,7 +98,7 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
              "color": oe.STEEL, "ink": oe.OBSIDIAN_3, "besar": True},
         ],
     )
-    tl.masuk("#chips-contoh", konten_mulai + 0.2, dur=0.4)
+    tl.slide_in("#chips-contoh", konten_mulai + 0.2, dur=0.4)
 
     caption_html = oe.caption_html(caps, tl)
 
@@ -112,13 +112,13 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
         chips,
         caption_html,
     ]
-    css = oe.css_dasar(konteks.caption_bottom)
-    html_out = oe.dokumen_html(total, css, isi, tl.baris)
-    return oe.Hasil(html_out, cues, chunks, caps)
+    css = oe.base_css(konteks.caption_bottom)
+    html_out = oe.html_document(total, css, isi, tl.baris)
+    return oe.Result(html_out, cues, chunks, caps)
 
 
 def main(argv=None):
-    return oe.jalankan(bangun, argv=argv, deskripsi=__doc__)
+    return oe.run(bangun, argv=argv, deskripsi=__doc__)
 
 
 if __name__ == "__main__":

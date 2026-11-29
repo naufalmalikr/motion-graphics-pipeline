@@ -16,8 +16,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from cues import CueError, Cues  # noqa: E402
 
 
-def _kata(sid, kata, start, end):
-    return {"sid": sid, "word": kata, "start": start, "end": end}
+def _word(sid, word, start, end):
+    return {"sid": sid, "word": word, "start": start, "end": end}
 
 
 SCRIPT = {
@@ -30,7 +30,7 @@ SCRIPT = {
     ],
 }
 
-WORDS_BARU = {
+WORDS_NEW = {
     "dur": 7.0,
     "offset": 0.0,
     "tail": 0.4,
@@ -47,66 +47,66 @@ WORDS_BARU = {
          "start": 6.1, "end": 6.9},
     ],
     "words": [
-        _kata("S01", "Buka", 0.0, 0.4),
-        _kata("S01", "printer", 0.4, 0.9),
-        _kata("S01", "sekarang.", 0.9, 1.4),
-        _kata("S02", "Tiga", 1.6, 1.9),
-        _kata("S02", "juta", 1.9, 2.2),
-        _kata("S02", "titik", 2.2, 2.5),
-        _kata("S02", "warna.", 2.5, 2.8),
-        _kata("S03", "Satu", 3.0, 3.3),
-        _kata("S03", "piksel", 3.3, 3.7),
-        _kata("S03", "berisi", 3.7, 4.0),
-        _kata("S03", "1920", 4.0, 4.4),
-        _kata("S03", "titik.", 4.4, 4.7),
-        _kata("S04", "Enam", 5.0, 5.3),
-        _kata("S04", "juta", 5.3, 5.6),
-        _kata("S04", "titik.", 5.6, 5.9),
-        _kata("S05", "Dua", 6.1, 6.3),
-        _kata("S05", "puluh", 6.3, 6.5),
-        _kata("S05", "dua.", 6.5, 6.9),
+        _word("S01", "Buka", 0.0, 0.4),
+        _word("S01", "printer", 0.4, 0.9),
+        _word("S01", "sekarang.", 0.9, 1.4),
+        _word("S02", "Tiga", 1.6, 1.9),
+        _word("S02", "juta", 1.9, 2.2),
+        _word("S02", "titik", 2.2, 2.5),
+        _word("S02", "warna.", 2.5, 2.8),
+        _word("S03", "Satu", 3.0, 3.3),
+        _word("S03", "piksel", 3.3, 3.7),
+        _word("S03", "berisi", 3.7, 4.0),
+        _word("S03", "1920", 4.0, 4.4),
+        _word("S03", "titik.", 4.4, 4.7),
+        _word("S04", "Enam", 5.0, 5.3),
+        _word("S04", "juta", 5.3, 5.6),
+        _word("S04", "titik.", 5.6, 5.9),
+        _word("S05", "Dua", 6.1, 6.3),
+        _word("S05", "puluh", 6.3, 6.5),
+        _word("S05", "dua.", 6.5, 6.9),
     ],
 }
 
 
 class TestNormalisasiAngka(unittest.TestCase):
     def setUp(self):
-        self.C = Cues(WORDS_BARU, SCRIPT)
+        self.C = Cues(WORDS_NEW, SCRIPT)
 
-    def test_kata_angka_dan_digit_sama(self):
+    def test_word_number_and_digit_same(self):
         self.assertAlmostEqual(self.C.T("S02", "3"), 1.6)
         self.assertAlmostEqual(self.C.T("S02", "tiga"), 1.6)
 
-    def test_enam_juta_dicari_dengan_6_juta(self):
+    def test_six_million_dicari_with_6_million(self):
         self.assertAlmostEqual(self.C.phrase("6 juta"), 5.0)
         self.assertAlmostEqual(self.C.T("S04", "6"), 5.0)
 
-    def test_angka_biasa_tetap_didukung(self):
+    def test_number_normal_keep_didukung(self):
         self.assertAlmostEqual(self.C.T("S03", "1920"), 4.0)
 
-    def test_dua_puluh_jadi_20(self):
+    def test_two_puluh_so_20(self):
         self.assertAlmostEqual(self.C.T("S05", "20"), 6.1)
 
 
 class TestCueKataDanKalimat(unittest.TestCase):
     def setUp(self):
-        self.C = Cues(WORDS_BARU, SCRIPT)
+        self.C = Cues(WORDS_NEW, SCRIPT)
 
-    def test_T_mulai_dan_akhir(self):
+    def test_T_start_and_end(self):
         self.assertAlmostEqual(self.C.T("S01", "printer"), 0.4)
         self.assertAlmostEqual(self.C.T("S01", "printer", end=True), 0.9)
 
-    def test_tanda_baca_diabaikan(self):
+    def test_tanda_read_ignored(self):
         self.assertAlmostEqual(self.C.T("S01", "PRINTER"), 0.4)
 
-    def test_sentence_mulai_dan_akhir(self):
+    def test_sentence_start_and_end(self):
         self.assertAlmostEqual(self.C.sentence("S02"), 1.6)
         self.assertAlmostEqual(self.C.sentence("S02", end=True), 2.8)
 
-    def test_dur_dari_metadata(self):
+    def test_dur_from_metadata(self):
         self.assertAlmostEqual(self.C.dur, 7.0)
 
-    def test_dur_dari_kata_terakhir_tanpa_meta(self):
+    def test_dur_from_word_last_without_meta(self):
         C = Cues({"words": [
             {"sid": "S01", "word": "a", "start": 0.0, "end": 2.5},
         ]}, {"sentences": [{"sid": "S01", "text": "a"}]})
@@ -115,9 +115,9 @@ class TestCueKataDanKalimat(unittest.TestCase):
 
 class TestAnchorHilang(unittest.TestCase):
     def setUp(self):
-        self.C = Cues(WORDS_BARU, SCRIPT)
+        self.C = Cues(WORDS_NEW, SCRIPT)
 
-    def test_anchor_hilang_gagal_keras(self):
+    def test_anchor_hilang_gagal_hard(self):
         with self.assertRaises(KeyError) as ctx:
             self.C.T("S02", "ungu")
         pesan = str(ctx.exception)
@@ -129,18 +129,18 @@ class TestAnchorHilang(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.C.T("S02", "ungu")
 
-    def test_sid_hilang_gagal_keras(self):
+    def test_sid_hilang_gagal_hard(self):
         with self.assertRaises(KeyError):
             self.C.sentence("S99")
 
-    def test_frasa_hilang_gagal_keras(self):
+    def test_phrase_hilang_gagal_hard(self):
         with self.assertRaises(KeyError):
             self.C.phrase("kalimat yang tidak ada")
 
 
 class TestFrasaLintasSid(unittest.TestCase):
     def setUp(self):
-        self.C = Cues(WORDS_BARU, SCRIPT)
+        self.C = Cues(WORDS_NEW, SCRIPT)
 
     def test_phrase_lintas_sid(self):
         # "sekarang" = kata terakhir S01, "Tiga" = kata pertama S02.
@@ -149,12 +149,12 @@ class TestFrasaLintasSid(unittest.TestCase):
 
 
 class TestSchemaWajibSid(unittest.TestCase):
-    def test_kata_tanpa_sid_ditolak(self):
+    def test_word_without_sid_rejected(self):
         with self.assertRaises(ValueError):
             Cues([{"word": "a", "start": 0.0, "end": 0.5}],
                  {"sentences": [{"sid": "S01", "text": "a"}]})
 class TestMuatDariBerkas(unittest.TestCase):
-    def test_words_path_dan_script_path(self):
+    def test_words_path_and_script_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             prod = Path(tmp) / "produksi"
             (prod / "01-research").mkdir(parents=True)
@@ -163,7 +163,7 @@ class TestMuatDariBerkas(unittest.TestCase):
             (prod / "01-research" / "narration.txt").write_text(
                 "Buka printer sekarang.", encoding="utf-8")
             (prod / "04-audio" / "words.json").write_text(
-                json.dumps(WORDS_BARU), encoding="utf-8")
+                json.dumps(WORDS_NEW), encoding="utf-8")
             (prod / "04-audio" / "script.json").write_text(
                 json.dumps(SCRIPT), encoding="utf-8")
 

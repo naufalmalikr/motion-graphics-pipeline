@@ -1,6 +1,6 @@
 # Titik Periksa — {judul produksi}
 
-File ini dipakai `run.py --pause`. Setelah tahap N selesai, `run.py` mencetak
+File ini dipakai `run.py --pause`. Setelah tahap N finished, `run.py` mencetak
 checklist Gate yang cocok, menunggu keputusan manusia, lalu menulis
 `06-output/.checkpoint-N.json`.
 
@@ -16,41 +16,41 @@ manusia yang benar-benar mendengar/menonton.
 | `--pause 6` | Gate 3 | Setelah build overlay |
 | `--pause 8` | Gate 4 | Setelah finalisasi |
 
-`--pause all` berhenti setelah semua tahap 2–8. Tahap 4, 5, dan 7 tidak punya
-Gate di file ini; `run.py` memakai checklist bawaan ringkas. Gate 0 tidak
-dipicu `run.py`; periksa manual sebelum menjalankan tahap 2.
+`--pause all` berhenti setelah all tahap 2–8. Tahap 4, 5, dan 7 tidak punya
+Gate di file ini; `run.py` memakai checklist bawaan summary_line. Gate 0 tidak
+dipicu `run.py`; check manual sebelum menjalankan tahap 2.
 
 ## Gate 0 — sebelum tahap 2 (kontrak produksi)
 
-Gate ini tidak dipicu `run.py --pause`; periksa manual sebelum menjalankan
+Gate ini tidak dipicu `run.py --pause`; check manual sebelum menjalankan
 tahap 2. Kalau ada yang berubah setelah Gate 0, ulangi pemeriksaan ini.
 
 - [ ] Naskah 150–158 kata dan satu pertanyaan inti yang disetujui manusia.
-- [ ] Semua angka di naskah ada di `01-research/facts.md` dengan label
+- [ ] Semua number di naskah ada di `01-research/facts.md` dengan label
       RESMI / MEDIA / DIMODELKAN.
 - [ ] Rencana label on-screen sudah ditulis dan punya kata anchor.
 - [ ] `01-research/storyboard.md` sudah diisi: satu baris per beat (SID, objek,
       aksi, peran), beat pertama Hook, beat terakhir Loop/Penutup, objek
-      hook muncul lagi di beat terakhir, dan beat terakhir menyebut kamera/pose
+      hook muncul lagi di beat terakhir, dan beat terakhir menyebut camera/pose
       kembali ke frame pertama (scene merender N+1; frame N+1 = frame 1).
 - [ ] Setiap beat cukup detail untuk dibayangkan: benda apa yang tampil,
       gerakannya bagaimana, ilustrasinya seperti apa, bagian mana yang
-      bergerak, kamera di mana dan bergerak ke mana, serta objek apa saja di
+      bergerak, camera di mana dan bergerak ke mana, serta objek apa saja di
       sekitarnya. Kalau satu beat masih bisa dibaca sebagai beberapa shot
-      berbeda, beat itu belum selesai.
+      berbeda, beat itu belum finished.
 - [ ] `01-research/caption.txt` memakai pola hook → penjelasan → pertanyaan →
       hashtag, tanpa ajakan follow/like.
 - [ ] Tidak ada kata brand terlarang di naskah, caption, label, cover.
 - [ ] Model 3D open source sudah tercatat di `01-research/models.json` (lisensi,
       penulis, sumber, perubahan) atau scene memang hanya memakai primitif set.
 - [ ] `01-research/spelling.json` sudah memuat istilah yang sering salah dibaca TTS.
-- [ ] `cek_naskah.py --strict` sudah dijalankan dan FAIL/WARN-nya dibaca.
+- [ ] `check_narration.py --strict` sudah dijalankan dan FAIL/WARN-nya dibaca.
 
 Alat (dari root repo):
-`.venv/bin/python scripts/cek_naskah.py --production production/<slug> --strict`,
-`.venv/bin/python scripts/cek_adegan.py --production production/<slug> --strict`,
-`.venv/bin/python scripts/model_kit.py -p production/<slug> validasi`,
-`.venv/bin/python scripts/cek_brand.py -p production/<slug>`,
+`.venv/bin/python scripts/check_narration.py --production production/<slug> --strict`,
+`.venv/bin/python scripts/check_storyboard.py --production production/<slug> --strict`,
+`.venv/bin/python scripts/model_kit.py -p production/<slug> validate`,
+`.venv/bin/python scripts/check_brand.py -p production/<slug>`,
 `wc -w`, mata manusia. FAIL = jangan lanjut ke TTS; WARN tidak otomatis aman.
 
 | Tanggal | Inisial | Catatan |
@@ -59,7 +59,7 @@ Alat (dari root repo):
 
 ## Gate 1 — setelah tahap 2 (suara + alignment)
 
-Dengarkan narasi sebelum render mahal. AI hanya bisa memeriksa angka dan teks
+Dengarkan narasi sebelum render mahal. AI hanya bisa memeriksa number dan teks
 `words.json`; pace, ejaan, dan jeda harus dinilai telinga manusia.
 
 - [ ] Dengarkan narasi di HP, bukan speaker laptop.
@@ -81,13 +81,13 @@ Periksa komposisi sebelum render plat yang mahal. AI tidak bisa menilai rasa
 visual; frame still harus dilihat manusia.
 
 - [ ] Buka `02-blender/preview.png` dan 3–5 frame still.
-- [ ] Komposisi dan kamera pas; tidak ada bagian penting terpotong.
-- [ ] Label dan teks tidak masuk top 10% / bottom 20%. Kalau ada exception
+- [ ] Komposisi dan camera pas; tidak ada bagian penting terpotong.
+- [ ] Label dan teks tidak in top 10% / bottom 20%. Kalau ada exception
       yang disetujui manusia, catat nilainya di sini dan jangan klaim
       safe-area penuh.
 - [ ] Warna dan pencahayaan tidak membuat teks sulit dibaca.
 - [ ] `qa_scene.py --strict` lulus dan `preview_cues.py` sudah membuat still.
-- [ ] `qa_scene.py` melaporkan `seam` endpoint OK untuk kamera/objek dan
+- [ ] `qa_scene.py` melaporkan `seam` endpoint OK untuk camera/objek dan
       velocity yang menyambung; kalau ada warning `loop_kecepatan_*` /
       `loop_zoom_*`, kurva gerak diperbaiki dulu (bukan ditambal still).
 
@@ -97,11 +97,11 @@ Alat (dari root repo):
 `preview_frames.py`, mata manusia.
 
 Sebelum tahap 5 (encode), `run.py` menjalankan `qa_frames.py` lalu
-`cek_loop.py`. Periksa `06-output/qa/scan.json` dan `06-output/qa/seam.json`;
+`check_loop.py`. Periksa `06-output/qa/scan.json` dan `06-output/qa/seam.json`;
 suspect kritis atau guard N+1 yang beda dari frame 1 harus diselesaikan
 sebelum encode:
 `.venv/bin/python scripts/qa_frames.py --production production/<slug>`,
-`.venv/bin/python scripts/cek_loop.py --production production/<slug>`.
+`.venv/bin/python scripts/check_loop.py --production production/<slug>`.
 
 | Tanggal | Inisial | Catatan |
 |---|---|---|
@@ -112,7 +112,7 @@ sebelum encode:
 Periksa overlay sebelum render final. Waktu label harus ikut kata anchor, bukan
 detik hardcoded.
 
-- [ ] `cek_label.py --strict` sudah lulus (run.py menjalankannya sebelum build overlay).
+- [ ] `check_labels.py --strict` sudah lulus (run.py menjalankannya sebelum build overlay).
 - [ ] Buka overlay/preview di HyperFrames.
 - [ ] Label muncul tepat saat kata anchor diucapkan, tidak lebih awal.
 - [ ] Caption maksimal 6 kata / 34 karakter per blok.
@@ -123,7 +123,7 @@ detik hardcoded.
 - [ ] `hyperframes lint` tidak melaporkan error.
 
 Alat (dari root repo):
-`.venv/bin/python scripts/cek_label.py --production production/<slug> --strict`,
+`.venv/bin/python scripts/check_labels.py --production production/<slug> --strict`,
 `hyperframes preview`, `hyperframes lint`, tes render 3 detik.
 
 | Tanggal | Inisial | Catatan |
@@ -132,7 +132,7 @@ Alat (dari root repo):
 
 ## Gate 4 — setelah tahap 8 (finalisasi)
 
-Tonton film final dua kali. Sekali untuk hook/tempo, sekali untuk loop, angka,
+Tonton film final dua kali. Sekali untuk hook/tempo, sekali untuk loop, number,
 caption, dan cover.
 
 - [ ] Tonton `06-output/film-final.mp4` dua kali sampai habis.
@@ -140,7 +140,7 @@ caption, dan cover.
 - [ ] Loop: kalimat akhir menyambung ke kalimat pertama.
 - [ ] SFX tidak menutupi konsonan dan tidak ada bunyi yang salah tempat.
 - [ ] Loudness −16 LUFS ±1 dan true peak ≤ −1,5 dBTP.
-- [ ] Semua angka di layar ada di `01-research/facts.md` dengan label sumber.
+- [ ] Semua number di layar ada di `01-research/facts.md` dengan label sumber.
 - [ ] Cover dan caption posting sudah dicek di ukuran kecil.
 - [ ] `qa_final.py --sync --colour` sudah dijalankan dan hasilnya dibaca.
 

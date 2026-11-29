@@ -42,22 +42,22 @@ from pathlib import Path
 
 FAKTOR_LOMPAT = 4.0
 MIN_STEP = 0.0005
-AMBANG_FLASH = 0.10   # prominence relatif minimum
+THRESHOLD_FLASH = 0.10   # prominence relatif minimum
 
 
 # ============================================================
 # ANALISIS MURNI (tidak butuh bpy)
 # ============================================================
-def _jarak(a, b) -> float:
+def _distance(a, b) -> float:
     return sum((float(x) - float(y)) ** 2 for x, y in zip(a, b)) ** 0.5
 
 
-def _waktu(frame: int, fps: int) -> float:
+def _time(frame: int, fps: int) -> float:
     """Frame 1 = detik 0 (pola cue scene)."""
     return round((int(frame) - 1) / float(fps or 1), 3)
 
 
-def _rentang_visibilitas(vis: list[bool], frames: list[int] | None = None) -> list[dict]:
+def _range_visibilitas(vis: list[bool], frames: list[int] | None = None) -> list[dict]:
     """Ubah deret boolean menjadi rentang frame yang terlihat."""
     if not vis:
         return []
@@ -77,7 +77,7 @@ def _rentang_visibilitas(vis: list[bool], frames: list[int] | None = None) -> li
 
 
 def _step_camera(locs: list[list[float]]) -> list[float]:
-    return [_jarak(locs[i], locs[i - 1]) for i in range(1, len(locs))]
+    return [_distance(locs[i], locs[i - 1]) for i in range(1, len(locs))]
 
 
 def _quat_angle(a, b) -> float:
@@ -89,7 +89,7 @@ def _quat_angle(a, b) -> float:
     return 2.0 * math.acos(dot)
 
 
-def analisis_seam(dump: dict, fps: int = 30) -> dict:
+def analyze_seam(dump: dict, fps: int = 30) -> dict:
     """Cek sambungan N -> 1: endpoint dan kecepatan.
 
     Frame guard N+1 harus sama dengan frame 1. Endpoint yang beda = defect
@@ -134,7 +134,7 @@ def analisis_seam(dump: dict, fps: int = 30) -> dict:
                 or len(rot) <= guard):
             continue
 
-        end_loc = _jarak(loc[0], loc[guard])
+        end_loc = _distance(loc[0], loc[guard])
         end_ortho = abs(ortho[0] - ortho[guard])
         end_rot = _quat_angle(rot[0], rot[guard])
         endpoint_ok = (end_loc <= tol and end_ortho <= tol
@@ -144,9 +144,9 @@ def analisis_seam(dump: dict, fps: int = 30) -> dict:
                    for i in range(3)]
         v_end = [float(loc[guard][i]) - float(loc[guard - 1][i])
                  for i in range(3)]
-        speed = max(_jarak(v_start, [0, 0, 0]),
-                    _jarak(v_end, [0, 0, 0]))
-        dv = _jarak(v_start, v_end)
+        speed = max(_distance(v_start, [0, 0, 0]),
+                    _distance(v_end, [0, 0, 0]))
+        dv = _distance(v_start, v_end)
         velocity_ok = dv <= max(0.25 * speed, 1e-5)
 
         d_ortho_start = ortho[1] - ortho[0]
@@ -277,7 +277,7 @@ def analisis_seam(dump: dict, fps: int = 30) -> dict:
     }
 
 
-def analisis_kamera(cameras: list[dict], fps: int,
+def analyze_camera(cameras: list[dict], fps: int,
                     faktor: float = FAKTOR_LOMPAT,
                     min_step: float = MIN_STEP) -> dict:
     """Analisis jalur tiap kamera.
@@ -316,7 +316,7 @@ def analisis_kamera(cameras: list[dict], fps: int,
                     jumps.append({
                         "camera": nama,
                         "frame": i + 2,
-                        "time": _waktu(i + 2, fps),
+                        "time": _time(i + 2, fps),
                         "type": "step",
                         "step": round(s, 6),
                         "neighbor_step": round(tetangga, 6),
@@ -324,9 +324,9 @@ def analisis_kamera(cameras: list[dict], fps: int,
 
             # (b) posisi satu frame yang menyimpang ke dua arah.
             for i in range(1, len(locs) - 1):
-                ke_kiri = _jarak(locs[i], locs[i - 1])
-                ke_kanan = _jarak(locs[i], locs[i + 1])
-                lurus = _jarak(locs[i - 1], locs[i + 1])
+                ke_kiri = _distance(locs[i], locs[i - 1])
+                ke_kanan = _distance(locs[i], locs[i + 1])
+                lurus = _distance(locs[i - 1], locs[i + 1])
                 if (min(ke_kiri, ke_kanan) > min_step
                         and min(ke_kiri, ke_kanan)
                         > faktor * max(lurus, 1e-9)):
@@ -335,7 +335,7 @@ def analisis_kamera(cameras: list[dict], fps: int,
                         jumps.append({
                             "camera": nama,
                             "frame": frame,
-                            "time": _waktu(frame, fps),
+                            "time": _time(frame, fps),
                             "type": "excursion",
                             "step": round(min(ke_kiri, ke_kanan), 6),
                             "neighbor_step": round(lurus, 6),
@@ -364,7 +364,7 @@ def analisis_kamera(cameras: list[dict], fps: int,
     }
 
 
-def analisis_hud(objects: list[dict], frame_end: int,
+def analyze_hud(objects: list[dict], frame_end: int,
                  fps: int) -> dict:
     """Rentang visibilitas HUD/anak kamera + flag COMES BACK/STAYS TO END."""
     hasil = []
@@ -374,7 +374,7 @@ def analisis_hud(objects: list[dict], frame_end: int,
         vis = obj.get("visibility")
         if vis is None:
             vis = [True] * max(1, frame_end)
-        rentang = _rentang_visibilitas(vis)
+        rentang = _range_visibilitas(vis)
         comes_back = len(rentang) > 1
         stays = bool(vis) and bool(vis[-1])
         never = not any(vis)
@@ -384,8 +384,8 @@ def analisis_hud(objects: list[dict], frame_end: int,
                 {
                     "start": r["start"],
                     "end": r["end"],
-                    "start_time": _waktu(r["start"], fps),
-                    "end_time": _waktu(r["end"], fps),
+                    "start_time": _time(r["start"], fps),
+                    "end_time": _time(r["end"], fps),
                 }
                 for r in rentang
             ],
@@ -425,9 +425,9 @@ def _cocok_registri(obj_name: str, frame: int, registri: list[dict],
     return False
 
 
-def analisis_flash(objects: list[dict], fps: int,
+def analyze_flash(objects: list[dict], fps: int,
                    registri: list[dict] | None = None,
-                   ambang: float = AMBANG_FLASH) -> dict:
+                   ambang: float = THRESHOLD_FLASH) -> dict:
     """Deteksi scale yang memuncak 1–2 frame (flash).
 
     Peak = nilai scale lebih tinggi dari kedua tetangganya dengan prominence
@@ -472,7 +472,7 @@ def analisis_flash(objects: list[dict], fps: int,
             peaks.append({
                 "object": nama,
                 "frame": frame,
-                "time": _waktu(frame, fps),
+                "time": _time(frame, fps),
                 "scale": round(tengah, 6),
                 "baseline": round(baseline, 6),
                 "prominence": round(rel, 4),
@@ -501,7 +501,7 @@ def analisis_flash(objects: list[dict], fps: int,
     }
 
 
-def kumpulkan_event(objects: list[dict]) -> list[dict]:
+def collect_events(objects: list[dict]) -> list[dict]:
     """Event visibilitas unik (entry/exit) untuk preview motion strip."""
     event = []
     dilihat = set()
@@ -521,7 +521,7 @@ def kumpulkan_event(objects: list[dict]) -> list[dict]:
     return event
 
 
-def bangun_laporan(dump: dict, produksi: str, scene_path: str,
+def build_report(dump: dict, produksi: str, scene_path: str,
                    blender: str | None = None,
                    faktor: float = FAKTOR_LOMPAT,
                    min_step: float = MIN_STEP) -> dict:
@@ -551,7 +551,7 @@ def bangun_laporan(dump: dict, produksi: str, scene_path: str,
             ]
         objects.append(item)
 
-    kamera = analisis_kamera(
+    camera = analyze_camera(
         [
             {
                 **cam,
@@ -565,18 +565,18 @@ def bangun_laporan(dump: dict, produksi: str, scene_path: str,
         ],
         fps, faktor=faktor, min_step=min_step,
     )
-    hud = analisis_hud(objects, video_frames, fps)
-    flash = analisis_flash(objects, fps,
+    hud = analyze_hud(objects, video_frames, fps)
+    flash = analyze_flash(objects, fps,
                            dump.get("flash_peaks_registered") or [])
-    event = kumpulkan_event(objects)
-    seam = analisis_seam(dump, fps)
+    event = collect_events(objects)
+    seam = analyze_seam(dump, fps)
     for ev in event:
-        ev["time"] = _waktu(ev["frame"], fps)
+        ev["time"] = _time(ev["frame"], fps)
 
     defects = []
     warnings = []
 
-    for jump in kamera["jumps"]:
+    for jump in camera["jumps"]:
         defects.append({
             "code": "kamera_lompat",
             "level": "critical",
@@ -625,7 +625,7 @@ def bangun_laporan(dump: dict, produksi: str, scene_path: str,
                        "tidak menemukan peak di scene",
         })
 
-    if kamera["count"] == 0:
+    if camera["count"] == 0:
         defects.append({
             "code": "tanpa_kamera",
             "level": "critical",
@@ -647,7 +647,7 @@ def bangun_laporan(dump: dict, produksi: str, scene_path: str,
         "frame_end": frame_end,
         "video_frames": video_frames,
         "counts": dump.get("counts") or {},
-        "camera": kamera,
+        "camera": camera,
         "hud": hud,
         "flash": flash,
         "events": event,
@@ -660,7 +660,7 @@ def bangun_laporan(dump: dict, produksi: str, scene_path: str,
 # ============================================================
 # MENJALANKAN BLENDER
 # ============================================================
-def cari_blender(explicit: str | None = None) -> str | None:
+def find_blender(explicit: str | None = None) -> str | None:
     if explicit:
         return explicit if Path(explicit).is_file() else None
     env = os.environ.get("BLENDER")
@@ -669,10 +669,10 @@ def cari_blender(explicit: str | None = None) -> str | None:
     return shutil.which("blender")
 
 
-def ambil_dump(scene: Path, dump_path: Path, blender: str | None,
+def fetch_dump(scene: Path, dump_path: Path, blender: str | None,
                timeout: int) -> tuple[dict, str]:
     """Jalankan `scene.py -- none --dump`, kembalikan (dump, versi blender)."""
-    binari = cari_blender(blender)
+    binari = find_blender(blender)
     if not binari:
         raise RuntimeError(
             "Blender tidak ditemukan (set BLENDER=/path/blender atau "
@@ -722,7 +722,7 @@ def ambil_dump(scene: Path, dump_path: Path, blender: str | None,
 # ============================================================
 # CLI
 # ============================================================
-def cetak_manusia(laporan: dict) -> None:
+def print_human_report(laporan: dict) -> None:
     c = laporan.get("counts") or {}
     print(f"=== QA scene: {laporan['production']} ===")
     print(f"objek {c.get('objects')} (mesh {c.get('meshes')}), "
@@ -813,7 +813,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="binary Blender (default BLENDER atau PATH)")
     p.add_argument("--timeout", type=int, default=300,
                    help="batas waktu mode none (detik, default 300)")
-    p.add_argument("--faktor", type=float, default=FAKTOR_LOMPAT,
+    p.add_argument("--factor", type=float, default=FAKTOR_LOMPAT,
                    help="faktor lompatan kamera (default 4.0)")
     p.add_argument("--min-step", type=float, default=MIN_STEP,
                    help="step minimum yang dianggap gerak (default 0.0005)")
@@ -839,15 +839,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"ERROR: scene tidak ada: {scene}", file=sys.stderr)
             return 2
         try:
-            dump, versi = ambil_dump(scene, dump_path, args.blender,
+            dump, versi = fetch_dump(scene, dump_path, args.blender,
                                      args.timeout)
         except RuntimeError as err:
             print(f"ERROR: {err}", file=sys.stderr)
             return 2
 
-    laporan = bangun_laporan(
+    laporan = build_report(
         dump, produksi.name, str(scene), blender=versi,
-        faktor=args.faktor, min_step=args.min_step,
+        faktor=args.factor, min_step=args.min_step,
     )
 
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -857,7 +857,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(laporan, ensure_ascii=False, indent=2))
     else:
-        cetak_manusia(laporan)
+        print_human_report(laporan)
         print(f"laporan: {out}")
 
     gagal = bool(laporan["defects"]) or (args.strict and laporan["warnings"])

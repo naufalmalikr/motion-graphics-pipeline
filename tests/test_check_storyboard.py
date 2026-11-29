@@ -1,4 +1,4 @@
-"""Unit test untuk scripts/cek_adegan.py (rencana adegan Gate 0).
+"""Unit test untuk scripts/check_storyboard.py (rencana adegan Gate 0).
 
 Jalankan dari akar repo:
     .venv/bin/python -m unittest tests.test_cek_adegan -v
@@ -15,15 +15,15 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
-import cek_adegan  # noqa: E402
+import check_storyboard  # noqa: E402
 
-NASKAH = (
+NARRATION_TEXT = (
     "S01|Klik tombol daya, lampu langsung menyala.\n"
     "S02|Arus lima volt mengalir lewat kabel tipis.\n"
     "S03|Filamen memanas sampai berpijar.\n"
 )
 
-TABEL = """# Rencana adegan
+STORYBOARD_TABLE = """# Rencana adegan
 
 | SID | Objek | Aksi | Peran |
 |---|---|---|---|
@@ -33,91 +33,91 @@ TABEL = """# Rencana adegan
 """
 
 
-def buat_produksi(tmp: str, adegan: str | None = TABEL,
-                  naskah: str = NASKAH) -> Path:
+def create_production(tmp: str, adegan: str | None = STORYBOARD_TABLE,
+                  narration: str = NARRATION_TEXT) -> Path:
     prod = Path(tmp) / "produksi"
     (prod / "01-research").mkdir(parents=True)
-    (prod / "01-research" / "narration.txt").write_text(naskah, encoding="utf-8")
+    (prod / "01-research" / "narration.txt").write_text(narration, encoding="utf-8")
     if adegan is not None:
         (prod / "01-research" / "storyboard.md").write_text(adegan, encoding="utf-8")
     return prod
 
 
 class TestParseSidSel(unittest.TestCase):
-    def test_sid_tunggal_dan_rentang(self):
-        sids, salah = cek_adegan.parse_sid_sel("S01, S03–S05")
+    def test_sid_tunggal_and_range(self):
+        sids, salah = check_storyboard.parse_sid_cell("S01, S03–S05")
         self.assertEqual(sids, ["S01", "S03", "S04", "S05"])
         self.assertEqual(salah, [])
 
-    def test_sid_tanpa_angka_nol_dinormalkan(self):
-        sids, salah = cek_adegan.parse_sid_sel("s1")
+    def test_sid_without_number_zero_dinormalkan(self):
+        sids, salah = check_storyboard.parse_sid_cell("s1")
         self.assertEqual(sids, ["S01"])
         self.assertEqual(salah, [])
 
-    def test_rentang_terbalik_dilaporkan(self):
-        sids, salah = cek_adegan.parse_sid_sel("S05–S02")
+    def test_range_terbalik_reported(self):
+        sids, salah = check_storyboard.parse_sid_cell("S05–S02")
         self.assertEqual(sids, [])
         self.assertTrue(salah)
 
-    def test_token_bukan_sid_dilaporkan(self):
-        sids, salah = cek_adegan.parse_sid_sel("S01, hook")
+    def test_token_not_sid_reported(self):
+        sids, salah = check_storyboard.parse_sid_cell("S01, hook")
         self.assertEqual(sids, ["S01"])
         self.assertEqual(salah, ["hook"])
 
 
 class TestSplitObjek(unittest.TestCase):
-    def test_koma_dan_titik_koma(self):
+    def test_koma_and_point_koma(self):
         self.assertEqual(
-            cek_adegan.split_objek("lampu, kabel; panel"),
+            check_storyboard.split_objects("lampu, kabel; panel"),
             ["lampu", "kabel", "panel"],
         )
 
-    def test_duplikat_dibuang(self):
-        self.assertEqual(cek_adegan.split_objek("lampu, Lampu"), ["lampu", "Lampu"])
+    def test_duplicate_dibuang(self):
+        self.assertEqual(check_storyboard.split_objects("lampu, Lampu"), ["lampu", "Lampu"])
 
 
 class TestCekAdegan(unittest.TestCase):
-    def _lint(self, adegan=TABEL, naskah=NASKAH, strict=False):
+    def _lint(self, adegan=STORYBOARD_TABLE, narration=NARRATION_TEXT, strict=False):
         with tempfile.TemporaryDirectory() as tmp:
-            prod = buat_produksi(tmp, adegan=adegan, naskah=naskah)
-            return cek_adegan.lint_adegan(prod, strict=strict)
+            prod = create_production(tmp, adegan=adegan, narration=narration)
+            return check_storyboard.lint_storyboard(prod, strict=strict)
 
-    def _kode(self, laporan, status=None):
+    def _code(self, laporan, status=None):
         return {
             c["id"] for c in laporan["checks"]
             if status is None or c["status"] == status
         }
 
-    def test_tabel_lengkap_pass(self):
+    def test_table_complete_pass(self):
         laporan = self._lint(strict=True)
         self.assertEqual(laporan["verdict"], "PASS", laporan["checks"])
         self.assertEqual(laporan["exit_code"], 0)
         self.assertEqual(laporan["jumlah_beat"], 3)
 
-    def test_adegan_hilang_warn_lalu_fail_strict(self):
+    def test_storyboard_hilang_warn_then_fail_strict(self):
         with tempfile.TemporaryDirectory() as tmp:
-            prod = buat_produksi(tmp, adegan=None)
-            normal = cek_adegan.lint_adegan(prod, strict=False)
-            keras = cek_adegan.lint_adegan(prod, strict=True)
+            prod = create_production(tmp, adegan=None)
+            normal = check_storyboard.lint_storyboard(prod, strict=False)
+            keras = check_storyboard.lint_storyboard(prod, strict=True)
         self.assertEqual(normal["verdict"], "PASS")
-        self.assertIn("adegan_ada", self._kode(normal, "warn"))
+        self.assertIn("adegan_ada", self._code(normal, "warn"))
         self.assertEqual(keras["verdict"], "FAIL")
-        self.assertIn("adegan_ada", self._kode(keras, "fail"))
+        self.assertIn("adegan_ada", self._code(keras, "fail"))
 
-    def test_tabel_tanpa_kolom_wajib_fail(self):
+    def test_table_without_column_required_fail(self):
         laporan = self._lint("| SID | Objek |\n|---|---|\n| S01 | lampu |\n")
         self.assertEqual(laporan["verdict"], "FAIL")
-        self.assertIn("adegan_tabel", self._kode(laporan, "fail"))
+        self.assertIn("adegan_tabel", self._code(laporan, "fail"))
 
-    def test_tabel_kosong_fail(self):
+    def test_table_empty_fail(self):
         laporan = self._lint(
             "| SID | Objek | Aksi | Peran |\n|---|---|---|---|\n"
         )
         self.assertEqual(laporan["verdict"], "FAIL")
-        self.assertIn("adegan_baris", self._kode(laporan, "fail"))
+        self.assertIn("adegan_baris", self._code(laporan, "fail"))
 
-    def test_sel_kosong_fail(self):
-        adegan = TABEL.replace(
+    def test_cell_empty_fail(self):
+        adegan = STORYBOARD_TABLE.replace(
             "| S02 | lampu, kabel | Kamera turun ke bawah meja; kabel tipis "
             "menuju stopkontak, ilustrasi arus biru mengalir di dalam kabel "
             "| Mekanisme |",
@@ -125,15 +125,15 @@ class TestCekAdegan(unittest.TestCase):
         )
         laporan = self._lint(adegan)
         self.assertEqual(laporan["verdict"], "FAIL")
-        self.assertIn("beat_lengkap", self._kode(laporan, "fail"))
+        self.assertIn("beat_lengkap", self._code(laporan, "fail"))
 
-    def test_sid_tidak_ada_di_naskah_fail(self):
-        adegan = TABEL.replace("| S03 | lampu |", "| S09 | lampu |")
+    def test_sid_tidak_ada_at_narration_fail(self):
+        adegan = STORYBOARD_TABLE.replace("| S03 | lampu |", "| S09 | lampu |")
         laporan = self._lint(adegan)
         self.assertEqual(laporan["verdict"], "FAIL")
-        self.assertIn("sid_beat", self._kode(laporan, "fail"))
+        self.assertIn("sid_beat", self._code(laporan, "fail"))
 
-    def test_sid_naskah_tidak_tercakup_warn_lalu_fail_strict(self):
+    def test_sid_narration_tidak_tercakup_warn_then_fail_strict(self):
         adegan = (
             "| SID | Objek | Aksi | Peran |\n|---|---|---|---|\n"
             "| S01 | lampu | Objek utuh | Hook |\n"
@@ -141,54 +141,54 @@ class TestCekAdegan(unittest.TestCase):
         )
         normal = self._lint(adegan, strict=False)
         keras = self._lint(adegan, strict=True)
-        self.assertIn("sid_tercakup", self._kode(normal, "warn"))
+        self.assertIn("sid_tercakup", self._code(normal, "warn"))
         self.assertEqual(keras["verdict"], "FAIL")
 
-    def test_peran_awal_bukan_hook_warn(self):
-        adegan = TABEL.replace("| Hook |", "| Mekanisme |")
+    def test_role_start_not_hook_warn(self):
+        adegan = STORYBOARD_TABLE.replace("| Hook |", "| Mekanisme |")
         laporan = self._lint(adegan)
-        self.assertIn("peran_awal", self._kode(laporan, "warn"))
-        self.assertIn("peran_akhir", self._kode(laporan, "ok"))
+        self.assertIn("peran_awal", self._code(laporan, "warn"))
+        self.assertIn("peran_akhir", self._code(laporan, "ok"))
 
-    def test_peran_akhir_bukan_loop_warn(self):
-        adegan = TABEL.replace("| Loop |", "| Akibat |")
+    def test_role_end_not_loop_warn(self):
+        adegan = STORYBOARD_TABLE.replace("| Loop |", "| Akibat |")
         laporan = self._lint(adegan)
-        self.assertIn("peran_akhir", self._kode(laporan, "warn"))
+        self.assertIn("peran_akhir", self._code(laporan, "warn"))
 
-    def test_objek_hook_tidak_kembali_warn(self):
-        adegan = TABEL.replace(
+    def test_object_hook_tidak_back_warn(self):
+        adegan = STORYBOARD_TABLE.replace(
             "| S03 | lampu | Kamera kembali ke posisi awal; filamen berpijar "
             "lalu meredup, lampu utuh seperti frame pertama | Loop |",
             "| S03 | filamen | Berpijar lalu padam | Loop |",
         )
         laporan = self._lint(adegan)
-        self.assertIn("loop_visual", self._kode(laporan, "warn"))
+        self.assertIn("loop_visual", self._code(laporan, "warn"))
 
-    def test_objek_hook_kembali_pass(self):
+    def test_object_hook_back_pass(self):
         laporan = self._lint()
-        self.assertIn("loop_visual", self._kode(laporan, "ok"))
-        self.assertIn("loop_pose", self._kode(laporan, "ok"))
+        self.assertIn("loop_visual", self._code(laporan, "ok"))
+        self.assertIn("loop_pose", self._code(laporan, "ok"))
 
-    def test_pose_loop_tidak_kembali_warn(self):
-        adegan = TABEL.replace(
+    def test_pose_loop_tidak_back_warn(self):
+        adegan = STORYBOARD_TABLE.replace(
             "Kamera kembali ke posisi awal; filamen berpijar "
             "lalu meredup, lampu utuh seperti frame pertama",
             "Kamera menahan di sudut kanan; filamen berpijar "
             "lalu meredup, lampu tetap di tempat",
         )
         laporan = self._lint(adegan)
-        self.assertIn("loop_pose", self._kode(laporan, "warn"))
+        self.assertIn("loop_pose", self._code(laporan, "warn"))
 
-    def test_aksi_ringkas_warn(self):
-        adegan = TABEL.replace(
+    def test_action_summarize_warn(self):
+        adegan = STORYBOARD_TABLE.replace(
             "Kamera kembali ke posisi awal; filamen berpijar lalu meredup, "
             "lampu utuh seperti frame pertama",
             "Objek utuh lagi",
         )
         laporan = self._lint(adegan)
-        self.assertIn("beat_detail", self._kode(laporan, "warn"))
+        self.assertIn("beat_detail", self._code(laporan, "warn"))
 
-    def test_tanpa_kamera_warn(self):
+    def test_without_camera_warn(self):
         adegan = (
             "| SID | Objek | Aksi | Peran |\n|---|---|---|---|\n"
             "| S01 | lampu | Objek utuh di tengah meja kayu, tombol ditekan, "
@@ -196,13 +196,13 @@ class TestCekAdegan(unittest.TestCase):
             "| S02 | lampu | Panel dibuka dan bagian dalam terlihat, lalu "
             "objek ditutup kembali utuh | Loop |\n"
         )
-        laporan = self._lint(adegan, naskah=(
+        laporan = self._lint(adegan, narration=(
             "S01|Klik tombol daya, lampu menyala.\n"
             "S02|Filamen memanas sampai berpijar.\n"
         ))
-        self.assertIn("beat_kamera", self._kode(laporan, "warn"))
+        self.assertIn("beat_kamera", self._code(laporan, "warn"))
 
-    def test_kolom_tambahan_dihitung_sebagai_detail(self):
+    def test_column_tambahan_computed_sebagai_detail(self):
         adegan = (
             "| SID | Objek | Aksi | Kamera | Latar | Peran |\n"
             "|---|---|---|---|---|---|\n"
@@ -215,15 +215,15 @@ class TestCekAdegan(unittest.TestCase):
             "Kamera kembali ke posisi awal | meja kayu, kabel di belakang | "
             "Loop |\n"
         )
-        laporan = self._lint(adegan, naskah=(
+        laporan = self._lint(adegan, narration=(
             "S01|Klik tombol daya, lampu menyala.\n"
             "S02|Panel dibuka dan filamen terlihat.\n"
             "S03|Lampu kembali utuh.\n"
         ))
-        self.assertIn("beat_kamera", self._kode(laporan, "ok"))
-        self.assertIn("beat_detail", self._kode(laporan, "ok"))
+        self.assertIn("beat_kamera", self._code(laporan, "ok"))
+        self.assertIn("beat_detail", self._code(laporan, "ok"))
 
-    def test_urutan_mundur_warn(self):
+    def test_order_backward_warn(self):
         adegan = (
             "| SID | Objek | Aksi | Peran |\n|---|---|---|---|\n"
             "| S01 | lampu | Objek utuh | Hook |\n"
@@ -231,25 +231,25 @@ class TestCekAdegan(unittest.TestCase):
             "| S02 | kabel | Arus mengalir | Akibat |\n"
         )
         laporan = self._lint(adegan)
-        self.assertIn("urutan_beat", self._kode(laporan, "warn"))
+        self.assertIn("urutan_beat", self._code(laporan, "warn"))
 
-    def test_naskah_tanpa_prefix_dibaca_per_kalimat(self):
-        naskah = (
+    def test_narration_without_prefix_read_per_sentence(self):
+        narration = (
             "Klik tombol daya, lampu menyala. "
             "Arus lima volt mengalir. "
             "Filamen memanas.\n"
         )
-        laporan = self._lint(naskah=naskah, strict=True)
+        laporan = self._lint(narration=narration, strict=True)
         self.assertEqual(laporan["verdict"], "PASS", laporan["checks"])
-        self.assertIn("naskah_sid", self._kode(laporan, "ok"))
+        self.assertIn("naskah_sid", self._code(laporan, "ok"))
 
-    def test_naskah_campuran_prefix_fail(self):
-        naskah = "S01|Lampu menyala.\nArus mengalir lewat kabel.\n"
-        laporan = self._lint(naskah=naskah)
+    def test_narration_campuran_prefix_fail(self):
+        narration = "S01|Lampu menyala.\nArus mengalir lewat kabel.\n"
+        laporan = self._lint(narration=narration)
         self.assertEqual(laporan["verdict"], "FAIL")
-        self.assertIn("naskah_sid", self._kode(laporan, "fail"))
+        self.assertIn("naskah_sid", self._code(laporan, "fail"))
 
-    def test_json_aman_di_simpan(self):
+    def test_json_safe_at_save(self):
         import json
         import tempfile as tf
 

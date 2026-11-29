@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cek_label.py — lint label overlay dari `01-research/labels.json` (P1-5).
+"""check_labels.py — lint label overlay dari `01-research/labels.json` (P1-5).
 
 Label overlay (chip, headline) sekarang berasal dari data, bukan dari daftar
 hardcoded di `05-overlay/build.py`. Script ini memastikan data itu
@@ -21,9 +21,9 @@ Yang diperiksa:
 
 Contoh:
 
-    python scripts/cek_label.py --production production/<slug>
-    python scripts/cek_label.py --production production/<slug> --strict
-    python scripts/cek_label.py --production production/<slug> --json
+    python scripts/check_labels.py --production production/<slug>
+    python scripts/check_labels.py --production production/<slug> --strict
+    python scripts/check_labels.py --production production/<slug> --json
 
 Exit 1 kalau ada FAIL. `--strict` juga menggagalkan WARN (mis. `labels.json`
 hilang atau `facts.md` tidak ada). Tanpa `--strict`, peringatan hanya dicatat.
@@ -38,7 +38,7 @@ frasa lintas SID, atau `END` (akhir film). `anchor_end` opsional; kalau diisi,
 label berakhir di cue itu (kecuali `duration` juga diisi). `area` opsional;
 default-nya `style`. Lihat `template/01-research/labels.json.example`.
 
-Integrasi: `run.py` menjalankan `cek_label.py --production <dir> --strict`
+Integrasi: `run.py` menjalankan `check_labels.py --production <dir> --strict`
 tepat sebelum tahap 6 (build overlay), setelah `words.json` siap. Gagal =
 jangan build overlay. Script ini juga bisa dijalankan manual dari root repo
 dengan `--production` atau dari folder produksi tanpa argumen.
@@ -54,19 +54,19 @@ from pathlib import Path
 
 try:  # diimpor sebagai `scripts.cek_label` (unit test)
     from scripts import prodpaths
-except ImportError:  # dijalankan langsung: python scripts/cek_label.py
+except ImportError:  # dijalankan langsung: python scripts/check_labels.py
     import prodpaths
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import overlay_engine as oe  # noqa: E402
 from cues import Cues  # noqa: E402
-from jobcfg import muat as muat_jobcfg  # noqa: E402
+from jobcfg import load as load_jobcfg  # noqa: E402
 
 OFFSET_TOLERAN = 0.3
-DURASI_MIN = 0.3
+DURATION_MIN = 0.3
 OVERLAP_TOLERAN = 0.05
-BATAS_TOLERAN = 0.05
+LIMIT_TOLERAN = 0.05
 
 # Semua digit di label adalah klaim yang harus ada di facts.md.
 DIGIT_RE = re.compile(r"\d+(?:[.,]\d+)*")
@@ -76,7 +76,7 @@ def _check(cek_id: str, nama: str, status: str, detail: str) -> dict:
     return {"id": cek_id, "nama": nama, "status": status, "detail": detail}
 
 
-def _potong(items: list[str], maks: int = 6) -> str:
+def _cut(items: list[str], maks: int = 6) -> str:
     if len(items) <= maks:
         return ", ".join(items)
     return ", ".join(items[:maks]) + f", ... (+{len(items) - maks})"
@@ -86,12 +86,12 @@ def _fmt(nilai: float) -> str:
     return f"{nilai:.2f}".replace(".", ",")
 
 
-def angka_label(teks: str) -> list[str]:
+def number_label(teks: str) -> list[str]:
     """Angka digit di teks label; semua wajib ada di facts.md."""
     return DIGIT_RE.findall(str(teks))
 
 
-def angka_ada_di_fakta(token: str, fakta: str) -> bool:
+def number_in_facts(token: str, fakta: str) -> bool:
     """Cocokkan angka label dengan facts.md (titik/ribuan dinormalisasi)."""
     if not fakta:
         return False
@@ -124,7 +124,7 @@ def resolve_production(explicit: str | None) -> Path:
         raise
 
 
-def _muat_words(production: Path) -> tuple[Cues, float]:
+def _load_words(production: Path) -> tuple[Cues, float]:
     words_path = production / "04-audio" / "words.json"
     if not words_path.is_file():
         raise SystemExit(
@@ -137,7 +137,7 @@ def _muat_words(production: Path) -> tuple[Cues, float]:
         script_path=script_path if script_path.is_file() else None,
     )
     try:
-        total = float(muat_jobcfg(production)["DUR"])
+        total = float(load_jobcfg(production)["DUR"])
     except (SystemExit, KeyError, ValueError):
         total = float(getattr(C, "dur", 0.0) or 0.0)
     return C, total
@@ -187,7 +187,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
     C = None
     total = 0.0
     if label_list:
-        C, total = _muat_words(production)
+        C, total = _load_words(production)
         checks.append(_check(
             "durasi_film", "Durasi film", "ok",
             f"DUR {_fmt(total)} dtk (job.env/words.json)",
@@ -225,7 +225,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
 
         # --- anchor ---
         try:
-            waktu_anchor = oe.waktu_anchor(C, anchor, total)
+            anchor_time = oe.anchor_time(C, anchor, total)
         except (KeyError, SystemExit, ValueError) as exc:
             checks.append(_check(
                 f"label_{i}_anchor", nama, "fail",
@@ -235,7 +235,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
             continue
         checks.append(_check(
             f"label_{i}_anchor", nama, "ok",
-            f"anchor {anchor!r} = {_fmt(waktu_anchor)} dtk",
+            f"anchor {anchor!r} = {_fmt(anchor_time)} dtk",
         ))
 
         try:
@@ -253,12 +253,12 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         else:
             checks.append(_check(
                 f"label_{i}_offset", nama, "ok",
-                f"mulai {_fmt(waktu_anchor + offset)} dtk "
+                f"mulai {_fmt(anchor_time + offset)} dtk "
                 f"(offset {offset:+.2f}, toleransi ±{OFFSET_TOLERAN})",
             ))
 
         # --- akhir / durasi ---
-        mulai = waktu_anchor + offset
+        mulai = anchor_time + offset
         durasi_field = lab.get("duration")
         try:
             durasi_field = (None if durasi_field in (None, "")
@@ -271,7 +271,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         akhir_cue = None
         if anchor_end:
             try:
-                akhir_cue = oe.waktu_anchor(C, anchor_end, total)
+                akhir_cue = oe.anchor_time(C, anchor_end, total)
             except (KeyError, SystemExit, ValueError) as exc:
                 checks.append(_check(
                     f"label_{i}_anchor_end", nama, "fail",
@@ -281,7 +281,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
 
         if akhir_cue is not None and durasi_field is not None:
             akhir = mulai + durasi_field
-            batas = akhir_cue + BATAS_TOLERAN
+            batas = akhir_cue + LIMIT_TOLERAN
             if akhir > batas:
                 checks.append(_check(
                     f"label_{i}_durasi", nama, "fail",
@@ -301,13 +301,13 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
             continue
 
         durasi = akhir - mulai
-        if durasi <= DURASI_MIN:
+        if durasi <= DURATION_MIN:
             checks.append(_check(
                 f"label_{i}_durasi", nama, "fail",
-                f"durasi {_fmt(durasi)} dtk <= {DURASI_MIN} dtk",
+                f"durasi {_fmt(durasi)} dtk <= {DURATION_MIN} dtk",
             ))
             continue
-        if akhir > total + BATAS_TOLERAN:
+        if akhir > total + LIMIT_TOLERAN:
             checks.append(_check(
                 f"label_{i}_durasi", nama, "fail",
                 f"selesai {_fmt(akhir)} dtk melewati durasi film "
@@ -320,26 +320,26 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         ))
 
         # --- angka vs facts.md ---
-        angka = angka_label(teks)
-        if angka:
-            unik = list(dict.fromkeys(angka))
-            hilang = [a for a in unik if not angka_ada_di_fakta(a, fakta)]
+        number = number_label(teks)
+        if number:
+            unik = list(dict.fromkeys(number))
+            hilang = [a for a in unik if not number_in_facts(a, fakta)]
             if not fakta:
                 checks.append(_check(
                     f"label_{i}_angka", nama,
                     "fail" if strict else "warn",
                     "facts.md tidak ada; angka label tidak bisa dicek: "
-                    + _potong(unik),
+                    + _cut(unik),
                 ))
             elif hilang:
                 checks.append(_check(
                     f"label_{i}_angka", nama, "fail",
-                    "angka tidak ada di facts.md: " + _potong(hilang),
+                    "angka tidak ada di facts.md: " + _cut(hilang),
                 ))
             else:
                 checks.append(_check(
                     f"label_{i}_angka", nama, "ok",
-                    "angka ada di facts.md: " + _potong(unik),
+                    "angka ada di facts.md: " + _cut(unik),
                 ))
 
         valid.append({
@@ -368,7 +368,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
             checks.append(_check(
                 "overlap", "Overlap label", "fail",
                 "label bertumpang tindih di area yang sama: "
-                + _potong(tumpang, 4),
+                + _cut(tumpang, 4),
             ))
         else:
             checks.append(_check(
@@ -397,7 +397,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
     return laporan
 
 
-def cetak_manusia(laporan: dict) -> None:
+def print_human_report(laporan: dict) -> None:
     print(f"Produksi : {laporan['production']}")
     print(f"Labels   : {laporan['labels_path'] or '(tidak ditemukan)'}")
     print(f"Fakta    : {laporan['fakta_path'] or '(tidak ditemukan)'}")
@@ -442,7 +442,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(laporan, ensure_ascii=False, indent=2))
     else:
-        cetak_manusia(laporan)
+        print_human_report(laporan)
     return laporan["exit_code"]
 
 

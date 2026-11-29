@@ -75,10 +75,10 @@ CACHE_REL = Path("02-blender") / "assets" / "models"
 SCHEMA = 1
 USER_AGENT = "motion-graphics-pipeline/1.0 (local render; model attribution)"
 TIMEOUT = 120
-EXT_DIIZINKAN = {".glb", ".gltf", ".obj", ".fbx", ".stl", ".usd", ".usdz"}
+EXT_ALLOWED = {".glb", ".gltf", ".obj", ".fbx", ".stl", ".usd", ".usdz"}
 
 # Lisensi yang boleh dipakai. `atribusi` = wajib tampil di caption.
-LISENSI: dict[str, dict[str, Any]] = {
+LICENSE: dict[str, dict[str, Any]] = {
     "CC0-1.0": {
         "nama": "CC0 1.0",
         "url": "https://creativecommons.org/publicdomain/zero/1.0/",
@@ -106,7 +106,7 @@ LISENSI: dict[str, dict[str, Any]] = {
     },
 }
 
-ALIAS_LISENSI = {
+ALIAS_LICENSE = {
     "CC0": "CC0-1.0",
     "CC0-1": "CC0-1.0",
     "CC0 1.0": "CC0-1.0",
@@ -172,7 +172,7 @@ class Model:
 # ------------------------------------------------------------
 # Util file / URL
 # ------------------------------------------------------------
-def _path_aman(rel: str, konteks: str = "path") -> str:
+def _path_safe(rel: str, konteks: str = "path") -> str:
     """Tolak path absolut atau yang keluar dari folder cache."""
     teks = str(rel).replace("\\", "/").strip()
     if not teks:
@@ -188,7 +188,7 @@ def _basename_url(url: str) -> str:
     nama = Path(urllib.parse.unquote(path)).name
     if not nama:
         raise ModelError(f"Tidak bisa mengambil nama file dari URL: {url}")
-    return _path_aman(nama, "nama file")
+    return _path_safe(nama, "nama file")
 
 
 def _sha256_file(path: Path) -> str:
@@ -221,7 +221,7 @@ def _salin_url(url: str, tujuan: Path, production: Path) -> None:
     tmp = tujuan.with_name(tujuan.name + ".part")
     try:
         if url.startswith("local:"):
-            rel = _path_aman(url[len("local:"):], "path local:")
+            rel = _path_safe(url[len("local:"):], "path local:")
             sumber = (Path(production).resolve() / rel).resolve()
             if not str(sumber).startswith(str(Path(production).resolve())):
                 raise ModelError(f"local: keluar dari folder produksi: {rel!r}")
@@ -249,7 +249,7 @@ def _salin_url(url: str, tujuan: Path, production: Path) -> None:
         raise ModelError(f"Gagal mengunduh {url}: {err}") from err
 
 
-def _baca_json(path: Path) -> Any:
+def _read_json(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8-sig"))
     except OSError as err:
@@ -258,7 +258,7 @@ def _baca_json(path: Path) -> Any:
         raise ModelError(f"JSON tidak valid di {path}: {err}") from err
 
 
-def _tulis_json(path: Path, data: Any) -> None:
+def _write_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     teks = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     tmp = path.with_name(path.name + ".tmp")
@@ -273,22 +273,22 @@ def manifest_path(production: Path) -> Path:
 # ------------------------------------------------------------
 # Manifest
 # ------------------------------------------------------------
-def _normalisasi_lisensi(mentah: str) -> str:
+def _normalize_license(mentah: str) -> str:
     teks = str(mentah).strip()
     if not teks:
         raise ModelError("license wajib diisi (mis. CC0-1.0, CC-BY-4.0).")
-    kunci = ALIAS_LISENSI.get(teks.upper(), teks.upper())
-    if kunci not in LISENSI:
+    kunci = ALIAS_LICENSE.get(teks.upper(), teks.upper())
+    if kunci not in LICENSE:
         raise ModelError(
             f"Lisensi {mentah!r} tidak diizinkan. Pakai: "
-            + ", ".join(sorted(LISENSI))
+            + ", ".join(sorted(LICENSE))
             + ". NC/ND/SA tidak dipakai karena kanal bisa dimonetisasi dan "
             "model diubah."
         )
     return kunci
 
 
-def _normalisasi_url(mentah: str, konteks: str,
+def _normalize_url(mentah: str, konteks: str,
                      izinkan_local: bool = False,
                      https_saja: bool = False) -> str:
     url = str(mentah).strip()
@@ -297,7 +297,7 @@ def _normalisasi_url(mentah: str, konteks: str,
     if url.startswith("local:"):
         if not izinkan_local:
             raise ModelError(f"{konteks} tidak boleh local: {url}")
-        _path_aman(url[len("local:"):], konteks)
+        _path_safe(url[len("local:"):], konteks)
         return url
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme not in ("https", "file"):
@@ -309,27 +309,27 @@ def _normalisasi_url(mentah: str, konteks: str,
     return url
 
 
-def _normalisasi_includes(mentah: Any) -> dict[str, str]:
+def _normalize_includes(mentah: Any) -> dict[str, str]:
     if mentah in (None, ""):
         return {}
     if not isinstance(mentah, dict):
         raise ModelError("includes harus objek {path: url}.")
     hasil: dict[str, str] = {}
     for rel, nilai in mentah.items():
-        rel_aman = _path_aman(str(rel), "includes")
+        rel_aman = _path_safe(str(rel), "includes")
         if isinstance(nilai, dict):
             url = nilai.get("url")
             if not url:
                 raise ModelError(f"includes[{rel!r}] tidak punya url.")
         else:
             url = nilai
-        hasil[rel_aman] = _normalisasi_url(
+        hasil[rel_aman] = _normalize_url(
             str(url), f"includes[{rel!r}]", izinkan_local=True
         )
     return hasil
 
 
-def _muat_satu(raw: Any, index: int) -> Model:
+def _load_one(raw: Any, index: int) -> Model:
     if not isinstance(raw, dict):
         raise ModelError(f"models[{index}] harus objek.")
     model_id = str(raw.get("id", "")).strip()
@@ -345,19 +345,19 @@ def _muat_satu(raw: Any, index: int) -> Model:
         raise ModelError(f"models[{index}].title wajib diisi.")
     if not author:
         raise ModelError(f"models[{index}].author wajib diisi.")
-    license_id = _normalisasi_lisensi(raw.get("license", ""))
-    source = _normalisasi_url(
+    license_id = _normalize_license(raw.get("license", ""))
+    source = _normalize_url(
         raw.get("source", ""), f"models[{index}].source", https_saja=True
     )
-    url = _normalisasi_url(raw.get("url", ""), f"models[{index}].url",
+    url = _normalize_url(raw.get("url", ""), f"models[{index}].url",
                            izinkan_local=True)
     file = raw.get("file") or _basename_url(url)
-    file = _path_aman(str(file), f"models[{index}].file")
+    file = _path_safe(str(file), f"models[{index}].file")
     ext = Path(file).suffix.lower()
-    if ext not in EXT_DIIZINKAN:
+    if ext not in EXT_ALLOWED:
         raise ModelError(
             f"models[{index}].file ekstensinya {ext or '(kosong)'} tidak didukung. "
-            f"Pakai: {', '.join(sorted(EXT_DIIZINKAN))}."
+            f"Pakai: {', '.join(sorted(EXT_ALLOWED))}."
         )
     sha256 = raw.get("sha256")
     md5 = raw.get("md5")
@@ -373,7 +373,7 @@ def _muat_satu(raw: Any, index: int) -> Model:
     credit = raw.get("credit", True)
     if not isinstance(credit, bool):
         raise ModelError(f"models[{index}].credit harus true/false.")
-    if LISENSI[license_id]["atribusi"] and not credit:
+    if LICENSE[license_id]["atribusi"] and not credit:
         raise ModelError(
             f"models[{index}] berlisensi {license_id}; credit tidak boleh false."
         )
@@ -382,14 +382,14 @@ def _muat_satu(raw: Any, index: int) -> Model:
         title=title,
         author=author,
         license=license_id,
-        license_name=LISENSI[license_id]["nama"],
-        license_url=LISENSI[license_id]["url"],
+        license_name=LICENSE[license_id]["nama"],
+        license_url=LICENSE[license_id]["url"],
         source=source,
         url=url,
         file=file,
         sha256=sha256,
         md5=md5,
-        includes=_normalisasi_includes(raw.get("includes")),
+        includes=_normalize_includes(raw.get("includes")),
         credit=credit,
         changes=str(raw.get("changes", "")).strip(),
         usage=str(raw.get("usage", "")).strip(),
@@ -397,12 +397,12 @@ def _muat_satu(raw: Any, index: int) -> Model:
     )
 
 
-def muat(production: Path) -> list[Model]:
+def load(production: Path) -> list[Model]:
     """Baca dan validasi manifest; file tidak harus sudah diunduh."""
     path = manifest_path(production)
     if not path.is_file():
         return []
-    data = _baca_json(path)
+    data = _read_json(path)
     if not isinstance(data, dict):
         raise ModelError(f"{path} harus objek JSON.")
     schema = data.get("schema", SCHEMA)
@@ -411,18 +411,18 @@ def muat(production: Path) -> list[Model]:
     raw_models = data.get("models", [])
     if not isinstance(raw_models, list):
         raise ModelError(f"{path}: 'models' harus array.")
-    models = [_muat_satu(raw, i) for i, raw in enumerate(raw_models)]
+    models = [_load_one(raw, i) for i, raw in enumerate(raw_models)]
     ids = [m.id for m in models]
     if len(ids) != len(set(ids)):
         raise ModelError(f"{path}: id model duplikat.")
     return models
 
 
-def cari(production: Path, model_id: str) -> Model:
-    for model in muat(production):
+def find(production: Path, model_id: str) -> Model:
+    for model in load(production):
         if model.id == model_id:
             return model
-    tersedia = ", ".join(m.id for m in muat(production)) or "(kosong)"
+    tersedia = ", ".join(m.id for m in load(production)) or "(kosong)"
     raise ModelError(
         f"Model {model_id!r} tidak ada di {manifest_path(production)}. "
         f"Tersedia: {tersedia}."
@@ -432,13 +432,13 @@ def cari(production: Path, model_id: str) -> Model:
 # ------------------------------------------------------------
 # Unduh / siapkan
 # ------------------------------------------------------------
-def siapkan(production: Path, *, offline: bool = False,
-            paksa: bool = False) -> list[Model]:
+def prepare(production: Path, *, offline: bool = False,
+            force: bool = False) -> list[Model]:
     """Unduh semua model ke cache produksi; verifikasi checksum kalau ada."""
     production = Path(production).resolve()
     if not manifest_path(production).is_file():
         return []
-    models = muat(production)
+    models = load(production)
     if not models:
         print(f"→ Model 3D: tidak ada entri di {manifest_path(production)}")
         return []
@@ -457,7 +457,7 @@ def siapkan(production: Path, *, offline: bool = False,
         for rel, url, sha256, md5 in berkas:
             tujuan = folder / rel
             cocok = tujuan.is_file() and _cek_checksum(tujuan, sha256, md5)
-            if paksa or not cocok:
+            if force or not cocok:
                 if offline:
                     raise ModelError(
                         f"Model {model.id!r}: {rel} belum ada/checksum beda, "
@@ -495,7 +495,7 @@ def siapkan(production: Path, *, offline: bool = False,
         "manifest_sha256": _sha256_file(manifest_path(production)),
         "models": lock_models,
     }
-    _tulis_json(cache_root / "manifest.lock.json", lock)
+    _write_json(cache_root / "manifest.lock.json", lock)
     print(f"✅ Model 3D siap: {len(models)} model → {cache_root}")
     return models
 
@@ -503,9 +503,9 @@ def siapkan(production: Path, *, offline: bool = False,
 # ------------------------------------------------------------
 # Kredit caption
 # ------------------------------------------------------------
-def kredit_teks(production: Path, models: list[Model] | None = None) -> str:
+def credit_text(production: Path, models: list[Model] | None = None) -> str:
     """Blok kredit siap tempel, atau string kosong kalau tidak ada model."""
-    models = muat(production) if models is None else models
+    models = load(production) if models is None else models
     baris: list[str] = []
     for model in models:
         if not model.credit:
@@ -521,7 +521,7 @@ def kredit_teks(production: Path, models: list[Model] | None = None) -> str:
     return "Kredit model 3D:\n" + "\n".join(baris)
 
 
-def _sisip_sebelum_hashtag(teks: str, blok: str) -> str:
+def _insert_before_hashtag(teks: str, blok: str) -> str:
     lines = teks.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     idx = None
     for i in range(len(lines) - 1, -1, -1):
@@ -550,7 +550,7 @@ def _sisip_sebelum_hashtag(teks: str, blok: str) -> str:
     return "\n".join(rapi) + "\n"
 
 
-def sisipkan_kredit(production: Path, caption_path: Path) -> bool:
+def insert_credit(production: Path, caption_path: Path) -> bool:
     """Tambahkan blok kredit ke caption (sekali saja); True kalau berubah."""
     if not manifest_path(production).is_file():
         return False
@@ -558,7 +558,7 @@ def sisipkan_kredit(production: Path, caption_path: Path) -> bool:
     if not caption_path.is_file():
         raise ModelError(f"Caption tidak ditemukan: {caption_path}")
     teks = caption_path.read_text(encoding="utf-8-sig")
-    blok = kredit_teks(production)
+    blok = credit_text(production)
     if not blok:
         print("→ Kredit model 3D: tidak ada model; caption tidak diubah.")
         return False
@@ -566,7 +566,7 @@ def sisipkan_kredit(production: Path, caption_path: Path) -> bool:
         print("→ Kredit model 3D: sudah ada di caption; tidak diduplikasi.")
         return False
 
-    caption_path.write_text(_sisip_sebelum_hashtag(teks, blok),
+    caption_path.write_text(_insert_before_hashtag(teks, blok),
                             encoding="utf-8")
     audit = caption_path.parent / "model-credits.txt"
     audit.write_text(blok + "\n", encoding="utf-8")
@@ -586,7 +586,7 @@ def _get_json(url: str) -> Any:
         raise ModelError(f"Gagal membaca API {url}: {err}") from err
 
 
-def tambah_polyhaven(production: Path, slug: str, *,
+def add_polyhaven(production: Path, slug: str, *,
                      model_id: str | None = None,
                      resolution: str = "1k",
                      changes: str = "",
@@ -621,7 +621,7 @@ def tambah_polyhaven(production: Path, slug: str, *,
         "file": _basename_url(url),
         "md5": data.get("md5") or None,
         "includes": {
-            _path_aman(rel, "includes Poly Haven"): item["url"]
+            _path_safe(rel, "includes Poly Haven"): item["url"]
             for rel, item in (data.get("include") or {}).items()
         },
         "changes": changes or "Diskalakan dan ditempatkan untuk komposisi film.",
@@ -630,7 +630,7 @@ def tambah_polyhaven(production: Path, slug: str, *,
     }
 
     path = manifest_path(production)
-    data_lama = _baca_json(path) if path.is_file() else {}
+    data_lama = _read_json(path) if path.is_file() else {}
     if not isinstance(data_lama, dict):
         raise ModelError(f"{path} harus objek JSON.")
     models = data_lama.setdefault("models", [])
@@ -639,20 +639,20 @@ def tambah_polyhaven(production: Path, slug: str, *,
     if any(isinstance(m, dict) and m.get("id") == entry["id"] for m in models):
         raise ModelError(f"id model {entry['id']!r} sudah ada di {path}.")
     # Validasi sebelum menyentuh file supaya manifest tidak setengah rusak.
-    _muat_satu(entry, len(models))
+    _load_one(entry, len(models))
     models.append(entry)
     data_lama["schema"] = SCHEMA
-    _tulis_json(path, data_lama)
+    _write_json(path, data_lama)
     print(f"→ Model 3D ditambahkan: {entry['id']} ({title}, CC0 1.0)")
     print("  Jalankan: python scripts/model_kit.py "
           f"-p {Path(production).resolve()} siapkan")
-    return cari(Path(production), entry["id"])
+    return find(Path(production), entry["id"])
 
 
 # ------------------------------------------------------------
 # CLI
 # ------------------------------------------------------------
-def _daftar(models: list[Model]) -> None:
+def _list(models: list[Model]) -> None:
     if not models:
         print("Belum ada model. Tambah entri ke 01-research/models.json.")
         return
@@ -671,22 +671,22 @@ def main(argv: list[str] | None = None) -> int:
         help="Folder produksi (default: MGP_PRODUCTION / folder aktif)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("validasi", help="Validasi 01-research/models.json")
-    sub.add_parser("daftar", help="Tampilkan model yang terdaftar")
+    sub.add_parser("validate", help="Validasi 01-research/models.json")
+    sub.add_parser("list", help="Tampilkan model yang terdaftar")
 
-    p_siap = sub.add_parser("siapkan", help="Unduh model ke cache produksi")
+    p_siap = sub.add_parser("prepare", help="Unduh model ke cache produksi")
     p_siap.add_argument("--offline", action="store_true",
                         help="Hanya pakai cache; gagal kalau ada yang belum ada")
-    p_siap.add_argument("--ulang", action="store_true",
+    p_siap.add_argument("--refresh", action="store_true",
                         help="Unduh ulang semua file")
 
-    p_kredit = sub.add_parser("kredit", help="Tulis blok kredit ke caption")
+    p_kredit = sub.add_parser("credit", help="Tulis blok kredit ke caption")
     p_kredit.add_argument("--caption", metavar="PATH",
                           help="Caption tujuan (mis. 06-output/caption.txt)")
     p_kredit.add_argument("--print", dest="cetak", action="store_true",
                           help="Cetak blok kredit ke stdout")
 
-    p_ph = sub.add_parser("tambah-polyhaven",
+    p_ph = sub.add_parser("add-polyhaven",
                           help="Tambah aset CC0 Poly Haven ke manifest")
     p_ph.add_argument("slug", help="Slug aset, mis. vintage_electric_kettle")
     p_ph.add_argument("--id", dest="model_id", help="id manifest (default: slug)")
@@ -703,25 +703,25 @@ def main(argv: list[str] | None = None) -> int:
             raise ModelError(
                 f"{production} bukan folder produksi (01-research/ tidak ada)."
             )
-        if args.command == "validasi":
-            models = muat(production)
+        if args.command == "validate":
+            models = load(production)
             print(f"✅ {len(models)} model valid di {manifest_path(production)}")
-            _daftar(models)
-        elif args.command == "daftar":
-            _daftar(muat(production))
-        elif args.command == "siapkan":
-            siapkan(production, offline=args.offline, paksa=args.ulang)
-        elif args.command == "kredit":
-            blok = kredit_teks(production)
+            _list(models)
+        elif args.command == "list":
+            _list(load(production))
+        elif args.command == "prepare":
+            prepare(production, offline=args.offline, force=args.refresh)
+        elif args.command == "credit":
+            blok = credit_text(production)
             if args.caption:
-                sisipkan_kredit(production, Path(args.caption))
+                insert_credit(production, Path(args.caption))
             if args.cetak or not args.caption:
                 if blok:
                     print(blok)
                 else:
                     print("Tidak ada model 3D dengan kredit.")
-        elif args.command == "tambah-polyhaven":
-            tambah_polyhaven(
+        elif args.command == "add-polyhaven":
+            add_polyhaven(
                 production, args.slug, model_id=args.model_id,
                 resolution=args.resolution, changes=args.changes,
                 usage=args.usage,

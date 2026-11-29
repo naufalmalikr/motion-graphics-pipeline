@@ -315,7 +315,7 @@ if ! run_logged qa_frames timeout 120 "$PY" "$REPO_ROOT/scripts/qa_frames.py" \
 fi
 
 S=$SECONDS
-if ! run_logged cek_loop timeout 120 "$PY" "$REPO_ROOT/scripts/cek_loop.py" \
+if ! run_logged cek_loop timeout 120 "$PY" "$REPO_ROOT/scripts/check_loop.py" \
   --production "$PROD"; then
   fail_step "cek_loop: frame 1 vs guard f_0067" "$S"
   print_summary
@@ -580,13 +580,13 @@ fi
 # 12. cek_naskah: terima naskah bagus, tolak CTA di --strict
 # ---------------------------------------------------------------
 S=$SECONDS
-if run_logged cek_naskah "$PY" "$REPO_ROOT/scripts/cek_naskah.py" \
+if run_logged cek_naskah "$PY" "$REPO_ROOT/scripts/check_narration.py" \
   --production "$PROD" --strict >/dev/null 2>&1; then
   pass_step "cek_naskah: naskah bagus diterima (--strict)" "$S"
 else
   # Fixture memang pendek (13 kata), jadi normal mode yang dipakai untuk
   # naskah bagus; yang penting tidak ada FAIL.
-  if run_logged cek_naskah "$PY" "$REPO_ROOT/scripts/cek_naskah.py" \
+  if run_logged cek_naskah "$PY" "$REPO_ROOT/scripts/check_narration.py" \
     --production "$PROD"; then
     pass_step "cek_naskah: naskah bagus diterima (normal, warning pendek)" "$S"
   else
@@ -604,7 +604,7 @@ cp -f "$PROD/01-research/facts.md" "$CTA_DIR/01-research/facts.md"
 } > "$CTA_DIR/01-research/narration.txt"
 
 CTA_RC=0
-MGP_PRODUCTION="$CTA_DIR" "$PY" "$REPO_ROOT/scripts/cek_naskah.py" \
+MGP_PRODUCTION="$CTA_DIR" "$PY" "$REPO_ROOT/scripts/check_narration.py" \
   --production "$CTA_DIR" --strict >"$LOG_DIR/cek_naskah_cta.log" 2>&1 || CTA_RC=$?
 
 if (( CTA_RC == 1 )) && grep -qi 'CTA' "$LOG_DIR/cek_naskah_cta.log"; then
@@ -618,7 +618,7 @@ fi
 # 13. cek_label (fixture label) + cek_adegan + qa_scene
 # ---------------------------------------------------------------
 S=$SECONDS
-if run_logged cek_adegan "$PY" "$REPO_ROOT/scripts/cek_adegan.py" \
+if run_logged cek_adegan "$PY" "$REPO_ROOT/scripts/check_storyboard.py" \
   --production "$PROD" --strict; then
   pass_step "cek_adegan: 2 beat, objek hook kembali" "$S"
 else
@@ -626,7 +626,7 @@ else
 fi
 
 S=$SECONDS
-if run_logged cek_label "$PY" "$REPO_ROOT/scripts/cek_label.py" \
+if run_logged cek_label "$PY" "$REPO_ROOT/scripts/check_labels.py" \
   --production "$PROD" --strict; then
   pass_step "cek_label: 1 label anchor valid" "$S"
 else

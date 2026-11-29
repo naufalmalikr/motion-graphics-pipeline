@@ -85,33 +85,33 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prodpaths import REPO_ROOT, production_root  # noqa: E402
 from align_captions import (  # noqa: E402
-    normalisasi, selaraskan, token_transkrip,
+    normalize, align, transcript_tokens,
 )
-from jobcfg import muat as muat_jobcfg  # noqa: E402
+from jobcfg import load as load_jobcfg  # noqa: E402
 
 ROOT = production_root()
 AUDIO_DIR = ROOT / "04-audio"
-NASKAH = ROOT / "01-research" / "narration.txt"
-EJAAN_FILE = ROOT / "01-research" / "spelling.json"
+NARRATION_TEXT = ROOT / "01-research" / "narration.txt"
+SPELLING_FILE = ROOT / "01-research" / "spelling.json"
 OPENROUTER_KEY = REPO_ROOT / "tts" / "openrouter" / "api-key"
 
-NARASI = AUDIO_DIR / "narration.wav"
-NARASI_RAPI = AUDIO_DIR / "narration-clean.wav"
+NARRATION = AUDIO_DIR / "narration.wav"
+NARRATION_CLEAN = AUDIO_DIR / "narration-clean.wav"
 SCRIPT_JSON = AUDIO_DIR / "script.json"
 WORDS_JSON = AUDIO_DIR / "words.json"
 
 OPENROUTER_DEFAULT_MODEL = "heygen/heygen-voice-1-turbo"
 OPENROUTER_DEFAULT_VOICE = "bram"
 
-BATAS_KERAS_DUR = 65.0
-MIN_DURASI_KATA = 0.04
-GAP_MAKS = 0.12
+LIMIT_HARD_DUR = 65.0
+MIN_DURATION_WORD = 0.04
+GAP_MAX = 0.12
 
 # Kontrak naskah untuk film ~60 dtk (AGENTS.md). Peringatan di bawah hanya
 # informasi untuk manusia; script tidak menghentikan TTS karena jumlah kata.
-TARGET_KATA_MIN = 150
-TARGET_KATA_MAX = 158
-BATAS_KERAS_KATA = 165
+TARGET_WORD_MIN = 150
+TARGET_WORD_MAX = 158
+LIMIT_HARD_WORD = 165
 
 # Pace 154 WPM diukur pada naskah contoh 150 kata: 58,34 dtk. Kalau terlalu
 # cepat setelah Gate 1, turunkan ke +10% dan ukur ulang; jangan menambah take.
@@ -120,7 +120,7 @@ GOOGLE_SPEAKING_RATE = 1.15
 
 # Istilah yang wajar digabung/dipecah Whisper. Selisih kata hanya dari
 # istilah ini dianggap INFO, bukan kegagalan.
-ALLOWLIST_GABUNG = {
+ALLOWLIST_JOIN = {
     "1920×1080×3", "full hd", "cmyk", "rgb", "nm", "khz", "dbtp", "lufs",
 }
 
@@ -129,13 +129,13 @@ SINGKATAN = {
     "jl", "prof", "dr", "drs", "ir", "a.n", "u.p", "s.d", "d.a", "d.h",
 }
 
-PREFIX_KALIMAT = re.compile(r"^\s*(S\d{1,3})\s*\|\s*(.*)$")
+PREFIX_SENTENCE = re.compile(r"^\s*(S\d{1,3})\s*\|\s*(.*)$")
 
 
 # ------------------------------------------------------------
 # 1. Naskah & ejaan
 # ------------------------------------------------------------
-def pecah_kalimat(teks: str) -> list[str]:
+def split_sentences(teks: str) -> list[str]:
     """Pecah teks per . ? ! yang diikuti spasi/akhir, kecuali singkatan."""
     teks = re.sub(r"\s+", " ", teks).strip()
     if not teks:
@@ -150,8 +150,8 @@ def pecah_kalimat(teks: str) -> list[str]:
         if m.group() == ".":
             sebelumnya = re.search(r"(\S+)$", teks[:m.start()])
             if sebelumnya:
-                kata = sebelumnya.group(1).casefold().strip("\"'([{")
-                if kata.rstrip(".") in SINGKATAN:
+                word = sebelumnya.group(1).casefold().strip("\"'([{")
+                if word.rstrip(".") in SINGKATAN:
                     continue
         potong = teks[mulai:akhir].strip()
         if potong:
@@ -164,103 +164,103 @@ def pecah_kalimat(teks: str) -> list[str]:
     return hasil
 
 
-def parse_naskah(teks: str) -> list[dict]:
+def parse_narration(teks: str) -> list[dict]:
     """Return [{"sid", "text"}] dari naskah prefixed atau paragraf tanpa ID."""
     baris = [
         b.strip() for b in teks.splitlines()
         if b.strip() and not b.strip().startswith("#")
     ]
     if not baris:
-        sys.exit(f"ERROR: {NASKAH} kosong.")
+        sys.exit(f"ERROR: {NARRATION_TEXT} kosong.")
 
-    berprefix = [bool(PREFIX_KALIMAT.match(b)) for b in baris]
+    berprefix = [bool(PREFIX_SENTENCE.match(b)) for b in baris]
     kalimat = []
 
     if all(berprefix):
         for b in baris:
-            m = PREFIX_KALIMAT.match(b)
+            m = PREFIX_SENTENCE.match(b)
             nomor = int(m.group(1)[1:])
             sid = f"S{nomor:02d}"
             isi = m.group(2).strip()
             if not isi:
-                sys.exit(f"ERROR: kalimat {sid} kosong di {NASKAH}.")
+                sys.exit(f"ERROR: kalimat {sid} kosong di {NARRATION_TEXT}.")
             kalimat.append({"sid": sid, "text": isi})
     elif any(berprefix):
         sys.exit(
-            f"ERROR: {NASKAH} mencampur baris ber-ID dan tanpa ID.\n"
+            f"ERROR: {NARRATION_TEXT} mencampur baris ber-ID dan tanpa ID.\n"
             "Pakai S01|... untuk semua baris, atau tanpa ID sama sekali."
         )
     else:
         gabung = " ".join(baris)
-        for i, isi in enumerate(pecah_kalimat(gabung), start=1):
+        for i, isi in enumerate(split_sentences(gabung), start=1):
             kalimat.append({"sid": f"S{i:02d}", "text": isi})
 
     if not kalimat:
-        sys.exit(f"ERROR: tidak ada kalimat yang terbaca di {NASKAH}.")
+        sys.exit(f"ERROR: tidak ada kalimat yang terbaca di {NARRATION_TEXT}.")
 
     sids = [k["sid"] for k in kalimat]
     if len(set(sids)) != len(sids):
-        sys.exit(f"ERROR: SID duplikat di {NASKAH}: {sids}")
+        sys.exit(f"ERROR: SID duplikat di {NARRATION_TEXT}: {sids}")
 
     return kalimat
 
 
-def pesan_jumlah_kata(jumlah: int) -> tuple[str, str]:
+def word_count_message(jumlah: int) -> tuple[str, str]:
     """Level + pesan jumlah kata naskah; sengaja non-fatal.
 
     Kontrak film ~60 dtk: target 150–158 kata, hard fail >165. Manusia yang
     memutuskan; script hanya memberi peringatan/informasi.
     """
-    if jumlah < TARGET_KATA_MIN:
+    if jumlah < TARGET_WORD_MIN:
         return (
             "warn",
-            f"{jumlah} kata — di bawah target {TARGET_KATA_MIN}–"
-            f"{TARGET_KATA_MAX} kata (60 dtk).",
+            f"{jumlah} kata — di bawah target {TARGET_WORD_MIN}–"
+            f"{TARGET_WORD_MAX} kata (60 dtk).",
         )
-    if jumlah > BATAS_KERAS_KATA:
+    if jumlah > LIMIT_HARD_WORD:
         return (
             "warn",
-            f"{jumlah} kata — di atas hard fail {BATAS_KERAS_KATA} kata; "
+            f"{jumlah} kata — di atas hard fail {LIMIT_HARD_WORD} kata; "
             "jangan lanjut tanpa persetujuan manusia.",
         )
-    if jumlah > TARGET_KATA_MAX:
+    if jumlah > TARGET_WORD_MAX:
         return (
             "info",
-            f"{jumlah} kata — di atas target {TARGET_KATA_MIN}–"
-            f"{TARGET_KATA_MAX} kata, masih di bawah hard fail "
-            f"{BATAS_KERAS_KATA}.",
+            f"{jumlah} kata — di atas target {TARGET_WORD_MIN}–"
+            f"{TARGET_WORD_MAX} kata, masih di bawah hard fail "
+            f"{LIMIT_HARD_WORD}.",
         )
     return (
         "info",
-        f"{jumlah} kata — di dalam target {TARGET_KATA_MIN}–"
-        f"{TARGET_KATA_MAX} kata (60 dtk).",
+        f"{jumlah} kata — di dalam target {TARGET_WORD_MIN}–"
+        f"{TARGET_WORD_MAX} kata (60 dtk).",
     )
 
 
-def baca_script() -> dict:
+def read_script() -> dict:
     """Baca naskah, kembalikan {"sentences", "text"} (teks asli)."""
-    if not NASKAH.exists():
+    if not NARRATION_TEXT.exists():
         sys.exit(
-            f"ERROR: {NASKAH} tidak ada. Tulis naskah 150-158 kata dulu."
+            f"ERROR: {NARRATION_TEXT} tidak ada. Tulis naskah 150-158 kata dulu."
         )
 
-    kalimat = parse_naskah(NASKAH.read_text(encoding="utf-8"))
+    kalimat = parse_narration(NARRATION_TEXT.read_text(encoding="utf-8"))
     teks = " ".join(k["text"] for k in kalimat)
-    jumlah_kata = len(teks.split())
+    word_count = len(teks.split())
 
-    print(f"→ Naskah: {jumlah_kata} kata, {len(kalimat)} kalimat")
+    print(f"→ Naskah: {word_count} kata, {len(kalimat)} kalimat")
     for k in kalimat:
-        if len(pecah_kalimat(k["text"])) > 1:
+        if len(split_sentences(k["text"])) > 1:
             print(f"  ⚠️  {k['sid']} berisi lebih dari satu kalimat; "
                   "pecah jadi baris sendiri kalau ingin cue terpisah.")
-    level, pesan = pesan_jumlah_kata(jumlah_kata)
+    level, pesan = word_count_message(word_count)
     ikon = "⚠️" if level == "warn" else "i️"
     print(f"  {ikon}  {pesan}")
 
     return {"sentences": kalimat, "text": teks}
 
 
-def tulis_script_json(script: dict, teks_tts: str) -> None:
+def write_script_json(script: dict, teks_tts: str) -> None:
     data = {
         "sentences": script["sentences"],
         "text": teks_tts,
@@ -272,12 +272,12 @@ def tulis_script_json(script: dict, teks_tts: str) -> None:
     print(f"→ Script: {len(script['sentences'])} kalimat → {SCRIPT_JSON}")
 
 
-def terapkan_ejaan(teks: str) -> str:
+def apply_spelling(teks: str) -> str:
     """Ganti istilah yang sering salah dibaca TTS."""
-    if not EJAAN_FILE.exists():
+    if not SPELLING_FILE.exists():
         return teks
 
-    peta = json.loads(EJAAN_FILE.read_text(encoding="utf-8"))
+    peta = json.loads(SPELLING_FILE.read_text(encoding="utf-8"))
     for ditulis, diucap in peta.items():
         # case-insensitive, whole-word
         teks = re.sub(
@@ -322,14 +322,14 @@ def tts_edge(teks: str) -> None:
             "ffmpeg", "-y", "-v", "error",
             "-i", str(mp3),
             "-ar", "48000", "-ac", "1",
-            str(NARASI),
+            str(NARRATION),
         ],
         check=True,
     )
     mp3.unlink(missing_ok=True)
 
 
-def _baca_kunci_openrouter(path: Path) -> str:
+def _read_key_openrouter(path: Path) -> str:
     kunci = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if kunci:
         return kunci
@@ -351,7 +351,7 @@ def tts_openrouter(teks: str, model: str, voice: str, key_path: Path,
                    language: str | None = None) -> None:
     """OpenRouter /api/v1/audio/speech — default HeyGen Voice Turbo (free)."""
     print(f"→ TTS: OpenRouter ({model}, voice={voice})")
-    kunci = _baca_kunci_openrouter(key_path)
+    kunci = _read_key_openrouter(key_path)
 
     payload = {
         "model": model,
@@ -419,7 +419,7 @@ def tts_openrouter(teks: str, model: str, voice: str, key_path: Path,
             "-i", str(sementara),
         ]
 
-    subprocess.run(cmd + ["-ar", "48000", "-ac", "1", str(NARASI)], check=True)
+    subprocess.run(cmd + ["-ar", "48000", "-ac", "1", str(NARRATION)], check=True)
     sementara.unlink(missing_ok=True)
 
     if generation:
@@ -452,7 +452,7 @@ def tts_google(teks: str) -> None:
         ),
     )
 
-    NARASI.write_bytes(response.audio_content)
+    NARRATION.write_bytes(response.audio_content)
 
 
 def tts_piper(teks: str, model: str) -> None:
@@ -463,7 +463,7 @@ def tts_piper(teks: str, model: str) -> None:
         [
             "piper",
             "--model", model,
-            "--output_file", str(NARASI),
+            "--output_file", str(NARRATION),
         ],
         input=teks.encode("utf-8"),
         check=True,
@@ -473,7 +473,7 @@ def tts_piper(teks: str, model: str) -> None:
 # ------------------------------------------------------------
 # 3. Rapikan jeda + audio prep
 # ------------------------------------------------------------
-def durasi_audio(path: Path) -> float:
+def audio_duration(path: Path) -> float:
     return float(
         subprocess.run(
             [
@@ -487,7 +487,7 @@ def durasi_audio(path: Path) -> float:
     )
 
 
-def rapikan_jeda(prep: bool = False) -> None:
+def tighten_pauses(prep: bool = False) -> None:
     stop_duration = 0.30 if prep else 0.4
     stop_silence = 0.12 if prep else 0.15
     print(f"→ Pangkas jeda > {stop_duration:.2f}s "
@@ -496,16 +496,16 @@ def rapikan_jeda(prep: bool = False) -> None:
     subprocess.run(
         [
             "ffmpeg", "-y", "-v", "error",
-            "-i", str(NARASI),
+            "-i", str(NARRATION),
             "-af",
             f"silenceremove=stop_periods=-1:stop_duration={stop_duration}"
             f":stop_threshold=-35dB:stop_silence={stop_silence}",
-            str(NARASI_RAPI),
+            str(NARRATION_CLEAN),
         ],
         check=True,
     )
 
-    print(f"  Durasi final: {durasi_audio(NARASI_RAPI):.2f} detik")
+    print(f"  Durasi final: {audio_duration(NARRATION_CLEAN):.2f} detik")
 
 
 def atempo(path: Path, faktor: float) -> None:
@@ -523,7 +523,7 @@ def atempo(path: Path, faktor: float) -> None:
     sementara.replace(path)
 
 
-def normalisasi_loudness(path: Path, i_lufs: float = -16.0,
+def normalize_loudness(path: Path, i_lufs: float = -16.0,
                          true_peak: float = -1.5) -> None:
     """Loudnorm satu pass untuk narasi prep (final tetap dua pass)."""
     sementara = path.with_name(path.stem + ".loudnorm.wav")
@@ -540,20 +540,20 @@ def normalisasi_loudness(path: Path, i_lufs: float = -16.0,
     sementara.replace(path)
 
 
-NILAI_PREP_MATI = {"0", "false", "no", "off"}
+VALUE_PREP_OFF = {"0", "false", "no", "off"}
 
 
-def prep_aktif(nilai: str | None) -> bool:
+def prep_enabled(nilai: str | None) -> bool:
     """True kalau satu nilai AUDIO_PREP berarti aktif.
 
     Murni string, tanpa membaca environment/job.env: mudah diuji. Nilai
     kosong/None dianggap default aktif; hanya 0/false/no/off yang mematikan.
     """
     teks = "" if nilai is None else str(nilai).strip().lower()
-    return teks not in NILAI_PREP_MATI
+    return teks not in VALUE_PREP_OFF
 
 
-def audio_prep_aktif(nilai: str | None = None) -> bool:
+def audio_prep_enabled(nilai: str | None = None) -> bool:
     """AUDIO_PREP efektif; tanpa nilai eksplisit baca job.env lewat jobcfg.
 
     Environment tetap menang atas job.env karena `jobcfg.muat()` membaca
@@ -562,17 +562,17 @@ def audio_prep_aktif(nilai: str | None = None) -> bool:
     default aktif dengan pesan yang jelas.
     """
     if nilai is not None:
-        return prep_aktif(nilai)
+        return prep_enabled(nilai)
     try:
-        nilai_job = muat_jobcfg(ROOT).get("AUDIO_PREP", "1")
+        nilai_job = load_jobcfg(ROOT).get("AUDIO_PREP", "1")
     except (Exception, SystemExit) as exc:
         print(f"⚠️  jobcfg gagal membaca AUDIO_PREP ({exc}); "
               "memakai default aktif (1).", file=sys.stderr)
         return True
-    return prep_aktif(nilai_job)
+    return prep_enabled(nilai_job)
 
 
-def faktor_atempo(durasi: float, target: float) -> float:
+def atempo_factor(durasi: float, target: float) -> float:
     """Atempo maksimal 1.10x; 1.0 kalau sudah di dalam target."""
     if durasi <= target:
         return 1.0
@@ -584,18 +584,18 @@ def vo_prep(target: float) -> None:
     if target <= 0:
         sys.exit(f"ERROR: TARGET_DUR={target} harus lebih dari 0.")
 
-    dur_awal = durasi_audio(NARASI_RAPI)
-    faktor = faktor_atempo(dur_awal, target)
+    dur_awal = audio_duration(NARRATION_CLEAN)
+    faktor = atempo_factor(dur_awal, target)
 
     if faktor > 1.001:
         print(f"→ Audio prep: {dur_awal:.2f}s > target {target:.2f}s, "
               f"atempo {faktor:.3f}x")
-        atempo(NARASI_RAPI, faktor)
+        atempo(NARRATION_CLEAN, faktor)
     else:
         faktor = 1.0
 
-    dur_akhir = durasi_audio(NARASI_RAPI)
-    normalisasi_loudness(NARASI_RAPI)
+    dur_akhir = audio_duration(NARRATION_CLEAN)
+    normalize_loudness(NARRATION_CLEAN)
 
     print("→ Ringkasan audio prep")
     print(f"  Durasi awal   : {dur_awal:.2f} dtk")
@@ -604,10 +604,10 @@ def vo_prep(target: float) -> None:
     print(f"  Target        : {target:.2f} dtk")
     print("  Loudness      : -16.0 LUFS (satu pass)")
 
-    if dur_akhir > BATAS_KERAS_DUR:
+    if dur_akhir > LIMIT_HARD_DUR:
         sys.exit(
             f"ERROR: narasi masih {dur_akhir:.2f} dtk setelah prep "
-            f"(batas keras {BATAS_KERAS_DUR:.0f} dtk).\n"
+            f"(batas keras {LIMIT_HARD_DUR:.0f} dtk).\n"
             "Minta manusia memangkas naskah; jangan paksa tempo."
         )
 
@@ -621,31 +621,31 @@ def vo_prep(target: float) -> None:
 # ------------------------------------------------------------
 # 4. Alignment per kata
 # ------------------------------------------------------------
-def _kunci_allow(kata: str) -> str:
-    return kata.casefold().strip(".,;:!?()[]\"'")
+def _key_allow(word: str) -> str:
+    return word.casefold().strip(".,;:!?()[]\"'")
 
 
-def _blok_allow(tokens: list[str]) -> bool:
+def _block_allow(tokens: list[str]) -> bool:
     """True kalau seluruh blok kata termasuk istilah allowlist."""
     if not tokens:
         return False
-    teks = " ".join(_kunci_allow(t) for t in tokens)
-    for frasa in sorted(ALLOWLIST_GABUNG, key=len, reverse=True):
+    teks = " ".join(_key_allow(t) for t in tokens)
+    for phrase in sorted(ALLOWLIST_JOIN, key=len, reverse=True):
         teks = re.sub(
-            rf"(?<!\w){re.escape(frasa)}(?!\w)",
+            rf"(?<!\w){re.escape(phrase)}(?!\w)",
             " ",
             teks,
         )
     return not teks.strip()
 
 
-def cetak_diff(naskah_teks: str, whisper_words: list[dict],
+def print_diff(naskah_teks: str, whisper_words: list[dict],
                maks: int = 20) -> dict:
     """Bandingkan kata naskah vs Whisper (setelah normalisasi)."""
     asli = naskah_teks.split()
-    trans = token_transkrip(whisper_words)
-    a = [normalisasi(w) for w in asli]
-    b = [normalisasi(w["word"]) for w in trans]
+    trans = transcript_tokens(whisper_words)
+    a = [normalize(w) for w in asli]
+    b = [normalize(w["word"]) for w in trans]
     sm = SequenceMatcher(None, a, b, autojunk=False)
 
     diizinkan = 0
@@ -657,7 +657,7 @@ def cetak_diff(naskah_teks: str, whisper_words: list[dict],
             continue
         blok_naskah = asli[i1:i2]
         blok_whisper = [w["word"] for w in trans[j1:j2]]
-        if _blok_allow(blok_naskah):
+        if _block_allow(blok_naskah):
             diizinkan += 1
             continue
         tidak_diizinkan += 1
@@ -684,36 +684,36 @@ def cetak_diff(naskah_teks: str, whisper_words: list[dict],
     }
 
 
-def validasi_kata(naskah_teks: str, kata: list[dict],
+def validate_words(naskah_teks: str, word: list[dict],
                   whisper_words: list[dict] | None = None,
                   verbose: bool = True) -> dict:
     """Cek jumlah, monoton, durasi minimum, dan gap. Perbaiki durasi pendek."""
     jumlah_naskah = len(naskah_teks.split())
-    jumlah_kata = len(kata)
+    word_count = len(word)
 
     turun = []
-    for i in range(1, len(kata)):
-        if kata[i]["start"] < kata[i - 1]["start"] - 0.001:
-            turun.append((i, kata[i - 1]["start"], kata[i]["start"]))
+    for i in range(1, len(word)):
+        if word[i]["start"] < word[i - 1]["start"] - 0.001:
+            turun.append((i, word[i - 1]["start"], word[i]["start"]))
 
     pendek = []
-    for i, w in enumerate(kata):
-        if w["end"] - w["start"] < MIN_DURASI_KATA:
+    for i, w in enumerate(word):
+        if w["end"] - w["start"] < MIN_DURATION_WORD:
             pendek.append((i, w["end"] - w["start"]))
-            w["end"] = round(w["start"] + MIN_DURASI_KATA, 3)
+            w["end"] = round(w["start"] + MIN_DURATION_WORD, 3)
 
     gap = []
-    for i in range(1, len(kata)):
-        jarak = kata[i]["start"] - kata[i - 1]["end"]
-        if jarak > GAP_MAKS:
+    for i in range(1, len(word)):
+        jarak = word[i]["start"] - word[i - 1]["end"]
+        if jarak > GAP_MAX:
             gap.append((jarak, i))
     gap.sort(reverse=True)
 
     if verbose:
-        print(f"→ Validasi: {jumlah_kata} kata aligned, "
+        print(f"→ Validasi: {word_count} kata aligned, "
               f"{jumlah_naskah} kata naskah")
-        if jumlah_kata != jumlah_naskah:
-            print(f"  ⚠️  Jumlah kata aligned {jumlah_kata} != "
+        if word_count != jumlah_naskah:
+            print(f"  ⚠️  Jumlah kata aligned {word_count} != "
                   f"naskah {jumlah_naskah}.")
         else:
             print("  ✅ Jumlah kata aligned = naskah.")
@@ -725,23 +725,23 @@ def validasi_kata(naskah_teks: str, kata: list[dict],
             print("  ✅ Waktu monoton naik.")
 
         if pendek:
-            print(f"  ⚠️  {len(pendek)} kata < {MIN_DURASI_KATA:.2f} dtk; "
+            print(f"  ⚠️  {len(pendek)} kata < {MIN_DURATION_WORD:.2f} dtk; "
                   "durasi dirapikan.")
         else:
-            print(f"  ✅ Semua kata >= {MIN_DURASI_KATA:.2f} dtk.")
+            print(f"  ✅ Semua kata >= {MIN_DURATION_WORD:.2f} dtk.")
 
         if gap:
-            print(f"  ⚠️  {len(gap)} gap > {GAP_MAKS:.2f} dtk; "
+            print(f"  ⚠️  {len(gap)} gap > {GAP_MAX:.2f} dtk; "
                   "10 teratas:")
             for jarak, i in gap[:10]:
                 print(f"     {jarak:.3f}s  "
-                      f"{kata[i - 1]['word']} → {kata[i]['word']}")
+                      f"{word[i - 1]['word']} → {word[i]['word']}")
         else:
-            print(f"  ✅ Tidak ada gap > {GAP_MAKS:.2f} dtk.")
+            print(f"  ✅ Tidak ada gap > {GAP_MAX:.2f} dtk.")
 
     laporan = {
         "jumlah_naskah": jumlah_naskah,
-        "jumlah_kata": jumlah_kata,
+        "word_count": word_count,
         "monoton": not turun,
         "turun": turun,
         "durasi_pendek": len(pendek),
@@ -751,38 +751,38 @@ def validasi_kata(naskah_teks: str, kata: list[dict],
     }
 
     if whisper_words is not None:
-        jumlah_didengar = len(token_transkrip(whisper_words))
+        jumlah_didengar = len(transcript_tokens(whisper_words))
         if verbose:
             print(f"→ Diff Whisper vs naskah "
                   f"({jumlah_didengar} kata didengar):")
-        laporan["diff"] = cetak_diff(naskah_teks, whisper_words)
+        laporan["diff"] = print_diff(naskah_teks, whisper_words)
         laporan["jumlah_didengar"] = jumlah_didengar
 
     return laporan
 
 
-def _sids_dari_script(script: dict, jumlah_kata: int) -> list[str]:
+def _sids_from_script(script: dict, word_count: int) -> list[str]:
     sids = []
     for kalimat in script["sentences"]:
         sids.extend([kalimat["sid"]] * len(kalimat["text"].split()))
-    if len(sids) != jumlah_kata:
+    if len(sids) != word_count:
         print(f"  ⚠️  Peta SID ({len(sids)}) != kata naskah "
-              f"({jumlah_kata}); kata sisa memakai SID terakhir.")
-        sids = (sids + ["S01"] * jumlah_kata)[:jumlah_kata]
+              f"({word_count}); kata sisa memakai SID terakhir.")
+        sids = (sids + ["S01"] * word_count)[:word_count]
     return sids
 
 
-def align_kata(script: dict | None = None,
+def align_word(script: dict | None = None,
                cfg: dict | None = None) -> None:
     print("→ Alignment: faster-whisper")
 
     if script is None:
-        script = baca_script()
+        script = read_script()
     if cfg is None:
-        cfg = muat_jobcfg(ROOT)
+        cfg = load_jobcfg(ROOT)
 
     naskah_teks = " ".join(k["text"] for k in script["sentences"])
-    sids = _sids_dari_script(script, len(naskah_teks.split()))
+    sids = _sids_from_script(script, len(naskah_teks.split()))
 
     try:
         from faster_whisper import WhisperModel
@@ -792,14 +792,14 @@ def align_kata(script: dict | None = None,
     # coba GPU dulu, fallback ke CPU
     try:
         model = WhisperModel("small", device="cuda", compute_type="float16")
-        _ = model.transcribe(str(NARASI_RAPI), language="id", word_timestamps=True)
+        _ = model.transcribe(str(NARRATION_CLEAN), language="id", word_timestamps=True)
         print("  Device: cuda")
     except Exception:
         print("  Device: cpu (cuda tidak tersedia)")
         model = WhisperModel("small", device="cpu", compute_type="int8")
 
     segments, _ = model.transcribe(
-        str(NARASI_RAPI),
+        str(NARRATION_CLEAN),
         language="id",
         word_timestamps=True,
         vad_filter=False,
@@ -808,16 +808,16 @@ def align_kata(script: dict | None = None,
     whisper = []
     for seg in segments:
         for w in seg.words:
-            kata = w.word.strip()
-            if kata:
+            word = w.word.strip()
+            if word:
                 whisper.append({
-                    "word": kata,
+                    "word": word,
                     "start": round(w.start, 3),
                     "end": round(w.end, 3),
                 })
 
-    aligned = selaraskan(naskah_teks, whisper, sids=sids)
-    laporan = validasi_kata(naskah_teks, aligned, whisper_words=whisper)
+    aligned = align(naskah_teks, whisper, sids=sids)
+    laporan = validate_words(naskah_teks, aligned, whisper_words=whisper)
 
     kata_keluar = []
     for w in aligned:
@@ -846,7 +846,7 @@ def align_kata(script: dict | None = None,
             "end": end,
         })
 
-    durasi = durasi_audio(NARASI_RAPI)
+    durasi = audio_duration(NARRATION_CLEAN)
     data = {
         "dur": round(durasi, 3),
         "offset": cfg["OFFSET"],
@@ -933,17 +933,17 @@ def main():
 
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
-    script = baca_script()
-    teks_ucap = terapkan_ejaan(script["text"])
+    script = read_script()
+    teks_ucap = apply_spelling(script["text"])
     if not args.no_script_json:
-        tulis_script_json(script, teks_ucap)
+        write_script_json(script, teks_ucap)
 
     if args.script_only:
         print("✅ script.json selesai (narasi/words.json tidak disentuh).")
         return
 
-    prep = audio_prep_aktif()
-    kfg = muat_jobcfg(ROOT)
+    prep = audio_prep_enabled()
+    kfg = load_jobcfg(ROOT)
     target = kfg["TARGET_DUR"]
 
     if not args.skip_tts:
@@ -962,18 +962,18 @@ def main():
         else:
             tts_piper(teks_ucap, args.piper_model)
 
-        rapikan_jeda(prep=prep)
+        tighten_pauses(prep=prep)
     else:
-        if not NARASI_RAPI.exists():
-            if NARASI.exists():
-                rapikan_jeda(prep=prep)
+        if not NARRATION_CLEAN.exists():
+            if NARRATION.exists():
+                tighten_pauses(prep=prep)
             else:
                 sys.exit("ERROR: --skip-tts tapi narasi belum ada.")
 
     if prep:
         vo_prep(target=target)
 
-    align_kata(script, cfg=kfg)
+    align_word(script, cfg=kfg)
 
     print("")
     print("✅ Tahap audio selesai.")

@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prodpaths import production_root  # noqa: E402
 
 ROOT = production_root()
-NASKAH = ROOT / "01-research" / "narration.txt"
+NARRATION_TEXT = ROOT / "01-research" / "narration.txt"
 WORDS_JSON = ROOT / "04-audio" / "words.json"
 
 NUMBER_WORDS = {
@@ -42,25 +42,25 @@ VARIANTS = {
 }
 
 
-def normalisasi(kata: str) -> str:
-    kata = unicodedata.normalize("NFKD", kata)
-    kata = kata.encode("ascii", "ignore").decode("ascii")
-    kata = kata.lower().strip()
-    kata = re.sub(r"[^\w\-]", "", kata)
-    kata = NUMBER_WORDS.get(kata, kata)
-    return VARIANTS.get(kata, kata)
+def normalize(word: str) -> str:
+    word = unicodedata.normalize("NFKD", word)
+    word = word.encode("ascii", "ignore").decode("ascii")
+    word = word.lower().strip()
+    word = re.sub(r"[^\w\-]", "", word)
+    word = NUMBER_WORDS.get(word, word)
+    return VARIANTS.get(word, word)
 
 
-def token_naskah(teks: str) -> list[str]:
+def narration_tokens(teks: str) -> list[str]:
     return [w for w in teks.split() if w.strip()]
 
 
-def token_transkrip(words: list[dict]) -> list[dict]:
+def transcript_tokens(words: list[dict]) -> list[dict]:
     """Pecah 'sika' jadi 'si' + 'ka' dengan waktu terbagi."""
     hasil = []
     for w in words:
         teks = w["word"].strip()
-        if normalisasi(teks) == "sika":
+        if normalize(teks) == "sika":
             mid = (w["start"] + w["end"]) / 2
             hasil.append({"word": "si", "start": w["start"], "end": mid})
             hasil.append({"word": "ka", "start": mid, "end": w["end"]})
@@ -73,7 +73,7 @@ def token_transkrip(words: list[dict]) -> list[dict]:
     return hasil
 
 
-def skor_kemiripan(a: str, b: str) -> float:
+def similarity_score(a: str, b: str) -> float:
     if a == b:
         return 1.0
     if len(a) >= 3 and len(b) >= 3 and (a.startswith(b) or b.startswith(a)):
@@ -81,7 +81,7 @@ def skor_kemiripan(a: str, b: str) -> float:
     return SequenceMatcher(None, a, b).ratio()
 
 
-def sejajarkan(a: list[str], b: list[str]) -> list[tuple[int, int]]:
+def align_pairs(a: list[str], b: list[str]) -> list[tuple[int, int]]:
     """Needleman-Wunsch sederhana; return pasangan index yang cocok."""
     n, m = len(a), len(b)
     gap = -1.6
@@ -97,7 +97,7 @@ def sejajarkan(a: list[str], b: list[str]) -> list[tuple[int, int]]:
 
     for i in range(1, n + 1):
         for j in range(1, m + 1):
-            s = skor_kemiripan(a[i - 1], b[j - 1])
+            s = similarity_score(a[i - 1], b[j - 1])
             cocok = skor[i - 1][j - 1] + (2.2 if s >= 0.62 else -1.2)
             atas = skor[i - 1][j] + gap
             kiri = skor[i][j - 1] + gap
@@ -128,25 +128,25 @@ def sejajarkan(a: list[str], b: list[str]) -> list[tuple[int, int]]:
     return pasangan
 
 
-def selaraskan(naskah: str, words: list[dict],
+def align(narration: str, words: list[dict],
                sids: list[str] | None = None) -> list[dict]:
     """Return [{word, start, end, display}] untuk tiap kata naskah.
 
     ``sids`` opsional: satu ID kalimat per token naskah. Kalau diisi,
     tiap hasil (termasuk kata interpolasi) membawa ``sid``.
     """
-    asli = token_naskah(naskah)
-    trans = token_transkrip(words)
+    asli = narration_tokens(narration)
+    trans = transcript_tokens(words)
 
     if sids is not None and len(sids) != len(asli):
         raise ValueError(
             f"jumlah SID ({len(sids)}) != jumlah kata naskah ({len(asli)})"
         )
 
-    a = [normalisasi(w) for w in asli]
-    b = [normalisasi(w["word"]) for w in trans]
+    a = [normalize(w) for w in asli]
+    b = [normalize(w["word"]) for w in trans]
 
-    pasangan = sejajarkan(a, b)
+    pasangan = align_pairs(a, b)
 
     hasil = [None] * len(asli)
     for i, j in pasangan:
@@ -195,17 +195,17 @@ def selaraskan(naskah: str, words: list[dict],
     return hasil
 
 
-def waktu_frasa(kata: list[dict], frasa: str) -> float | None:
+def phrase_time(word: list[dict], phrase: str) -> float | None:
     """Cari waktu mulai frasa (setelah normalisasi) di daftar kata."""
-    target = [normalisasi(w) for w in frasa.split()]
-    sumber = [normalisasi(w["display"]) for w in kata]
+    target = [normalize(w) for w in phrase.split()]
+    sumber = [normalize(w["display"]) for w in word]
     for i in range(len(sumber) - len(target) + 1):
         if sumber[i:i + len(target)] == target:
-            return kata[i]["start"]
+            return word[i]["start"]
     return None
 
 
-def muat_words(words_path: Path = WORDS_JSON) -> tuple[list[dict], dict]:
+def load_words(words_path: Path = WORDS_JSON) -> tuple[list[dict], dict]:
     """Baca words.json schema objek.
 
     Return ``(words, meta)``; ``meta`` berisi ``dur``, ``offset``, ``tail``,
@@ -219,11 +219,11 @@ def muat_words(words_path: Path = WORDS_JSON) -> tuple[list[dict], dict]:
             "{dur, offset, tail, sentences, words}"
         )
 
-    kata = data.get("words")
-    if not isinstance(kata, list):
+    word = data.get("words")
+    if not isinstance(word, list):
         raise ValueError(f"{words_path}: 'words' bukan list")
     words = []
-    for w in kata:
+    for w in word:
         item = {
             "word": w["word"],
             "start": float(w["start"]),
@@ -236,23 +236,23 @@ def muat_words(words_path: Path = WORDS_JSON) -> tuple[list[dict], dict]:
     return words, meta
 
 
-def muat(naskah_path: Path = NASKAH,
+def load(naskah_path: Path = NARRATION_TEXT,
          words_path: Path = WORDS_JSON) -> tuple[list[dict], str]:
-    naskah = naskah_path.read_text(encoding="utf-8").strip()
-    words, _ = muat_words(words_path)
-    return selaraskan(naskah, words), naskah
+    narration = naskah_path.read_text(encoding="utf-8").strip()
+    words, _ = load_words(words_path)
+    return align(narration, words), narration
 
 
 if __name__ == "__main__":
-    kata, naskah = muat()
-    print(f"{len(kata)} kata naskah")
-    for k in kata:
+    word, narration = load()
+    print(f"{len(word)} kata naskah")
+    for k in word:
         print(f"{k['start']:6.2f}-{k['end']:6.2f}  {k['word']}")
     print("---")
-    for frasa in [
+    for phrase in [
         "Buka printer", "Layar memancarkan", "Merah hijau biru dicampur",
         "Tinta menyerap cahaya", "Cyan menyerap merah",
         "Kenapa bukan tinta", "Tiga tinta itu", "Satu piksel berisi",
         "Jadi layar menambah", "Dua cara satu trik",
     ]:
-        print(f"{waktu_frasa(kata, frasa)!s:>8}  {frasa}")
+        print(f"{phrase_time(word, phrase)!s:>8}  {phrase}")

@@ -23,7 +23,7 @@ flowchart TD
   S8 --> G4{"Gate 4 · wajib"}
 ```
 
-Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh melewatinya. `storyboard.md` disetujui di Gate 0 dan jadi acuan menulis `scene.py` di tahap 3 (tidak dibaca otomatis oleh renderer); seam loop diukur alat (`qa_scene.py`, `cek_loop.py`) dan rasanya dinilai manusia di Gate 2 (still) dan Gate 4 (film).
+Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh melewatinya. `storyboard.md` disetujui di Gate 0 dan jadi acuan menulis `scene.py` di tahap 3 (tidak dibaca otomatis oleh renderer); seam loop diukur alat (`qa_scene.py`, `check_loop.py`) dan rasanya dinilai manusia di Gate 2 (still) dan Gate 4 (film).
 
 Scene merender **N+1 frame**: frame `1..N` masuk video, frame `N+1` adalah guard yang harus identik dengan frame 1 dan tidak diencode. Tidak ada still frame pengganti; langkah N→1 adalah langkah gerak normal.
 
@@ -57,9 +57,9 @@ python3 -m venv .venv
 | Narasi sudah ada | `... <slug> --skip-tts` |
 | Render sebagian | `... <slug> --only 4 --range 100-200` |
 | Unduh model 3D | `python scripts/model_kit.py -p production/<slug> siapkan` |
-| Cek kata brand | `python scripts/cek_brand.py -p production/<slug>` |
-| Cek rencana adegan | `python scripts/cek_adegan.py -p production/<slug> --strict` |
-| Cek seam plat | `python scripts/cek_loop.py -p production/<slug>` |
+| Cek kata brand | `python scripts/check_brand.py -p production/<slug>` |
+| Cek rencana adegan | `python scripts/check_storyboard.py -p production/<slug> --strict` |
+| Cek seam plat | `python scripts/check_loop.py -p production/<slug>` |
 | Uji pipeline 2 detik | `bash tests/selftest.sh` |
 
 `...` = `.venv/bin/python run.py`. Tahap 1 manual. `--from 1` diperlakukan sama dengan `--from 2`.
@@ -74,7 +74,7 @@ python3 -m venv .venv
 | Loudness | −16 LUFS ±1; true peak ≤ −1,5 dBTP |
 | Caption | karaoke, maks 6 kata / 34 karakter per blok |
 | Angka di layar | semua ada di `facts.md` dengan label RESMI / MEDIA / DIMODELKAN |
-| Rencana adegan | `01-research/storyboard.md`; tiap beat detail (benda, gerak, ilustrasi, kamera, sekitar); objek hook muncul lagi di beat terakhir; beat terakhir menyebut pose kembali ke frame pertama; dicek `cek_adegan.py --strict` |
+| Rencana adegan | `01-research/storyboard.md`; tiap beat detail (benda, gerak, ilustrasi, kamera, sekitar); objek hook muncul lagi di beat terakhir; beat terakhir menyebut pose kembali ke frame pertama; dicek `check_storyboard.py --strict` |
 | Loop | scene render N+1 frame; frame N+1 = guard, identik frame 1, tidak diencode; `plate.mp4` tepat N frame |
 | Model 3D | benda utama dari aset CC0/CC BY/Public Domain; kredit di caption |
 | Kata brand | "bedah" dan turunannya dilarang di naskah, caption, label, cover |

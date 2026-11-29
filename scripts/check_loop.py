@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cek_loop.py — cek seam video N frame terhadap guard N+1.
+"""check_loop.py — cek seam video N frame terhadap guard N+1.
 
 Scene merender N+1 frame. Frame 1..N masuk video; frame N+1 adalah guard:
 harus sama dengan frame 1, tetapi tidak diencode. Kalau guard sama, langkah
@@ -28,11 +28,11 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jobcfg import muat as muat_jobcfg  # noqa: E402
+from jobcfg import load as load_jobcfg  # noqa: E402
 from prodpaths import production_root  # noqa: E402
 
 
-def _muat_rgb(path: Path) -> np.ndarray:
+def _load_rgb(path: Path) -> np.ndarray:
     with Image.open(path) as image:
         return np.asarray(image.convert("RGB"), dtype=np.int16)
 
@@ -46,11 +46,11 @@ def _diff(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 def _mean_diff(path_a: Path, path_b: Path) -> float | None:
     if not (path_a.is_file() and path_b.is_file()):
         return None
-    return round(float(_diff(_muat_rgb(path_a), _muat_rgb(path_b)).mean()), 4)
+    return round(float(_diff(_load_rgb(path_a), _load_rgb(path_b)).mean()), 4)
 
 
-def _frame_path(plate: Path, number: int) -> Path:
-    return plate / f"f_{number:04d}.png"
+def _frame_path(plate: Path, number_data: int) -> Path:
+    return plate / f"f_{number_data:04d}.png"
 
 
 def parse_args(argv=None):
@@ -78,7 +78,7 @@ def main(argv=None) -> int:
     root = (Path(args.production).resolve() if args.production
             else production_root())
     try:
-        cfg = muat_jobcfg(root)
+        cfg = load_jobcfg(root)
     except Exception as err:
         print(f"ERROR: jobcfg gagal: {err}", file=sys.stderr)
         return 2
@@ -100,7 +100,7 @@ def main(argv=None) -> int:
         })
     else:
         try:
-            a, b = _muat_rgb(first_path), _muat_rgb(guard_path)
+            a, b = _load_rgb(first_path), _load_rgb(guard_path)
             diff = _diff(a, b)
         except (OSError, ValueError) as err:
             defects.append({"code": "guard_baca", "message": str(err)})

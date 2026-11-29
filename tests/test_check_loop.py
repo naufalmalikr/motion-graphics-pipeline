@@ -1,4 +1,4 @@
-"""Unit test cek_loop.py dengan frame sintetis (tanpa Blender)."""
+"""Unit test check_loop.py dengan frame sintetis (tanpa Blender)."""
 
 import contextlib
 import io
@@ -14,11 +14,11 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import cek_loop  # noqa: E402
+import check_loop  # noqa: E402
 
 
 class TestCekLoop(unittest.TestCase):
-    def _produksi(self, tmp: str, guard_sama=True) -> Path:
+    def _production(self, tmp: str, guard_sama=True) -> Path:
         prod = Path(tmp)
         (prod / "03-plate").mkdir(parents=True)
         (prod / "04-audio").mkdir()
@@ -35,12 +35,12 @@ class TestCekLoop(unittest.TestCase):
     def _jalan(self, prod: Path, *args):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            kode = cek_loop.main(["--production", str(prod), *args])
+            kode = check_loop.main(["--production", str(prod), *args])
         return kode, buf.getvalue()
 
     def test_guard_identik_lulus(self):
         with tempfile.TemporaryDirectory() as tmp:
-            prod = self._produksi(tmp)
+            prod = self._production(tmp)
             kode, _ = self._jalan(prod)
             laporan = json.loads(
                 (prod / "06-output" / "qa" / "seam.json").read_text())
@@ -48,9 +48,9 @@ class TestCekLoop(unittest.TestCase):
         self.assertTrue(laporan["ok"])
         self.assertEqual(laporan["identity"]["max"], 0)
 
-    def test_guard_beda_gagal(self):
+    def test_guard_diff_gagal(self):
         with tempfile.TemporaryDirectory() as tmp:
-            prod = self._produksi(tmp, guard_sama=False)
+            prod = self._production(tmp, guard_sama=False)
             kode, _ = self._jalan(prod)
             laporan = json.loads(
                 (prod / "06-output" / "qa" / "seam.json").read_text())
@@ -60,7 +60,7 @@ class TestCekLoop(unittest.TestCase):
 
     def test_guard_hilang_gagal(self):
         with tempfile.TemporaryDirectory() as tmp:
-            prod = self._produksi(tmp)
+            prod = self._production(tmp)
             (prod / "03-plate" / "f_0121.png").unlink()
             kode, _ = self._jalan(prod)
         self.assertEqual(kode, 1)

@@ -1,12 +1,12 @@
 # Production Record — {judul film}
 
 > Salin file ini ke `production/<slug>/production-record.md` setelah film
-> selesai. `report.md` tetap dokumen naratif dan keputusan; record ini adalah
+> finished. `report.md` tetap dokumen naratif dan keputusan; record ini adalah
 > ringkasan data terukur yang bisa dibandingkan antarfilm.
 >
-> Aturan: **jangan mengarang angka**. Kalau belum diukur, tulis
-> `belum diukur`. Kalau tahap tidak dijalankan, tulis `tidak dijalankan`,
-> bukan `0`. Sebut sumber tiap angka (file/JSON/log).
+> Aturan: **jangan mengarang number**. Kalau belum diukur, write
+> `belum diukur`. Kalau tahap tidak dijalankan, write `tidak dijalankan`,
+> bukan `0`. Sebut sumber tiap number (file/JSON/log).
 
 ## 1. Identitas
 
@@ -15,7 +15,7 @@
 | Slug / folder | `production/{slug}/` |
 | Judul | {judul} |
 | Versi yang dicatat | v{N} |
-| Status | draft / selesai / tayang |
+| Status | draft / finished / tayang |
 | Tanggal finalisasi | {YYYY-MM-DD} |
 | Durasi final (`ffprobe`) | {detik} dtk |
 | Resolusi / fps | 1080×1920 / 30 fps |
@@ -31,7 +31,7 @@
 | Item | Nilai | Sumber |
 |---|---:|---|
 | Jumlah kata | {n} | `01-research/narration.txt` / `words.json` |
-| Jumlah suku kata | {n} | `cek_naskah.py --json` |
+| Jumlah suku kata | {n} | `check_narration.py --json` |
 | Jumlah kalimat | {n} | `words.json` → `sentences` |
 | Durasi audio (`words.dur`) | {detik} dtk | `04-audio/words.json` |
 | Durasi film (`ffprobe`) | {detik} dtk | `ffprobe` / `qa-final.json` |
@@ -40,15 +40,15 @@
 | Target naskah | 150–158 kata | `AGENTS.md` |
 | Target durasi | 58–62 dtk | `AGENTS.md` |
 
-Catatan: `cek_naskah.py` memberi **estimasi** durasi dari pace 2,05 kata/dtk +
-tail; angka final tetap dari `ffprobe`. Rubrik juri memakai patokan 4,0–4,6
+Catatan: `check_narration.py` memberi **estimasi** durasi dari pace 2,05 kata/dtk +
+tail; number final tetap dari `ffprobe`. Rubrik juri memakai patokan 4,0–4,6
 suku kata/dtk, tetapi itu bukan hard fail.
 
 ## 3. Waktu mesin vs manusia
 
 Sumber mesin: `06-output/timing.json` (`stages[].seconds`). Sumber manusia:
 `06-output/.checkpoint-N.json` (`wait_seconds`) dan catatan Gate. Jangan
-mencampur keduanya menjadi satu angka.
+mencampur keduanya menjadi satu number.
 
 | Tahap | Mesin (detik) | Manusia (detik) | Catatan |
 |---|---:|---:|---|
@@ -63,7 +63,7 @@ mencampur keduanya menjadi satu angka.
 | **Total** | `total_machine_seconds` | `total_human_seconds` | dari `timing.json` |
 
 Kalau `timing.json` hanya berisi sebagian tahap (misalnya karena run terakhir
-`--only 3`), tulis tahap lain `belum diukur` — jangan mengisi 0.
+`--only 3`), write tahap lain `belum diukur` — jangan mengisi 0.
 
 ## 4. QA terukur
 
@@ -75,7 +75,7 @@ Kalau `timing.json` hanya berisi sebagian tahap (misalnya karena run terakhir
 | True peak | {TP} dBTP (maks −1,5) | PASS/WARN/FAIL | `qa-final.json`, `qa/loudness.txt` |
 | Sync kata (`--sync`) | median {x}, p95 {y}, maks {z} dtk | PASS/WARN/skipped | `qa-final.json` |
 | Scan frame | {n} frame, {n} suspect | info (bukan gate) | `06-output/qa/scan.json` |
-| Scene QA | {objek/kamera/keyframe}; {lompatan/HUD/flash} | PASS/FAIL | `06-output/qa/qa-scene.json` |
+| Scene QA | {objek/camera/keyframe}; {lompatan/HUD/flash} | PASS/FAIL | `06-output/qa/qa-scene.json` |
 | Caption crops | band {…}; {n} suspect | PASS/WARN | `qa-final.json` |
 | Warna final vs plat (`--colour`) | {mean diff}/{maks} | PASS/WARN/skipped/**belum diukur** | `qa-final.json` |
 | Loudness `-nomusic` | {I} LUFS / {TP} dBTP | PASS/WARN/tidak dibuat | `qa/loudness-nomusic.txt` |
@@ -102,7 +102,7 @@ Sumber: `06-output/judge/judge-v<N>.json` terbaru. Rubrik ada di
 Putusan: **TAYANG / PERBAIKI / TOLAK**. Catatan: `narator` tidak bisa dinilai
 dari teks; kalau tidak ada bukti satu suara/satu rekaman, juri mengisi 5 netral
 dan menuliskannya di `masalah`. Skor rubrik 5 dimensi tidak boleh
-dikonversi menjadi 6+5; tulis rubriknya.
+dikonversi menjadi 6+5; write rubriknya.
 
 ## 6. Deviasi dari rencana
 
@@ -112,7 +112,7 @@ dikonversi menjadi 6+5; tulis rubriknya.
 | {mis. caption bottom 384 px} | {mis. 300 px} | {masih di area UI; kompromi} | {tanggal/inisial} |
 | {mis. QA colour} | {belum diukur} | {plate/overlay belum siap} | {…} |
 
-Deviasi yang mengubah fakta, angka, durasi >65 dtk, atau caption style harus
+Deviasi yang mengubah fakta, number, durasi >65 dtk, atau caption style harus
 dihentikan dan ditanyakan ke manusia sebelum render ulang.
 
 ## 7. Yang tidak bisa diperiksa AI
@@ -121,13 +121,13 @@ dihentikan dan ditanyakan ke manusia sebelum render ulang.
 - [ ] Manusia sudah menonton film dua kali (hook, tempo, loop).
 - [ ] Manusia sudah menilai komposisi dan timing label dari playback, bukan
       hanya still.
-- [ ] Manusia sudah mengecek angka di layar terhadap `facts.md`.
+- [ ] Manusia sudah mengecek number di layar terhadap `facts.md`.
 - [ ] Manusia sudah menyetujui cover dan caption posting di ukuran kecil.
 - [ ] Manusia sudah menyetujui posting.
 
 Tanggal / inisial: {…}
 
-AI hanya bisa memeriksa file, angka, still/contact sheet, dan log. Contact
+AI hanya bisa memeriksa file, number, still/contact sheet, dan log. Contact
 sheet bukan playback; AI juri bukan kebenaran.
 
 ## 8. Pelajaran
@@ -138,7 +138,7 @@ Tulis hal yang harus berubah di pipeline berikutnya, bukan pujian.
 2. {mis. safe-area caption 300 px masih di area UI; catat sebagai exception}
 3. {…}
 
-Setiap film selesai: perbarui `docs/RUNBOOK.md` kalau ada jebakan baru yang
+Setiap film finished: perbarui `docs/RUNBOOK.md` kalau ada jebakan baru yang
 terbukti, dan `docs/reference-analysis.md` kalau ada pola referensi baru.
 
 ## 9. Artefak
@@ -153,6 +153,6 @@ terbukti, dan `docs/reference-analysis.md` kalau ada pola referensi baru.
 | `06-output/caption.txt` | caption posting |
 | `06-output/timing.json` | waktu mesin/manusia |
 | `06-output/qa/qa-final.json` | format/loudness/sync/caption/colour |
-| `06-output/qa/qa-scene.json` | kamera/HUD/flash |
+| `06-output/qa/qa-scene.json` | camera/HUD/flash |
 | `06-output/qa/scan.json` | scan frame plat |
 | `06-output/judge/judge-v{N}.json` | skor juri (kalau ada) |

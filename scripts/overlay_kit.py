@@ -58,17 +58,17 @@ class SafeArea:
     bottom: int
 
     @property
-    def batas_bawah(self) -> int:
+    def limit_bottom(self) -> int:
         """Koordinat-y terakhir yang masih aman untuk teks kritis."""
         return self.height - self.bottom
 
-    def dalam_aman(self, top: int, tinggi: int) -> bool:
+    def within_safe(self, top: int, tinggi: int) -> bool:
         """True kalau kotak `top`..`top+tinggi` tidak masuk area UI."""
-        return top >= self.top and (top + tinggi) <= self.batas_bawah
+        return top >= self.top and (top + tinggi) <= self.limit_bottom
 
-    def ringkas(self) -> str:
+    def summary_line(self) -> str:
         return (f"{self.width}x{self.height}: aman y={self.top}.."
-                f"{self.batas_bawah} (atas {self.top}px, bawah "
+                f"{self.limit_bottom} (atas {self.top}px, bawah "
                 f"{self.bottom}px)")
 
 
@@ -141,7 +141,7 @@ def chip_row(id_, start, duration, chips, *, top=None, track=4, indent=6):
 # ------------------------------------------------------------
 # Hitungan
 # ------------------------------------------------------------
-def format_angka(nilai) -> str:
+def format_number(nilai) -> str:
     """Format angka gaya Indonesia: 6220800 → `6.220.800`."""
     return f"{int(round(float(nilai))):,}".replace(",", ".")
 
@@ -189,7 +189,7 @@ def progress_bar(total, tl=None, mulai=0, *, loop=False):
         posisi = "0" if not mulai else f"{mulai:.2f}"
         durasi = (max(0.01, total - oe.LOOP_EKOR - 0.01) if loop
                   else total)
-        tl.tambah(
+        tl.add(
             f'tl.fromTo("#progress-fill", {{scaleX:0}}, '
             f'{{scaleX:1, duration:{durasi:.2f}, ease:"none"}}, {posisi});'
         )

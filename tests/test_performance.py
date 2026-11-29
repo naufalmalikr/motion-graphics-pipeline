@@ -1,4 +1,4 @@
-"""Test `scripts/kinerja.py` dengan tiga produksi sintetis.
+"""Test `scripts/performance.py` dengan tiga produksi sintetis.
 
 Jalankan dari root repo:
     python3 -m unittest tests.test_kinerja -v
@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = REPO_ROOT / "scripts" / "kinerja.py"
-FIXTURES = REPO_ROOT / "tests" / "fixtures" / "kinerja"
+SCRIPT = REPO_ROOT / "scripts" / "performance.py"
+FIXTURES = REPO_ROOT / "tests" / "fixtures" / "performance"
 TEMPLATE = REPO_ROOT / "template" / "performance.md.example"
 
 
@@ -25,7 +25,7 @@ def load_module():
     return module
 
 
-def run_kinerja(*args, cwd=REPO_ROOT):
+def run_performance(*args, cwd=REPO_ROOT):
     return subprocess.run(
         [sys.executable, str(SCRIPT), *map(str, args)],
         cwd=cwd,
@@ -36,10 +36,10 @@ def run_kinerja(*args, cwd=REPO_ROOT):
 
 
 def run_json(*args):
-    proc = run_kinerja(*args, "--json")
+    proc = run_performance(*args, "--json")
     if proc.returncode != 0:
         raise AssertionError(
-            f"kinerja.py gagal (exit {proc.returncode}):\n{proc.stderr}\n{proc.stdout}"
+            f"performance.py gagal (exit {proc.returncode}):\n{proc.stderr}\n{proc.stdout}"
         )
     return json.loads(proc.stdout)
 
@@ -53,7 +53,7 @@ class KinerjaFixtureTest(unittest.TestCase):
             for record in cls.result["records"]
         }
 
-    def test_scan_tiga_produksi_dan_abaikan_folder_titik(self):
+    def test_scan_three_production_and_ignore_folder_point(self):
         self.assertEqual(self.result["file_count"], 3)
         self.assertEqual(self.result["record_count"], 4)
         slugs = {record["slug"] for record in self.result["records"]}
@@ -67,7 +67,7 @@ class KinerjaFixtureTest(unittest.TestCase):
             2,
         )
 
-    def test_angka_campur_diparse(self):
+    def test_number_campur_diparse(self):
         alpha = self.records[("alpha-sintetis", "TikTok")]
         self.assertEqual(alpha["views_24h"], 1200)
         self.assertEqual(alpha["views_24h_raw"], "1.2k")
@@ -106,7 +106,7 @@ class KinerjaFixtureTest(unittest.TestCase):
         self.assertEqual(beta["tayang"], "2026-11-20")
         self.assertEqual(beta["views_7d"], 12300)
 
-    def test_umur_dan_bucket_dipisah(self):
+    def test_umur_and_bucket_dipisah(self):
         alpha = self.records[("alpha-sintetis", "TikTok")]
         beta = self.records[("beta-sintetis", "Instagram Reels")]
         gamma = self.records[("gamma-sintetis", "YouTube Shorts")]
@@ -127,7 +127,7 @@ class KinerjaFixtureTest(unittest.TestCase):
             any("Umur data berbeda" in warning for warning in self.result["warnings"])
         )
 
-    def test_ranking_retensi_lalu_avg_watch(self):
+    def test_ranking_retention_then_avg_watch(self):
         by_bucket = {
             ranking["bucket"]: ranking["rows"] for ranking in self.result["rankings"]
         }
@@ -137,7 +137,7 @@ class KinerjaFixtureTest(unittest.TestCase):
         self.assertEqual(by_bucket["30 hari"][1]["platform"], "Facebook")
         self.assertEqual(by_bucket["7 hari"][0]["rank"], 1)
 
-    def test_min_views_menyaring_baris_kecil(self):
+    def test_min_views_menyaring_line_small(self):
         result = run_json("--root", FIXTURES, "--min-views", "10000")
         self.assertEqual(result["record_count"], 3)
         slugs = {record["slug"] for record in result["records"]}
@@ -148,8 +148,8 @@ class KinerjaFixtureTest(unittest.TestCase):
         self.assertEqual(excluded["reference_views"], 1200)
         self.assertEqual(result["record_count"] + len(result["excluded_by_min_views"]), 4)
 
-    def test_output_teks_memuat_peringatan_dan_tabel(self):
-        proc = run_kinerja("--root", FIXTURES)
+    def test_output_text_memuat_warning_and_table(self):
+        proc = run_performance("--root", FIXTURES)
         self.assertEqual(proc.returncode, 0)
         self.assertIn("Kinerja produksi", proc.stdout)
         self.assertIn("Umur data berbeda", proc.stdout)
@@ -161,15 +161,15 @@ class KinerjaFixtureTest(unittest.TestCase):
 
 
 class KinerjaTanpaDataTest(unittest.TestCase):
-    def test_tanpa_file_exit_nol(self):
+    def test_without_file_exit_zero(self):
         with tempfile.TemporaryDirectory() as temp:
             (Path(temp) / "kosong").mkdir()
-            proc = run_kinerja("--root", temp)
+            proc = run_performance("--root", temp)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("Belum ada data kinerja", proc.stdout)
 
-    def test_root_tidak_ada_exit_dua(self):
-        proc = run_kinerja("--root", REPO_ROOT / "tests" / "tidak-ada")
+    def test_root_tidak_ada_exit_two(self):
+        proc = run_performance("--root", REPO_ROOT / "tests" / "tidak-ada")
         self.assertEqual(proc.returncode, 2)
         self.assertIn("folder tidak ditemukan", proc.stderr)
 
@@ -179,7 +179,7 @@ class KinerjaParserTest(unittest.TestCase):
     def setUpClass(cls):
         cls.module = load_module()
 
-    def test_angka_satuan_campur(self):
+    def test_number_unit_campur(self):
         parse_count = self.module.parse_count
         self.assertEqual(parse_count("1.2k"), 1200)
         self.assertEqual(parse_count("12,3k"), 12300)
@@ -189,25 +189,25 @@ class KinerjaParserTest(unittest.TestCase):
         self.assertEqual(parse_count("1,5 rb"), 1500)
         self.assertIsNone(parse_count("-"))
 
-    def test_persen_dan_detik(self):
+    def test_percent_and_seconds(self):
         self.assertEqual(self.module.parse_percent("12,3%"), 12.3)
         self.assertEqual(self.module.parse_percent("110%"), 110.0)
         self.assertEqual(self.module.parse_seconds("1:30"), 90)
         self.assertEqual(self.module.parse_seconds("1,5 menit"), 90)
         self.assertEqual(self.module.parse_seconds("42 dtk"), 42)
 
-    def test_avg_watch_tanpa_satuan_dianggap_detik(self):
+    def test_avg_watch_without_unit_assumed_seconds(self):
         self.assertEqual(self.module.parse_avg_watch("42"), (None, 42.0))
         self.assertEqual(self.module.parse_avg_watch("70%"), (70.0, None))
 
-    def test_header_dengan_keterangan_dalam_kurung(self):
+    def test_header_with_description_inner_kurung(self):
         fields, unknown = self.module.map_headers(
             ["Avg. Watch (detik)", "Views (24h)"]
         )
         self.assertEqual(set(fields.values()), {"avg_watch", "views_24h"})
         self.assertEqual(unknown, [])
 
-    def test_durasi_dari_job_env_dan_words(self):
+    def test_duration_from_job_env_and_words(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
             (folder / "job.env").write_text("DUR=42\n", encoding="utf-8")
@@ -232,7 +232,7 @@ class KinerjaParserTest(unittest.TestCase):
 
 
 class KinerjaTemplateTest(unittest.TestCase):
-    def test_header_tabel_persis(self):
+    def test_header_table_persis(self):
         text = TEMPLATE.read_text(encoding="utf-8")
         header = (
             "| Platform | Tayang | Views 24h | Views 7d | Views 30d | "

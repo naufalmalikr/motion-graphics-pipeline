@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cek_naskah.py — lint naskah sebelum TTS (Gate 0).
+"""check_narration.py — lint naskah sebelum TTS (Gate 0).
 
 Memeriksa naskah produksi terhadap aturan di AGENTS.md: jumlah kata, estimasi
 durasi, suku kata, CTA, pembuka, kalimat panjang, angka vs facts.md, pertanyaan,
@@ -7,9 +7,9 @@ label sumber, dan kata brand terlarang. Caption ikut diperiksa kalau
 `BRAND_GUARD=1`. Loop TIDAK diperiksa otomatis; itu tugas manusia di Gate 4.
 
 Contoh:
-    python scripts/cek_naskah.py --production production/<slug>
-    python scripts/cek_naskah.py --production production/<slug> --strict
-    python scripts/cek_naskah.py --production production/<slug> --json
+    python scripts/check_narration.py --production production/<slug>
+    python scripts/check_narration.py --production production/<slug> --strict
+    python scripts/check_narration.py --production production/<slug> --json
 
 Exit 1 kalau ada FAIL, 0 kalau PASS (termasuk WARN).
 
@@ -33,31 +33,31 @@ from pathlib import Path
 
 try:  # diimpor sebagai `scripts.cek_naskah` (unit test)
     from scripts import brand_guard, jobcfg, prodpaths
-except ImportError:  # dijalankan langsung: python scripts/cek_naskah.py
+except ImportError:  # dijalankan langsung: python scripts/check_narration.py
     import brand_guard
     import jobcfg
     import prodpaths
 
 # --- Batas aturan (satu tempat, gampang dicek) -----------------------------
 
-TARGET_MIN_KATA = 150
-TARGET_MAX_KATA = 158
-WARN_MIN_KATA = 140
-WARN_MAX_KATA = 165
-FAIL_MAX_KATA = 165
+TARGET_MIN_WORD = 150
+TARGET_MAX_WORD = 158
+WARN_MIN_WORD = 140
+WARN_MAX_WORD = 165
+FAIL_MAX_WORD = 165
 
 # 2,57 kata/dtk = 154 WPM. Diukur dari edge-tts id-ID-ArdiNeural --rate +15%
 # pada naskah contoh 150 kata: 58,34 dtk. Lihat
 # prompts/GAYA_NASKAH.md.
 DEFAULT_PACE = 2.57  # kata/detik
 DEFAULT_TAIL = 0.4  # detik
-DURASI_WARN_MIN = 58.0
-DURASI_WARN_MAX = 62.0
-DURASI_FAIL_MAX = 65.0
+DURATION_WARN_MIN = 58.0
+DURATION_WARN_MAX = 62.0
+DURATION_FAIL_MAX = 65.0
 
-SUKU_KATA_WARN = 345
-MAKS_KATA_KALIMAT = 18
-PEMBUKA_KATA = 12
+SYLLABLE_WORD_WARN = 345
+MAX_WORD_SENTENCE = 18
+OPENING_WORD = 12
 
 # --- Pola -----------------------------------------------------------------
 
@@ -85,7 +85,7 @@ CTA_PATTERNS = (
     (re.compile(r"\bklik\s+link\b", re.IGNORECASE), "klik link"),
 )
 
-PEMBUKA_PATTERNS = (
+OPENING_PATTERNS = (
     (re.compile(r"\bhai\s+guys\b", re.IGNORECASE), "hai guys"),
     (re.compile(r"\bhalo\s+guys\b", re.IGNORECASE), "halo guys"),
     (re.compile(r"\bjadi\s+gini\b", re.IGNORECASE), "jadi gini"),
@@ -112,12 +112,12 @@ LABEL_RE = re.compile(r"\b(RESMI|MEDIA|DIMODELKAN)\b", re.IGNORECASE)
 # --- Baca dan hitung ------------------------------------------------------
 
 
-def read_naskah(path: Path) -> tuple[str, bool]:
+def read_narration(path: Path) -> tuple[str, bool]:
     """Baca naskah dari file."""
-    return parse_naskah(path.read_text(encoding="utf-8-sig"))
+    return parse_narration(path.read_text(encoding="utf-8-sig"))
 
 
-def parse_naskah(raw: str) -> tuple[str, bool]:
+def parse_narration(raw: str) -> tuple[str, bool]:
     """Parse naskah. Dukung paragraf tanpa ID dan prefix `S01|...` per baris."""
     baris: list[str] = []
     pakai_prefix = False
@@ -134,16 +134,16 @@ def parse_naskah(raw: str) -> tuple[str, bool]:
     return " ".join(baris), pakai_prefix
 
 
-def kata_list(text: str) -> list[str]:
+def word_list(text: str) -> list[str]:
     return [t for t in WORD_RE.findall(text) if any(c.isalnum() for c in t)]
 
 
-def hitung_suku_kata(text: str) -> int:
+def count_syllables(text: str) -> int:
     """Hitung grup vokal berturut-turut; angka tidak menghasilkan vokal."""
     return len(VOWEL_GROUP_RE.findall(text.casefold()))
 
 
-def pecah_kalimat(text: str) -> list[str]:
+def split_sentences(text: str) -> list[str]:
     """Pecah per .?! tanpa memecah singkatan dan angka desimal/ribuan."""
     dilindungi = text
     for singkatan in ABBREVIATIONS:
@@ -164,7 +164,7 @@ def pecah_kalimat(text: str) -> list[str]:
     return hasil
 
 
-def ekstrak_angka(text: str) -> list[dict]:
+def extract_numbers(text: str) -> list[dict]:
     """Ambil angka digit dan kata bilangan beserta posisi dan satuannya."""
     hasil: list[dict] = []
     for m in DIGIT_RE.finditer(text):
@@ -175,25 +175,25 @@ def ekstrak_angka(text: str) -> list[dict]:
                 "jenis": "digit",
                 "mulai": m.start(),
                 "selesai": m.end(),
-                "satuan": _satuan_sekitar(text, m.start(), m.end()),
+                "satuan": _unit_around(text, m.start(), m.end()),
             }
         )
     for m in NUMBER_WORD_RE.finditer(text):
         hasil.append(
             {
                 "teks": m.group(0),
-                "jenis": "kata",
+                "jenis": "word",
                 "mulai": m.start(),
                 "selesai": m.end(),
-                "satuan": _satuan_sekitar(text, m.start(), m.end()),
+                "satuan": _unit_around(text, m.start(), m.end()),
             }
         )
     hasil.sort(key=lambda n: n["mulai"])
     return hasil
 
 
-def _satuan_sekitar(text: str, mulai: int, selesai: int) -> str | None:
-    sesudah = text[selesai: selesai + 24]
+def _unit_around(text: str, mulai: int, finished: int) -> str | None:
+    sesudah = text[finished: finished + 24]
     m = UNIT_SUFFIX_RE.match(sesudah)
     if m:
         return m.group(1)
@@ -203,7 +203,7 @@ def _satuan_sekitar(text: str, mulai: int, selesai: int) -> str | None:
     return None
 
 
-def _nilai_angka(token: str) -> float | None:
+def _value_number(token: str) -> float | None:
     if not token or not token[0].isdigit():
         return None
     bersih = token.replace(".", "").replace(",", ".")
@@ -213,8 +213,8 @@ def _nilai_angka(token: str) -> float | None:
         return None
 
 
-def _angka_kecil_atau_tahun(token: str) -> bool:
-    nilai = _nilai_angka(token)
+def _number_small_or_tahun(token: str) -> bool:
+    nilai = _value_number(token)
     if nilai is None:
         return False
     if nilai.is_integer():
@@ -226,7 +226,7 @@ def _angka_kecil_atau_tahun(token: str) -> bool:
     return False
 
 
-def _angka_ada_di_fakta(token: str, fakta: str, jenis: str) -> bool:
+def _number_ada_at_facts(token: str, fakta: str, jenis: str) -> bool:
     if not fakta:
         return False
     if jenis == "digit":
@@ -240,7 +240,7 @@ def _angka_ada_di_fakta(token: str, fakta: str, jenis: str) -> bool:
     return re.search(pola, fakta.casefold()) is not None
 
 
-def _angka_penting(n: dict) -> bool:
+def _number_important(n: dict) -> bool:
     """True kalau angka yang hilang layak jadi peringatan/fail.
 
     Kata bilangan tanpa satuan ("Satu piksel") sering bukan klaim fakta,
@@ -250,10 +250,10 @@ def _angka_penting(n: dict) -> bool:
     """
     if n["satuan"]:
         return True
-    return n["jenis"] == "digit" and not _angka_kecil_atau_tahun(n["teks"])
+    return n["jenis"] == "digit" and not _number_small_or_tahun(n["teks"])
 
 
-def cari_cta(text: str) -> list[str]:
+def find_cta(text: str) -> list[str]:
     ketemu: list[str] = []
     for pola, nama in CTA_PATTERNS:
         if pola.search(text):
@@ -261,11 +261,11 @@ def cari_cta(text: str) -> list[str]:
     return ketemu
 
 
-def cari_pembuka(text: str) -> list[str]:
-    awal = " ".join(kata_list(text)[:PEMBUKA_KATA])
+def find_opening(text: str) -> list[str]:
+    awal = " ".join(word_list(text)[:OPENING_WORD])
     awal = re.sub(r"[^\w\s]", " ", awal)
     ketemu = []
-    for pola, nama in PEMBUKA_PATTERNS:
+    for pola, nama in OPENING_PATTERNS:
         if pola.search(awal):
             ketemu.append(nama)
     return ketemu
@@ -278,20 +278,20 @@ def _check(cek_id: str, nama: str, status: str, detail: str) -> dict:
     return {"id": cek_id, "nama": nama, "status": status, "detail": detail}
 
 
-def _ringkasan(checks: list[dict]) -> dict:
+def _summary(checks: list[dict]) -> dict:
     ringkasan = {"ok": 0, "warn": 0, "fail": 0, "info": 0}
     for c in checks:
         ringkasan[c["status"]] = ringkasan.get(c["status"], 0) + 1
     return ringkasan
 
 
-def _potong_daftar(items: list[str], maks: int = 8) -> str:
+def _cut_list(items: list[str], maks: int = 8) -> str:
     if len(items) <= maks:
         return ", ".join(items)
     return ", ".join(items[:maks]) + f", ... (+{len(items) - maks})"
 
 
-def _fmt_angka(nilai: float, digit: int = 1) -> str:
+def _fmt_number(nilai: float, digit: int = 1) -> str:
     return f"{nilai:.{digit}f}".replace(".", ",")
 
 
@@ -309,70 +309,70 @@ def lint_text(
     if pace <= 0:
         raise ValueError("pace harus > 0")
 
-    kata = kata_list(text)
-    jumlah_kata = len(kata)
-    suku_kata = hitung_suku_kata(text)
-    kalimat = pecah_kalimat(text)
-    durasi = jumlah_kata / pace + tail
+    word = word_list(text)
+    word_count = len(word)
+    suku_kata = count_syllables(text)
+    kalimat = split_sentences(text)
+    durasi = word_count / pace + tail
     pertanyaan = text.count("?")
 
     checks: list[dict] = []
 
     # 1. Jumlah kata
-    if jumlah_kata > FAIL_MAX_KATA:
+    if word_count > FAIL_MAX_WORD:
         status = "fail"
         detail = (
-            f"{jumlah_kata} kata; hard fail >{FAIL_MAX_KATA} "
-            f"(target {TARGET_MIN_KATA}-{TARGET_MAX_KATA})"
+            f"{word_count} kata; hard fail >{FAIL_MAX_WORD} "
+            f"(target {TARGET_MIN_WORD}-{TARGET_MAX_WORD})"
         )
-    elif jumlah_kata < WARN_MIN_KATA or jumlah_kata > WARN_MAX_KATA:
+    elif word_count < WARN_MIN_WORD or word_count > WARN_MAX_WORD:
         status = "warn"
         detail = (
-            f"{jumlah_kata} kata; di luar toleransi "
-            f"{WARN_MIN_KATA}-{WARN_MAX_KATA} "
-            f"(target {TARGET_MIN_KATA}-{TARGET_MAX_KATA})"
+            f"{word_count} kata; di luar toleransi "
+            f"{WARN_MIN_WORD}-{WARN_MAX_WORD} "
+            f"(target {TARGET_MIN_WORD}-{TARGET_MAX_WORD})"
         )
-    elif TARGET_MIN_KATA <= jumlah_kata <= TARGET_MAX_KATA:
+    elif TARGET_MIN_WORD <= word_count <= TARGET_MAX_WORD:
         status = "ok"
-        detail = f"{jumlah_kata} kata (target {TARGET_MIN_KATA}-{TARGET_MAX_KATA})"
+        detail = f"{word_count} kata (target {TARGET_MIN_WORD}-{TARGET_MAX_WORD})"
     else:
         status = "warn"
         detail = (
-            f"{jumlah_kata} kata; di luar target "
-            f"{TARGET_MIN_KATA}-{TARGET_MAX_KATA}, masih di bawah hard fail "
-            f"{FAIL_MAX_KATA}"
+            f"{word_count} kata; di luar target "
+            f"{TARGET_MIN_WORD}-{TARGET_MAX_WORD}, masih di bawah hard fail "
+            f"{FAIL_MAX_WORD}"
         )
-    checks.append(_check("jumlah_kata", "Jumlah kata", status, detail))
+    checks.append(_check("word_count", "Jumlah kata", status, detail))
 
     # 2. Estimasi durasi
-    if durasi > DURASI_FAIL_MAX:
+    if durasi > DURATION_FAIL_MAX:
         status = "fail"
         detail = (
-            f"{_fmt_angka(durasi)} dtk (estimasi); hard fail "
-            f">{_fmt_angka(DURASI_FAIL_MAX)} dtk"
+            f"{_fmt_number(durasi)} dtk (estimasi); hard fail "
+            f">{_fmt_number(DURATION_FAIL_MAX)} dtk"
         )
-    elif durasi < DURASI_WARN_MIN or durasi > DURASI_WARN_MAX:
+    elif durasi < DURATION_WARN_MIN or durasi > DURATION_WARN_MAX:
         status = "warn"
         detail = (
-            f"{_fmt_angka(durasi)} dtk (estimasi); di luar "
-            f"{_fmt_angka(DURASI_WARN_MIN)}-{_fmt_angka(DURASI_WARN_MAX)} dtk"
+            f"{_fmt_number(durasi)} dtk (estimasi); di luar "
+            f"{_fmt_number(DURATION_WARN_MIN)}-{_fmt_number(DURATION_WARN_MAX)} dtk"
         )
     else:
         status = "ok"
         detail = (
-            f"{_fmt_angka(durasi)} dtk (estimasi, bukan hasil render); "
-            f"{_fmt_angka(pace, 2)} kata/dtk + tail {_fmt_angka(tail)} dtk"
+            f"{_fmt_number(durasi)} dtk (estimasi, bukan hasil render); "
+            f"{_fmt_number(pace, 2)} kata/dtk + tail {_fmt_number(tail)} dtk"
         )
     checks.append(_check("estimasi_durasi", "Estimasi durasi", status, detail))
 
     # 3. Suku kata
-    if suku_kata > SUKU_KATA_WARN:
+    if suku_kata > SYLLABLE_WORD_WARN:
         checks.append(
             _check(
                 "suku_kata",
                 "Suku kata",
                 "warn",
-                f"{suku_kata} suku kata; di atas {SUKU_KATA_WARN} "
+                f"{suku_kata} suku kata; di atas {SYLLABLE_WORD_WARN} "
                 f"(kepadatan tinggi untuk ~60 dtk)",
             )
         )
@@ -382,14 +382,14 @@ def lint_text(
         )
 
     # 4. CTA
-    cta = cari_cta(text)
+    cta = find_cta(text)
     if cta:
         if mode == "strict":
             status = "fail"
-            detail = f"CTA ditemukan: {_potong_daftar(cta)}"
+            detail = f"CTA ditemukan: {_cut_list(cta)}"
         else:
             status = "warn"
-            detail = f"CTA ditemukan: {_potong_daftar(cta)}"
+            detail = f"CTA ditemukan: {_cut_list(cta)}"
     else:
         status = "ok"
         detail = "tidak ada CTA (follow/like/subscribe/share/komen/link)"
@@ -401,7 +401,7 @@ def lint_text(
         checks.append(
             _check(
                 "brand", "Kata brand terlarang", "fail",
-                f"kata terlarang: {_potong_daftar(brand)}. "
+                f"kata terlarang: {_cut_list(brand)}. "
                 "Ganti dengan kata netral (mis. dibongkar, dibuka).",
             )
         )
@@ -412,24 +412,24 @@ def lint_text(
         )
 
     # 5. Pembuka bukan hook
-    pembuka = cari_pembuka(text)
+    pembuka = find_opening(text)
     if pembuka:
         if mode == "strict":
             status = "fail"
-            detail = f"pembuka bukan hook: {_potong_daftar(pembuka)}"
+            detail = f"pembuka bukan hook: {_cut_list(pembuka)}"
         else:
             status = "warn"
-            detail = f"pembuka bukan hook: {_potong_daftar(pembuka)}"
+            detail = f"pembuka bukan hook: {_cut_list(pembuka)}"
     else:
         status = "ok"
-        detail = f"{PEMBUKA_KATA} kata pertama langsung, tanpa sapaan/pengisi"
+        detail = f"{OPENING_WORD} kata pertama langsung, tanpa sapaan/pengisi"
     checks.append(_check("pembuka", "Pembuka bukan hook", status, detail))
 
     # 6. Kalimat panjang
     panjang = []
     for kal in kalimat:
-        n = len(kata_list(kal))
-        if n > MAKS_KATA_KALIMAT:
+        n = len(word_list(kal))
+        if n > MAX_WORD_SENTENCE:
             potong = kal if len(kal) <= 70 else kal[:67] + "..."
             panjang.append(f"'{potong}' ({n} kata)")
     if panjang:
@@ -438,8 +438,8 @@ def lint_text(
                 "kalimat_panjang",
                 "Kalimat panjang",
                 "warn",
-                f"{len(panjang)} kalimat >{MAKS_KATA_KALIMAT} kata: "
-                f"{_potong_daftar(panjang, 3)}",
+                f"{len(panjang)} kalimat >{MAX_WORD_SENTENCE} kata: "
+                f"{_cut_list(panjang, 3)}",
             )
         )
     else:
@@ -448,60 +448,60 @@ def lint_text(
                 "kalimat_panjang",
                 "Kalimat panjang",
                 "ok",
-                f"tidak ada kalimat >{MAKS_KATA_KALIMAT} kata",
+                f"tidak ada kalimat >{MAX_WORD_SENTENCE} kata",
             )
         )
 
     # 7. Angka vs facts.md
-    angka = ekstrak_angka(text)
+    number = extract_numbers(text)
     hilang: list[dict] = []
     terlihat: set[tuple[str, str]] = set()
-    for n in angka:
+    for n in number:
         kunci = (n["teks"].casefold(), n["jenis"])
         if kunci in terlihat:
             continue
         terlihat.add(kunci)
-        if not _angka_ada_di_fakta(n["teks"], fakta, n["jenis"]):
+        if not _number_ada_at_facts(n["teks"], fakta, n["jenis"]):
             hilang.append(n)
-    hilang_penting = [n for n in hilang if _angka_penting(n)]
+    hilang_penting = [n for n in hilang if _number_important(n)]
     hilang_bersatuan = [
         n
         for n in hilang
-        if n["satuan"] and not _angka_kecil_atau_tahun(n["teks"])
+        if n["satuan"] and not _number_small_or_tahun(n["teks"])
     ]
     teks_hilang = [n["teks"] for n in hilang]
     teks_penting = [n["teks"] for n in hilang_penting]
     teks_bersatuan = [n["teks"] for n in hilang_bersatuan]
-    teks_diabaikan = [n["teks"] for n in hilang if not _angka_penting(n)]
+    teks_diabaikan = [n["teks"] for n in hilang if not _number_important(n)]
 
     if not fakta:
         if mode == "strict" and hilang_penting:
             checks.append(
                 _check(
-                    "angka",
+                    "number",
                     "Angka & fakta",
                     "fail",
                     "facts.md tidak ditemukan; angka yang perlu sumber "
-                    "tidak bisa diverifikasi: " + _potong_daftar(teks_penting),
+                    "tidak bisa diverifikasi: " + _cut_list(teks_penting),
                 )
             )
         else:
             checks.append(
                 _check(
-                    "angka",
+                    "number",
                     "Angka & fakta",
                     "warn",
                     "facts.md tidak ditemukan; angka tidak bisa dicek",
                 )
             )
-    elif not angka:
+    elif not number:
         checks.append(
-            _check("angka", "Angka & fakta", "ok", "tidak ada angka di naskah")
+            _check("number", "Angka & fakta", "ok", "tidak ada angka di naskah")
         )
     elif not hilang:
         checks.append(
             _check(
-                "angka",
+                "number",
                 "Angka & fakta",
                 "ok",
                 f"{len(terlihat)} angka unik, semua ditemukan di facts.md",
@@ -510,34 +510,34 @@ def lint_text(
     elif mode == "strict" and hilang_penting:
         checks.append(
             _check(
-                "angka",
+                "number",
                 "Angka & fakta",
                 "fail",
                 "angka bersatuan/kuantitatif tidak ada di facts.md: "
-                + _potong_daftar(teks_penting),
+                + _cut_list(teks_penting),
             )
         )
     elif not hilang_penting:
         checks.append(
             _check(
-                "angka",
+                "number",
                 "Angka & fakta",
                 "info",
                 "angka tanpa satuan/konteks kuantitatif tidak dicek: "
-                + _potong_daftar(teks_diabaikan),
+                + _cut_list(teks_diabaikan),
             )
         )
     else:
         detail = (
             "angka tidak ditemukan di facts.md: "
-            + _potong_daftar(teks_penting)
+            + _cut_list(teks_penting)
         )
         if teks_diabaikan:
             detail += (
                 f" ({len(teks_diabaikan)} kata bilangan/angka kecil tanpa "
                 "satuan diabaikan)"
             )
-        checks.append(_check("angka", "Angka & fakta", "warn", detail))
+        checks.append(_check("number", "Angka & fakta", "warn", detail))
 
     # 8. Pertanyaan
     if pertanyaan == 0:
@@ -615,7 +615,7 @@ def lint_text(
         "mode": mode,
         "prefix_baris": pakai_prefix,
         "metrik": {
-            "kata": jumlah_kata,
+            "word": word_count,
             "suku_kata": suku_kata,
             "estimasi_detik": round(durasi, 2),
             "pace_kata_per_detik": pace,
@@ -627,7 +627,7 @@ def lint_text(
             "angka_penting_hilang": len(teks_penting),
             "angka_diabaikan": len(teks_diabaikan),
             "angka_bersatuan_hilang": len(teks_bersatuan),
-            "kata_terpanjang": max((len(kata_list(k)) for k in kalimat), default=0),
+            "kata_terpanjang": max((len(word_list(k)) for k in kalimat), default=0),
         },
         "angka_hilang": teks_hilang,
         "angka_penting_hilang": teks_penting,
@@ -665,19 +665,19 @@ def resolve_production(explicit: str | None) -> Path:
         raise
 
 
-def tail_dari_jobcfg(production: Path) -> float:
+def tail_from_jobcfg(production: Path) -> float:
     """TAIL dari job.env lewat jobcfg; fallback DEFAULT_TAIL kalau gagal.
 
     Dipakai hanya kalau `--tail` tidak diberikan. Environment tetap menang
     atas file karena jobcfg membaca environment lebih dulu.
     """
     try:
-        return float(jobcfg.muat(production)["TAIL"])
+        return float(jobcfg.load(production)["TAIL"])
     except (Exception, SystemExit) as exc:
         pesan = str(exc).strip() or exc.__class__.__name__
         print(
             f"⚠️  jobcfg gagal membaca TAIL ({pesan}); memakai default "
-            f"{_fmt_angka(DEFAULT_TAIL)} dtk.",
+            f"{_fmt_number(DEFAULT_TAIL)} dtk.",
             file=sys.stderr,
         )
         return DEFAULT_TAIL
@@ -700,7 +700,7 @@ def analyze(
     fakta = ""
     if fakta_path.is_file():
         fakta = fakta_path.read_text(encoding="utf-8-sig")
-    text, pakai_prefix = read_naskah(naskah_path)
+    text, pakai_prefix = read_narration(naskah_path)
     laporan = lint_text(
         text,
         fakta=fakta,
@@ -715,7 +715,7 @@ def analyze(
 
     # Caption posting ikut diperiksa saat BRAND_GUARD=1.
     try:
-        brand_guard_aktif = jobcfg.muat(production).get("BRAND_GUARD", "1")
+        brand_guard_aktif = jobcfg.load(production).get("BRAND_GUARD", "1")
     except (Exception, SystemExit):
         brand_guard_aktif = "1"
     caption_path = production / "01-research" / "caption.txt"
@@ -727,12 +727,12 @@ def analyze(
                 "brand_caption",
                 "Kata brand di caption",
                 "fail" if brand else "ok",
-                ("kata terlarang: " + _potong_daftar(brand))
+                ("kata terlarang: " + _cut_list(brand))
                 if brand else "tidak ada kata 'bedah'",
             )
         )
         laporan["caption_path"] = str(caption_path)
-        laporan["ringkasan"] = _ringkasan(laporan["checks"])
+        laporan["ringkasan"] = _summary(laporan["checks"])
         laporan["verdict"] = (
             "FAIL" if laporan["ringkasan"]["fail"] else "PASS"
         )
@@ -741,7 +741,7 @@ def analyze(
     return laporan
 
 
-def cetak_manusia(laporan: dict) -> None:
+def print_human_report(laporan: dict) -> None:
     print(f"Produksi : {laporan['production']}")
     print(f"Naskah   : {laporan['naskah_path']}")
     fakta_path = laporan.get("fakta_path")
@@ -753,8 +753,8 @@ def cetak_manusia(laporan: dict) -> None:
     m = laporan["metrik"]
     print(
         "Ukur     : "
-        f"{m['kata']} kata | {m['suku_kata']} suku kata | "
-        f"{_fmt_angka(m['estimasi_detik'])} dtk (estimasi) | "
+        f"{m['word']} kata | {m['suku_kata']} suku kata | "
+        f"{_fmt_number(m['estimasi_detik'])} dtk (estimasi) | "
         f"{m['angka_diperiksa']} angka | {m['pertanyaan']} pertanyaan"
     )
     print()
@@ -817,13 +817,13 @@ def main(argv: list[str] | None = None) -> int:
     production = resolve_production(args.production)
     tail = args.tail
     if tail is None:
-        tail = tail_dari_jobcfg(production)
+        tail = tail_from_jobcfg(production)
     laporan = analyze(production, mode=mode, pace=args.pace, tail=tail)
 
     if args.json:
         print(json.dumps(laporan, ensure_ascii=False, indent=2))
     else:
-        cetak_manusia(laporan)
+        print_human_report(laporan)
     return laporan["exit_code"]
 
 

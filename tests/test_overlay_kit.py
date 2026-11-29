@@ -20,32 +20,32 @@ import overlay_engine as oe  # noqa: E402
 import overlay_kit as ok  # noqa: E402
 
 
-def pohon(path: Path) -> ast.Module:
+def tree(path: Path) -> ast.Module:
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 class TestSafeArea(unittest.TestCase):
-    def test_batas_10_20_persen(self):
+    def test_limit_10_20_percent(self):
         area = ok.safe_area(1080, 1920)
         self.assertEqual((area.top, area.bottom), (192, 384))
-        self.assertEqual(area.batas_bawah, 1536)
-        self.assertIn("1080x1920", area.ringkas())
+        self.assertEqual(area.limit_bottom, 1536)
+        self.assertIn("1080x1920", area.summary_line())
 
-    def test_dalam_aman(self):
+    def test_inner_safe(self):
         area = ok.safe_area()
-        self.assertTrue(area.dalam_aman(300, 200))
-        self.assertFalse(area.dalam_aman(100, 200))     # masuk area UI atas
-        self.assertFalse(area.dalam_aman(1400, 200))    # masuk caption
-        self.assertTrue(area.dalam_aman(1336, 200))
-        self.assertFalse(area.dalam_aman(1337, 200))
+        self.assertTrue(area.within_safe(300, 200))
+        self.assertFalse(area.within_safe(100, 200))     # masuk area UI atas
+        self.assertFalse(area.within_safe(1400, 200))    # masuk caption
+        self.assertTrue(area.within_safe(1336, 200))
+        self.assertFalse(area.within_safe(1337, 200))
 
 
 class TestFormatAngka(unittest.TestCase):
     def test_pemisah_ribuan_indonesia(self):
-        self.assertEqual(ok.format_angka(6220800), "6.220.800")
-        self.assertEqual(ok.format_angka(0), "0")
-        self.assertEqual(ok.format_angka(1080), "1.080")
-        self.assertEqual(ok.format_angka(6220800.4), "6.220.800")
+        self.assertEqual(ok.format_number(6220800), "6.220.800")
+        self.assertEqual(ok.format_number(0), "0")
+        self.assertEqual(ok.format_number(1080), "1.080")
+        self.assertEqual(ok.format_number(6220800.4), "6.220.800")
 
 
 class TestChipRow(unittest.TestCase):
@@ -65,13 +65,13 @@ class TestChipRow(unittest.TestCase):
         self.assertIn("--chip-ink:#ffffff", html)
         self.assertNotIn("caption", html)
 
-    def test_durasi_minimum(self):
+    def test_duration_minimum(self):
         html = ok.chip_row("x", 0.0, 0.0, [])
         self.assertIn('data-duration="0.20"', html)
 
 
 class TestTextCard(unittest.TestCase):
-    def test_struktur_kicker_title_body(self):
+    def test_structure_kicker_title_body(self):
         html = ok.text_card("card-x", 2.0, 5.0, "paper", 320, 600,
                             kicker="KICKER", title="Judul",
                             body='<div class="note">isi</div>')
@@ -81,7 +81,7 @@ class TestTextCard(unittest.TestCase):
         self.assertIn('<div class="title">Judul</div>', html)
         self.assertIn('<div class="note">isi</div>', html)
 
-    def test_kicker_style_dan_tanpa_title(self):
+    def test_kicker_style_and_without_title(self):
         html = ok.text_card("card-y", 0.0, 1.0, "paper", 320, 600,
                             kicker="K", kicker_style="opacity:.5",
                             body="<div>x</div>")
@@ -112,7 +112,7 @@ class TestStatCounter(unittest.TestCase):
 
 
 class TestProgressBar(unittest.TestCase):
-    def test_progress_bar_hanya_bar(self):
+    def test_progress_bar_only_bar(self):
         tl = oe.Timeline()
         html = ok.progress_bar(60.13, tl)
         self.assertEqual(html, oe.progress())
@@ -129,12 +129,12 @@ class TestTemplateMemakaiKit(unittest.TestCase):
         self.assertIn("ok.text_card(", sumber)
         self.assertIn("ok.progress_bar(", sumber)
 
-    def test_template_build_tidak_menyalin_primitif(self):
+    def test_template_build_tidak_copy_primitif(self):
         sumber = BUILD_TPL.read_text(encoding="utf-8")
         self.assertNotIn('class="chip-wrap"', sumber)
         self.assertNotIn("tl.to(hitung", sumber)
         self.assertIsNone(re.search(r'class="clip chips-row"', sumber))
-        nama = {n.name for n in ast.walk(pohon(BUILD_TPL))
+        nama = {n.name for n in ast.walk(tree(BUILD_TPL))
                 if isinstance(n, ast.FunctionDef)}
         self.assertEqual(nama & {"chip", "text_card", "chip_row",
                                  "stat_counter", "progress_bar",

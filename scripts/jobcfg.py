@@ -80,7 +80,7 @@ DEFAULTS = {
     "SPP": "16",
 }
 
-URUTAN = list(DEFAULTS)
+JOB_KEYS = list(DEFAULTS)
 
 # Nilai yang harus jadi angka (bukan string) di JSON.
 INT_KEYS = {
@@ -90,13 +90,13 @@ INT_KEYS = {
 FLOAT_KEYS = {"OFFSET", "TAIL", "TARGET_DUR"}
 
 # Kolom history.md (P2-1). Urutan ini juga urutan sel di tabel Markdown.
-RIWAYAT_KOLOM = (
-    "versi", "tanggal", "durasi", "kata",
-    "perubahan", "skor", "output", "catatan",
+HISTORY_COLUMNS = (
+    "version", "date", "duration", "words",
+    "changes", "score", "output", "notes",
 )
 
 # Dipakai hanya kalau template/history.md.example tidak ada.
-RIWAYAT_HEADER = """# Riwayat versi produksi
+HISTORY_HEADER = """# Riwayat versi produksi
 
 Satu baris = satu finalisasi. Ditulis `scripts/06_finalize.sh`; jangan
 menghapus baris lama. Versi dipatok lewat `VERSION` di `job.env`, atau
@@ -107,7 +107,7 @@ otomatis naik dari versi terakhir.
 """
 
 
-def baca_env_file(path: Path) -> dict[str, str]:
+def read_env_file(path: Path) -> dict[str, str]:
     """Baca `KEY=VALUE`; komentar `#`, baris kosong, dan kutip diabaikan."""
     hasil: dict[str, str] = {}
     if not path.exists():
@@ -134,27 +134,27 @@ def baca_env_file(path: Path) -> dict[str, str]:
     return hasil
 
 
-def baca_konfigurasi(production: Path | None = None) -> dict[str, str]:
+def read_configuration(production: Path | None = None) -> dict[str, str]:
     """Gabungkan default → job.env → environment (environment menang)."""
     root = Path(production).resolve() if production else production_root()
 
     nilai = dict(DEFAULTS)
-    nilai.update(baca_env_file(root / "job.env"))
-    for kunci in URUTAN:
+    nilai.update(read_env_file(root / "job.env"))
+    for kunci in JOB_KEYS:
         env = os.environ.get(kunci, "").strip()
         if env:
             nilai[kunci] = env
     return nilai
 
 
-def _ke_int(kunci: str, mentah: str) -> int:
+def _to_int(kunci: str, mentah: str) -> int:
     try:
         return int(float(mentah))
     except ValueError:
         sys.exit(f"ERROR: {kunci}={mentah!r} bukan angka bulat.")
 
 
-def _ke_float(kunci: str, mentah: str) -> float:
+def _to_float(kunci: str, mentah: str) -> float:
     try:
         return float(mentah)
     except ValueError:
@@ -162,7 +162,7 @@ def _ke_float(kunci: str, mentah: str) -> float:
 
 
 @contextlib.contextmanager
-def _produksi_aktif(production: Path):
+def _production_active(production: Path):
     """Paksa production_root() sementara supaya import align_captions aman.
 
     `align_captions` memanggil `production_root()` saat diimpor; kalau cwd
@@ -187,42 +187,42 @@ def _produksi_aktif(production: Path):
             os.environ["MGP_PRODUCTION"] = lama_env
 
 
-def _durasi_words(words_path: Path) -> tuple[float | None, dict | None]:
+def _duration_words(words_path: Path) -> tuple[float | None, dict | None]:
     """Baca words.json lewat align_captions; return (dur, info)."""
     if not words_path.exists():
         return None, None
 
-    with _produksi_aktif(words_path.parent.parent):
-        from align_captions import muat_words
+    with _production_active(words_path.parent.parent):
+        from align_captions import load_words
 
-    kata, meta = muat_words(words_path)
+    word, meta = load_words(words_path)
     if "dur" not in meta:
         raise ValueError(f"{words_path}: 'dur' wajib ada di words.json")
 
     dur = float(meta["dur"])
     info = {
-        "count": len(kata),
+        "count": len(word),
         "dur": round(dur, 3),
     }
     return dur, info
 
 
-def muat(production: Path | None = None) -> dict:
+def load(production: Path | None = None) -> dict:
     """Semua nilai job.env + DUR, FRAMES, dan info words.json."""
     root = Path(production).resolve() if production else production_root()
-    dasar = baca_konfigurasi(root)
+    dasar = read_configuration(root)
 
     cfg: dict = {}
-    for kunci in URUTAN:
+    for kunci in JOB_KEYS:
         mentah = dasar[kunci]
         if kunci in INT_KEYS:
-            cfg[kunci] = _ke_int(kunci, mentah)
+            cfg[kunci] = _to_int(kunci, mentah)
         elif kunci in FLOAT_KEYS:
-            cfg[kunci] = _ke_float(kunci, mentah)
+            cfg[kunci] = _to_float(kunci, mentah)
         else:
             cfg[kunci] = mentah
 
-    words_dur, words_info = _durasi_words(root / "04-audio" / "words.json")
+    words_dur, words_info = _duration_words(root / "04-audio" / "words.json")
     if words_dur is None:
         dur = float(cfg["TARGET_DUR"])
     else:
@@ -242,7 +242,7 @@ def _root(production: Path | None = None) -> Path:
     return Path(production).resolve() if production else production_root()
 
 
-def parse_baris_riwayat(baris: str) -> dict | None:
+def parse_history_row(baris: str) -> dict | None:
     """Ubah satu baris tabel history.md jadi dict, atau None.
 
     Header, baris pemisah (`|---|`), dan baris yang kolom versinya bukan
@@ -254,7 +254,7 @@ def parse_baris_riwayat(baris: str) -> dict | None:
         return None
 
     sel = [s.strip() for s in teks.strip("|").split("|")]
-    if len(sel) < len(RIWAYAT_KOLOM):
+    if len(sel) < len(HISTORY_COLUMNS):
         return None
     if not sel[0].isdigit():
         return None
@@ -262,12 +262,12 @@ def parse_baris_riwayat(baris: str) -> dict | None:
     versi = int(sel[0])
     if versi < 1:
         return None
-    data = dict(zip(RIWAYAT_KOLOM, sel[:len(RIWAYAT_KOLOM)]))
-    data["versi"] = versi
+    data = dict(zip(HISTORY_COLUMNS, sel[:len(HISTORY_COLUMNS)]))
+    data["version"] = versi
     return data
 
 
-def baca_riwayat(production: Path | None = None) -> list[dict]:
+def read_history(production: Path | None = None) -> list[dict]:
     """Baca semua baris data history.md (urutan file dipertahankan)."""
     path = _root(production) / "history.md"
     if not path.exists():
@@ -275,19 +275,19 @@ def baca_riwayat(production: Path | None = None) -> list[dict]:
 
     hasil = []
     for baris in path.read_text(encoding="utf-8").splitlines():
-        data = parse_baris_riwayat(baris)
+        data = parse_history_row(baris)
         if data is not None:
             hasil.append(data)
     return hasil
 
 
-def versi_terakhir(production: Path | None = None) -> int:
+def last_version(production: Path | None = None) -> int:
     """Versi tertinggi di history.md; 0 kalau riwayat belum ada/berisi."""
-    return max((baris["versi"] for baris in baca_riwayat(production)),
+    return max((baris["version"] for baris in read_history(production)),
                default=0)
 
 
-def _parse_versi(mentah: str, sumber: str) -> int:
+def _parse_version(mentah: str, sumber: str) -> int:
     teks = mentah.strip()
     if not teks.isdigit() or int(teks) < 1:
         raise ValueError(
@@ -296,7 +296,7 @@ def _parse_versi(mentah: str, sumber: str) -> int:
     return int(teks)
 
 
-def versi_berikut(production: Path | None = None) -> int:
+def next_version(production: Path | None = None) -> int:
     """Versi untuk finalisasi berikutnya.
 
     Urutan sumber:
@@ -311,38 +311,38 @@ def versi_berikut(production: Path | None = None) -> int:
 
     env = os.environ.get("VERSION", "").strip()
     if env:
-        return _parse_versi(env, "environment VERSION")
+        return _parse_version(env, "environment VERSION")
 
-    file_env = baca_env_file(root / "job.env").get("VERSION", "").strip()
+    file_env = read_env_file(root / "job.env").get("VERSION", "").strip()
     if file_env:
-        return _parse_versi(file_env, "job.env VERSION")
+        return _parse_version(file_env, "job.env VERSION")
 
-    return versi_terakhir(root) + 1
+    return last_version(root) + 1
 
 
-def jumlah_kata(production: Path | None = None) -> int | None:
+def word_count(production: Path | None = None) -> int | None:
     """Jumlah kata di words.json, atau None kalau file belum ada."""
-    info = muat(production).get("words")
+    info = load(production).get("words")
     return int(info["count"]) if info else None
 
 
-def _bersihkan_sel(nilai) -> str:
+def _bersihkan_cell(nilai) -> str:
     """Satu sel tabel: tanpa newline dan tanpa `|` yang merusak kolom."""
     teks = str(nilai).replace("\r", " ").replace("\n", " ")
     return teks.replace("|", "/").strip()
 
 
-def format_baris_riwayat(entri: dict) -> str:
+def format_history_row(entri: dict) -> str:
     """Format satu dict versi jadi baris tabel Markdown."""
-    versi = int(entri["versi"])
-    if versi < 1:
-        raise ValueError(f"versi riwayat harus >= 1, bukan {versi}.")
-    nilai = dict(entri, versi=str(versi))
-    sel = [_bersihkan_sel(nilai.get(kunci, "")) for kunci in RIWAYAT_KOLOM]
+    version = int(entri["version"])
+    if version < 1:
+        raise ValueError(f"history version must be >= 1, got {version}.")
+    nilai = dict(entri, version=str(version))
+    sel = [_bersihkan_cell(nilai.get(kunci, "")) for kunci in HISTORY_COLUMNS]
     return "| " + " | ".join(sel) + " |"
 
 
-def tulis_baris_riwayat(production: Path | None = None, entri: dict | None = None,
+def write_history_row(production: Path | None = None, entri: dict | None = None,
                         template: Path | None = None) -> Path:
     """Tambah/perbarui satu baris di production/<slug>/history.md.
 
@@ -356,7 +356,7 @@ def tulis_baris_riwayat(production: Path | None = None, entri: dict | None = Non
 
     root = _root(production)
     path = root / "history.md"
-    baris_baru = format_baris_riwayat(entri)
+    baris_baru = format_history_row(entri)
 
     if path.exists():
         teks = path.read_text(encoding="utf-8")
@@ -366,17 +366,17 @@ def tulis_baris_riwayat(production: Path | None = None, entri: dict | None = Non
         if kandidat and Path(kandidat).is_file():
             teks = Path(kandidat).read_text(encoding="utf-8")
         else:
-            teks = RIWAYAT_HEADER
+            teks = HISTORY_HEADER
 
     baris = teks.splitlines()
     if not baris:
-        baris = RIWAYAT_HEADER.splitlines()
+        baris = HISTORY_HEADER.splitlines()
 
-    versi = int(entri["versi"])
+    version = int(entri["version"])
     posisi = None
     for i, lama in enumerate(baris):
-        data = parse_baris_riwayat(lama)
-        if data is not None and data["versi"] == versi:
+        data = parse_history_row(lama)
+        if data is not None and data["version"] == version:
             posisi = i
             break
 
@@ -394,21 +394,21 @@ def tulis_baris_riwayat(production: Path | None = None, entri: dict | None = Non
     return path
 
 
-def _teks_nilai(nilai) -> str:
+def _text_value(nilai) -> str:
     if isinstance(nilai, bool):
         return "1" if nilai else "0"
     return str(nilai)
 
 
-def kutip_shell(nilai) -> str:
+def shell_quote(nilai) -> str:
     """Kutip satu nilai supaya aman di `eval`/`source` bash."""
-    teks = _teks_nilai(nilai)
+    teks = _text_value(nilai)
     return "'" + teks.replace("'", "'\\''") + "'"
 
 
-def baris_shell(cfg: dict) -> list[str]:
-    kunci = URUTAN + ["DUR", "FRAMES", "RENDER_FRAMES"]
-    return [f"{k}={kutip_shell(cfg[k])}" for k in kunci]
+def shell_lines(cfg: dict) -> list[str]:
+    kunci = JOB_KEYS + ["DUR", "FRAMES", "RENDER_FRAMES"]
+    return [f"{k}={shell_quote(cfg[k])}" for k in kunci]
 
 
 def main() -> None:
@@ -429,40 +429,40 @@ def main() -> None:
         help="cetak satu nilai saja (contoh: --key DUR; VERSION = versi berikut)",
     )
     mode.add_argument(
-        "--versi-berikut", action="store_true",
+        "--next-version", action="store_true",
         help="cetak nomor versi untuk finalisasi berikutnya (VERSION/riwayat)",
     )
     args = parser.parse_args()
 
     root = Path(args.production).resolve() if args.production else None
 
-    if args.versi_berikut:
+    if args.next_version:
         try:
-            print(versi_berikut(root))
+            print(next_version(root))
         except ValueError as e:
             sys.exit(f"ERROR: {e}")
         return
 
-    cfg = muat(root)
+    cfg = load(root)
 
     if args.key:
         kunci = args.key.strip().upper()
         if kunci == "VERSION":
             try:
-                print(versi_berikut(root))
+                print(next_version(root))
             except ValueError as e:
                 sys.exit(f"ERROR: {e}")
             return
         if kunci not in cfg:
             sys.exit(
                 f"ERROR: kunci {args.key!r} tidak dikenal. "
-                f"Pilihan: {', '.join(URUTAN + ['DUR', 'FRAMES', 'RENDER_FRAMES', 'VERSION'])}"
+                f"Pilihan: {', '.join(JOB_KEYS + ['DUR', 'FRAMES', 'RENDER_FRAMES', 'VERSION'])}"
             )
-        print(_teks_nilai(cfg[kunci]))
+        print(_text_value(cfg[kunci]))
         return
 
     if args.shell:
-        print("\n".join(baris_shell(cfg)))
+        print("\n".join(shell_lines(cfg)))
         return
 
     print(json.dumps(cfg, ensure_ascii=False, indent=2))

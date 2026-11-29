@@ -17,7 +17,7 @@ MAIN_DOCS = (
     "AGENTS.md",
     "template/README.md",
 )
-TITIK_FILES = (
+CHECKPOINT_FILES = (
     ROOT / "template" / "CHECKPOINTS.md.example",
 )
 
@@ -35,20 +35,20 @@ class DocsConsistencyTest(unittest.TestCase):
     def _read(self, path: Path) -> str:
         return path.read_text(encoding="utf-8")
 
-    def test_docs_tidak_memuat_frasa_basi(self) -> None:
+    def test_docs_tidak_memuat_phrase_basi(self) -> None:
         for nama in MAIN_DOCS:
             teks = self._read(ROOT / nama)
-            for frasa in STALE_PHRASES:
-                with self.subTest(doc=nama, frasa=frasa):
-                    self.assertNotIn(frasa, teks, f"{nama} masih memuat: {frasa!r}")
+            for phrase in STALE_PHRASES:
+                with self.subTest(doc=nama, phrase=phrase):
+                    self.assertNotIn(phrase, teks, f"{nama} masih memuat: {phrase!r}")
 
-    def test_tutorial_menyebut_keputusan_saat_ini(self) -> None:
+    def test_tutorial_mention_decision_when_ini(self) -> None:
         teks = self._read(ROOT / "TUTORIAL.md")
         self.assertIn("6+5", teks)
         self.assertIn("bottom: 300px", teks)
         self.assertIn("CHECKPOINTS.md", teks)
 
-    def test_docs_menyebut_script_json(self) -> None:
+    def test_docs_mention_script_json(self) -> None:
         for nama in ("README.md", "TUTORIAL.md", "AGENTS.md"):
             with self.subTest(doc=nama):
                 self.assertIn("script.json", self._read(ROOT / nama))
@@ -61,37 +61,37 @@ class DocsConsistencyTest(unittest.TestCase):
             "script.json harus dikecualikan dari pola ignore audio",
         )
 
-    def test_template_adegan_mewajibkan_detail(self) -> None:
+    def test_template_storyboard_mewajibkan_detail(self) -> None:
         teks = self._read(ROOT / "template" / "01-research" / "storyboard.md.example")
-        for kata in ("kamera", "ilustrasi", "bergerak", "sekitarnya"):
-            with self.subTest(kata=kata):
-                self.assertIn(kata, teks)
+        for word in ("kamera", "ilustrasi", "bergerak", "sekitarnya"):
+            with self.subTest(word=word):
+                self.assertIn(word, teks)
 
-    def test_titik_periksa_menagih_detail_adegan(self) -> None:
-        for path in TITIK_FILES:
+    def test_point_check_menagih_detail_storyboard(self) -> None:
+        for path in CHECKPOINT_FILES:
             teks = self._read(path)
             nama = str(path.relative_to(ROOT))
             with self.subTest(file=nama):
                 self.assertIn("di mana", teks)
                 self.assertIn("sekitarnya", teks)
 
-    def test_titik_periksa_memakai_perintah_nyata(self) -> None:
-        for path in TITIK_FILES:
+    def test_point_check_use_command_nyata(self) -> None:
+        for path in CHECKPOINT_FILES:
             teks = self._read(path)
             nama = str(path.relative_to(ROOT))
             with self.subTest(file=nama):
                 self.assertNotIn("kalau tersedia", teks)
                 self.assertIn(
-                    "scripts/cek_naskah.py --production production/<slug> --strict",
+                    "scripts/check_narration.py --production production/<slug> --strict",
                     teks,
                 )
                 self.assertIn(
-                    "scripts/cek_adegan.py --production production/<slug> "
+                    "scripts/check_storyboard.py --production production/<slug> "
                     "--strict",
                     teks,
                 )
                 self.assertIn(
-                    "scripts/cek_label.py --production production/<slug> --strict",
+                    "scripts/check_labels.py --production production/<slug> --strict",
                     teks,
                 )
                 self.assertIn(
@@ -99,7 +99,7 @@ class DocsConsistencyTest(unittest.TestCase):
                     teks,
                 )
                 self.assertIn(
-                    "scripts/cek_loop.py --production production/<slug>",
+                    "scripts/check_loop.py --production production/<slug>",
                     teks,
                 )
                 self.assertIn(
@@ -117,18 +117,18 @@ class DocsConsistencyTest(unittest.TestCase):
                 self.assertNotIn("loop-frame.png", teks)
                 self.assertNotIn("loop_frame(", teks)
 
-    def test_docs_menjelaskan_kontrak_guard(self) -> None:
+    def test_docs_menjelaskan_contract_guard(self) -> None:
         for nama in ("README.md", "TUTORIAL.md", "AGENTS.md"):
             teks = self._read(ROOT / nama)
             with self.subTest(doc=nama):
                 self.assertIn("N+1", teks)
                 self.assertIn("guard", teks.lower())
 
-    def test_docs_menyebut_cek_loop(self) -> None:
+    def test_docs_mention_cek_loop(self) -> None:
         for nama in ("README.md", "TUTORIAL.md", "AGENTS.md", "docs/RUNBOOK.md"):
             teks = self._read(ROOT / nama)
             with self.subTest(doc=nama):
-                self.assertIn("cek_loop.py", teks)
+                self.assertIn("check_loop.py", teks)
 
 
 if __name__ == "__main__":

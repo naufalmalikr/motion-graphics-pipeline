@@ -59,7 +59,7 @@ class CueError(KeyError, SystemExit):
 
 # Angka yang lazim diucapkan di naskah. ``dua puluh`` dan ``dua belas``
 # ditangani sebagai dua token di ``_norm_stream``.
-_KATA_ANGKA = {
+_WORD_NUMBER = {
     "nol": 0,
     "satu": 1,
     "dua": 2,
@@ -96,21 +96,21 @@ def _norm_stream(tokens: list[str]) -> list[tuple[str, int, int]]:
     i = 0
     while i < len(tokens):
         tok = tokens[i]
-        angka = _KATA_ANGKA.get(tok)
+        number = _WORD_NUMBER.get(tok)
 
-        if angka is not None and i + 1 < len(tokens):
+        if number is not None and i + 1 < len(tokens):
             lanjut = tokens[i + 1]
-            if lanjut == "puluh" and 1 <= angka <= 9:
-                hasil.append((str(angka * 10), i, i + 1))
+            if lanjut == "puluh" and 1 <= number <= 9:
+                hasil.append((str(number * 10), i, i + 1))
                 i += 2
                 continue
-            if lanjut == "belas" and 1 <= angka <= 9:
-                hasil.append((str(angka + 10), i, i + 1))
+            if lanjut == "belas" and 1 <= number <= 9:
+                hasil.append((str(number + 10), i, i + 1))
                 i += 2
                 continue
 
-        if angka is not None:
-            hasil.append((str(angka), i, i))
+        if number is not None:
+            hasil.append((str(number), i, i))
         else:
             hasil.append((tok, i, i))
         i += 1
@@ -121,7 +121,7 @@ def _norm_tokens(teks: str) -> list[str]:
     return [norm for norm, _, _ in _norm_stream(_tokens(teks))]
 
 
-def _norm_daftar_kata(kata_list: list[str]) -> list[tuple[str, int, int]]:
+def _norm_list_word(word_list: list[str]) -> list[tuple[str, int, int]]:
     """Normalisasi daftar kata per entri, bukan join-spasi.
 
     Tiap kata bisa berisi tanda baca atau beberapa token (mis. ``1.920``);
@@ -129,8 +129,8 @@ def _norm_daftar_kata(kata_list: list[str]) -> list[tuple[str, int, int]]:
     """
     token: list[str] = []
     asal: list[int] = []
-    for i, kata in enumerate(kata_list):
-        for t in _tokens(kata):
+    for i, word in enumerate(word_list):
+        for t in _tokens(word):
             token.append(t)
             asal.append(i)
 
@@ -140,7 +140,7 @@ def _norm_daftar_kata(kata_list: list[str]) -> list[tuple[str, int, int]]:
     ]
 
 
-def _cari_urutan(stream: list[tuple[str, int, int]],
+def _find_order(stream: list[tuple[str, int, int]],
                  target: list[str]) -> tuple[int, int] | None:
     """Cari urutan target di stream; kembalikan rentang index token asli."""
     if not target:
@@ -204,8 +204,8 @@ class Cues:
             path = Path(words)
             self.produksi = (Path(produksi) if produksi
                              else path.resolve().parent.parent)
-            align = _impor_align(self.produksi)
-            words, meta = align.muat_words(path)
+            align_data = _impor_align(self.produksi)
+            words, meta = align_data.load_words(path)
         elif isinstance(words, dict):
             if not isinstance(words.get("words"), list):
                 raise ValueError("objek words harus punya kunci 'words' (list)")
@@ -233,12 +233,12 @@ class Cues:
         self.words: list[dict] = words
         self.meta: dict = dict(meta)
         self.script: dict | None = script
-        self._siapkan()
+        self._prepare()
 
     # ------------------------------------------------------------
     # Penyiapan
     # ------------------------------------------------------------
-    def _siapkan(self) -> None:
+    def _prepare(self) -> None:
         if any("sid" not in w for w in self.words):
             raise ValueError(
                 "words.json wajib punya 'sid' di setiap kata; "
@@ -285,25 +285,25 @@ class Cues:
                     "end": float(s.get("end", s["start"])),
                 }
 
-        self._stream = _norm_daftar_kata(
+        self._stream = _norm_list_word(
             [str(w.get("word", "")) for w in self.words]
         )
 
     # ------------------------------------------------------------
     # API publik
     # ------------------------------------------------------------
-    def T(self, sid: str, kata: str, end: bool = False):
+    def T(self, sid: str, word: str, end: bool = False):
         """Waktu kata ``kata`` di kalimat ``sid`` (mulai/akhir)."""
         sid = str(sid).strip().upper()
         daftar = self._kata_per_sid.get(sid)
         if daftar:
-            stream = _norm_daftar_kata([str(w["word"]) for w in daftar])
-            rentang = _cari_urutan(stream, _norm_tokens(kata))
+            stream = _norm_list_word([str(w["word"]) for w in daftar])
+            rentang = _find_order(stream, _norm_tokens(word))
             if rentang:
                 awal, akhir = rentang
                 return float(daftar[akhir]["end"] if end
                              else daftar[awal]["start"])
-        return self._gagal(sid, kata)
+        return self._gagal(sid, word)
 
     def sentence(self, sid: str, end: bool = False):
         """Waktu mulai/selesai kalimat ``sid``."""
@@ -319,7 +319,7 @@ class Cues:
         if not target:
             raise ValueError("frasa cue tidak boleh kosong")
 
-        rentang = _cari_urutan(self._stream, target)
+        rentang = _find_order(self._stream, target)
         if rentang:
             awal, akhir = rentang
             return float(self.words[akhir]["end"] if end
@@ -342,7 +342,7 @@ class Cues:
     # ------------------------------------------------------------
     # Error
     # ------------------------------------------------------------
-    def _teks_kalimat(self, sid: str) -> str:
+    def _text_sentence(self, sid: str) -> str:
         info = self.sentences.get(sid)
         if info:
             return str(info["text"])
@@ -351,10 +351,10 @@ class Cues:
                 return str(s.get("text", ""))
         return "(kalimat tidak diketahui)"
 
-    def _gagal(self, sid: str, kata: str):
+    def _gagal(self, sid: str, word: str):
         pesan = (
-            f"cue tidak ditemukan: SID {sid}, kata {kata!r}, "
-            f"kalimat {self._teks_kalimat(sid)!r}"
+            f"cue tidak ditemukan: SID {sid}, kata {word!r}, "
+            f"kalimat {self._text_sentence(sid)!r}"
         )
         raise CueError(pesan)
 

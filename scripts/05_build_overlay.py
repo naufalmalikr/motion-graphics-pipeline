@@ -29,13 +29,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jobcfg import muat as muat_jobcfg  # noqa: E402
+from jobcfg import load as load_jobcfg  # noqa: E402
 from prodpaths import production_root  # noqa: E402
 
 DEFAULT_BUILD = "05-overlay/build.py"
 
 
-def cari_build(root: Path, rel: str = DEFAULT_BUILD) -> Path | None:
+def find_build(root: Path, rel: str = DEFAULT_BUILD) -> Path | None:
     """Path overlay produksi (dari job.env `OVERLAY`), atau None."""
     kandidat = Path(root) / rel
     return kandidat if kandidat.is_file() else None
@@ -43,8 +43,8 @@ def cari_build(root: Path, rel: str = DEFAULT_BUILD) -> Path | None:
 
 def main() -> None:
     root = production_root()
-    rel = muat_jobcfg(root).get("OVERLAY", DEFAULT_BUILD)
-    build = cari_build(root, rel)
+    rel = load_jobcfg(root).get("OVERLAY", DEFAULT_BUILD)
+    build = find_build(root, rel)
     if build is None:
         sys.exit(
             f"ERROR: {root / rel} tidak ada.\n"

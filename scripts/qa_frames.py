@@ -54,7 +54,7 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from jobcfg import muat as muat_jobcfg  # noqa: E402
+from jobcfg import load as load_jobcfg  # noqa: E402
 
 THUMB = (135, 240)
 CACHE_VERSION = 1
@@ -78,9 +78,9 @@ def list_frames(plate_dir: Path) -> list[tuple[int, Path]]:
     for path in plate_dir.iterdir():
         if not path.is_file():
             continue
-        number = frame_number(path)
-        if number is not None:
-            frames.append((number, path))
+        number_data = frame_number(path)
+        if number_data is not None:
+            frames.append((number_data, path))
     frames.sort(key=lambda item: item[0])
     return frames
 
@@ -153,7 +153,7 @@ def build_suspects(rows: list[dict], threshold: float) -> list[dict]:
     suspects: list[dict] = []
     sudah: set[str] = set()
 
-    def tambah(item: dict) -> None:
+    def add(item: dict) -> None:
         if item["frame"] in sudah:
             return
         sudah.add(item["frame"])
@@ -165,7 +165,7 @@ def build_suspects(rows: list[dict], threshold: float) -> list[dict]:
         left, right = _neighbours(rows, index)
         diff_left = abs(current["mean"] - left["mean"]) if left else None
         diff_right = abs(current["mean"] - right["mean"]) if right else None
-        tambah({
+        add({
             "frame": current["frame"],
             "number": current["number"],
             "index": index,
@@ -189,7 +189,7 @@ def build_suspects(rows: list[dict], threshold: float) -> list[dict]:
         score = min(diff_left, diff_right)
         if score <= threshold:
             continue
-        tambah({
+        add({
             "frame": current["frame"],
             "number": current["number"],
             "index": index,
@@ -311,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     rows: list[dict] = []
     errors: list[dict] = []
 
-    for number, path in frames:
+    for number_data, path in frames:
         key = cache_key(path)
         entry = cache.get(path.name)
         if entry and entry.get("key") == key:
@@ -327,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
             computed += 1
         if stats["mean"] is not None:
             cache[path.name] = {"key": key, **stats}
-        rows.append({"number": number, "frame": path.name, **stats, "path": path})
+        rows.append({"number": number_data, "frame": path.name, **stats, "path": path})
 
     # Buang entri cache untuk frame yang sudah tidak ada.
     names = {path.name for _, path in frames}
@@ -367,7 +367,7 @@ def main(argv: list[str] | None = None) -> int:
             })
 
     try:
-        konfig = muat_jobcfg(production)
+        konfig = load_jobcfg(production)
         video_frames = int(konfig["FRAMES"])
         render_frames = int(konfig["RENDER_FRAMES"])
     except Exception:

@@ -19,7 +19,7 @@ TEMPLATE_DIR = REPO_ROOT / "template"
 PRODUCTION_DIR = REPO_ROOT / "production"
 
 
-def _dari_argumen() -> Path | None:
+def _from_argument() -> Path | None:
     args = sys.argv[1:]
     for i, arg in enumerate(args):
         if arg == "--production" and i + 1 < len(args):
@@ -36,7 +36,7 @@ def _kandidat() -> list[Path]:
     if env:
         hasil.append(Path(env))
 
-    arg = _dari_argumen()
+    arg = _from_argument()
     if arg is not None:
         hasil.append(arg)
 

@@ -18,72 +18,72 @@ sys.path.insert(0, str(SCRIPTS))
 import scene_kit as sk  # noqa: E402
 
 
-def pohon(path: Path) -> ast.Module:
+def tree(path: Path) -> ast.Module:
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
-def fungsi(path: Path) -> set[str]:
-    return {n.name for n in ast.walk(pohon(path))
+def function(path: Path) -> set[str]:
+    return {n.name for n in ast.walk(tree(path))
             if isinstance(n, ast.FunctionDef)}
 
 
 class TestKonfigurasiMurni(unittest.TestCase):
-    def test_cari_repo(self):
-        self.assertEqual(sk.cari_repo(SCENE_TPL.parent), ROOT)
+    def test_find_repo(self):
+        self.assertEqual(sk.find_repo(SCENE_TPL.parent), ROOT)
 
-    def test_daftar_frame_urut_unik_dan_clamp(self):
-        self.assertEqual(sk.daftar_frame("1,5-7,3,99", 10),
+    def test_list_frame_urut_unique_and_clamp(self):
+        self.assertEqual(sk.frame_list("1,5-7,3,99", 10),
                          [1, 3, 5, 6, 7, 10])
-        self.assertEqual(sk.daftar_frame("", 10), [])
+        self.assertEqual(sk.frame_list("", 10), [])
 
-    def test_frame_dari_waktu(self):
-        self.assertEqual(sk.frame_dari_waktu(0.0, 30, 1804), 1)
-        self.assertEqual(sk.frame_dari_waktu(12.5, 30, 1804), 375)
-        self.assertEqual(sk.frame_dari_waktu(999, 30, 1804), 1804)
+    def test_frame_from_time(self):
+        self.assertEqual(sk.frame_from_time(0.0, 30, 1804), 1)
+        self.assertEqual(sk.frame_from_time(12.5, 30, 1804), 375)
+        self.assertEqual(sk.frame_from_time(999, 30, 1804), 1804)
 
-    def test_rentang_anim(self):
-        self.assertEqual(sk.rentang_anim("10-20", None, None, 100), (10, 20))
-        self.assertEqual(sk.rentang_anim("20:10", None, None, 100), (10, 20))
-        self.assertEqual(sk.rentang_anim("", 5, 8, 100), (5, 8))
+    def test_range_anim(self):
+        self.assertEqual(sk.anim_range("10-20", None, None, 100), (10, 20))
+        self.assertEqual(sk.anim_range("20:10", None, None, 100), (10, 20))
+        self.assertEqual(sk.anim_range("", 5, 8, 100), (5, 8))
         with self.assertRaises(SystemExit):
-            sk.rentang_anim("x", None, None, 100)
+            sk.anim_range("x", None, None, 100)
         with self.assertRaises(ValueError):
-            sk.rentang_anim("bukan-angka", None, None, 100)
+            sk.anim_range("bukan-angka", None, None, 100)
 
 
 class TestVisibilitas(unittest.TestCase):
-    def test_dua_shot(self):
-        jadwal = sk.jadwal_visibilitas([(1.0, 2.0), (3.0, 4.0)],
+    def test_two_shot(self):
+        jadwal = sk.visibility_schedule([(1.0, 2.0), (3.0, 4.0)],
                                        fps=10, frame_end=50, durasi=5.0)
         self.assertEqual(jadwal, [(1, False), (10, True), (20, False),
                                   (30, True), (40, False)])
 
-    def test_shot_terakhir_sampai_akhir_film_tetap_terlihat(self):
-        jadwal = sk.jadwal_visibilitas([(3.0, 5.0)],
+    def test_shot_last_until_end_film_keep_visible(self):
+        jadwal = sk.visibility_schedule([(3.0, 5.0)],
                                        fps=10, frame_end=50, durasi=5.0)
         self.assertEqual(jadwal, [(1, False), (30, True)])
 
-    def test_rentang_setelah_frame_end_dilewati(self):
-        jadwal = sk.jadwal_visibilitas([(9.0, 10.0)],
+    def test_range_after_frame_end_skipped(self):
+        jadwal = sk.visibility_schedule([(9.0, 10.0)],
                                        fps=10, frame_end=50, durasi=20.0)
         self.assertEqual(jadwal, [(1, False)])
 
-    def test_akhir_dibatasi_frame_end(self):
-        jadwal = sk.jadwal_visibilitas([(1.0, 99.0)],
+    def test_end_clamped_frame_end(self):
+        jadwal = sk.visibility_schedule([(1.0, 99.0)],
                                        fps=10, frame_end=50, durasi=100.0)
         self.assertEqual(jadwal, [(1, False), (10, True), (50, False)])
 
 
 class TestKitTanpaBlender(unittest.TestCase):
-    def test_kit_baca_produksi(self):
+    def test_kit_read_production(self):
         kit = sk.Kit(SCENE_TPL, argv=[])
         self.assertEqual(kit.root, ROOT / "template")
         self.assertEqual(kit.fps, 30)
         self.assertEqual((kit.res_x, kit.res_y), (1080, 1920))
-        self.assertEqual(kit.path_aset("04-audio", "words.json"),
+        self.assertEqual(kit.path_asset("04-audio", "words.json"),
                          ROOT / "template" / "04-audio" / "words.json")
 
-    def test_tanpa_bpy_gagal_jelas(self):
+    def test_without_bpy_gagal_clear(self):
         kit = sk.Kit(SCENE_TPL, argv=[])
         if sk.bpy is not None:  # test dijalankan di dalam Blender
             self.skipTest("bpy tersedia; jalur non-Blender tidak diuji")
@@ -95,28 +95,28 @@ class TestTemplateMemakaiKit(unittest.TestCase):
     def test_template_scene_impor_kit(self):
         sumber = SCENE_TPL.read_text(encoding="utf-8")
         self.assertIn("from scene_kit import", sumber)
-        self.assertIn("jalankan(bangun", sumber)
+        self.assertIn("run(bangun", sumber)
         self.assertIn("kit.model(", sumber)
         self.assertNotIn("primitive_cube_add", sumber)
         self.assertNotIn("read_factory_settings", sumber)
 
-    def test_template_scene_tidak_menyalin_helper(self):
-        nama = fungsi(SCENE_TPL)
+    def test_template_scene_tidak_copy_helper(self):
+        nama = function(SCENE_TPL)
         dilarang = {
             "reset_scene", "make_material", "make_emissive", "add_cube",
             "add_cylinder", "add_torus", "add_sphere", "add_camera",
-            "setup_render", "animate_visibility", "tulis_dump",
-            "daftar_frame", "frame_dari_waktu", "simpan_blend",
-            "render_frame", "parser_scene",
+            "setup_render", "animate_visibility", "write_dump",
+            "frame_list", "frame_from_time", "save_blend",
+            "render_frame", "scene_parser",
         }
         self.assertEqual(nama & dilarang, set())
 
-    def test_kit_bisa_diimpor_tanpa_bpy(self):
+    def test_kit_can_imported_without_bpy(self):
         # Modul sudah diimpor di atas; pastikan permukaan publik ada.
-        for nama in ("Kit", "jalankan", "jadwal_visibilitas", "tulis_dump",
-                     "parser_scene", "MODE_SCENE", "ModelRef"):
+        for nama in ("Kit", "run", "visibility_schedule", "write_dump",
+                     "scene_parser", "MODE_SCENE", "ModelRef"):
             self.assertTrue(hasattr(sk, nama), nama)
-        for nama in ("model", "ada_model", "daftar_model"):
+        for nama in ("model", "has_model", "list_models"):
             self.assertTrue(hasattr(sk.Kit, nama), nama)
 
 

@@ -35,7 +35,7 @@ def _words() -> dict:
     }
 
 
-def _produksi(tmp: Path, labels: list[dict] | None = None,
+def _production(tmp: Path, labels: list[dict] | None = None,
               *, aset: bool = True) -> Path:
     (tmp / "01-research").mkdir(parents=True, exist_ok=True)
     (tmp / "04-audio").mkdir(parents=True, exist_ok=True)
@@ -60,13 +60,13 @@ def _produksi(tmp: Path, labels: list[dict] | None = None,
 class SfxDefaultTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
-        self.root = _produksi(Path(self._tmp.name))
+        self.root = _production(Path(self._tmp.name))
 
     def tearDown(self):
         self._tmp.cleanup()
 
-    def test_tick_label_dan_thump_punchline(self):
-        cue = sfx_default.buat_cue(self.root)
+    def test_tick_label_and_thump_punchline(self):
+        cue = sfx_default.build_cues(self.root)
         self.assertIsNotNone(cue)
         self.assertEqual(len(cue), 3)
         self.assertEqual(cue[0]["file"], sfx_default.TICK_FILE)
@@ -78,7 +78,7 @@ class SfxDefaultTest(unittest.TestCase):
         self.assertEqual(cue[2]["anchor"], "S03")
         self.assertEqual(cue[2]["gain_db"], sfx_default.THUMP_GAIN_DB)
 
-        self.assertTrue(sfx_default.tulis(self.root, cue))
+        self.assertTrue(sfx_default.write(self.root, cue))
         path = self.root / "05-overlay" / "music.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(len(data["sfx"]), 3)
@@ -86,71 +86,71 @@ class SfxDefaultTest(unittest.TestCase):
         self.assertEqual(data["sfx"][0]["anchor"], "S01")
         self.assertEqual(data["sfx"][2]["anchor"], "S03")
 
-    def test_label_dekat_punchline_tidak_ditumpuk(self):
+    def test_label_near_punchline_tidak_ditumpuk(self):
         # Label S03 tepat di awal kalimat terakhir: tick-nya dibuang,
         # thump tetap ada.
-        cue = sfx_default.buat_cue(self.root)
+        cue = sfx_default.build_cues(self.root)
         anchors = [c.get("anchor") for c in cue]
         self.assertEqual(anchors, ["S01", "S02 klik", "S03"])
         self.assertEqual(cue[-1]["file"], sfx_default.THUMP_FILE)
 
-    def test_frasa_jadi_at(self):
+    def test_phrase_so_at(self):
         labels = [{"text": "PRINTER", "anchor": "halo printer"}]
-        root = _produksi(Path(self._tmp.name) / "frasa", labels)
-        cue = sfx_default.buat_cue(root)
+        root = _production(Path(self._tmp.name) / "phrase", labels)
+        cue = sfx_default.build_cues(root)
         self.assertEqual(len(cue), 2)
         self.assertEqual(cue[0]["at"], 0.0)
         self.assertNotIn("anchor", cue[0])
         self.assertEqual(cue[1]["anchor"], "S03")
 
-    def test_offset_negatif_dijepit_ke_nol(self):
+    def test_offset_negatif_dijepit_to_zero(self):
         labels = [{"text": "AWAL", "anchor": "S01", "offset": -0.3}]
-        root = _produksi(Path(self._tmp.name) / "offset", labels)
-        cue = sfx_default.buat_cue(root)
+        root = _production(Path(self._tmp.name) / "offset", labels)
+        cue = sfx_default.build_cues(root)
         self.assertEqual(cue[0]["offset"], 0.0)
         self.assertEqual(cue[0]["anchor"], "S01")
 
-    def test_anchor_hilang_hanya_melewati_label(self):
+    def test_anchor_hilang_only_melewati_label(self):
         labels = [
             {"text": "HANTU", "anchor": "S09 hantu"},
             {"text": "MULAI", "anchor": "S01"},
         ]
-        root = _produksi(Path(self._tmp.name) / "hantu", labels)
+        root = _production(Path(self._tmp.name) / "hantu", labels)
         with contextlib.redirect_stderr(io.StringIO()):
-            cue = sfx_default.buat_cue(root)
+            cue = sfx_default.build_cues(root)
         anchors = [c.get("anchor") for c in cue]
         self.assertIn("S01", anchors)
         self.assertNotIn("S09 hantu", anchors)
         self.assertEqual(cue[-1]["anchor"], "S03")
 
-    def test_musik_json_tidak_ditimpa(self):
+    def test_music_json_tidak_ditimpa(self):
         path = self.root / "05-overlay" / "music.json"
         path.write_text('{"sfx": [{"file": "x.wav", "at": 1.0}]}\n',
                         encoding="utf-8")
-        cue = sfx_default.buat_cue(self.root)
-        self.assertFalse(sfx_default.tulis(self.root, cue))
+        cue = sfx_default.build_cues(self.root)
+        self.assertFalse(sfx_default.write(self.root, cue))
         self.assertEqual(path.read_text(encoding="utf-8"),
                          '{"sfx": [{"file": "x.wav", "at": 1.0}]}\n')
 
-    def test_tanpa_aset_dilewati(self):
-        root = _produksi(Path(self._tmp.name) / "tanpa-aset", aset=False)
+    def test_without_asset_skipped(self):
+        root = _production(Path(self._tmp.name) / "tanpa-aset", aset=False)
         with contextlib.redirect_stderr(io.StringIO()) as err:
-            cue = sfx_default.buat_cue(root)
+            cue = sfx_default.build_cues(root)
         self.assertIsNone(cue)
         self.assertIn("tidak ada", err.getvalue())
 
-    def test_tanpa_words_dilewati(self):
+    def test_without_words_skipped(self):
         (self.root / "04-audio" / "words.json").unlink()
         with contextlib.redirect_stderr(io.StringIO()) as err:
-            cue = sfx_default.buat_cue(self.root)
+            cue = sfx_default.build_cues(self.root)
         self.assertIsNone(cue)
         self.assertIn("words.json", err.getvalue())
 
-    def test_force_menimpa(self):
+    def test_force_overwrite(self):
         path = self.root / "05-overlay" / "music.json"
         path.write_text("{}", encoding="utf-8")
-        cue = sfx_default.buat_cue(self.root)
-        self.assertTrue(sfx_default.tulis(self.root, cue, force=True))
+        cue = sfx_default.build_cues(self.root)
+        self.assertTrue(sfx_default.write(self.root, cue, force=True))
         data = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(len(data["sfx"]), 3)
 

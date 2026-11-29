@@ -22,7 +22,7 @@ if ADA_PIL:
     from scripts.cues import Cues
 
 
-def _cues_contoh():
+def _cues_example():
     kalimat = [
         ("S01", "satu dua", 0.0, 2.0),
         ("S02", "tiga empat", 2.0, 4.0),
@@ -32,10 +32,10 @@ def _cues_contoh():
     for sid, teks, start, end in kalimat:
         daftar = teks.split()
         langkah = (end - start) / len(daftar)
-        for i, kata in enumerate(daftar):
+        for i, word in enumerate(daftar):
             words.append({
                 "sid": sid,
-                "word": kata,
+                "word": word,
                 "start": round(start + i * langkah, 3),
                 "end": round(start + (i + 1) * langkah, 3),
             })
@@ -52,10 +52,10 @@ def _cues_contoh():
 @unittest.skipUnless(ADA_PIL, "Pillow tidak terpasang")
 class CuePentingTest(unittest.TestCase):
     def setUp(self):
-        self.cues = _cues_contoh()
+        self.cues = _cues_example()
 
-    def test_max_stills_0_semua_cue(self):
-        hasil = preview_cues.cue_penting(self.cues, 180, 30, 0)
+    def test_max_stills_0_all_cue(self):
+        hasil = preview_cues.cue_important(self.cues, 180, 30, 0)
 
         self.assertEqual(
             [item["label"] for item in hasil],
@@ -64,8 +64,8 @@ class CuePentingTest(unittest.TestCase):
         self.assertEqual([item["frame"] for item in hasil], [1, 60, 120, 180])
         self.assertEqual(hasil[-1]["sid"], "loop")
 
-    def test_max_stills_2_memotong(self):
-        hasil = preview_cues.cue_penting(self.cues, 180, 30, 2)
+    def test_max_stills_2_cut(self):
+        hasil = preview_cues.cue_important(self.cues, 180, 30, 2)
 
         self.assertEqual(len(hasil), 2)
         self.assertEqual([item["label"] for item in hasil], ["hook", "loop"])

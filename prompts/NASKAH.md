@@ -11,8 +11,8 @@ Prompt untuk menghasilkan naskah explainer 60 detik.
 Jalankan dari root repo:
 
 ```bash
-python scripts/cek_naskah.py --production production/<slug>
-python scripts/cek_naskah.py --production production/<slug> --strict
+python scripts/check_narration.py --production production/<slug>
+python scripts/check_narration.py --production production/<slug> --strict
 ```
 
 `--strict` menggagalkan CTA, pembuka bukan hook, dan angka bersatuan yang tidak
@@ -154,7 +154,7 @@ jangan yang rumit.
 Kalau `production/*/performance.md` ada, jalankan dulu:
 
 ```bash
-python scripts/kinerja.py
+python scripts/performance.py
 ```
 
 Pakai ranking **retensi** dan **average watch** sebagai masukan: bandingkan

@@ -31,7 +31,7 @@ class QaFramesTest(unittest.TestCase):
         for source in sorted((FIXTURES / variant).glob("f_*.png")):
             shutil.copy2(source, self.plate / source.name)
 
-    def copy_frame_gelap(self, *names):
+    def copy_frame_dark(self, *names):
         """Salin frame hitam fixture `dark` (f_0004) ke nama lain."""
         source = FIXTURES / "dark" / "f_0004.png"
         for name in names:
@@ -59,7 +59,7 @@ class QaFramesTest(unittest.TestCase):
         self.assertEqual(data["suspects"], [])
         self.assertEqual(data["crops"], [])
 
-    def test_frame_gelap_terdeteksi(self):
+    def test_frame_dark_detected(self):
         self.copy_fixture("dark")
         data = self.run_qa()
 
@@ -85,9 +85,9 @@ class QaFramesTest(unittest.TestCase):
         self.assertEqual(laporan["critical_count"], 1)
         self.assertEqual(laporan["advisory_count"], 0)
 
-    def test_rangkaian_frame_hitam_terdeteksi(self):
+    def test_rangkaian_frame_black_detected(self):
         self.copy_fixture("dark")
-        self.copy_frame_gelap("f_0003.png", "f_0005.png")
+        self.copy_frame_dark("f_0003.png", "f_0005.png")
         data = self.run_qa()
 
         # Tiga frame hitam berurutan; tetangganya sama, jadi deteksi delta
@@ -101,9 +101,9 @@ class QaFramesTest(unittest.TestCase):
             self.assertEqual(item["kind"], "near_black")
             self.assertEqual(item["severity"], "critical")
 
-    def test_frame_hitam_pertama_terdeteksi(self):
+    def test_frame_black_first_detected(self):
         self.copy_fixture("normal")
-        self.copy_frame_gelap("f_0001.png")
+        self.copy_frame_dark("f_0001.png")
         data = self.run_qa()
 
         # Frame tepi tidak punya dua tetangga, jadi hanya near-black yang bisa
@@ -115,7 +115,7 @@ class QaFramesTest(unittest.TestCase):
         self.assertEqual(suspect["kind"], "near_black")
         self.assertIsNone(suspect["diff_left"])
 
-    def test_delta_tetangga_hanya_advisory(self):
+    def test_delta_tetangga_only_advisory(self):
         from PIL import Image  # qa_frames sendiri butuh Pillow
 
         self.copy_fixture("normal")
@@ -135,7 +135,7 @@ class QaFramesTest(unittest.TestCase):
         self.assertEqual(suspect["kind"], "delta")
         self.assertEqual(suspect["severity"], "advisory")
 
-    def test_cache_dipakai_ulang(self):
+    def test_cache_used_repeat(self):
         self.copy_fixture("normal")
         first = self.run_qa()
         self.assertEqual(first["cache"]["computed"], 6)

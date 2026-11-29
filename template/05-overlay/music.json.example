@@ -16,7 +16,7 @@
     "untuk awal kalimat, atau \"SID kata\"; dicari lewat scripts/cues.py;",
     "anchor yang hilang = gagal keras).",
     "",
-    "Uji schema saja tanpa aset: python scripts/musik.py validasi \\",
+    "Uji schema saja tanpa aset: python scripts/music.py validasi \\",
     "  --production production/<slug> --allow-missing"
   ],
   "music": {

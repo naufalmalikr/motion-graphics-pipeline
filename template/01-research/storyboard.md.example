@@ -24,7 +24,7 @@ hanya hasil akhirnya.
 
 ## Tabel beat
 
-Isi tabel ini. Hanya **satu** tabel beat per file; `cek_adegan.py` membaca
+Isi tabel ini. Hanya **satu** tabel beat per file; `check_storyboard.py` membaca
 tabel pertama yang punya keempat kolom wajib. Kolom tambahan (mis. `Kamera`,
 `Latar`, `Ilustrasi`, `Gerak`) ikut dihitung sebagai deskripsi shot, jadi
 pakai kalau membuat `Aksi` terlalu panjang. Sesuaikan SID dengan naskah asli —
@@ -36,7 +36,7 @@ contoh di bawah memakai naskah template (S01–S03).
 | S02 | benda, panel | Panel depan dibuka ke samping; bagian dalam terlihat; satu komponen naik pelan lalu berhenti; garis ilustrasi menandai jalur di dalam | Kamera turun sedikit dan mendekat ke panel | meja kayu, alat lain samar di belakang | Mekanisme |
 | S03 | benda, panel | Panel menutup kembali; komponen turun; benda kembali utuh dan diam seperti frame pertama | Kamera kembali ke posisi awal, menahan | meja kayu, latar gelap polos | Loop |
 
-`cek_adegan.py` menandai beat yang deskripsinya di bawah 8 kata atau tidak
+`check_storyboard.py` menandai beat yang deskripsinya di bawah 8 kata atau tidak
 menyebut kamera/sudut. Itu penanda kasar, bukan jaminan: yang menilai apakah
 shot-nya benar-benar terbayang tetap manusia di Gate 0.
 

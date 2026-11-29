@@ -39,7 +39,7 @@
 # Musik/SFX (P2-3):
 #   `05-overlay/music.json` mendefinisikan music bed (file, gain_db,
 #   ducking_db, fade, loop) dan cue SFX (`at` detik absolut atau `anchor`
-#   "SID kata"). Skrip ini memanggil `scripts/musik.py` untuk validasi +
+#   "SID kata"). Skrip ini memanggil `scripts/music.py` untuk validasi +
 #   filter_complex, merender campuran ke wav sementara, lalu menjalankan
 #   loudnorm dua pass pada campuran itu (bukan pada narasi saja).
 #   - Ada music bed  → film-final + <slug>-v<N> (dengan musik) dan
@@ -49,7 +49,7 @@
 #     punchline) ditulis dulu oleh scripts/sfx_default.py.
 #   - Tanpa music.json + SFX_DEFAULT=0 → narasi saja, tanpa -nomusic.
 #   Ducking memakai volume automation dari interval kalimat, bukan
-#   sidechaincompress (lihat docstring scripts/musik.py).
+#   sidechaincompress (lihat docstring scripts/music.py).
 #   Aset audio TIDAK di-commit: lisensi wajib dicatat di report.md.
 #
 # TODO (belum diimplementasikan):
@@ -109,7 +109,7 @@ echo "→ job.env: FPS ${CFG_FPS}, DUR ${CFG_DUR}s, ${CFG_FRAMES} frame"
 
 # Versi untuk finalisasi ini: VERSION (env/job.env) atau riwayat terakhir + 1.
 VERSI="$("$PYTHON" "$SCRIPT_DIR/jobcfg.py" --production "$ROOT" \
-  --versi-berikut | tr -d '[:space:]')"
+  --next-version | tr -d '[:space:]')"
 if [[ ! "$VERSI" =~ ^[1-9][0-9]*$ ]]; then
   echo "ERROR: versi tidak valid: '${VERSI}'. Cek VERSION di job.env." >&2
   exit 1
@@ -259,7 +259,7 @@ if [[ ! -f "$AUDIO" ]]; then
 fi
 
 # Musik/SFX (P2-3): satu file data di 05-overlay/music.json. `musik_ada()`
-# di scripts/musik.py adalah definisi tunggal "ada music bed"; mode `sfx`
+# di scripts/music.py adalah definisi tunggal "ada music bed"; mode `sfx`
 # berarti hanya SFX, jadi -nomusic tidak dibuat (versi utama sudah tanpa
 # musik). Semua produksi (SFX_DEFAULT=1) mendapat cue default tick label +
 # thump punchline kalau music.json belum ada. Tanpa music.json dan tanpa
@@ -272,7 +272,7 @@ if [[ "$CFG_SFX_DEFAULT" == "1" && ! -f "$MUSIK_JSON" ]]; then
 fi
 MUSIK_MODE="tidak"
 if [[ -f "$MUSIK_JSON" ]]; then
-  MUSIK_MODE="$("$PYTHON" "$SCRIPT_DIR/musik.py" mode --production "$ROOT")"
+  MUSIK_MODE="$("$PYTHON" "$SCRIPT_DIR/music.py" mode --production "$ROOT")"
 fi
 
 # Bangun campuran ke wav utuh (48 kHz stereo PCM); loudnorm lalu bekerja pada
@@ -284,11 +284,11 @@ siapkan_mix() {
   MIX_ADA=0
   MIX_INPUTS=()
   MIX_LABEL="mix"
-  if ! keluaran=$("$PYTHON" "$SCRIPT_DIR/musik.py" graph \
+  if ! keluaran=$("$PYTHON" "$SCRIPT_DIR/music.py" graph \
     --production "$ROOT" --duration "$DUR_FILM" \
     ${nomusic:+"$nomusic"} \
     --graph-out "$graph"); then
-    echo "ERROR: musik.py graph gagal; campuran tidak bisa dibangun." >&2
+    echo "ERROR: music.py graph gagal; campuran tidak bisa dibangun." >&2
     exit 1
   fi
   eval "$keluaran"
@@ -497,7 +497,7 @@ MAIN_I="$RES_I"
 MAIN_TP="$RES_TP"
 
 # ---- Versi -nomusic: narasi + SFX, tanpa music bed ----
-# Hanya dibuat kalau memang ada music bed. `musik_ada()` di scripts/musik.py
+# Hanya dibuat kalau memang ada music bed. `musik_ada()` di scripts/music.py
 # adalah definisinya; mode `sfx` tidak butuh file ini.
 NOMUSIC_DIBUAT=0
 if [[ "$MUSIK_MODE" == "musik" ]]; then
@@ -584,14 +584,14 @@ fi
 # Kredit model 3D open source. Metadata ada di 01-research/models.json; blok
 # kredit disisipkan sebelum hashtag supaya hashtag tetap di akhir caption.
 if ! "$PYTHON" "$SCRIPT_DIR/model_kit.py" --production "$ROOT" \
-     kredit --caption "$CAPTION"; then
+     credit --caption "$CAPTION"; then
   echo "ERROR: gagal menulis kredit model 3D ke caption." >&2
   exit 1
 fi
 
 # Caption final menolak kata brand terlarang saat BRAND_GUARD=1.
 if [[ "$CFG_BRAND_GUARD" == "1" ]]; then
-  if ! "$PYTHON" "$SCRIPT_DIR/cek_brand.py" --production "$ROOT" \
+  if ! "$PYTHON" "$SCRIPT_DIR/check_brand.py" --production "$ROOT" \
        --caption "$CAPTION"; then
     echo "ERROR: caption/konten memuat kata brand terlarang." >&2
     exit 1
@@ -633,7 +633,7 @@ if awk -v a="$DUR_FINAL" -v b="$DUR_PHONE" \
 fi
 
 # Riwayat mencatat apakah versi ini memakai musik (P2-3). Definisi "ada
-# musik" adalah `musik_ada()` di scripts/musik.py — bukan fungsi salinan di
+# musik" adalah `musik_ada()` di scripts/music.py — bukan fungsi salinan di
 # bash, supaya tidak ada dua definisi yang bisa berbeda.
 OUTPUT_LIST="film-final.mp4, $(basename "$MAIN_V"), $(basename "$PHONE"), cover.jpg, caption.txt"
 CATATAN="I=${MAIN_I:-$RES_I} LUFS, TP=${MAIN_TP:-$RES_TP} dBTP"
@@ -651,13 +651,13 @@ fi
 CATATAN="$CATATAN; phone 720x1280"
 
 echo "→ Riwayat v${VERSI}"
-"$PYTHON" "$SCRIPT_DIR/riwayat.py" \
+"$PYTHON" "$SCRIPT_DIR/history.py" \
   --production "$ROOT" \
-  --versi "$VERSI" \
-  --durasi "$DUR_FINAL" \
-  --perubahan "${RIWAYAT_CATATAN:-finalisasi}" \
+  --version "$VERSI" \
+  --duration "$DUR_FINAL" \
+  --changes "${RIWAYAT_CATATAN:-finalize}" \
   --output "$OUTPUT_LIST" \
-  --catatan "$CATATAN" \
+  --notes "$CATATAN" \
   --template "$SCRIPT_DIR/../template/history.md.example"
 
 # ------------------------------------------------------------

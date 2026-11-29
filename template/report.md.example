@@ -1,13 +1,13 @@
 # Laporan Produksi — "{judul video}"
 
-Status: **draft / selesai**
+Status: **draft / finished**
 Versi: v{N}
 Format: vertikal 1080×1920, 30 fps, **{durasi} detik**, AAC 48 kHz mono,
 **{−16 LUFS}**, bahasa Indonesia.
 
-Semua angka di laporan ini harus berasal dari file/log yang disebut. Jangan
-menulis estimasi sebagai hasil. Kalau belum diukur, tulis **belum diukur**.
-Kalau tahap tidak dijalankan, tulis **tidak dijalankan**, bukan 0.
+Semua number di laporan ini harus berasal dari file/log yang disebut. Jangan
+menulis estimasi sebagai hasil. Kalau belum diukur, write **belum diukur**.
+Kalau tahap tidak dijalankan, write **tidak dijalankan**, bukan 0.
 
 ## Deliverables
 
@@ -39,7 +39,7 @@ Kalau tahap tidak dijalankan, tulis **tidak dijalankan**, bukan 0.
 
 Pace: **{kata}/detik** dan **{suku kata}/detik** (kata ÷ durasi film).
 Sumber: `01-research/narration.txt`, `04-audio/words.json`, `ffprobe`, dan
-`cek_naskah.py --json`. `cek_naskah.py` hanya memberi estimasi durasi; angka
+`check_narration.py --json`. `check_narration.py` hanya memberi estimasi durasi; number
 final dari `ffprobe`.
 
 > {tempel naskah di sini}
@@ -52,7 +52,7 @@ final dari `ffprobe`.
 |  |  |  |
 
 Sumber urutan visual: `01-research/storyboard.md` (beat per SID). Kalau timing di
-tabel ini berbeda dari `storyboard.md`, tulis bedanya di **Deviasi** — jangan
+tabel ini berbeda dari `storyboard.md`, write bedanya di **Deviasi** — jangan
 diam-diam mengubah tabel adegan setelah Gate 0 disetujui.
 
 ## Fakta & sumber (ringkas)
@@ -62,7 +62,7 @@ diam-diam mengubah tabel adegan setelah Gate 0 disetujui.
 |  |  | RESMI / MEDIA / DIMODELKAN |  |
 
 Angka **DIMODELKAN** hanya boleh tampil sebagai hasil hitungan yang rumusnya
-terlihat di layar, bukan sebagai spesifikasi pabrikan. Semua angka di layar
+terlihat di layar, bukan sebagai spesifikasi pabrikan. Semua number di layar
 harus ada di `01-research/facts.md`.
 
 ## Aset 3D
@@ -94,7 +94,7 @@ yang benar-benar dipakai; jangan menyalin kit ke repo publik.
 | True peak | {TP} dBTP (maks −1,5) | PASS/WARN/FAIL | `qa-final.json`, `qa/loudness.txt` |
 | Sync kata (`--sync`) | median {x}, p95 {y}, maks {z} dtk | PASS/WARN/skipped | `qa-final.json` |
 | Scan frame | {n} frame, {n} suspect | info (bukan gate) | `06-output/qa/scan.json` |
-| Scene QA | {objek/kamera/keyframe}; {lompatan/HUD/flash} | PASS/FAIL | `06-output/qa/qa-scene.json` |
+| Scene QA | {objek/camera/keyframe}; {lompatan/HUD/flash} | PASS/FAIL | `06-output/qa/qa-scene.json` |
 | Caption crops | band {…}; {n} suspect | PASS/WARN | `qa-final.json` |
 | Warna final vs plat (`--colour`) | {mean diff}/{maks} | PASS/WARN/skipped/**belum diukur** | `qa-final.json` |
 | Loudness `-nomusic` | {I} LUFS / {TP} dBTP | PASS/WARN/tidak dibuat | `qa/loudness-nomusic.txt` |
@@ -105,7 +105,7 @@ untuk warna kalau `--colour` tidak dijalankan.
 
 ## Waktu mesin vs manusia
 
-Sumber angka: `06-output/timing.json` yang ditulis `run.py` setelah tiap tahap.
+Sumber number: `06-output/timing.json` yang ditulis `run.py` setelah tiap tahap.
 Salin dari file itu; jangan mengarang atau menaksir.
 
 | Tahap | Mesin (detik) | Manusia (detik) | Catatan |
@@ -120,19 +120,19 @@ Salin dari file itu; jangan mengarang atau menaksir.
 | 8. Finalisasi |  |  | Gate 4 |
 | **Total** | `total_machine_seconds` | `total_human_seconds` |  |
 
-Waktu manusia adalah lama menunggu di titik periksa (`wait_seconds` di
+Waktu manusia adalah lama menunggu di titik check (`wait_seconds` di
 `06-output/.checkpoint-N.json`): mendengar, menonton, dan memeriksa. Waktu
 mesin dan waktu manusia dijumlah terpisah; jangan membandingkan keduanya
-seolah satu satuan kerja yang sama. Kalau sebuah tahap tidak dijalankan, tulis
+seolah satu satuan kerja yang sama. Kalau sebuah tahap tidak dijalankan, write
 "tidak dijalankan", bukan 0. Kalau `timing.json` hanya berisi sebagian tahap,
-tulis tahap lain "belum diukur".
+write tahap lain "belum diukur".
 
 ## Quality gate
 
 ### Gate manusia
 
 - [ ] Tonton sampai habis, dua kali
-- [ ] Semua angka di layar cocok dengan `facts.md`
+- [ ] Semua number di layar cocok dengan `facts.md`
 - [ ] Loudness −16 LUFS ±1 dan true peak ≤ −1,5 dBTP
 - [ ] Caption sudah diedit (hook + penjelasan + pertanyaan + hashtag)
 - [ ] Cover sudah dicek di ukuran kecil
@@ -157,7 +157,7 @@ Putusan: **TAYANG / PERBAIKI / TOLAK**.
 
 Catatan: `narator` tidak bisa dinilai dari teks. Kalau tidak ada bukti satu
 suara/satu rekaman, juri mengisi 5 netral dan menuliskannya di `masalah`.
-Skor rubrik 5 dimensi tidak boleh dikonversi menjadi 6+5; tulis
+Skor rubrik 5 dimensi tidak boleh dikonversi menjadi 6+5; write
 rubriknya.
 
 ## Deviasi dari rencana
@@ -166,7 +166,7 @@ rubriknya.
 |---|---|---|---|
 |  |  |  |  |
 
-Deviasi yang mengubah fakta/angka, durasi >65 detik, caption style, atau
+Deviasi yang mengubah fakta/number, durasi >65 detik, caption style, atau
 arsitektur render harus dihentikan dan ditanyakan ke manusia.
 
 ## Yang tidak bisa diperiksa AI
@@ -176,7 +176,7 @@ arsitektur render harus dihentikan dan ditanyakan ke manusia.
 - [ ] Angka di layar — sudah dicek manusia terhadap `facts.md`.
 - [ ] Cover dan caption posting — sudah dicek manusia di ukuran kecil.
 
-AI hanya bisa memeriksa file, angka, still/contact sheet, dan log. Contact
+AI hanya bisa memeriksa file, number, still/contact sheet, dan log. Contact
 sheet bukan playback; AI juri bukan kebenaran.
 
 ## Pelajaran
@@ -186,5 +186,5 @@ Tulis hal yang harus berubah di pipeline berikutnya, bukan pujian.
 1. {…}
 2. {…}
 
-Setiap film selesai: perbarui `docs/RUNBOOK.md` kalau ada jebakan baru yang
+Setiap film finished: perbarui `docs/RUNBOOK.md` kalau ada jebakan baru yang
 terbukti.

@@ -25,7 +25,7 @@ class TestPaletteMetalik(unittest.TestCase):
         self.assertEqual(oe.GOLD_BRIGHT, "#ffd75e")
         self.assertEqual(oe.BRONZE, "#a97142")
 
-    def test_alias_token_warna(self):
+    def test_alias_token_color(self):
         self.assertEqual(oe.GROUND, oe.SILVER)
         self.assertEqual(oe.INK, oe.OBSIDIAN)
         self.assertEqual(oe.HL, oe.GOLD_BRIGHT)
@@ -34,9 +34,9 @@ class TestPaletteMetalik(unittest.TestCase):
 
 class TestCSSMetalik(unittest.TestCase):
     def setUp(self):
-        self.css = oe.css_dasar()
+        self.css = oe.base_css()
 
-    def test_caption_tanpa_background(self):
+    def test_caption_without_background(self):
         blok = self.css[self.css.index(".caption {"):]
         blok = blok[:blok.index("}")]
         self.assertIn("background:none", blok.replace(" ", ""))
@@ -54,7 +54,7 @@ class TestCSSMetalik(unittest.TestCase):
         blok = blok[:blok.index("}")]
         self.assertIn("var(--bronze", blok)
 
-    def test_card_tema_silver_dan_obsidian(self):
+    def test_card_tema_silver_and_obsidian(self):
         self.assertIn(".card.paper", self.css)
         self.assertIn(".card.dark", self.css)
         self.assertIn(".card.steel", self.css)
@@ -63,10 +63,10 @@ class TestCSSMetalik(unittest.TestCase):
 
 
 class TestProgressBarBaru(unittest.TestCase):
-    def test_markup_progress_saja(self):
+    def test_markup_progress_only(self):
         self.assertEqual(ok.progress_bar(3.0), oe.progress())
 
-    def test_tween_tetap_ada(self):
+    def test_tween_keep_ada(self):
         tl = oe.Timeline()
         ok.progress_bar(3.0, tl)
         self.assertEqual(len(tl), 1)
@@ -75,7 +75,7 @@ class TestProgressBarBaru(unittest.TestCase):
 
 
 class TestKartuBaru(unittest.TestCase):
-    def test_title_description_tanpa_note(self):
+    def test_title_description_without_note(self):
         html = ok.text_card(
             "card-x", 0.0, 1.0, "paper", 320, 340,
             title="Judul", description="Isi kartu.",
@@ -94,7 +94,7 @@ class TestKartuBaru(unittest.TestCase):
 
 
 class TestChipMetalik(unittest.TestCase):
-    def test_chip_memakai_variabel_metal(self):
+    def test_chip_use_variabel_metal(self):
         html = oe.chip("Au", "GOLD", oe.GOLD, oe.OBSIDIAN)
         self.assertIn("--chip:#e8b923", html)
         self.assertIn("--chip-ink:#17181c", html)
@@ -102,7 +102,7 @@ class TestChipMetalik(unittest.TestCase):
 
 
 class TestSeamOut(unittest.TestCase):
-    def test_fade_dan_reset_progress(self):
+    def test_fade_and_reset_progress(self):
         tl = oe.Timeline()
         oe.loop_out(tl, 3.0)
         gabung = " ".join(tl.baris)
@@ -115,14 +115,14 @@ class TestSeamOut(unittest.TestCase):
 
 
 class TestTemplateBuild(unittest.TestCase):
-    def test_kartu_title_description(self):
+    def test_card_title_description(self):
         sumber = TEMPLATE_BUILD.read_text(encoding="utf-8")
         self.assertIn("title=", sumber)
         self.assertIn("description=", sumber)
         self.assertNotIn("body=(", sumber)
         self.assertNotIn('class="note"', sumber)
 
-    def test_tanpa_still_loop_dan_tetap_loop_out(self):
+    def test_without_still_loop_and_keep_loop_out(self):
         sumber = TEMPLATE_BUILD.read_text(encoding="utf-8")
         self.assertNotIn("oe.loop_start(", sumber)
         self.assertNotIn("oe.loop_frame(", sumber)

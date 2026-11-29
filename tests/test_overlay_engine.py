@@ -22,7 +22,7 @@ sys.path.insert(0, str(SCRIPTS))
 import overlay_engine as oe  # noqa: E402
 
 
-def muat_modul(nama: str, path: Path):
+def load_module(nama: str, path: Path):
     spec = importlib.util.spec_from_file_location(nama, path)
     assert spec is not None and spec.loader is not None
     modul = importlib.util.module_from_spec(spec)
@@ -30,7 +30,7 @@ def muat_modul(nama: str, path: Path):
     return modul
 
 
-def kata_uji(jumlah=40):
+def test_words(jumlah=40):
     """Kata sintetis pendek: 0,4 detik per kata."""
     return [
         {"word": f"k{i}", "start": i * 0.4, "end": i * 0.4 + 0.35}
@@ -39,7 +39,7 @@ def kata_uji(jumlah=40):
 
 
 class TestEngineImpor(unittest.TestCase):
-    def test_bisa_diimpor_tanpa_produksi(self):
+    def test_can_imported_without_production(self):
         """Engine tidak boleh memanggil production_root() saat diimpor."""
         with tempfile.TemporaryDirectory() as tmp:
             env = {k: v for k, v in os.environ.items()
@@ -57,18 +57,18 @@ class TestEngineImpor(unittest.TestCase):
 
 
 class TestCaption(unittest.TestCase):
-    def test_maks_6_kata_34_karakter(self):
-        chunks = oe.buat_chunks(kata_uji(40), max_kata=6, max_char=34)
+    def test_max_6_word_34_karakter(self):
+        chunks = oe.make_chunks(test_words(40), max_kata=6, max_char=34)
         self.assertTrue(chunks)
-        semua = [w["word"] for ch in chunks for w in ch]
-        self.assertEqual(semua, [w["word"] for w in kata_uji(40)])
+        all = [w["word"] for ch in chunks for w in ch]
+        self.assertEqual(all, [w["word"] for w in test_words(40)])
         for ch in chunks:
             teks = " ".join(w["word"] for w in ch)
             self.assertLessEqual(len(ch), 6, teks)
             self.assertLessEqual(len(teks), 34, teks)
 
-    def test_caption_html_karaoke_per_kata(self):
-        chunks = oe.buat_chunks(kata_uji(9), max_kata=6, max_char=34)
+    def test_caption_html_karaoke_per_word(self):
+        chunks = oe.make_chunks(test_words(9), max_kata=6, max_char=34)
         caps = oe.caption_clips(chunks, 4.0)
         tl = oe.Timeline()
         html = oe.caption_html(caps, tl, warna=oe.HL)
@@ -79,26 +79,26 @@ class TestCaption(unittest.TestCase):
 
 
 class TestLabels(unittest.TestCase):
-    def test_muat_labels_default_gagal_tanpa_file(self):
+    def test_load_labels_default_gagal_without_file(self):
         """labels.json yang hilang harus gagal keras."""
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(FileNotFoundError):
-                oe.muat_labels(None, Path(tmp))
+                oe.load_labels(None, Path(tmp))
 
 
 class TestDispatch(unittest.TestCase):
-    def test_cari_build_produksi(self):
-        entry = muat_modul("entry_overlay", ENTRY)
+    def test_find_build_production(self):
+        entry = load_module("entry_overlay", ENTRY)
         with tempfile.TemporaryDirectory() as tmp:
             produksi = Path(tmp)
             build = produksi / "05-overlay" / "build.py"
             build.parent.mkdir(parents=True)
             build.write_text("# build\n", encoding="utf-8")
-            self.assertEqual(entry.cari_build(produksi), build)
+            self.assertEqual(entry.find_build(produksi), build)
             with tempfile.TemporaryDirectory() as kosong:
-                self.assertIsNone(entry.cari_build(Path(kosong)))
+                self.assertIsNone(entry.find_build(Path(kosong)))
 class TestBerkasScene(unittest.TestCase):
-    def test_scene_dan_template_sintaks_valid(self):
+    def test_scene_and_template_sintaks_valid(self):
         berkas = [
             ROOT / "template" / "02-blender" / "scene.py.example",
             ROOT / "template" / "05-overlay" / "build.py.example",

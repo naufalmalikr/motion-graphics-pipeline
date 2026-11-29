@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# cek_rahasia.sh — pemindai rahasia ringan untuk repo ini.
+# check_secrets.sh — pemindai rahasia ringan untuk repo ini.
 #
 # Memindai file tracked (default), file staged (--staged), atau semua file di
 # disk (--all). Tanpa dependensi Python/Node; memakai `rg`, lalu `git grep`,
 # lalu `grep -R` sebagai fallback.
 #
 # Pemakaian:
-#   bash scripts/cek_rahasia.sh
-#   bash scripts/cek_rahasia.sh --staged
-#   bash scripts/cek_rahasia.sh --all
-#   bash scripts/cek_rahasia.sh --all --root /path/folder/lain
-#   bash scripts/cek_rahasia.sh --help
+#   bash scripts/check_secrets.sh
+#   bash scripts/check_secrets.sh --staged
+#   bash scripts/check_secrets.sh --all
+#   bash scripts/check_secrets.sh --all --root /path/folder/lain
+#   bash scripts/check_secrets.sh --help
 #
 # Exit: 0 = bersih, 1 = ada temuan, 2 = salah pemakaian.
 #
 # Pre-commit hook (OPSIONAL — TIDAK dipasang otomatis oleh script ini):
 #   printf '%s\n' '#!/bin/sh' \
-#     'exec bash scripts/cek_rahasia.sh --staged' > .git/hooks/pre-commit
+#     'exec bash scripts/check_secrets.sh --staged' > .git/hooks/pre-commit
 #   chmod +x .git/hooks/pre-commit
 # Hapus lagi dengan: rm .git/hooks/pre-commit
 #

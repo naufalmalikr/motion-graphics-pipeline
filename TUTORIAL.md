@@ -64,8 +64,8 @@ Voice OpenRouter: `nadine`, `tabitha`, `bram`, `gareth`, `noelle`, `meredith`, `
 ```bash
 python run.py --new "judul video"
 # isi production/<slug>/01-research/narration.txt, facts.md, storyboard.md, caption.txt, spelling.json, labels.json
-python scripts/cek_naskah.py --production production/<slug> --strict
-python scripts/cek_adegan.py --production production/<slug> --strict
+python scripts/check_narration.py --production production/<slug> --strict
+python scripts/check_storyboard.py --production production/<slug> --strict
 python run.py <slug> --tts-engine openrouter
 ```
 
@@ -147,9 +147,9 @@ Naskah:
 
 `storyboard.md`: tabel beat visual. Kolom wajib `SID`, `Objek`, `Aksi`, `Peran`; kolom tambahan seperti `Kamera`, `Latar`, `Ilustrasi`, `Gerak` ikut dihitung sebagai deskripsi shot. SID boleh rentang (`S02–S06`). Beat pertama `Hook`, beat terakhir `Loop`/`Penutup`, dan objek di beat pertama harus muncul lagi di beat terakhir — ini yang memaksa loop visual, bukan hanya loop kalimat.
 
-Beat wajib detail, bukan placeholder. Untuk setiap beat tulis: benda apa yang tampil, gerakannya bagaimana, ilustrasinya seperti apa, bagian mana yang bergerak, kamera di mana dan bergerak ke mana, serta objek apa saja di sekitarnya. Standarnya: manusia di Gate 0 sudah bisa membayangkan frame-nya tanpa bertanya. `cek_adegan.py --strict` memeriksa SID vs naskah, cakupan semua SID, urutan beat, kembalinya objek hook, serta menandai beat yang deskripsinya di bawah 8 kata atau tidak menyebut kamera. `loop_pose` (warning) menuntut beat terakhir menyebut kamera/pose kembali ke frame pertama — objek yang sama saja tidak cukup untuk seam. Ambang itu penanda kasar, bukan jaminan mutu. Rencana ini niat sutradara, bukan kode: `scene.py` tetap menerjemahkannya.
+Beat wajib detail, bukan placeholder. Untuk setiap beat tulis: benda apa yang tampil, gerakannya bagaimana, ilustrasinya seperti apa, bagian mana yang bergerak, kamera di mana dan bergerak ke mana, serta objek apa saja di sekitarnya. Standarnya: manusia di Gate 0 sudah bisa membayangkan frame-nya tanpa bertanya. `check_storyboard.py --strict` memeriksa SID vs naskah, cakupan semua SID, urutan beat, kembalinya objek hook, serta menandai beat yang deskripsinya di bawah 8 kata atau tidak menyebut kamera. `loop_pose` (warning) menuntut beat terakhir menyebut kamera/pose kembali ke frame pertama — objek yang sama saja tidak cukup untuk seam. Ambang itu penanda kasar, bukan jaminan mutu. Rencana ini niat sutradara, bukan kode: `scene.py` tetap menerjemahkannya.
 
-Gate 0: manusia menyetujui topik, fakta, adegan, label, caption, ejaan. Alat: `cek_naskah.py --strict` + `cek_adegan.py --strict`; rencana label ditinjau manusia, dan `cek_label.py --strict` dijalankan nanti sebelum tahap 6.
+Gate 0: manusia menyetujui topik, fakta, adegan, label, caption, ejaan. Alat: `check_narration.py --strict` + `check_storyboard.py --strict`; rencana label ditinjau manusia, dan `check_labels.py --strict` dijalankan nanti sebelum tahap 6.
 
 ## 6. Tahap 2 — TTS + alignment
 
@@ -368,7 +368,7 @@ Caption:
 - CSS default revamp: palet metalik (ground silver `#e9ebee`, teks obsidian `#17181c`, highlight gold `#e8b923`, progress bronze `#a97142`), caption `bottom: 300px` tanpa background dengan outline obsidian, dan hanya progress bar di bagian atas. `CAPTION_BOTTOM=300` masih di bottom 20% (butuh ≥384 px); ini exception yang disetujui manusia, bukan safe-area penuh. Jangan ubah tanpa persetujuan + tinjau still.
 - Tes render 3 detik di Gate 3.
 
-Label: `cek_label.py --strict` sebelum build; anchor hilang = FAIL, bukan label diam-diam.
+Label: `check_labels.py --strict` sebelum build; anchor hilang = FAIL, bukan label diam-diam.
 
 Default produksi: **tanpa musik, dengan SFX** (`SFX_DEFAULT=1` di `job.env`). `06_finalize.sh` memanggil `scripts/sfx_default.py` kalau `music.json` belum ada; skrip itu menulis tick halus di setiap label dan thump rendah di kalimat terakhir. Cue bisa diedit/dihapus di `music.json`. Set `SFX_DEFAULT=0` untuk mencegah cue default dibuat; hapus `music.json` kalau ingin narasi saja. Aset tidak di-commit; kit lokal + lisensi ada di `template/05-overlay/assets/sfx/README.md`, dan lisensi yang dipakai wajib dicatat di `report.md`.
 
@@ -461,13 +461,13 @@ Tanpa `--sync`/`--colour`, verdict `PASS (partial)` — tulis "belum diperiksa",
 
 | Gate | Alat | Exit / arti |
 |---|---|---|
-| 0 | `cek_naskah.py`, `cek_brand.py`, `model_kit.py validasi` | 0 PASS/WARN; 1 FAIL. |
+| 0 | `check_narration.py`, `check_brand.py`, `model_kit.py validasi` | 0 PASS/WARN; 1 FAIL. |
 | 1 | telinga manusia | Persetujuan `words.json`. |
 | 2 | `qa_scene.py` | 0 lulus; 1 defect kritis (termasuk seam kamera/objek); 2 Blender/dump gagal. |
-| 3 | `hyperframes lint/preview`, `cek_label.py` | Manual + lint. |
+| 3 | `hyperframes lint/preview`, `check_labels.py` | Manual + lint. |
 | 4 | `qa_final.py`, `ebur128` | 0 PASS/partial/WARN; 1 FAIL. |
 
-`qa_frames.py`: 0 selesai (suspect boleh ada; `run.py` memblokir critical); 1 input frame tidak ada. `cek_loop.py` (dijalankan `run.py` setelah `qa_frames.py`, sebelum encode): membandingkan frame 1 vs guard N+1 (toleransi max 4, mean 0,10, p99.9 2,0 karena EEVEE tidak byte-identik) dan melaporkan langkah 1→2, N→1, N−1→N; guard beda = exit 1, langkah janggal = warning (`--strict` menggagalkan). `cek_naskah.py`: hard fail kata >165 dan estimasi durasi >65 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 58–62 dtk dan 150–158 kata. `qa_final.py` memakai batas final: 58–62, hard fail >65.
+`qa_frames.py`: 0 selesai (suspect boleh ada; `run.py` memblokir critical); 1 input frame tidak ada. `check_loop.py` (dijalankan `run.py` setelah `qa_frames.py`, sebelum encode): membandingkan frame 1 vs guard N+1 (toleransi max 4, mean 0,10, p99.9 2,0 karena EEVEE tidak byte-identik) dan melaporkan langkah 1→2, N→1, N−1→N; guard beda = exit 1, langkah janggal = warning (`--strict` menggagalkan). `check_narration.py`: hard fail kata >165 dan estimasi durasi >65 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 58–62 dtk dan 150–158 kata. `qa_final.py` memakai batas final: 58–62, hard fail >65.
 
 AI tidak bisa menilai pace, rasa, ejaan, komposisi, timing label, atau loop. Contact sheet/crop adalah still, bukan playback.
 
@@ -482,23 +482,23 @@ AI tidak bisa menilai pace, rasa, ejaan, komposisi, timing label, atau loop. Con
 | VRAM habis | Turunkan `SPP` ke 8 atau resolusi 720×1280. |
 | Render hitam total | `tl.seek(0)`, `paused: true`, `hyperframes lint`. |
 | Aset tidak tampil | Jalankan dari `05-overlay/`; path relatif ke `index.html`. |
-| Caption telat/awal | `words.json`, `script.json`/`sentences`, anchor `labels.json`; `cek_label.py --strict`. |
+| Caption telat/awal | `words.json`, `script.json`/`sentences`, anchor `labels.json`; `check_labels.py --strict`. |
 | Caption terpotong | `qa-final.json` → `caption_crops`; `CAPTION_BOTTOM`; still manusia. |
 | Model 3D hilang/tekstur pink | `model_kit.py siapkan`; cek `includes` glTF; checksum di `models.json`. |
 | Model raksasa/miring | `kit.model(size=...)`; `rotation` radian; cek bounding box di preview. |
 | Kredit model tidak muncul | `models.json` kosong/`credit: false`; cek `06-output/model-credits.txt`. |
-| Brand guard menolak | Ganti kata `bedah` dengan dibongkar/dibuka/dijelaskan; jalankan `cek_brand.py --json`. |
+| Brand guard menolak | Ganti kata `bedah` dengan dibongkar/dibuka/dijelaskan; jalankan `check_brand.py --json`. |
 | Loudness gagal | `qa/loudness.txt`: TP sumber, mode, limiter. Jangan longgarkan target. |
 | Frame hitam/suspect | `qa_frames.py`, `scan.json`, crop; lalu `rerender_plate.sh --range`. |
-| Guard N+1 hilang/tidak sama dengan frame 1 | `cek_loop.py` + `qa_scene.py` (`seam`); pastikan `scene.frame_end` = N+1 dan semua kurva siklik (nilai + kecepatan) di frame 1/N+1. |
-| Loop terasa berhenti di sambungan | `cek_loop.py` langkah N→1 vs 1→2; `qa_scene.py` warning `loop_kecepatan_kamera`/`loop_zoom_kamera`; jangan tambal dengan still frame — perbaiki kurva. |
+| Guard N+1 hilang/tidak sama dengan frame 1 | `check_loop.py` + `qa_scene.py` (`seam`); pastikan `scene.frame_end` = N+1 dan semua kurva siklik (nilai + kecepatan) di frame 1/N+1. |
+| Loop terasa berhenti di sambungan | `check_loop.py` langkah N→1 vs 1→2; `qa_scene.py` warning `loop_kecepatan_kamera`/`loop_zoom_kamera`; jangan tambal dengan still frame — perbaiki kurva. |
 | `--resume` menolak | Hash scene berubah; cek still lalu `--force` (arsip) atau `--range`. |
 | `--resume` melewati frame rusak | Manifest hanya cek keberadaan; `qa_frames.py` + render ulang rentang. |
 | Film tanpa suara | Buka `film-final.mp4`, bukan `film-silent.mp4`. |
 | Sync kata gagal | `qa_final.py --sync`; schema `words.json`; jangan oper dict ke `token_transkrip`. |
 | Output versi tertimpa | `VERSION` di `job.env`/env; `history.md`. |
 | `?? .venv` | Symlink worktree; jangan commit. |
-| Temuan `cek_rahasia.sh` | Hapus key dari file tracked; pindahkan ke `tts/openrouter/api-key`/env. |
+| Temuan `check_secrets.sh` | Hapus key dari file tracked; pindahkan ke `tts/openrouter/api-key`/env. |
 
 ## 15. Biaya & waktu
 
@@ -534,4 +534,4 @@ Waktu kreatif (scene baru, overlay, iterasi naskah) bisa menambah beberapa jam. 
 
 Tanpa transisi berlebihan, partikel, motion blur, atau musik dramatis.
 
-Alat pendukung: `scripts/ref_teardown.py` + `prompts/REFERENSI.md`, `scripts/kinerja.py` (metrik), `docs/production-record.md.example` (catatan per film).
+Alat pendukung: `scripts/ref_teardown.py` + `prompts/REFERENSI.md`, `scripts/performance.py` (metrik), `docs/production-record.md.example` (catatan per film).

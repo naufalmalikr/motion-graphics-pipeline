@@ -1,7 +1,7 @@
 # Rencana adegan — fixture selftest
 
 Rencana 2 beat untuk naskah fixture 2 kalimat (S01–S02). Bukan isi film.
-Dipakai `tests/selftest.sh` untuk menguji `scripts/cek_adegan.py --strict`.
+Dipakai `tests/selftest.sh` untuk menguji `scripts/check_storyboard.py --strict`.
 
 | SID | Objek | Aksi | Kamera | Peran |
 |---|---|---|---|---|

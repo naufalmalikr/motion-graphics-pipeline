@@ -134,7 +134,7 @@ daripada kepadatan angka.
 - 150–158 kata untuk 58–62 detik; pace **2,57 kata/detik** (154 WPM).
 - Diukur dengan edge-tts `id-ID-ArdiNeural --rate +15%`: naskah contoh
   150 kata menjadi **58,34 detik**. 158 kata sekitar 61,4 detik.
-- `NASKAH.md`, `cek_naskah.py`, `AGENTS.md`, dan `04_tts_align.py` sudah
+- `NASKAH.md`, `check_narration.py`, `AGENTS.md`, dan `04_tts_align.py` sudah
   disesuaikan.
 - Risiko: istilah teknis lebih sulit dicerna; Gate 1 wajib dengar di HP.
 
@@ -209,13 +209,13 @@ Jumlah kata: **150** (target 150–158 untuk 60 detik pada ~154 WPM).
    wajib, tapi tidak harus mengulang kalimat pertama.
 4. **Angka:** maksimal 1–2 angka per naskah; semua angka tetap wajib ada di
    `facts.md` dengan label sumber.
-5. **Kalimat panjang:** batas `cek_naskah.py` dinaikkan dari 15 ke **18 kata**;
+5. **Kalimat panjang:** batas `check_narration.py` dinaikkan dari 15 ke **18 kata**;
    di atas 18 tetap WARN.
 
 Perubahan yang sudah diterapkan:
 
 - `prompts/NASKAH.md`: target 150–158, hard fail >165, blok GAYA baru.
-- `scripts/cek_naskah.py`: target/warn/fail, pace 2,57, durasi 58–62/65,
+- `scripts/check_narration.py`: target/warn/fail, pace 2,57, durasi 58–62/65,
   suku kata 345, kalimat 18.
 - `scripts/04_tts_align.py`: target 150–158, hard fail 165, edge rate +15%,
   Google `speaking_rate=1.15`.

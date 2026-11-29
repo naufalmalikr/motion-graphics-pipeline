@@ -23,15 +23,15 @@ def _cek(status, fail=None, warn=None):
 
 
 class HitungVerdictTest(unittest.TestCase):
-    def test_semua_ok_pass(self):
+    def test_all_ok_pass(self):
         checks = {
             "format": _cek("ok"),
             "loudness": _cek("ok"),
             "contact_sheet": _cek("ok"),
             "caption_crops": _cek("ok"),
         }
-        self.assertEqual(qa_final.hitung_verdict(checks), "PASS")
-        self.assertEqual(qa_final.checks_skipped(checks), [])
+        self.assertEqual(qa_final.compute_verdict(checks), "PASS")
+        self.assertEqual(qa_final.skipped_checks(checks), [])
 
     def test_colour_sync_skipped_pass_partial(self):
         checks = {
@@ -40,32 +40,32 @@ class HitungVerdictTest(unittest.TestCase):
             "sync": _cek("skipped"),
             "colour": _cek("skipped"),
         }
-        self.assertEqual(qa_final.hitung_verdict(checks), "PASS (partial)")
-        self.assertEqual(qa_final.checks_skipped(checks), ["sync", "colour"])
+        self.assertEqual(qa_final.compute_verdict(checks), "PASS (partial)")
+        self.assertEqual(qa_final.skipped_checks(checks), ["sync", "colour"])
 
-    def test_warn_tetap_warn(self):
+    def test_warn_keep_warn(self):
         checks = {
             "format": _cek("ok"),
             "colour": _cek("skipped"),
             "caption_crops": _cek("warn", warn=["caption_crops: uji"]),
         }
-        self.assertEqual(qa_final.hitung_verdict(checks), "WARN")
+        self.assertEqual(qa_final.compute_verdict(checks), "WARN")
 
-    def test_fail_menang_atas_skipped(self):
+    def test_fail_menang_top_skipped(self):
         checks = {
             "format": _cek("ok"),
             "colour": _cek("skipped"),
             "loudness": _cek("fail", fail=["loudness: uji"]),
         }
-        self.assertEqual(qa_final.hitung_verdict(checks), "FAIL")
+        self.assertEqual(qa_final.compute_verdict(checks), "FAIL")
 
-    def test_status_fail_tanpa_pesan_tetap_fail(self):
+    def test_status_fail_without_message_keep_fail(self):
         checks = {"format": {"status": "fail", "detail": {}}}
-        self.assertEqual(qa_final.hitung_verdict(checks), "FAIL")
+        self.assertEqual(qa_final.compute_verdict(checks), "FAIL")
 
-    def test_status_warn_tanpa_pesan_tetap_warn(self):
+    def test_status_warn_without_message_keep_warn(self):
         checks = {"format": {"status": "warn", "detail": {}}}
-        self.assertEqual(qa_final.hitung_verdict(checks), "WARN")
+        self.assertEqual(qa_final.compute_verdict(checks), "WARN")
 
 
 if __name__ == "__main__":

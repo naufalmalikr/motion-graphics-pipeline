@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""kinerja.py — ranking analytics produksi dari `production/*/performance.md`.
+"""performance.py — ranking analytics produksi dari `production/*/performance.md`.
 
 Prompt pemilihan topik membaca performance.md bila ada; lihat improvement-plan P2-2.
 
 Pakai:
-    python3 scripts/kinerja.py
-    python3 scripts/kinerja.py --root tests/fixtures/kinerja
-    python3 scripts/kinerja.py --json
-    python3 scripts/kinerja.py --min-views 1000
-    python3 scripts/kinerja.py --today 2026-11-27
+    python3 scripts/performance.py
+    python3 scripts/performance.py --root tests/fixtures/performance
+    python3 scripts/performance.py --json
+    python3 scripts/performance.py --min-views 1000
+    python3 scripts/performance.py --today 2026-11-27
 
 Yang dibaca: satu baris tabel = satu platform untuk satu produksi. Urutan
 kolom bebas selama nama header dikenali. Angka boleh ditulis `1.2k`,
@@ -208,10 +208,10 @@ def parse_seconds(value) -> float | None:
     match = re.search(r"\d+(?:[.,]\d+)?", text)
     if not match:
         return None
-    number = float(match.group(0).replace(",", "."))
+    number_data = float(match.group(0).replace(",", "."))
     if re.search(r"\b(menit|mnt|min)\b", text):
-        number *= 60
-    return number
+        number_data *= 60
+    return number_data
 
 
 def parse_avg_watch(value) -> tuple[float | None, float | None]:
@@ -385,10 +385,10 @@ def last_word_end(production_dir: Path) -> float | None:
     if not isinstance(words, list):
         return None
     ends = []
-    for word in words:
-        if isinstance(word, dict):
+    for word_data in words:
+        if isinstance(word_data, dict):
             try:
-                ends.append(float(word["end"]))
+                ends.append(float(word_data["end"]))
             except (KeyError, TypeError, ValueError):
                 continue
     return max(ends) if ends else None
@@ -430,7 +430,7 @@ def film_duration(production_dir: Path) -> tuple[float | None, str | None]:
 # ------------------------------------------------------------
 # Analisis
 # ------------------------------------------------------------
-def find_kinerja_files(root: Path) -> list[tuple[str, Path]]:
+def find_performance_files(root: Path) -> list[tuple[str, Path]]:
     if not root.is_dir():
         return []
     found: list[tuple[str, Path]] = []
@@ -559,7 +559,7 @@ def make_record(
 
 
 def load_records(root: Path, today: date) -> tuple[list[dict], list[str], int]:
-    files = find_kinerja_files(root)
+    files = find_performance_files(root)
     records: list[dict] = []
     warnings: list[str] = []
 

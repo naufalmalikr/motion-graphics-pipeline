@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cek_brand.py — pastikan kata brand terlarang tidak ada di konten produksi.
+"""check_brand.py — pastikan kata brand terlarang tidak ada di konten produksi.
 
 Yang dipindai (kalau ada):
 
@@ -30,7 +30,7 @@ import brand_guard  # noqa: E402
 from prodpaths import production_root  # noqa: E402
 
 # Path relatif terhadap folder produksi.
-FILE_AKTIF = (
+FILE_ACTIVE = (
     "01-research/narration.txt",
     "01-research/caption.txt",
     "01-research/facts.md",
@@ -55,10 +55,10 @@ def _root(produksi: str | None) -> Path:
     return production_root()
 
 
-def periksa(produksi: str | Path, caption: str | Path | None = None) -> list[dict]:
+def check(produksi: str | Path, caption: str | Path | None = None) -> list[dict]:
     """Kembalikan daftar temuan: path, baris, kata, isi baris."""
     root = Path(produksi).resolve()
-    target = [root / rel for rel in FILE_AKTIF]
+    target = [root / rel for rel in FILE_ACTIVE]
     if caption:
         target.append(Path(caption).expanduser().resolve())
 
@@ -72,13 +72,13 @@ def periksa(produksi: str | Path, caption: str | Path | None = None) -> list[dic
             print(f"⚠️  Tidak bisa membaca {path}: {err}", file=sys.stderr)
             continue
         for nomor, baris in enumerate(teks.splitlines(), start=1):
-            kata = brand_guard.temukan(baris)
-            if not kata:
+            word = brand_guard.temukan(baris)
+            if not word:
                 continue
             temuan.append({
                 "path": str(path),
                 "line": nomor,
-                "words": kata,
+                "words": word,
                 "text": baris.strip()[:160],
             })
     return temuan
@@ -100,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     root = _root(args.production)
-    temuan = periksa(root, args.caption)
+    temuan = check(root, args.caption)
 
     if args.json:
         print(json.dumps({"production": str(root), "findings": temuan},

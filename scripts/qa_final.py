@@ -103,14 +103,14 @@ def stream_of(probe: dict, jenis: str) -> dict | None:
     return None
 
 
-def angka(nilai, default=None):
+def number(nilai, default=None):
     try:
         return float(nilai)
     except (TypeError, ValueError):
         return default
 
 
-def frame_no(detik: float, fps: float = FPS) -> int:
+def frame_number(detik: float, fps: float = FPS) -> int:
     return max(0, int(round(detik * fps)))
 
 
@@ -151,7 +151,7 @@ def font(size: int):
     return ImageFont.load_default()
 
 
-def label_kotak(draw, xy, teks: str, ukuran: int = 22,
+def label_box(draw, xy, teks: str, ukuran: int = 22,
                 fg=(255, 255, 255), bg=(0, 0, 0)):
     f = font(ukuran)
     kiri, atas, kanan, bawah = draw.textbbox((0, 0), teks, font=f)
@@ -177,13 +177,13 @@ def check_format(video: Path) -> dict:
             "_fail": ["format: file tidak punya stream video"],
         }
 
-    durasi = angka(fmt.get("duration")) or angka(v.get("duration"))
+    durasi = number(fmt.get("duration")) or number(v.get("duration"))
     fps_pecahan = v.get("r_frame_rate", "0/0")
     try:
         fps = float(Fraction(fps_pecahan))
     except (ValueError, ZeroDivisionError):
         fps = 0.0
-    frame_aktual = int(angka(v.get("nb_frames"), 0) or 0)
+    frame_aktual = int(number(v.get("nb_frames"), 0) or 0)
     frame_harap = round(durasi * FPS) if durasi else None
 
     detail = {
@@ -198,9 +198,9 @@ def check_format(video: Path) -> dict:
         "duration": round(durasi, 3) if durasi else None,
         "nb_frames": frame_aktual or None,
         "expected_frames": frame_harap,
-        "size_bytes": angka(fmt.get("size"), 0),
+        "size_bytes": number(fmt.get("size"), 0),
         "audio_codec": a.get("codec_name") if a else None,
-        "audio_sample_rate": int(angka(a.get("sample_rate"), 0)) if a else None,
+        "audio_sample_rate": int(number(a.get("sample_rate"), 0)) if a else None,
         "audio_channels": a.get("channels") if a else None,
     }
 
@@ -325,7 +325,7 @@ def check_contact_sheet(video: Path, durasi: float, qa_dir: Path,
         }
 
     waktu = [0.5 + i * (durasi - 1.0) / (jumlah - 1) for i in range(jumlah)]
-    nomor = [frame_no(t) for t in waktu]
+    nomor = [frame_number(t) for t in waktu]
 
     with tempfile.TemporaryDirectory(prefix="qa-sheet-") as tmp:
         try:
@@ -360,7 +360,7 @@ def check_contact_sheet(video: Path, durasi: float, qa_dir: Path,
             y = pad + (i // kolom) * (480 + pad)
             sheet.paste(thumb, (x, y))
             detik = waktu[i] if i < len(waktu) else i
-            label_kotak(gambar, (x + 6, y + 6), f"{detik:.1f}s",
+            label_box(gambar, (x + 6, y + 6), f"{detik:.1f}s",
                         ukuran=20)
 
         out = qa_dir / "contact-sheet.jpg"
@@ -384,7 +384,7 @@ def check_contact_sheet(video: Path, durasi: float, qa_dir: Path,
 # ---------------------------------------------------------------
 # 4. Caption crops
 # ---------------------------------------------------------------
-def _kotak_caption(arr) -> list[int] | None:
+def _box_caption(arr) -> list[int] | None:
     """Bounding box kotak caption (gelap netral) relatif terhadap band.
 
     Latar film bisa gelap dan berwarna; kotak caption punya isi hampir
@@ -432,7 +432,7 @@ def check_caption_crops(video: Path, durasi: float, qa_dir: Path) -> dict:
         ("setelah-hilang", max(0.5, durasi - 2.8), False),
     ]
 
-    nomor = [frame_no(t) for _, t, _ in titik]
+    nomor = [frame_number(t) for _, t, _ in titik]
 
     with tempfile.TemporaryDirectory(prefix="qa-caption-") as tmp:
         try:
@@ -466,7 +466,7 @@ def check_caption_crops(video: Path, durasi: float, qa_dir: Path) -> dict:
             with Image.open(path) as im:
                 crop = im.convert("RGB").crop(CAPTION_BAND)
             arr = np.asarray(crop)
-            bbox = _kotak_caption(arr)
+            bbox = _box_caption(arr)
             label, detik, harus_ada = titik[i]
 
             ada = bbox is not None
@@ -505,7 +505,7 @@ def check_caption_crops(video: Path, durasi: float, qa_dir: Path) -> dict:
             y = gap + i * (tinggi + gap)
             strip.paste(crop, (0, y))
             teks = f"{label} {detik:.1f}s"
-            label_kotak(gambar, (6, y + 6), teks, ukuran=22,
+            label_box(gambar, (6, y + 6), teks, ukuran=22,
                         fg=(255, 255, 255), bg=(0, 0, 0))
             if bbox:
                 gambar.rectangle(
@@ -535,7 +535,7 @@ def check_caption_crops(video: Path, durasi: float, qa_dir: Path) -> dict:
 _WHISPER: dict = {}
 
 
-def _muat_whisper():
+def _load_whisper():
     from faster_whisper import WhisperModel
 
     if _WHISPER.get("model") is not None:
@@ -556,18 +556,18 @@ def _muat_whisper():
 
 
 def _transkrip(video: Path) -> tuple[list[dict], dict]:
-    model, device = _muat_whisper()
+    model, device = _load_whisper()
     segments, info = model.transcribe(
         str(video), language="id", word_timestamps=True,
         beam_size=5, condition_on_previous_text=False,
     )
-    kata = []
+    word = []
     for seg in segments:
         for w in (seg.words or []):
             teks = (w.word or "").strip()
             if not teks:
                 continue
-            kata.append({"word": teks,
+            word.append({"word": teks,
                          "start": float(w.start),
                          "end": float(w.end)})
     meta = {
@@ -577,7 +577,7 @@ def _transkrip(video: Path) -> tuple[list[dict], dict]:
             float(getattr(info, "language_probability", 0.0)), 3),
         "duration": round(float(getattr(info, "duration", 0.0)), 2),
     }
-    return kata, meta
+    return word, meta
 
 
 def check_sync(video: Path, root: Path) -> dict:
@@ -610,13 +610,13 @@ def check_sync(video: Path, root: Path) -> dict:
     # align_captions menghitung production_root() saat diimpor; arahkan dulu.
     os.environ.setdefault("MGP_PRODUCTION", str(root))
     from align_captions import (  # noqa: E402
-        muat_words, normalisasi, sejajarkan, selaraskan, token_naskah,
+        load_words, normalize, align_pairs, align, narration_tokens,
     )
 
-    naskah = naskah_path.read_text(encoding="utf-8").strip()
+    narration = naskah_path.read_text(encoding="utf-8").strip()
     # Schema baru (dict) harus dinormalkan ke list dulu; selaraskan() dan
     # token_transkrip() hanya menerima list kata.
-    words_json, _ = muat_words(words_path)
+    words_json, _ = load_words(words_path)
     asr_words, meta = _transkrip(video)
 
     if not asr_words:
@@ -626,18 +626,18 @@ def check_sync(video: Path, root: Path) -> dict:
             "_warn": ["sync: ASR tidak menghasilkan kata"],
         }
 
-    kata_kontrak = selaraskan(naskah, words_json)
-    kata_asr = selaraskan(naskah, asr_words)
-    asli = token_naskah(naskah)
+    kata_kontrak = align(narration, words_json)
+    kata_asr = align(narration, asr_words)
+    asli = narration_tokens(narration)
 
     # Hanya bandingkan kata yang benar-benar cocok di kedua sisi, supaya
     # kata hasil interpolasi tidak menambah derau.
-    def indeks_cocok(kata: list[dict]) -> set[int]:
-        a = [normalisasi(w) for w in asli]
-        b = [normalisasi(w.get("word", "")) for w in kata]
-        return {i for i, _ in sejajarkan(a, b)}
+    def index_cocok(word: list[dict]) -> set[int]:
+        a = [normalize(w) for w in asli]
+        b = [normalize(w.get("word", "")) for w in word]
+        return {i for i, _ in align_pairs(a, b)}
 
-    cocok = indeks_cocok(words_json) & indeks_cocok(asr_words)
+    cocok = index_cocok(words_json) & index_cocok(asr_words)
     if len(cocok) < 20:
         cocok = set(range(len(asli)))
 
@@ -712,7 +712,7 @@ def check_colour(video: Path, root: Path, durasi: float) -> dict:
 
     waktu = [durasi * (i + 0.5) / COLOUR_SAMPLES
              for i in range(COLOUR_SAMPLES)]
-    nomor = [frame_no(t) for t in waktu]
+    nomor = [frame_number(t) for t in waktu]
     x1, y1, x2, y2 = COLOUR_BAND
 
     with tempfile.TemporaryDirectory(prefix="qa-colour-") as tmp:
@@ -780,13 +780,13 @@ def check_colour(video: Path, root: Path, durasi: float) -> dict:
 # ---------------------------------------------------------------
 # Verdict
 # ---------------------------------------------------------------
-def checks_skipped(checks: dict) -> list[str]:
+def skipped_checks(checks: dict) -> list[str]:
     """Nama check yang statusnya ``skipped`` (mis. colour/sync tidak diminta)."""
     return [nama for nama, cek in checks.items()
             if cek.get("status") == "skipped"]
 
 
-def hitung_verdict(checks: dict) -> str:
+def compute_verdict(checks: dict) -> str:
     """Verdict murni dari status/_fail/_warn tiap check.
 
     - ``FAIL`` kalau ada check fail atau pesan ``_fail``.
@@ -800,7 +800,7 @@ def hitung_verdict(checks: dict) -> str:
         return "FAIL"
     if warn or any(cek.get("status") == "warn" for cek in checks.values()):
         return "WARN"
-    if checks_skipped(checks):
+    if skipped_checks(checks):
         return "PASS (partial)"
     return "PASS"
 
@@ -808,7 +808,7 @@ def hitung_verdict(checks: dict) -> str:
 # ---------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------
-def pilih_video(root: Path) -> Path:
+def select_video(root: Path) -> Path:
     out = root / "06-output"
     final = out / "film-final.mp4"
     if final.is_file():
@@ -842,12 +842,12 @@ def main() -> int:
     root = production_root()
     lewati = {s.strip().lower() for item in args.skip
               for s in item.split(",") if s.strip()}
-    video = pilih_video(root)
+    video = select_video(root)
     qa_dir = root / "06-output" / "qa"
     qa_dir.mkdir(parents=True, exist_ok=True)
 
     probe = ffprobe_json(video)
-    durasi = angka(probe.get("format", {}).get("duration"), 0.0) or 0.0
+    durasi = number(probe.get("format", {}).get("duration"), 0.0) or 0.0
 
     checks: dict[str, dict] = {}
     checks["format"] = check_format(video)
@@ -886,8 +886,8 @@ def main() -> int:
             "_fail": [], "_warn": [],
         }
 
-    verdict = hitung_verdict(checks)
-    dilewati = checks_skipped(checks)
+    verdict = compute_verdict(checks)
+    dilewati = skipped_checks(checks)
 
     fail, warn = [], []
     for nama, cek in checks.items():
@@ -900,7 +900,7 @@ def main() -> int:
         "generated_at": datetime.now(timezone.utc).strftime(
             "%Y-%m-%dT%H:%M:%SZ"),
         "checks": checks,
-        "checks_skipped": dilewati,
+        "skipped_checks": dilewati,
         "verdict": verdict,
         "fail": fail,
         "warn": warn,
@@ -920,7 +920,7 @@ def main() -> int:
     # -----------------------------------------------------------
     tanda = {"ok": "[ok]  ", "warn": "[warn]", "fail": "[fail]",
              "skipped": "[skip]"}
-    ringkas = {
+    summary_line = {
         "format": lambda d: (
             f"{d.get('codec')} {d.get('width')}x{d.get('height')} "
             f"{d.get('fps')} {d.get('pix_fmt')} "
@@ -955,7 +955,7 @@ def main() -> int:
     print(f"video     {rel(video)}")
     for nama, cek in checks.items():
         detail = cek.get("detail", {})
-        teks = ringkas.get(nama, lambda d: "")(detail)
+        teks = summary_line.get(nama, lambda d: "")(detail)
         print(f"  {tanda.get(cek['status'], '[?]   ')} {nama:<14} {teks}")
 
     for pesan in fail:

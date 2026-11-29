@@ -38,12 +38,12 @@ flowchart LR
 
 | Tahap | Input | Output | Cek |
 |---|---|---|---|
-| 1 | topik disetujui | `01-research/narration.txt`, `facts.md`, `storyboard.md` (beat detail), `caption.txt`, `spelling.json`, `labels.json` | `cek_naskah.py`, `cek_adegan.py` |
+| 1 | topik disetujui | `01-research/narration.txt`, `facts.md`, `storyboard.md` (beat detail), `caption.txt`, `spelling.json`, `labels.json` | `check_narration.py`, `check_storyboard.py` |
 | 2 | naskah, ejaan | `narration.wav`, `narration-clean.wav`, `words.json`, `script.json` | Gate 1 |
 | 3 | `words.json`, audio | `scene.blend` (frame_end = N+1), `preview.png` | `qa_scene.py`, `preview_cues.py` |
-| 4 | `scene.blend` (render N+1) | `03-plate/f_*.png` (1..N+1; N+1 guard), `manifest.json` | `qa_frames.py`, `cek_loop.py` |
-| 5 | frame PNG | `plate.mp4` (N frame; guard N+1 tidak diencode) | `cek_loop.py` |
-| 6 | `words.json`, naskah, plate, labels, musik opsional | `index.html` | `cek_label.py`, `hyperframes lint` |
+| 4 | `scene.blend` (render N+1) | `03-plate/f_*.png` (1..N+1; N+1 guard), `manifest.json` | `qa_frames.py`, `check_loop.py` |
+| 5 | frame PNG | `plate.mp4` (N frame; guard N+1 tidak diencode) | `check_loop.py` |
+| 6 | `words.json`, naskah, plate, labels, musik opsional | `index.html` | `check_labels.py`, `hyperframes lint` |
 | 7 | `index.html`, plate | `film-silent.mp4` | — |
 | 8 | `film-silent.mp4`, audio, caption | `film-final.mp4`, versi, phone, `cover.jpg`, `caption.txt`, `history.md` | `qa_final.py` |
 
@@ -54,7 +54,7 @@ flowchart LR
 | Item | Target | Gagal / catatan |
 |---|---|---|
 | Durasi final | **58–62 dtk** | **>65 dtk = FAIL**. 62–65 = WARN, bukan PASS. |
-| Naskah | **150–158 kata** | **>165 = FAIL**; 140–149 dan 159–165 = WARN di `cek_naskah.py` tetapi tetap di luar target. |
+| Naskah | **150–158 kata** | **>165 = FAIL**; 140–149 dan 159–165 = WARN di `check_narration.py` tetapi tetap di luar target. |
 | Caption karaoke | maks **6 kata / 34 karakter** | Dicek saat build dan Gate 3, bukan gate angka terpisah. |
 | Loudness | **−16 LUFS ±1** | `qa_final.py` ±1 LU; `06_finalize.sh` lebih ketat ±0,5 LU. |
 | True peak | **≤ −1,5 dBTP** | Di atas batas = FAIL; perbaiki sumber, jangan naikkan ambang. |
@@ -65,26 +65,26 @@ flowchart LR
 | Audio | default: tanpa musik, SFX label + punchline (`SFX_DEFAULT=1`); musik opt-in | `music.gain_db` maks **−18 dB**; aset tidak di-commit; anchor SFX hilang = gagal keras. |
 | Narator | satu suara, satu request | Maks 2 take tanpa persetujuan. |
 
-Catatan: `cek_naskah.py` hard fail kata >165 dan estimasi durasi >65 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 150–158 kata dan 58–62 dtk; jangan memakai ambang script sebagai izin. Pace target ~154 WPM (edge-tts `--rate +15%`).
+Catatan: `check_narration.py` hard fail kata >165 dan estimasi durasi >65 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 150–158 kata dan 58–62 dtk; jangan memakai ambang script sebagai izin. Pace target ~154 WPM (edge-tts `--rate +15%`).
 
 ## 4. Gate dan exit code
 
 | Gate | Alat | Manusia |
 |---|---|---|
-| 0 | `cek_naskah.py`, `cek_adegan.py`, `CHECKPOINTS.md` | Setujui topik, fakta, rencana adegan detail, rencana label, caption, ejaan. Untuk setiap beat, pastikan sudah terbayang: benda, gerakan, ilustrasi, bagian yang bergerak, kamera, dan objek sekitar. Baca WARN, bukan hanya verdict. `cek_label.py` menyusul sebelum tahap 6. |
+| 0 | `check_narration.py`, `check_storyboard.py`, `CHECKPOINTS.md` | Setujui topik, fakta, rencana adegan detail, rencana label, caption, ejaan. Untuk setiap beat, pastikan sudah terbayang: benda, gerakan, ilustrasi, bagian yang bergerak, kamera, dan objek sekitar. Baca WARN, bukan hanya verdict. `check_labels.py` menyusul sebelum tahap 6. |
 | 1 | telinga + `ffprobe` + `words.json` | Dengar di HP; cek pace, ejaan, jeda; setujui `words.json`. |
 | 2 | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` | Buka `preview.png` + 3–5 still; cek komposisi, kamera, crop, safe area. Baca `seam`: frame 1 vs N+1 harus sama, kecepatan harus menyambung. |
-| 3 | `cek_label.py --strict`, `hyperframes lint/preview` | Cek label/anchor, caption tidak overlap, tes render 3 detik. |
+| 3 | `check_labels.py --strict`, `hyperframes lint/preview` | Cek label/anchor, caption tidak overlap, tes render 3 detik. |
 | 4 | `qa_final.py`, `ebur128` | Tonton dua kali; cek hook, tempo, loop, angka, caption, cover, loudness/format. |
 
 | Alat | Exit 0 | Exit 1 | Exit 2 |
 |---|---|---|---|
-| `cek_naskah.py` | PASS (WARN tetap 0) | ada FAIL | — |
-| `cek_adegan.py` | PASS (WARN tetap 0) | ada FAIL | — |
+| `check_narration.py` | PASS (WARN tetap 0) | ada FAIL | — |
+| `check_storyboard.py` | PASS (WARN tetap 0) | ada FAIL | — |
 | `qa_scene.py` | lulus | defect kritis (atau WARN dengan `--strict`) | Blender/dump gagal |
-| `cek_label.py` | lulus | ada FAIL | — |
+| `check_labels.py` | lulus | ada FAIL | — |
 | `qa_frames.py` | selesai; suspect boleh ada, critical memblokir encode | input frame tidak ada | — |
-| `cek_loop.py` | frame 1 vs guard N+1 dalam toleransi | guard beda/hilang (atau warning dengan `--strict`) | jobcfg gagal |
+| `check_loop.py` | frame 1 vs guard N+1 dalam toleransi | guard beda/hilang (atau warning dengan `--strict`) | jobcfg gagal |
 | `qa_final.py` | PASS, PASS (partial), atau WARN | FAIL | — |
 
 `qa_final.py` tidak menjalankan `--sync`/`--colour` secara default. Tanpa keduanya, verdict `PASS (partial)`; tulis "belum diperiksa", bukan "lulus".
@@ -93,11 +93,11 @@ Catatan: `cek_naskah.py` hard fail kata >165 dan estimasi durasi >65 dtk; `--str
 
 ```bash
 # Gate 0
-python scripts/cek_naskah.py --production production/<slug> --strict
-python scripts/cek_adegan.py --production production/<slug> --strict
+python scripts/check_narration.py --production production/<slug> --strict
+python scripts/check_storyboard.py --production production/<slug> --strict
 
 # Label (setelah words.json, sebelum tahap 6)
-python scripts/cek_label.py --production production/<slug> --strict
+python scripts/check_labels.py --production production/<slug> --strict
 
 # Gate 2
 python scripts/qa_scene.py --production production/<slug> --strict
@@ -105,17 +105,17 @@ python scripts/preview_cues.py --production production/<slug>
 
 # Sebelum encode
 python scripts/qa_frames.py --production production/<slug>
-python scripts/cek_loop.py --production production/<slug>
+python scripts/check_loop.py --production production/<slug>
 
 # Musik (opsional; cek schema tanpa aset)
-python scripts/musik.py validasi --production production/<slug> --allow-missing
+python scripts/music.py validasi --production production/<slug> --allow-missing
 
 # Gate 4 lengkap
 python scripts/qa_final.py --production production/<slug> --sync --colour
 
 # Lain
 bash tests/selftest.sh
-bash scripts/cek_rahasia.sh
+bash scripts/check_secrets.sh
 python scripts/jobcfg.py --production production/<slug> --key DUR
 python scripts/jobcfg.py --production production/<slug> --key FRAMES
 ```
@@ -167,15 +167,15 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 ### 6.7 Arti `--production` tidak seragam
 
-- `qa_scene.py`/`qa_frames.py`/`cek_loop.py`: relatif ke **cwd**; `--production .` dari folder produksi benar.
-- `cek_label.py`/`qa_final.py`: lewat `prodpaths.production_root()`; non-absolut dicoba ke root repo lalu cwd.
+- `qa_scene.py`/`qa_frames.py`/`check_loop.py`: relatif ke **cwd**; `--production .` dari folder produksi benar.
+- `check_labels.py`/`qa_final.py`: lewat `prodpaths.production_root()`; non-absolut dicoba ke root repo lalu cwd.
 - `overlay_engine.py`: non-absolut hanya ke **root repo**; jangan `--production .` dari folder produksi.
 - Aman: jalankan dari folder produksi tanpa `--production`, atau dari root dengan `--production production/<slug>`.
 
 ### 6.8 Label dan caption
 
 - Label dari `01-research/labels.json` + anchor kata; bukan detik hardcoded.
-- Anchor hilang = FAIL; `cek_label.py --strict` sebelum tahap 6.
+- Anchor hilang = FAIL; `check_labels.py --strict` sebelum tahap 6.
 - Caption dari `words.json` + `overlay_engine.buat_chunks` (6 kata/34 karakter); `qa_final.py` mengecek posisi/keberadaan di band, bukan jumlah kata.
 - `overlay_engine.laporkan_safe_area()` hanya info, bukan gate.
 
@@ -208,7 +208,7 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 - Kata `bedah` dan turunannya dilarang di naskah, caption, label, cover, dan teks 3D.
 - Semua produksi punya `BRAND_GUARD=1`; `run.py` dan `06_finalize.sh` menolak kata itu.
-- `cek_brand.py -p production/<slug>` bisa dijalankan manual; `report.md`/`history.md` tidak dipindai karena historis.
+- `check_brand.py -p production/<slug>` bisa dijalankan manual; `report.md`/`history.md` tidak dipindai karena historis.
 
 ### 6.12 Loop scene: render N+1, encode N
 
@@ -219,7 +219,7 @@ Tidak ada mode loop lain. Setiap produksi memakai scene siklik:
   menurunkan `frame_end` ke N: guard hilang dan encode menolak.
 - Frame `1..N` diencode dengan `-frames:v N`; frame `N+1` adalah guard dan
   tidak pernah masuk video. Langkah N→1 karena itu sama dengan N→N+1.
-- `cek_loop.py` membandingkan frame 1 vs N+1 dengan toleransi max 4, mean 0,10,
+- `check_loop.py` membandingkan frame 1 vs N+1 dengan toleransi max 4, mean 0,10,
   p99.9 2,0. EEVEE/GPU tidak byte-identik (1–2 LSB, lihat
   `docs/benchmark-render-gpu.md`); jangan ganti ke hash.
 - `qa_scene.py` memeriksa scene, bukan piksel: posisi/rotasi/ortho kamera dan
@@ -238,32 +238,32 @@ Tidak ada mode loop lain. Setiap produksi memakai scene siklik:
 | Gejala | Cek dulu |
 |---|---|
 | Durasi beda dari `job.env` | `jobcfg --key DUR/FRAMES`; `words.json` (`dur/offset/tail`); jumlah frame; `ffprobe`. |
-| Naskah lolos kata tapi durasi aneh | `cek_naskah.py --json`; pace hanya estimasi; durasi final dari `ffprobe`. |
-| Objek hook tidak kembali di akhir | `cek_adegan.py --strict`; beat terakhir di `storyboard.md` harus menyebut kamera/pose kembali ke frame pertama (`loop_pose`); still di sekitar `total − 0,5 dtk`. Guard N+1 tidak diencode, jadi frame terakhir video adalah N, bukan still. |
-| Beat terasa beda dari bayangan saat Gate 0 | `cek_adegan.py --strict`; detailkan ulang beat itu di `storyboard.md` (benda, gerak, ilustrasi, bagian bergerak, kamera, sekitar); minta persetujuan manusia sebelum render. |
-| Caption telat/awal | `words.json`, `script.json`/`sentences`, anchor `labels.json`, `cek_label.py --strict`. |
+| Naskah lolos kata tapi durasi aneh | `check_narration.py --json`; pace hanya estimasi; durasi final dari `ffprobe`. |
+| Objek hook tidak kembali di akhir | `check_storyboard.py --strict`; beat terakhir di `storyboard.md` harus menyebut kamera/pose kembali ke frame pertama (`loop_pose`); still di sekitar `total − 0,5 dtk`. Guard N+1 tidak diencode, jadi frame terakhir video adalah N, bukan still. |
+| Beat terasa beda dari bayangan saat Gate 0 | `check_storyboard.py --strict`; detailkan ulang beat itu di `storyboard.md` (benda, gerak, ilustrasi, bagian bergerak, kamera, sekitar); minta persetujuan manusia sebelum render. |
+| Caption telat/awal | `words.json`, `script.json`/`sentences`, anchor `labels.json`, `check_labels.py --strict`. |
 | Caption terpotong | `qa-final.json` → `caption_crops`; `CAPTION_BOTTOM`; still manusia. |
 | `caption_crops` WARN `setelah-hilang` | Cek kata terakhir `words.json`; heuristik `durasi−2,8 dtk` bisa false positive kalau narasi berjalan sampai akhir. Jangan ubah ambang; jelaskan di laporan. |
 | Loudness gagal | `qa/loudness.txt`: TP sumber, mode, limiter, hasil. |
 | True peak > −1,5 dBTP | Retry limiter di log; perbaiki sumber, bukan ambang. |
 | Frame hitam/suspect | `qa_frames.py`, `scan.json`, crop; lalu `rerender_plate.sh --range`. |
-| Guard N+1 hilang / encode menolak | `jobcfg --key RENDER_FRAMES`; `02_render_plate.sh` (frame_end = N+1); manifest `last`; `cek_loop.py`. |
-| Loop terasa berhenti di sambungan | `cek_loop.py` bandingkan langkah N→1 vs 1→2; `qa_scene.py` warning `loop_kecepatan_kamera`/`loop_zoom_kamera`; perbaiki kurva, jangan tambal still. |
+| Guard N+1 hilang / encode menolak | `jobcfg --key RENDER_FRAMES`; `02_render_plate.sh` (frame_end = N+1); manifest `last`; `check_loop.py`. |
+| Loop terasa berhenti di sambungan | `check_loop.py` bandingkan langkah N→1 vs 1→2; `qa_scene.py` warning `loop_kecepatan_kamera`/`loop_zoom_kamera`; perbaiki kurva, jangan tambal still. |
 | Model 3D hilang/tekstur pink | `model_kit.py siapkan`; cek `includes` glTF; `sha256`/`md5`. |
 | Model raksasa/miring | `kit.model(size=...)`; `rotation` radian; cek bounding box. |
 | Caption tidak ada kredit model | `models.json` kosong, `credit: false`, atau blok sudah ada; cek `model-credits.txt`. |
-| Brand guard menolak | Ganti kata `bedah` dengan dibongkar/dibuka/dijelaskan; cek `cek_brand.py --json`. |
+| Brand guard menolak | Ganti kata `bedah` dengan dibongkar/dibuka/dijelaskan; cek `check_brand.py --json`. |
 | `--resume` melompati frame rusak | Manifest hanya cek keberadaan; scan + render ulang. |
 | `--resume` menolak | Hash berubah; cek still, lalu `--force`/`--range`. |
 | Overlay hitam total | `tl.seek(0)`, `paused: true`, `hyperframes lint`. |
 | HyperFrames tidak ditemukan | `node --version`, `npx --no-install hyperframes --version`, PATH. |
 | Film tanpa suara | Buka `film-final.mp4`, bukan `film-silent.mp4`. |
 | Sync kata gagal | `qa_final.py --sync`; schema `words.json`; jangan oper dict ke `token_transkrip`. |
-| Label tidak muncul | `cek_label.py --strict`; SID/kata anchor; `labels.json`. |
+| Label tidak muncul | `check_labels.py --strict`; SID/kata anchor; `labels.json`. |
 | Versi tertimpa | `VERSION` di `job.env`/env; `history.md`. |
 | Phone tidak dibuat | Log `06_finalize.sh`; ffmpeg `scale=720:1280`; ruang disk. |
 | `?? .venv` | Symlink worktree; jangan commit. |
-| Temuan `cek_rahasia.sh` | Hapus key dari file tracked; pindah ke `tts/openrouter/api-key`/env. |
+| Temuan `check_secrets.sh` | Hapus key dari file tracked; pindah ke `tts/openrouter/api-key`/env. |
 | Folder produksi tidak ditemukan | cwd salah atau `--production` relatif; jalankan dari produksi atau root. |
 | Musik/SFX tidak terdengar | `music.json`, `SFX_DEFAULT`, file aset di `assets/sfx/`, anchor SFX, `qa/loudness-nomusic.txt`. |
 

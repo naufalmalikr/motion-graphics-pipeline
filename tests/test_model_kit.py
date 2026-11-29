@@ -36,7 +36,7 @@ class BasisModel(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def tulis_manifest(self, models=None, **tambahan):
+    def write_manifest(self, models=None, **tambahan):
         data = {"schema": 1, "models": models if models is not None else []}
         data.update(tambahan)
         path = self.root / "01-research" / "models.json"
@@ -62,12 +62,12 @@ class BasisModel(unittest.TestCase):
 
 
 class TestManifest(BasisModel):
-    def test_tanpa_manifest_kosong(self):
-        self.assertEqual(mk.muat(self.root), [])
+    def test_without_manifest_empty(self):
+        self.assertEqual(mk.load(self.root), [])
 
-    def test_muat_dan_path_cache(self):
-        self.tulis_manifest([self.entri()])
-        models = mk.muat(self.root)
+    def test_load_and_path_cache(self):
+        self.write_manifest([self.entri()])
+        models = mk.load(self.root)
         self.assertEqual(len(models), 1)
         self.assertEqual(models[0].id, "kubus")
         self.assertEqual(models[0].license_name, "CC0 1.0")
@@ -77,38 +77,38 @@ class TestManifest(BasisModel):
             / "cube.gltf",
         )
 
-    def test_lisensi_nc_ditolak(self):
-        self.tulis_manifest([self.entri(license="CC-BY-NC-4.0")])
+    def test_license_nc_rejected(self):
+        self.write_manifest([self.entri(license="CC-BY-NC-4.0")])
         with self.assertRaises(mk.ModelError):
-            mk.muat(self.root)
+            mk.load(self.root)
 
-    def test_cc_by_tidak_boleh_credit_false(self):
-        self.tulis_manifest([self.entri(license="CC-BY-4.0", credit=False)])
+    def test_cc_by_tidak_allowed_credit_false(self):
+        self.write_manifest([self.entri(license="CC-BY-4.0", credit=False)])
         with self.assertRaises(mk.ModelError):
-            mk.muat(self.root)
+            mk.load(self.root)
 
-    def test_id_duplikat_ditolak(self):
-        self.tulis_manifest([self.entri(), self.entri()])
+    def test_id_duplicate_rejected(self):
+        self.write_manifest([self.entri(), self.entri()])
         with self.assertRaises(mk.ModelError):
-            mk.muat(self.root)
+            mk.load(self.root)
 
-    def test_include_path_traversal_ditolak(self):
-        self.tulis_manifest([
+    def test_include_path_traversal_rejected(self):
+        self.write_manifest([
             self.entri(includes={"../keluar.bin": self.tekstur.as_uri()})
         ])
         with self.assertRaises(mk.ModelError):
-            mk.muat(self.root)
+            mk.load(self.root)
 
-    def test_schema_asing_ditolak(self):
-        self.tulis_manifest([], schema=2)
+    def test_schema_foreign_rejected(self):
+        self.write_manifest([], schema=2)
         with self.assertRaises(mk.ModelError):
-            mk.muat(self.root)
+            mk.load(self.root)
 
 
 class TestSiapkan(BasisModel):
-    def test_unduh_ke_cache_dan_lock(self):
-        self.tulis_manifest([self.entri()])
-        models = mk.siapkan(self.root)
+    def test_download_to_cache_and_lock(self):
+        self.write_manifest([self.entri()])
+        models = mk.prepare(self.root)
         self.assertEqual(len(models), 1)
         cache = self.root / "02-blender" / "assets" / "models" / "kubus"
         self.assertEqual((cache / "cube.gltf").read_text(), self.model.read_text())
@@ -118,21 +118,21 @@ class TestSiapkan(BasisModel):
         self.assertEqual(lock["models"][0]["id"], "kubus")
         self.assertEqual(lock["models"][0]["file"], "cube.gltf")
 
-    def test_offline_gagal_kalau_cache_belum_ada(self):
-        self.tulis_manifest([self.entri()])
+    def test_offline_gagal_if_cache_not_yet_ada(self):
+        self.write_manifest([self.entri()])
         with self.assertRaises(mk.ModelError):
-            mk.siapkan(self.root, offline=True)
+            mk.prepare(self.root, offline=True)
 
-    def test_checksum_beda_gagal(self):
-        self.tulis_manifest([self.entri(sha256="0" * 64)])
+    def test_checksum_diff_gagal(self):
+        self.write_manifest([self.entri(sha256="0" * 64)])
         with self.assertRaises(mk.ModelError):
-            mk.siapkan(self.root)
+            mk.prepare(self.root)
 
 
 class TestKredit(BasisModel):
-    def test_kredit_memuat_lisensi_sumber_dan_perubahan(self):
-        self.tulis_manifest([self.entri()])
-        teks = mk.kredit_teks(self.root)
+    def test_credit_memuat_license_source_and_changes(self):
+        self.write_manifest([self.entri()])
+        teks = mk.credit_text(self.root)
         self.assertIn("Kredit model 3D:", teks)
         self.assertIn('"Kubus CC0" oleh Seniman Uji', teks)
         self.assertIn("CC0 1.0", teks)
@@ -140,32 +140,32 @@ class TestKredit(BasisModel):
         self.assertIn("Diskalakan untuk uji", teks)
         self.assertNotIn("bedah", teks.casefold())
 
-    def test_sisip_sebelum_hashtag_dan_tidak_duplikat(self):
-        self.tulis_manifest([self.entri()])
+    def test_insert_before_hashtag_and_tidak_duplicate(self):
+        self.write_manifest([self.entri()])
         caption = self.root / "caption.txt"
         caption.write_text(
             "Hook pertanyaan?\n\nPenjelasan singkat.\n\n#sains #fyp\n",
             encoding="utf-8",
         )
 
-        self.assertTrue(mk.sisipkan_kredit(self.root, caption))
+        self.assertTrue(mk.insert_credit(self.root, caption))
         teks = caption.read_text(encoding="utf-8")
         self.assertLess(teks.index("Kredit model 3D:"), teks.index("#sains"))
         self.assertTrue((self.root / "model-credits.txt").is_file())
 
-        self.assertFalse(mk.sisipkan_kredit(self.root, caption))
+        self.assertFalse(mk.insert_credit(self.root, caption))
         self.assertEqual(teks.count("Kredit model 3D:"), 1)
 
-    def test_tanpa_model_tidak_mengubah_caption(self):
+    def test_without_model_tidak_change_caption(self):
         caption = self.root / "caption.txt"
         asli = "Hook?\n\n#fyp\n"
         caption.write_text(asli, encoding="utf-8")
-        self.assertFalse(mk.sisipkan_kredit(self.root, caption))
+        self.assertFalse(mk.insert_credit(self.root, caption))
         self.assertEqual(caption.read_text(encoding="utf-8"), asli)
 
 
 class TestPolyHaven(BasisModel):
-    def test_tambah_polyhaven_dari_api_mock(self):
+    def test_add_polyhaven_from_api_mock(self):
         info = {
             "name": "Kettle Uji",
             "authors": {"Seniman A": "All", "Seniman B": "Texturing"},
@@ -190,7 +190,7 @@ class TestPolyHaven(BasisModel):
             return info if "/info/" in url else files
 
         with mock.patch.object(mk, "_get_json", side_effect=fake_get):
-            model = mk.tambah_polyhaven(self.root, "kettle", model_id="kettle-uji")
+            model = mk.add_polyhaven(self.root, "kettle", model_id="kettle-uji")
 
         self.assertEqual(model.id, "kettle-uji")
         self.assertEqual(model.title, "Kettle Uji")

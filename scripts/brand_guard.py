@@ -6,15 +6,15 @@ muncul di naskah, caption, label overlay, cover, atau teks 3D. Modul ini
 murni string: tidak membaca file dan tidak butuh Blender.
 
 Dipakai oleh:
-- `cek_naskah.py` (naskah + caption produksi);
-- `cek_brand.py` (scan file aktif produksi);
+- `check_narration.py` (naskah + caption produksi);
+- `check_brand.py` (scan file aktif produksi);
 - label overlay dan teks 3D di produksi.
 """
 
 from __future__ import annotations
 
 # casefold: "BEDAH", "Bedah", "dibedah", "bedahwarna" semuanya tertangkap.
-KATA_TERLARANG = ("bedah",)
+WORD_TERLARANG = ("bedah",)
 
 
 def temukan(teks: str) -> list[str]:
@@ -22,10 +22,10 @@ def temukan(teks: str) -> list[str]:
     if not teks:
         return []
     lipat = teks.casefold()
-    return [kata for kata in KATA_TERLARANG if kata in lipat]
+    return [word for word in WORD_TERLARANG if word in lipat]
 
 
-def pastikan_bersih(teks: str, konteks: str = "teks") -> None:
+def ensure_clean(teks: str, konteks: str = "teks") -> None:
     """Naikkan ValueError kalau `teks` memuat kata terlarang."""
     ketemu = temukan(teks)
     if ketemu:

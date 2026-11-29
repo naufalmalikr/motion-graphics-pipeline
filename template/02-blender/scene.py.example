@@ -42,7 +42,7 @@ for _induk in [FILE.parent, *FILE.parent.parents]:
 else:
     raise SystemExit("ERROR: scripts/scene_kit.py tidak ditemukan.")
 
-from scene_kit import jalankan  # noqa: E402
+from scene_kit import run  # noqa: E402
 
 
 def bangun(kit, ktx):
@@ -57,13 +57,13 @@ def bangun(kit, ktx):
     scene = ktx.scene
 
     # Studio silver netral: latar dan lantai memakai abu logam, bukan krem.
-    kit.dunia((0.60, 0.62, 0.66), 0.62)
+    kit.world((0.60, 0.62, 0.66), 0.62)
 
     kit.plane(20, (0, 0, 0),
               kit.material("floor", (0.72, 0.74, 0.78), 0.48, metallic=0.12))
 
     model_id = "benda"  # ganti dengan id di 01-research/models.json
-    if kit.ada_model(model_id):
+    if kit.has_model(model_id):
         ref = kit.model(model_id, location=(0, 0, 0), size=1.8)
         print(f"[OK] model 3D: {ref.model.title} ({ref.model.license_name})")
     else:
@@ -76,9 +76,9 @@ def bangun(kit, ktx):
              kit.material("tinta", (0.78, 0.52, 0.10), 0.30,
                           metallic=0.40), size=0.45)
 
-    cam, target = kit.kamera("cam_utama", (4.5, -5.5, 3.8),
+    cam, target = kit.camera("cam_utama", (4.5, -5.5, 3.8),
                              (0, 0, 0.8), 6.0)
-    kit.lampu((3.0, -4.0, 6.0), 400, 5.0, (1.0, 0.98, 0.95), target)
+    kit.lamp((3.0, -4.0, 6.0), 400, 5.0, (1.0, 0.98, 0.95), target)
     scene.camera = cam
 
     # Kamera siklik: frame 1 dan frame N+1 (guard) punya nilai DAN turunan
@@ -96,4 +96,4 @@ def bangun(kit, ktx):
 
 
 if __name__ == "__main__":
-    jalankan(bangun, __file__)
+    run(bangun, __file__)
