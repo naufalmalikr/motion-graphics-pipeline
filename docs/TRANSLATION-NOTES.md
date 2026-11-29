@@ -100,3 +100,25 @@ If a string is **input to the film**, **matched by a checker**, **compared in
 code**, or **printed from stored data**, leave it. If a string is **read by a
 human operator** (docstring, comment, error message, help text, report
 heading), it is English.
+
+## 8. Checker report keys
+
+`check_narration.py`, `check_storyboard.py`, and `check_labels.py` emit a report
+dict (via `--json` and consumed by their own `print_human_report`). Those keys
+are English now: `metrics`, `summary`, `beat_count`, `label_count`,
+`storyboard_path`, `narration_path`, `facts_path`, and the `metrics` sub-keys
+(`word`, `syllables`, `estimated_seconds`, `tail_seconds`, `numbers_checked`,
+`numbers_missing`, `important_numbers_missing`, `unit_numbers_missing`,
+`numbers_ignored`, `longest_sentence_words`).
+
+`tests/test_report_keys.py` runs the three real CLIs against the selftest
+fixtures and fails if a read points at a key nothing writes. Keep that test:
+the failure mode is a `KeyError` inside the human report, which only appears
+when an operator runs the gate.
+
+## 9. Words/alignment report keys
+
+`04_tts_align.py` emits `narration_count`, `heard_count`, `monotonic`,
+`going_backwards`, `short_duration`, `large_gap`, `not_allowed`. These are
+contract keys asserted by `tests/test_words_schema.py`; do not rename them
+without updating that test.
