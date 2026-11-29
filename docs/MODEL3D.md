@@ -1,34 +1,34 @@
-# Model 3D open source
+# Open-source 3D models
 
-Tujuan: benda utama di scene diambil dari model open source yang sudah punya
-bentuk, material, dan tekstur. Primitif hanya untuk set (lantai, meja, bidang),
-teks 3D, dan elemen grafis. Ini bukan aturan estetika; ini aturan lisensi dan
-kualitas: model hasil script sering terlihat seperti kubus, dan aset pihak
-ketiga wajib dikreditkan.
+Goal: the main object in the scene comes from an open-source model that already
+has shape, materials, and textures. Primitives are only for sets (floor, table,
+planes), 3D text, and graphic elements. This is not an aesthetic rule; it is a
+license and quality rule: script-generated models often look like cubes, and
+third-party assets must be credited.
 
-## Alur
+## Flow
 
-1. Cari model di sumber berlisensi jelas (lihat daftar di bawah).
-2. Tambahkan entri ke `01-research/models.json` (atau lewat
-   `tambah-polyhaven`).
-3. Jalankan `siapkan` untuk mengunduh ke `02-blender/assets/models/<id>/`.
-4. Di `02-blender/scene.py`, panggil `kit.model("<id>", ...)`.
-5. Finalisasi menambahkan blok kredit ke `06-output/caption.txt`.
+1. Find a model from a clearly licensed source (see the list below).
+2. Add an entry to `01-research/models.json` (or via
+   `add-polyhaven`).
+3. Run `prepare` to download it to `02-blender/assets/models/<id>/`.
+4. In `02-blender/scene.py`, call `kit.model("<id>", ...)`.
+5. Finalization adds the credit block to `06-output/caption.txt`.
 
 ```bash
-python scripts/model_kit.py -p production/<slug> tambah-polyhaven <slug> --id <id>
-python scripts/model_kit.py -p production/<slug> validasi
-python scripts/model_kit.py -p production/<slug> siapkan
+python scripts/model_kit.py -p production/<slug> add-polyhaven <slug> --id <id>
+python scripts/model_kit.py -p production/<slug> validate
+python scripts/model_kit.py -p production/<slug> prepare
 blender -b --python production/<slug>/02-blender/scene.py
-python scripts/model_kit.py -p production/<slug> kredit \
+python scripts/model_kit.py -p production/<slug> credit \
   --caption production/<slug>/06-output/caption.txt
 ```
 
-`run.py` menjalankan `siapkan` otomatis sebelum tahap 3 kalau manifest berisi
-model. `06_finalize.sh` menulis kredit otomatis. Perintah manual di atas untuk
-menguji atau memperbarui satu bagian saja.
+`run.py` runs `prepare` automatically before stage 3 if the manifest contains
+models. `06_finalize.sh` writes the credit automatically. The manual commands
+above are for testing or updating only one part.
 
-## Schema `01-research/models.json`
+## `01-research/models.json` schema
 
 ```json
 {
@@ -54,98 +54,100 @@ menguji atau memperbarui satu bagian saja.
 }
 ```
 
-| Field | Wajib | Arti |
+| Field | Required | Meaning |
 |---|---|---|
-| `id` | ya | Nama pendek unik; huruf/angka/`.`/`_`/`-`. |
-| `title` | ya | Judul aset di halaman sumber. |
-| `author` | ya | Nama pembuat/penulis aset. |
-| `license` | ya | `CC0-1.0`, `CC-BY-4.0`, `CC-BY-3.0`, `CC-BY-2.5`, atau `PUBLIC-DOMAIN`. |
-| `source` | ya | URL halaman aset (bukan file langsung). |
-| `url` | ya | URL file utama (`https://`, `file://`, atau `local:` untuk uji). |
-| `file` | tidak | Nama file di cache; default dari basename URL. |
-| `sha256` / `md5` | tidak | Checksum file utama; sangat dianjurkan. |
-| `includes` | tidak | File pendamping glTF/OBJ: `{path: url}`. |
-| `changes` | tidak | Perubahan yang dilakukan; dipakai di atribusi. |
-| `usage` | tidak | Catatan pemakaian di scene/laporan. |
-| `credit` | tidak | Default `true`. CC BY tidak boleh `false`. |
+| `id` | yes | Short unique name; letters/digits/`.`/`_`/`-`. |
+| `title` | yes | Asset title on the source page. |
+| `author` | yes | Name of the asset creator/author. |
+| `license` | yes | `CC0-1.0`, `CC-BY-4.0`, `CC-BY-3.0`, `CC-BY-2.5`, or `PUBLIC-DOMAIN`. |
+| `source` | yes | Asset page URL (not the direct file). |
+| `url` | yes | Main file URL (`https://`, `file://`, or `local:` for testing). |
+| `file` | no | File name in the cache; defaults to the URL basename. |
+| `sha256` / `md5` | no | Checksum of the main file; strongly recommended. |
+| `includes` | no | Companion glTF/OBJ files: `{path: url}`. |
+| `changes` | no | Changes made; used in attribution. |
+| `usage` | no | Usage note in the scene/report. |
+| `credit` | no | Default `true`. CC BY cannot be `false`. |
 
-`local:` berarti path relatif ke folder produksi, mis.
-`local:02-blender/assets/models/kettle/kettle.glb`. Cocok untuk aset yang
-sudah diunduh manual dari arsip zip. File tetap disalin ke cache.
+`local:` means a path relative to the production folder, e.g.
+`local:02-blender/assets/models/kettle/kettle.glb`. Suitable for assets already
+downloaded manually from a zip archive. The file is still copied to the cache.
 
-## Lisensi
+## License
 
-| Lisensi | Atribusi | Boleh diubah | Catatan |
+| License | Attribution | May be modified | Notes |
 |---|---:|---:|---|
-| CC0 1.0 | tidak wajib | ya | Pipeline tetap menulis kredit. |
-| CC BY 4.0/3.0/2.5 | wajib | ya | Wajib sebut perubahan. |
-| Public Domain | tidak wajib | ya | NASA, Smithsonian, dsb. |
-| CC BY-SA | wajib | ya | **Ditolak**: share-alike membingungkan untuk video. |
-| CC BY-NC | wajib | ya | **Ditolak**: kanal bisa dimonetisasi. |
-| CC BY-ND | wajib | tidak | **Ditolak**: scene mengubah skala/potongan. |
-| Tanpa lisensi jelas | — | — | **Ditolak**. |
+| CC0 1.0 | not required | yes | The pipeline still writes credit. |
+| CC BY 4.0/3.0/2.5 | required | yes | Changes must be stated. |
+| Public Domain | not required | yes | NASA, Smithsonian, etc. |
+| CC BY-SA | required | yes | **Rejected**: share-alike is confusing for video. |
+| CC BY-NC | required | yes | **Rejected**: the channel can be monetized. |
+| CC BY-ND | required | no | **Rejected**: the scene changes scale/crops. |
+| No clear license | — | — | **Rejected**. |
 
-Sumber yang lazim:
+Common sources:
 
-- **Poly Haven** — CC0, model + tekstur, API stabil.
-- **ambientCG** — CC0, tekstur dan beberapa model.
-- **Kenney** — CC0, kit game/low-poly.
+- **Poly Haven** — CC0, models + textures, stable API.
+- **ambientCG** — CC0, textures and some models.
+- **Kenney** — CC0, game/low-poly kits.
 - **Quaternius** — CC0, low-poly.
-- **Poly Pizza** — campuran CC0/CC BY; cek per aset.
+- **Poly Pizza** — mix of CC0/CC BY; check per asset.
 - **Smithsonian Open Access** — CC0.
-- **NASA 3D Resources** — public domain (cek notis per aset).
-- **Google Scanned Objects** — CC BY 4.0; wajib atribusi.
+- **NASA 3D Resources** — public domain (check the notice per asset).
+- **Google Scanned Objects** — CC BY 4.0; attribution required.
 
-Jangan mengandalkan mesin pencari. Buka halaman aset, baca lisensinya, dan
-simpan URL halaman itu di `source`. Kalau lisensi berubah di sumber, manifest
-tetap catatan yang bisa diaudit.
+Do not rely on search engines. Open the asset page, read its license, and save
+that page URL in `source`. If the license changes at the source, the manifest is
+still an auditable record.
 
-## Impor di Blender
+## Import in Blender
 
 ```python
 ref = kit.model("kettle", location=(0, 0, 0), size=2.0)
-# size = panjang sisi terpanjang; rotation dalam radian; align base/center/none
-kit.visibilitas(ref.semua, [(0.0, 12.0)], ktx.frame_end, ktx.durasi)
+# size = longest side length; rotation in radians; align base/center/none
+kit.visibility(ref.all, [(0.0, 12.0)], ktx.frame_end, ktx.duration)
 ```
 
-Yang dilakukan `kit.model()`:
+What `kit.model()` does:
 
-- impor GLB/glTF/OBJ/FBX/STL/USD dari cache;
-- buang kamera/lampu bawaan model supaya tidak mengubah lighting produksi;
-- hitung bounding box, pusatkan XY, taruh alas di z=0 (`align="base"`);
-- skala ke `size`, rotasi, dan taruh di `location`;
-- pertahankan material/tekstur asli kecuali `material=` diberikan;
-- catat `id/title/author/license/source` di root dan dump scene.
+- imports GLB/glTF/OBJ/FBX/STL/USD from the cache;
+- removes the model's built-in cameras/lights so they do not change the production lighting;
+- computes the bounding box, centers XY, puts the base at z=0 (`align="base"`);
+- scales to `size`, rotates, and places at `location`;
+- keeps the original materials/textures unless `material=` is given;
+- records `id/title/author/license/source` at the root and dumps the scene.
 
-Untuk cutaway, terapkan boolean ke mesh model seperti objek biasa. Untuk
-animasi bagian, cari object name di `ref.objects` atau `bpy.data.objects`.
+For a cutaway, apply a boolean to the model mesh like any other object. For part
+animation, find the object name in `ref.objects` or `bpy.data.objects`.
 
-## Kredit di caption
+## Credit in the caption
 
-Contoh blok yang ditulis otomatis:
+Example block written automatically:
 
 ```text
 Kredit model 3D:
 - "Vintage Electric Kettle" oleh SV Garip. Lisensi: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Sumber: https://polyhaven.com/a/vintage_electric_kettle. Diubah: Diskalakan dan ditempatkan untuk komposisi film.
 ```
 
-Blok disisipkan sebelum baris hashtag. Kalau caption sudah memuat
-`Kredit model 3D:`, blok tidak diduplikasi. `06-output/model-credits.txt`
-disimpan sebagai salinan audit.
+The block is in Bahasa Indonesia because the posting caption is in Bahasa
+Indonesia. The block is inserted before the hashtag line. If the caption already
+contains `Kredit model 3D:`, the block is not duplicated.
+`06-output/model-credits.txt` is saved as an audit copy.
 
-## Jebakan
+## Pitfalls
 
-| Gejala | Penyebab / solusi |
+| Symptom | Cause / fix |
 |---|---|
-| `Model ... tidak ada di manifest` | `id` salah atau `models.json` belum diisi. |
-| `belum ada di cache` | Jalankan `model_kit.py ... siapkan` (butuh internet). |
-| Tekstur pink/hitam | `includes` glTF belum lengkap; tambahkan `textures/*` dan `.bin`. |
-| Model raksasa/kecil | `size` adalah panjang terpanjang, bukan skala mentah. |
-| Model miring | Rotasi glTF Y-up sudah ditangani importer; cek `rotation` manual. |
-| Model menutupi layar | Kamera orthographic; turunkan `size` atau geser `location`. |
-| Checksum gagal | File sumber berubah; perbarui `sha256`/`md5` setelah verifikasi. |
-| Lisensi ditolak | Ganti aset; jangan memaksa NC/ND/SA. |
-| Caption tidak berubah | Tidak ada model dengan `credit: true`, atau blok sudah ada. |
+| `Model ... tidak ada di manifest` | Wrong `id` or `models.json` not filled in. |
+| `belum ada di cache` | Run `model_kit.py ... prepare` (needs internet). |
+| Pink/black textures | glTF `includes` is incomplete; add `textures/*` and `.bin`. |
+| Model too large/small | `size` is the longest side, not a raw scale. |
+| Tilted model | The importer already handles glTF Y-up rotation; check manual `rotation`. |
+| Model covers the screen | Orthographic camera; lower `size` or shift `location`. |
+| Checksum fails | The source file changed; update `sha256`/`md5` after verification. |
+| License rejected | Replace the asset; do not force NC/ND/SA. |
+| Caption unchanged | No model with `credit: true`, or the block already exists. |
 
-Model cache **tidak di-commit**. `scene.blend` yang disimpan mengacu ke file
-cache; kalau cache dihapus, build ulang scene (`.blend` memang regenerable).
+The model cache is **not committed**. A saved `scene.blend` references the cache
+files; if the cache is deleted, rebuild the scene (`.blend` is indeed
+regenerable).

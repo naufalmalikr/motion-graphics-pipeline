@@ -88,7 +88,7 @@ class CheckOverlayLabelsTest(unittest.TestCase):
             message = output.getvalue()
             self.assertIn("labels.json", message)
             self.assertIn("--strict", message)
-            self.assertIn("wajib", message)
+            self.assertIn("required", message)
 
     def test_labels_present_still_runs_strict_check(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -173,7 +173,7 @@ class CheckPrerequisitesTest(unittest.TestCase):
                     run.check_prerequisites(production, [2], False)
 
             message = output.getvalue()
-            self.assertIn("150-158 kata", message)
+            self.assertIn("150-158 words", message)
             self.assertNotIn("95-130", message)
 
 

@@ -59,7 +59,7 @@ class ResolvePauseTest(unittest.TestCase):
             run.resolve_pause_stages("8", False, False)
         message = str(ctx.exception)
         self.assertIn("--yes", message)
-        self.assertIn("non-interaktif", message)
+        self.assertIn("non-interactive", message)
 
     def test_explicit_none_allowed_on_non_tty(self):
         self.assertEqual(run.resolve_pause_stages("none", False, False), set())
@@ -151,7 +151,7 @@ class CheckpointTest(unittest.TestCase):
             data = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(data["stage"], 2)
             self.assertEqual(data["name"], "Suara + alignment")
-            self.assertEqual(data["decision"], "lanjut")
+            self.assertEqual(data["decision"], "continue")
             self.assertGreaterEqual(data["wait_seconds"], 0)
             self.assertEqual(data["note"], "")
             self.assertEqual(data["started_at"], "2026-11-26T10:00:00+07:00")
@@ -163,7 +163,7 @@ class CheckpointTest(unittest.TestCase):
                 )
             )
             self.assertEqual(time["checkpoints"][0]["stage"], 2)
-            self.assertEqual(time["checkpoints"][0]["decision"], "lanjut")
+            self.assertEqual(time["checkpoints"][0]["decision"], "continue")
             self.assertGreaterEqual(time["total_human_seconds"], 0)
 
     def test_cancel_exits_non_zero_and_records_cancel(self):
@@ -183,7 +183,7 @@ class CheckpointTest(unittest.TestCase):
                     encoding="utf-8"
                 )
             )
-            self.assertEqual(data["decision"], "batal")
+            self.assertEqual(data["decision"], "cancel")
 
     def test_unknown_answer_asked_again(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -201,7 +201,7 @@ class CheckpointTest(unittest.TestCase):
                     encoding="utf-8"
                 )
             )
-            self.assertEqual(data["decision"], "lanjut")
+            self.assertEqual(data["decision"], "continue")
 
     def test_eof_assumed_cancel(self):
         def input_eof(_):
@@ -279,7 +279,7 @@ class TimingTest(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 7)
 
             data = json.loads(recording.path.read_text(encoding="utf-8"))
-            self.assertEqual(data["stages"][0]["status"], "gagal")
+            self.assertEqual(data["stages"][0]["status"], "failed")
             self.assertEqual(data["stages"][0]["stage"], 4)
             self.assertGreaterEqual(data["stages"][0]["seconds"], 0)
 

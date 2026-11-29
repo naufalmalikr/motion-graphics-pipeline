@@ -89,18 +89,18 @@ _MAX_SFX = 24
 
 
 class MusikError(ValueError, SystemExit):
-    """music.json tidak valid / aset hilang.
+    """music.json is invalid / an asset is missing.
 
-    Mewarisi ``ValueError`` (unit test) sekaligus ``SystemExit`` (pola script
-    pipeline: berhenti dengan pesan jelas, bukan traceback).
+    Inherits ``ValueError`` (unit tests) as well as ``SystemExit`` (pipeline
+    script pattern: stop with a clear message, not a traceback).
     """
 
     def __str__(self) -> str:
-        return str(self.args[0]) if self.args else "music.json tidak valid"
+        return str(self.args[0]) if self.args else "music.json invalid"
 
 
 # ------------------------------------------------------------
-# Lokasi + muat
+# Location + load
 # ------------------------------------------------------------
 def music_path(root) -> Path:
     """`production/<slug>/05-overlay/music.json`."""
@@ -108,7 +108,7 @@ def music_path(root) -> Path:
 
 
 def load(path) -> dict | None:
-    """Baca music.json. None kalau file belum ada; error jelas kalau rusak."""
+    """Read music.json. None if the file does not exist yet; clear error if broken."""
     path = Path(path)
     if not path.is_file():
         return None

@@ -1,35 +1,35 @@
 #!/usr/bin/env python3
-"""brand_guard.py — satu tempat untuk kata yang dilarang di konten.
+"""brand_guard.py — one place for words that are forbidden in content.
 
-Kata "bedah" (dan turunannya: dibedah, membedah, bedahwarna) tidak boleh
-muncul di naskah, caption, label overlay, cover, atau teks 3D. Modul ini
-murni string: tidak membaca file dan tidak butuh Blender.
+The word "bedah" (and its derivatives: dibedah, membedah, bedahwarna) must not
+appear in the narration, caption, overlay labels, cover, or 3D text. This
+module is pure string work: it reads no files and needs no Blender.
 
-Dipakai oleh:
-- `check_narration.py` (naskah + caption produksi);
-- `check_brand.py` (scan file aktif produksi);
-- label overlay dan teks 3D di produksi.
+Used by:
+- `check_narration.py` (narration + production caption);
+- `check_brand.py` (scan active production files);
+- overlay labels and 3D text in productions.
 """
 
 from __future__ import annotations
 
-# casefold: "BEDAH", "Bedah", "dibedah", "bedahwarna" semuanya tertangkap.
+# casefold: "BEDAH", "Bedah", "dibedah", "bedahwarna" are all caught.
 WORD_TERLARANG = ("bedah",)
 
 
 def temukan(text: str) -> list[str]:
-    """Kembalikan kata terlarang yang ditemukan (tanpa duplikat)."""
+    """Return the forbidden words found (without duplicates)."""
     if not text:
         return []
     lipat = text.casefold()
     return [word for word in WORD_TERLARANG if word in lipat]
 
 
-def ensure_clean(text: str, konteks: str = "teks") -> None:
-    """Naikkan ValueError kalau `teks` memuat kata terlarang."""
+def ensure_clean(text: str, konteks: str = "text") -> None:
+    """Raise ValueError if `text` contains a forbidden word."""
     ketemu = temukan(text)
     if ketemu:
         raise ValueError(
-            f"{konteks} memuat kata terlarang: {', '.join(ketemu)}. "
-            "Ganti dengan kata netral (mis. dibongkar, dibuka, dijelaskan)."
+            f"{konteks} contains a forbidden word: {', '.join(ketemu)}. "
+            "Replace it with a neutral word (e.g. dibongkar, dibuka, dijelaskan)."
         )

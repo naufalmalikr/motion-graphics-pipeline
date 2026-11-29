@@ -943,7 +943,7 @@ def main() -> int:
         "sync": lambda d: (
             f"{d.get('words_compared', 0)} words, "
             f"median {d.get('median_abs')}s, p95 {d.get('p95_abs')}s "
-            f"(maks {SYNC_P95_MAX:.2f})"
+            f"(max {SYNC_P95_MAX:.2f})"
             if "p95_abs" in d else d.get("reason", "")),
         "colour": lambda d: (
             f"mean diff {d.get('mean_abs_diff')} / max "

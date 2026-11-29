@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""check_brand.py — pastikan kata brand terlarang tidak ada di konten produksi.
+"""check_brand.py — ensure the forbidden brand word does not appear in production content.
 
-Yang dipindai (kalau ada):
+What is scanned (when present):
 
 - `01-research/narration.txt`, `caption.txt`, `facts.md`, `storyboard.md`,
-  `labels.json`, `spelling.json`, dan `models.json` (judul model bisa jadi teks
-  caption);
-- `02-blender/scene.py` (teks 3D dan label scene);
-- `05-overlay/build.py` dan `05-overlay/index.html` (label overlay);
-- `07_cover.sh` (teks cover);
+  `labels.json`, `spelling.json`, and `models.json` (model titles can end up as
+  caption text);
+- `02-blender/scene.py` (3D text and scene labels);
+- `05-overlay/build.py` and `05-overlay/index.html` (overlay labels);
+- `07_cover.sh` (cover text);
 - `job.env`;
-- `--caption PATH` (caption final di `06-output/`).
+- `--caption PATH` (final caption in `06-output/`).
 
-Yang **tidak** dipindai: `report.md`, `history.md`, dan `performance.md`.
-Itu catatan historis; mengubahnya akan memalsukan riwayat produksi.
+What is **not** scanned: `report.md`, `history.md`, and `performance.md`.
+Those are historical records; editing them would falsify the production
+history.
 
-Exit 0 kalau bersih, 1 kalau ada kata terlarang.
+Exit 0 when clean, 1 when a forbidden word is found.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brand_guard  # noqa: E402
 from prodpaths import production_root  # noqa: E402
 
-# Path relatif terhadap folder produksi.
+# Paths relative to the production folder.
 FILE_ACTIVE = (
     "01-research/narration.txt",
     "01-research/caption.txt",
@@ -56,7 +57,7 @@ def _root(production: str | None) -> Path:
 
 
 def check(production: str | Path, caption: str | Path | None = None) -> list[dict]:
-    """Kembalikan daftar temuan: path, baris, kata, isi baris."""
+    """Return the list of findings: path, line, word, line content."""
     root = Path(production).resolve()
     target = [root / rel for rel in FILE_ACTIVE]
     if caption:
@@ -69,7 +70,7 @@ def check(production: str | Path, caption: str | Path | None = None) -> list[dic
         try:
             text = path.read_text(encoding="utf-8-sig")
         except (OSError, UnicodeError) as err:
-            print(f"⚠️  Tidak bisa membaca {path}: {err}", file=sys.stderr)
+            print(f"⚠️  Cannot read {path}: {err}", file=sys.stderr)
             continue
         for number, line in enumerate(text.splitlines(), start=1):
             word = brand_guard.temukan(line)
@@ -86,17 +87,17 @@ def check(production: str | Path, caption: str | Path | None = None) -> list[dic
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Cek kata brand terlarang di konten produksi."
+        description="Check for the forbidden brand word in production content."
     )
     parser.add_argument(
         "-p", "--production", metavar="DIR",
-        help="Folder produksi (default: MGP_PRODUCTION / folder aktif)",
+        help="Production folder (default: MGP_PRODUCTION / active folder)",
     )
     parser.add_argument(
         "--caption", metavar="PATH",
-        help="Caption final tambahan yang ikut dipindai (mis. 06-output/caption.txt)",
+        help="Extra final caption to scan (e.g. 06-output/caption.txt)",
     )
-    parser.add_argument("--json", action="store_true", help="Keluaran JSON")
+    parser.add_argument("--json", action="store_true", help="JSON output")
     args = parser.parse_args(argv)
 
     root = _root(args.production)
@@ -106,12 +107,12 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"production": str(root), "findings": finding},
                          ensure_ascii=False, indent=2))
     elif finding:
-        print(f"❌ Kata brand terlarang ditemukan di {root}:")
+        print(f"❌ Forbidden brand word found in {root}:")
         for item in finding:
             print(f"  {item['path']}:{item['line']}: {item['text']}")
-        print("\nGanti dengan kata netral. Jangan memakai nama brand di konten.")
+        print("\nReplace it with a neutral word. Do not use brand names in content.")
     else:
-        print(f"✅ Bersih: tidak ada kata brand terlarang di {root}")
+        print(f"✅ Clean: no forbidden brand word in {root}")
 
     return 1 if finding else 0
 

@@ -1,148 +1,148 @@
-# Benchmark Beban GPU Render Plat
+# Benchmark — GPU Load of Plate Rendering
 
-**Tanggal:** 28 November 2026
-**Mesin:** Intel i7-8750H (12 thread), GTX 1050 Ti Max-Q 4 GB, 14 GB RAM, Blender 4.5.16 LTS, driver 580.178.04
+**Date:** 28 November 2026
+**Machine:** Intel i7-8750H (12 threads), GTX 1050 Ti Max-Q 4 GB, 14 GB RAM, Blender 4.5.16 LTS, driver 580.178.04
 **Scene:** `production/kenapa-rice-cooker-tahu-nasi-sudah-matang/02-blender/scene.blend`
-**Pemicu:** pertanyaan manusia soal grafik GPU di GNOME Resources yang bergerigi saat render.
+**Trigger:** a human question about the jagged GPU graph in GNOME Resources during render.
 
-Semua angka di bawah diukur di mesin ini. Skrip benchmark ada di `/tmp/opencode/` (tidak masuk repo): `png_probe.py`, `glare_factorial.py`, `comp_ab.py`, `anim_ab.py`, `timeline.py`, `determinism.py`. Folder produksi tidak disentuh.
+All numbers below were measured on this machine. The benchmark scripts are in `/tmp/opencode/` (not in the repo): `png_probe.py`, `glare_factorial.py`, `comp_ab.py`, `anim_ab.py`, `timeline.py`, `determinism.py`. The production folder was not touched.
 
 ---
 
-## 1. Jawaban singkat
+## 1. Short answer
 
-Grafik bergerigi itu **bukan** proses terpisah per frame dan **bukan** bug. Satu frame terdiri dari tiga fase berurutan, dan GPU hanya dipakai di fase pertama:
+The jagged graph is **not** a separate per-frame process and **not** a bug. One frame consists of three sequential phases, and the GPU is used only in the first phase:
 
-| Fase | Waktu | GPU | VRAM |
+| Phase | Time | GPU | VRAM |
 |---|---|---|---|
-| Raster EEVEE Next (16 samples) | **1.436 ms** (73,9%) | 99% | 1,3 GB |
-| Compositor Glare `FOG_GLOW` `HIGH` | **284 ms** (14,6%) | 0% | ~60 MB |
-| PNG encode (zlib) + tulis disk | **222 ms** (11,4%) | 0% | ~60 MB |
-| **Total** | **1.942 ms** | duty 60–74% | — |
+| EEVEE Next raster (16 samples) | **1,436 ms** (73.9%) | 99% | 1.3 GB |
+| Glare compositor `FOG_GLOW` `HIGH` | **284 ms** (14.6%) | 0% | ~60 MB |
+| PNG encode (zlib) + disk write | **222 ms** (11.4%) | 0% | ~60 MB |
+| **Total** | **1,942 ms** | duty 60–74% | — |
 
-Cara angka raster diperoleh: `glare_high` (1.942 ms) dikurangi biaya PNG (222 ms, dari §3.1) dan biaya glare (284 ms, dari selisih `glare_high` − `comp_off`). Ini dekomposisi, bukan pengukuran tunggal — angka pastinya saling bergantung.
+How the raster number was obtained: `glare_high` (1,942 ms) minus the PNG cost (222 ms, from §3.1) and the glare cost (284 ms, from the `glare_high` − `comp_off` difference). This is a decomposition, not a single measurement — the exact numbers depend on each other.
 
-Sekitar 26% waktu frame adalah kerja CPU murni setelah GPU selesai. Karena VRAM dialokasikan saat raster dan dilepas saat readback, grafik Resources menunjukkan naik-turun 1,3 GB ↔ 60 MB setiap frame. Itu **normal dan bukan kebocoran** — 1,37 GB yang terlihat = 1,3 GiB, ~32% dari 4 GB.
+About 26% of the frame time is pure CPU work after the GPU finishes. Because VRAM is allocated during raster and released during readback, the Resources graph shows a 1.3 GB ↔ 60 MB sawtooth every frame. That is **normal and not a leak** — the 1.37 GB shown = 1.3 GiB, ~32% of 4 GB.
 
-## 2. Metodologi
+## 2. Methodology
 
-Angka awal dari sampling `nvidia-smi` selama render produksi berjalan (PID 46937) hanya memberi duty cycle. Untuk memisahkan fase, dipakai rotasi config di dalam **satu** proses Blender: setiap frame dirender dengan config berbeda secara bergiliran, diulang beberapa ronde, lalu diambil median. Ini mencegah drift termal menempel pada satu config.
+The initial numbers from sampling `nvidia-smi` during a running production render (PID 46937) only gave the duty cycle. To separate the phases, configs were rotated inside **one** Blender process: each frame was rendered with a different config in turn, repeated over several rounds, then the median was taken. This prevents thermal drift from sticking to one config.
 
-Yang sempat menyesatkan dan dikoreksi:
+What was misleading and got corrected:
 
-- Benchmark pertama mengirim `true`/`false` sebagai literal Python → `NameError` senyap, config tidak pernah diterapkan. Dibatalkan, diganti atribut Python langsung.
-- Uji glare pertama memakai frame 1300/1310/1320 yang **kebetulan tidak punya piksel jenuh** (max = 234), sehingga semua config tampak byte-identik. Diulang di frame 600/720/840 yang punya highlight (sampai 85.022 piksel ≥ 250).
-- Determinisme: frame yang sama dirender 3× menghasilkan 1–2 piksel beda 1 LSB (rounding GPU), bukan identik byte. Jadi perbandingan piksel memakai toleransi, bukan hash.
+- The first benchmark passed `true`/`false` as Python literals → silent `NameError`, the config was never applied. Cancelled, replaced with direct Python attributes.
+- The first glare test used frames 1300/1310/1320 which **happened to have no saturated pixels** (max = 234), so all configs looked byte-identical. Repeated on frames 600/720/840, which have highlights (up to 85,022 pixels ≥ 250).
+- Determinism: rendering the same frame 3× produced 1–2 pixels differing by 1 LSB (GPU rounding), not byte-identical. So pixel comparisons use a tolerance, not a hash.
 
-## 3. Hasil per eksperimen
+## 3. Results per experiment
 
-### 3.1 Biaya tulis PNG (`png_probe.py`, 9 sampel/config)
+### 3.1 PNG write cost (`png_probe.py`, 9 samples/config)
 
-| Config | Median | Ukuran file | Catatan |
+| Config | Median | File size | Notes |
 |---|---|---|---|
-| `compression=15` ke ext4 | 1.867 ms | 2,05 MB | setelan sekarang |
-| `compression=6` | 1.770 ms | 5,94 MB | |
-| `compression=1` | 1.766 ms | 5,94 MB | |
-| `compression=0` | 1.775 ms | 5,94 MB | |
-| `compression=15` ke **tmpfs** (`/dev/shm`) | 1.858 ms | — | **tidak menolong** |
-| tanpa tulis (`write_still=False`) | 1.640 ms | — | batas bawah |
+| `compression=15` to ext4 | 1,867 ms | 2.05 MB | current setting |
+| `compression=6` | 1,770 ms | 5.94 MB | |
+| `compression=1` | 1,766 ms | 5.94 MB | |
+| `compression=0` | 1,775 ms | 5.94 MB | |
+| `compression=15` to **tmpfs** (`/dev/shm`) | 1,858 ms | — | **does not help** |
+| no write (`write_still=False`) | 1,640 ms | — | lower bound |
 
-**Kesimpulan:** biaya PNG ~227 ms/frame (median `compression=15` 1.867 ms − tanpa tulis 1.640 ms) dan itu **CPU zlib**, bukan disk. Menulis ke RAM tidak mempercepat. Blender melompat dari zlib level maksimum ke hampir-stored di antara 15 dan 6: hemat ~97 ms tetapi file 2,9× lebih besar (2,05 → 5,94 MB, +7 GB untuk 1.801 frame). **Tidak layak.**
+**Conclusion:** the PNG cost is ~227 ms/frame (median `compression=15` 1,867 ms − no write 1,640 ms) and it is **CPU zlib**, not disk. Writing to RAM does not speed it up. Blender jumps from the maximum zlib level to near-stored between 15 and 6: saves ~97 ms but the file is 2.9× larger (2.05 → 5.94 MB, +7 GB for 1,801 frames). **Not worth it.**
 
-### 3.2 Biaya Glare (`glare_factorial.py`, frame terang, 9 sampel/config)
+### 3.2 Glare cost (`glare_factorial.py`, bright frame, 9 samples/config)
 
-| Config | Median | Selisih vs comp_off |
+| Config | Median | Difference vs comp_off |
 |---|---|---|
-| `comp_off` | 1.658 ms | — |
-| `glare LOW` | 1.750 ms | +92 ms |
-| `glare MEDIUM` | 1.806 ms | +148 ms |
-| `glare HIGH` | 1.942 ms | **+284 ms** |
+| `comp_off` | 1,658 ms | — |
+| `glare LOW` | 1,750 ms | +92 ms |
+| `glare MEDIUM` | 1,806 ms | +148 ms |
+| `glare HIGH` | 1,942 ms | **+284 ms** |
 
-Perbandingan piksel vs `HIGH`:
+Pixel comparison vs `HIGH`:
 
-| Config | Max beda | Piksel beda | Mean abs |
+| Config | Max difference | Pixels different | Mean abs |
 |---|---|---|---|
-| `MEDIUM` | 15 | 74k–142k dari 2,07 jt | 0,026–0,053 |
-| `LOW` | 34 | 113k–197k | 0,054–0,108 |
-| `comp_off` | 41 | 296k–577k | 0,31–0,55 |
+| `MEDIUM` | 15 | 74k–142k out of 2.07 M | 0.026–0.053 |
+| `LOW` | 34 | 113k–197k | 0.054–0.108 |
+| `comp_off` | 41 | 296k–577k | 0.31–0.55 |
 
-**Kesimpulan:** glare HIGH memang mengubah gambar (bukan no-op), tetapi selisihnya kecil dan hanya di area emissive. `MEDIUM` menghemat 136 ms/frame (7%) dengan deviasi maksimum 15/255. Ini keputusan **visual**, bukan keputusan angka — harus dilihat manusia.
+**Conclusion:** glare HIGH does change the image (it is not a no-op), but the difference is small and only in emissive areas. `MEDIUM` saves 136 ms/frame (7%) with a maximum deviation of 15/255. This is a **visual** decision, not a numbers decision — a human must look.
 
-### 3.3 Compositor CPU vs GPU (`comp_ab.py`, 18 sampel/config, 6 ronde)
+### 3.3 Compositor CPU vs GPU (`comp_ab.py`, 18 samples/config, 6 rounds)
 
 | Device | Median | Mean | Min |
 |---|---|---|---|
-| CPU | 1.936 ms | 1.943 ms | 1.821 ms |
-| GPU | 1.949 ms | 1.920 ms | 1.779 ms |
+| CPU | 1,936 ms | 1,943 ms | 1,821 ms |
+| GPU | 1,949 ms | 1,920 ms | 1,779 ms |
 
-Perbedaan median 0,7% — **di dalam noise**. Piksel: identik sampai 1 LSB.
+The median difference is 0.7% — **within noise**. Pixels: identical up to 1 LSB.
 
-**Kesimpulan:** memindah compositor ke GPU **tidak** mempercepat di mesin ini. Hipotesis awal saya ("glare di CPU adalah penyebab utama") salah: glare memang mahal, tetapi memindahkannya ke GPU tidak menghilangkan biayanya karena GPU 1050 Ti sudah menjadi bottleneck di fase raster. Compositor GPU juga menambah 98 MB VRAM.
+**Conclusion:** moving the compositor to the GPU does **not** speed things up on this machine. My initial hypothesis ("glare on the CPU is the main cause") was wrong: glare is expensive, but moving it to the GPU does not remove the cost because the 1050 Ti is already the bottleneck in the raster phase. The GPU compositor also adds 98 MB VRAM.
 
-### 3.4 `use_persistent_data` (`anim_ab.py`, 16 frame, `animation=True`)
+### 3.4 `use_persistent_data` (`anim_ab.py`, 16 frames, `animation=True`)
 
-| Config | s/frame | GPU busy | VRAM hi/lo | VRAM drop >500 MB |
+| Config | s/frame | GPU busy | VRAM hi/lo | VRAM drops >500 MB |
 |---|---|---|---|---|
-| off | 1,997 | 59,7% | 1.349 / 3 MB | 16 dari 16 frame |
-| on | 1,918 | 60,5% | 1.349 / 51 MB | 16 dari 16 frame |
+| off | 1.997 | 59.7% | 1,349 / 3 MB | 16 of 16 frames |
+| on | 1.918 | 60.5% | 1,349 / 51 MB | 16 of 16 frames |
 
-**Kesimpulan:** hemat ~4% (80 ms/frame), tetapi **tidak** menghentikan siklus isi-kosong VRAM. Penyebabnya bukan rebuild data antar frame, melainkan siklus alokasi/pelepasan buffer render per frame.
+**Conclusion:** saves ~4% (80 ms/frame), but does **not** stop the VRAM fill-empty cycle. The cause is not rebuilding data between frames, but the per-frame allocation/release cycle of render buffers.
 
-### 3.5 Biaya SPP (`spp_probe.py`, frame terang, 12 sampel/config)
+### 3.5 SPP cost (`spp_probe.py`, bright frame, 12 samples/config)
 
-Raster adalah 74% frame budget, jadi `taa_render_samples` adalah lever terbesar.
+Raster is 74% of the frame budget, so `taa_render_samples` is the biggest lever.
 
-| SPP | Median | Hemat vs 16 | PSNR vs SPP=16 |
+| SPP | Median | Savings vs 16 | PSNR vs SPP=16 |
 |---|---|---|---|
-| 16 | 1.930 ms | — | — |
-| 12 | 1.603 ms | **−327 ms (−17%)** | 45,8–50,5 dB |
-| 8 | 1.264 ms | **−666 ms (−34%)** | 42,2–47,1 dB |
+| 16 | 1,930 ms | — | — |
+| 12 | 1,603 ms | **−327 ms (−17%)** | 45.8–50.5 dB |
+| 8 | 1,264 ms | **−666 ms (−34%)** | 42.2–47.1 dB |
 
-PSNR 45+ dB berarti perbedaan praktis tak terlihat; itu setara kompresi lossy kelas tinggi. Selisih piksel maksimum 51–77/255 hanya di tepi geometri (aliasing TAA). Ini pengukuran, bukan jaminan: tetap perlu mata manusia.
+PSNR 45+ dB means the difference is practically invisible; that is equivalent to high-end lossy compression. The maximum pixel difference is 51–77/255, only at geometry edges (TAA aliasing). This is a measurement, not a guarantee: human eyes are still needed.
 
-**Kesimpulan:** ini lever terbesar yang tersedia tanpa menyentuh arsitektur. Tetapi SPP juga menyentuh **kualitas visual**, jadi tetap keputusan manusia — dan pada produksi yang sudah dirender, mengubahnya berarti render ulang penuh.
+**Conclusion:** this is the biggest lever available without touching the architecture. But SPP also touches **visual quality**, so it remains a human decision — and on a production that has already been rendered, changing it means a full re-render.
 
-### 3.6 Timeline per frame (`timeline.py`, 3 sampel VRAM per fase)
+### 3.6 Per-frame timeline (`timeline.py`, 3 VRAM samples per phase)
 
 ```
-frame 1250: total 2,18s | GPU selesai 1,74s (80%) | CPU tail 0,44s (20%)
-frame 1251: total 1,72s | GPU selesai 1,26s (73%) | CPU tail 0,46s (27%)
-frame 1252: total 1,75s | GPU selesai 1,32s (75%) | CPU tail 0,43s (25%)
-frame 1253..1256: pola sama, 72–75% GPU
+frame 1250: total 2.18s | GPU done 1.74s (80%) | CPU tail 0.44s (20%)
+frame 1251: total 1.72s | GPU done 1.26s (73%) | CPU tail 0.46s (27%)
+frame 1252: total 1.75s | GPU done 1.32s (75%) | CPU tail 0.43s (25%)
+frames 1253..1256: same pattern, 72–75% GPU
 ```
 
-Di dalam tail 0,44 dtk, VRAM sudah di 61 MB dan GPU 0%. Ini mengonfirmasi bahwa tail = compositor + PNG, seluruhnya CPU.
+Inside the 0.44 s tail, VRAM is already at 61 MB and the GPU at 0%. This confirms that the tail = compositor + PNG, entirely CPU.
 
-## 4. Yang tidak bisa diperbaiki dari sisi pipeline
+## 4. What cannot be fixed from the pipeline side
 
-Batas kerasnya adalah **raster EEVEE itu sendiri**: pada 16 samples, raster memakan 1.436 ms untuk 1080×1920 di GTX 1050 Ti. Raster berskala hampir linear dengan SPP (16 → 12 menghemat 327 ms; 12 → 8 menghemat 339 ms), jadi ia benar-benar bottleneck, bukan overhead yang bisa dihilangkan.
+The hard limit is the **EEVEE raster itself**: at 16 samples, raster takes 1,436 ms for 1080×1920 on a GTX 1050 Ti. Raster scales almost linearly with SPP (16 → 12 saves 327 ms; 12 → 8 saves 339 ms), so it really is the bottleneck, not overhead that can be removed.
 
-- Duty cycle GPU **maksimum ~74%** pada SPP 16, bukan 100%.
-- Grafik bergerigi akan **selalu** terlihat selama compositor dan PNG ada di CPU.
-- "Memadatkan beban GPU" sampai grafik rata tidak mungkin tanpa mengubah arsitektur render (render ke EXR lalu compositing terpisah, atau engine lain). Itu di luar batas AGENTS.md §5 "jangan merombak arsitektur render".
+- GPU duty cycle **maximum ~74%** at SPP 16, not 100%.
+- The jagged graph will **always** be visible as long as the compositor and PNG are on the CPU.
+- "Flattening the GPU load" until the graph is smooth is impossible without changing the render architecture (render to EXR then composite separately, or another engine). That is outside AGENTS.md §5 "do not overhaul the render architecture".
 
-## 5. Rekomendasi, urut dampak
+## 5. Recommendations, ordered by impact
 
-| # | Perubahan | Hemat | Ukuran plate | Risiko | Keputusan |
+| # | Change | Savings | Plate size | Risk | Decision |
 |---|---|---|---|---|---|
-| 1 | `SPP 16 → 12` | ~327 ms (17%) | sama | **visual**; PSNR 46–50 dB | **wajib tinjauan manusia** |
-| 2 | Glare `HIGH` → `MEDIUM` | ~136 ms (7%) | sama | **visual**; max diff 15/255 di area emissive | **wajib tinjauan manusia** |
-| 3 | `use_persistent_data = True` | ~80 ms (4%) | sama | rendah | boleh diusulkan |
-| 4 | Compositor GPU | 0% | sama | +98 MB VRAM | **jangan** — tidak ada bukti manfaat |
-| 5 | `compression` 15 → 6 | ~97 ms (5%) | **2,9×** (2,05 → 5,94 MB) | +7 GB disk | **jangan** — hemat kecil, biaya besar |
-| 6 | PNG → format lain (EXR/JPEG) | ~200 ms | berubah | mengubah pipeline encode | di luar lingkup |
+| 1 | `SPP 16 → 12` | ~327 ms (17%) | same | **visual**; PSNR 46–50 dB | **human review required** |
+| 2 | Glare `HIGH` → `MEDIUM` | ~136 ms (7%) | same | **visual**; max diff 15/255 in emissive areas | **human review required** |
+| 3 | `use_persistent_data = True` | ~80 ms (4%) | same | low | may be proposed |
+| 4 | GPU compositor | 0% | same | +98 MB VRAM | **no** — no evidence of benefit |
+| 5 | `compression` 15 → 6 | ~97 ms (5%) | **2.9×** (2.05 → 5.94 MB) | +7 GB disk | **no** — small saving, large cost |
+| 6 | PNG → another format (EXR/JPEG) | ~200 ms | changes | changes the encode pipeline | out of scope |
 
-Kombinasi 1+2+3: ~543 ms/frame → 1,40 dtk/frame → 1.801 frame ≈ **42 menit** (dari 58 menit). Sekitar 28% lebih cepat.
+Combination 1+2+3: ~543 ms/frame → 1.40 s/frame → 1,801 frames ≈ **42 minutes** (from 58 minutes). About 28% faster.
 
-**Peringatan soal penjumlahan:** angka di atas diukur terpisah dan **tidak sepenuhnya aditif**. Menurunkan SPP juga memperkecil input glare, jadi hemat glare bisa ikut menyusut. Angkanya batas atas optimistis; ukur ulang pada scene nyata dengan kombinasi penuh sebelum mempercayai estimasi ini.
+**Warning about adding things up:** the numbers above were measured separately and are **not fully additive**. Lowering SPP also shrinks the glare input, so the glare saving may shrink too. The numbers are an optimistic upper bound; re-measure on a real scene with the full combination before trusting this estimate.
 
-Perubahan 3 bersifat mekanis dan bisa langsung dipakai produksi berikutnya. Perubahan 1 dan 2 mengubah **gambar**, jadi harus lolos tinjauan still manusia sebelum dipakai. Perubahan 4 dan 5 terukur tidak layak.
+Change 3 is mechanical and can be used directly in the next production. Changes 1 and 2 alter **the image**, so they must pass a human still review before use. Changes 4 and 5 are measurably not worth it.
 
-**Catatan penting:** semua angka di atas dari **satu** produksi dan **satu** mesin. Scene lain dengan lebih banyak emissive/transparansi bisa punya proporsi berbeda. Ukur ulang 10 frame sebelum render penuh.
+**Important note:** all numbers above come from **one** production and **one** machine. Other scenes with more emissive/transparency may have different proportions. Re-measure 10 frames before a full render.
 
-## 6. Yang tidak diklaim
+## 6. What is not claimed
 
-- AI tidak bisa menilai apakah `glare MEDIUM` masih "cukup bagus" secara visual. Deviasi 15/255 adalah angka, bukan selera.
-- Benchmark tidak menguji scene dengan volumetrik, motion blur, atau ray tracing aktif (produksi ini `raytracing=False`).
-- Angka waktu dari `/tmp` dan `nvidia-smi`; beban latar (Chrome, dsb.) tidak dikontrol ketat. Median dari banyak ronde dipakai untuk meredamnya.
-- Tidak ada klaim bahwa hasil ini berlaku untuk GPU lain.
+- AI cannot judge whether `glare MEDIUM` still looks "good enough" visually. A 15/255 deviation is a number, not taste.
+- The benchmark did not test scenes with volumetrics, motion blur, or ray tracing enabled (this production had `raytracing=False`).
+- Timing numbers come from `/tmp` and `nvidia-smi`; background load (Chrome, etc.) was not strictly controlled. Medians over many rounds were used to dampen it.
+- No claim that these results apply to other GPUs.

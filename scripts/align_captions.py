@@ -1,14 +1,13 @@
-"""align_captions.py — selaraskan naskah tertulis dengan words.json.
+"""align_captions.py — align the written narration with words.json.
 
-Whisper sering menulis "sian" untuk "cyan", "cel" untuk "sel",
-"pixel" untuk "piksel", dan angka sebagai digit. Modul ini
-mengembalikan waktu per kata untuk kata-kata NASKAH ASLI, supaya
-caption di layar tetap ejaan yang benar.
+Whisper often writes "sian" for "cyan", "cel" for "sel", "pixel" for "piksel",
+and numbers as digits. This module returns per-word timing for the words of
+the ORIGINAL NARRATION, so the on-screen caption keeps the correct spelling.
 
-words.json selalu berbentuk objek
-``{dur, offset, tail, sentences, words}``; tiap kata membawa ``sid``
-(ID kalimat). Pakai ``muat_words(path)`` kalau butuh metadata. ``muat()``
-mengembalikan ``(kata_naskah, teks_naskah)``.
+words.json is always an object
+``{dur, offset, tail, sentences, words}``; each word carries ``sid``
+(sentence ID). Use ``load_words(path)`` when you need the metadata. ``load()``
+returns ``(word_list, narration_text)``.
 """
 
 import json
@@ -56,7 +55,7 @@ def narration_tokens(text: str) -> list[str]:
 
 
 def transcript_tokens(words: list[dict]) -> list[dict]:
-    """Pecah 'sika' jadi 'si' + 'ka' dengan waktu terbagi."""
+    """Split 'sika' into 'si' + 'ka' with the timing divided."""
     result = []
     for w in words:
         text = w["word"].strip()
@@ -82,7 +81,7 @@ def similarity_score(a: str, b: str) -> float:
 
 
 def align_pairs(a: list[str], b: list[str]) -> list[tuple[int, int]]:
-    """Needleman-Wunsch sederhana; return pasangan index yang cocok."""
+    """Simple Needleman-Wunsch; return the index pairs that match."""
     n, m = len(a), len(b)
     gap = -1.6
     score = [[0.0] * (m + 1) for _ in range(n + 1)]
@@ -130,17 +129,17 @@ def align_pairs(a: list[str], b: list[str]) -> list[tuple[int, int]]:
 
 def align(narration: str, words: list[dict],
                sids: list[str] | None = None) -> list[dict]:
-    """Return [{word, start, end, display}] untuk tiap kata naskah.
+    """Return [{word, start, end, display}] for each narration word.
 
-    ``sids`` opsional: satu ID kalimat per token naskah. Kalau diisi,
-    tiap hasil (termasuk kata interpolasi) membawa ``sid``.
+    ``sids`` is optional: one sentence ID per narration token. When given,
+    every result (including interpolated words) carries ``sid``.
     """
     asli = narration_tokens(narration)
     trans = transcript_tokens(words)
 
     if sids is not None and len(sids) != len(asli):
         raise ValueError(
-            f"jumlah SID ({len(sids)}) != jumlah kata naskah ({len(asli)})"
+            f"number of SIDs ({len(sids)}) != number of narration words ({len(asli)})"
         )
 
     a = [normalize(w) for w in asli]
@@ -159,7 +158,7 @@ def align(narration: str, words: list[dict],
         if sids is not None:
             result[i]["sid"] = sids[i]
 
-    # Kata yang tidak punya pasangan: interpolasi dari tetangga.
+    # Words with no match: interpolate from the neighbours.
     for i in range(len(result)):
         if result[i] is not None:
             continue
@@ -185,7 +184,7 @@ def align(narration: str, words: list[dict],
         if sids is not None:
             result[i]["sid"] = sids[i]
 
-    # Rapikan overlap kecil.
+    # Tidy up small overlaps.
     for i in range(1, len(result)):
         if result[i]["start"] < result[i - 1]["end"]:
             mid = (result[i]["start"] + result[i - 1]["end"]) / 2
@@ -196,7 +195,7 @@ def align(narration: str, words: list[dict],
 
 
 def phrase_time(word: list[dict], phrase: str) -> float | None:
-    """Cari waktu mulai frasa (setelah normalisasi) di daftar kata."""
+    """Find the start time of a phrase (after normalization) in the word list."""
     target = [normalize(w) for w in phrase.split()]
     source = [normalize(w["display"]) for w in word]
     for i in range(len(source) - len(target) + 1):
@@ -206,22 +205,22 @@ def phrase_time(word: list[dict], phrase: str) -> float | None:
 
 
 def load_words(words_path: Path = WORDS_JSON) -> tuple[list[dict], dict]:
-    """Baca words.json schema objek.
+    """Read the words.json object schema.
 
-    Return ``(words, meta)``; ``meta`` berisi ``dur``, ``offset``, ``tail``,
-    dan ``sentences``.
+    Returns ``(words, meta)``; ``meta`` holds ``dur``, ``offset``, ``tail``,
+    and ``sentences``.
     """
     data = json.loads(words_path.read_text(encoding="utf-8"))
 
     if not isinstance(data, dict):
         raise ValueError(
-            f"{words_path}: words.json harus objek "
+            f"{words_path}: words.json must be an object "
             "{dur, offset, tail, sentences, words}"
         )
 
     word = data.get("words")
     if not isinstance(word, list):
-        raise ValueError(f"{words_path}: 'words' bukan list")
+        raise ValueError(f"{words_path}: 'words' is not a list")
     words = []
     for w in word:
         item = {
@@ -245,7 +244,7 @@ def load(narration_path: Path = NARRATION_TEXT,
 
 if __name__ == "__main__":
     word, narration = load()
-    print(f"{len(word)} kata naskah")
+    print(f"{len(word)} narration words")
     for k in word:
         print(f"{k['start']:6.2f}-{k['end']:6.2f}  {k['word']}")
     print("---")

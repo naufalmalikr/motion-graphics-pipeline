@@ -1,133 +1,133 @@
-# Plan Peningkatan Beban Render
+# Render Load Increase Plan
 
-**Status:** draft, menunggu keputusan manusia
-**Tanggal:** 28 November 2026
-**Dasar angka:** `docs/benchmark-render-gpu.md`
-**Batasan:** AGENTS.md §5 — arsitektur render tidak dirombak, satu proses, lokal, EEVEE, GTX 1050 Ti.
+**Status:** draft, awaiting a human decision
+**Date:** 28 November 2026
+**Number basis:** `docs/benchmark-render-gpu.md`
+**Constraints:** AGENTS.md §5 — the render architecture is not overhauled, one process, local, EEVEE, GTX 1050 Ti.
 
 ---
 
-## 0. Masalah yang diselesaikan
+## 0. Problem being solved
 
-Render plat 1.801 frame butuh ~58 menit. GPU 99% hanya ~74% dari setiap frame; sisanya GPU menganggur sambil CPU mengerjakan compositor dan PNG. Grafik GPU di GNOME Resources bergerigi karena VRAM dialokasikan lalu dilepas tiap frame (1,3 GB ↔ 60 MB).
+Rendering a 1,801-frame plate takes ~58 minutes. The GPU is at 99% for only ~74% of each frame; the rest of the time the GPU idles while the CPU runs the compositor and PNG. The GPU graph in GNOME Resources is jagged because VRAM is allocated then released every frame (1.3 GB ↔ 60 MB).
 
-Ini **bukan** bug, dan tidak bisa dibuat rata tanpa merombak arsitektur. Yang bisa dilakukan: memperkecil total kerja per frame, dan mengukur ulang agar angka di runbook tidak menyesatkan.
+This is **not** a bug, and it cannot be made smooth without overhauling the architecture. What can be done: reduce the total work per frame, and re-measure so the numbers in the runbook do not mislead.
 
-**Bukan tujuan plan ini:** membuat GPU 100% terus-menerus. Itu mustahil dengan compositor + PNG di CPU dan raster EEVEE sebagai bottleneck.
+**Not the goal of this plan:** making the GPU 100% continuously. That is impossible with the compositor + PNG on the CPU and the EEVEE raster as the bottleneck.
 
-## 1. Keputusan yang perlu diambil manusia
+## 1. Decisions the human needs to make
 
-| # | Pertanyaan | Default usulan |
+| # | Question | Proposed default |
 |---|---|---|
-| D1 | Turunkan default `SPP` dari 16 ke 12 untuk produksi baru? | **Ya**, dengan tinjauan still per produksi |
-| D2 | Turunkan glare `HIGH` → `MEDIUM`? | **Belum** — perlu perbandingan still side-by-side dulu |
-| D3 | Aktifkan `use_persistent_data`? | **Ya** |
+| D1 | Lower the default `SPP` from 16 to 12 for new productions? | **Yes**, with a per-production still review |
+| D2 | Lower glare `HIGH` → `MEDIUM`? | **Not yet** — need a side-by-side still comparison first |
+| D3 | Enable `use_persistent_data`? | **Yes** |
 
-D1 dan D2 mengubah gambar. AI tidak boleh memutuskan; hanya menyiapkan still dan angka.
+D1 and D2 change the image. AI must not decide; it only prepares stills and numbers.
 
-Ditolak berdasarkan pengukuran (jangan diusulkan lagi tanpa data baru): compositor GPU (§3.3 benchmark) dan kompresi PNG 15→6 (§3.1 benchmark — file 2,9× lebih besar demi 97 ms).
+Rejected based on measurement (do not propose again without new data): GPU compositor (§3.3 benchmark) and PNG compression 15→6 (§3.1 benchmark — files 2.9× larger for 97 ms).
 
 ---
 
-## 2. R-1. Tambah kunci `GLARE_QUALITY` dan `PERSISTENT_DATA` di `job.env`
+## 2. R-1. Add `GLARE_QUALITY` and `PERSISTENT_DATA` keys in `job.env`
 
-**File:** `scripts/jobcfg.py`, `scripts/scene_kit.py`, `template/job.env.example`, `docs/RUNBOOK.md`
+**Files:** `scripts/jobcfg.py`, `scripts/scene_kit.py`, `template/job.env.example`, `docs/RUNBOOK.md`
 
-Sekarang glare dan persistent data ditanam di `scene_kit.setup_render()` (`glare=True`, `quality='HIGH'`, `use_persistent_data` tidak pernah diset). Produksi tidak bisa memilih tanpa mengedit kode bersama — melanggar prinsip "satu sumber angka".
+Right now glare and persistent data are baked into `scene_kit.setup_render()` (`glare=True`, `quality='HIGH'`, `use_persistent_data` never set). A production cannot choose without editing shared code — violating "one source of numbers".
 
 - `DEFAULTS["GLARE_QUALITY"] = "HIGH"`, `DEFAULTS["PERSISTENT_DATA"] = "1"`.
-- `INT_KEYS`/string sesuai tipe; validasi nilai glare ∈ {LOW, MEDIUM, HIGH}.
-- `setup_render()` membaca keduanya dari konfigurasi, bukan parameter hardcode.
-- `PLATE_GLARE`/`PLATE_PERSISTENT` sebagai override environment, pola sama dengan `PLATE_SAMPLES`.
+- `INT_KEYS`/string per type; validate the glare value ∈ {LOW, MEDIUM, HIGH}.
+- `setup_render()` reads both from configuration, not from hardcoded parameters.
+- `PLATE_GLARE`/`PLATE_PERSISTENT` as environment overrides, same pattern as `PLATE_SAMPLES`.
 
-**Acceptance:** dua produksi dengan `GLARE_QUALITY` berbeda menghasilkan nilai node yang benar di `scene.blend`; `qa_scene.py --dump` bisa menampilkannya.
+**Acceptance:** two productions with different `GLARE_QUALITY` produce the correct node values in `scene.blend`; `qa_scene.py --dump` can show them.
 
-**Risiko:** rendah. Tidak mengubah gambar kecuali kunci diubah.
+**Risk:** low. Does not change the image unless the key is changed.
 
-## 3. R-2. Catat setelan render di manifest dan `qa_scene`
+## 3. R-2. Record render settings in the manifest and `qa_scene`
 
-**File:** `scripts/02_render_plate.sh`, `scripts/qa_scene.py`
+**Files:** `scripts/02_render_plate.sh`, `scripts/qa_scene.py`
 
-Manifest sudah mencatat `samples`, tetapi tidak `glare_quality`, `persistent_data`, `compression`. `--resume` bisa melompati frame yang dirender dengan setelan berbeda tanpa terdeteksi.
+The manifest already records `samples`, but not `glare_quality`, `persistent_data`, `compression`. `--resume` can skip frames rendered with different settings without noticing.
 
-- Tambah `glare_quality`, `persistent_data`, `png_compression` ke `manifest.json`.
-- Masukkan ketiganya ke perbandingan `manifest_matches()`.
-- `qa_scene.py` memperingatkan bila scene di `.blend` tidak cocok dengan `job.env`.
+- Add `glare_quality`, `persistent_data`, `png_compression` to `manifest.json`.
+- Include all three in the `manifest_matches()` comparison.
+- `qa_scene.py` warns if the scene in `.blend` does not match `job.env`.
 
-**Acceptance:** mengubah `GLARE_QUALITY` lalu `--resume` menolak melompati frame (atau meminta konfirmasi), bukan diam-diam mencampur plate.
+**Acceptance:** changing `GLARE_QUALITY` then `--resume` refuses to skip frames (or asks for confirmation), instead of silently mixing plates.
 
-**Risiko:** rendah. Manifest tanpa kunci baru akan dirender ulang sekali; beri pesan jelas, jangan `--force` otomatis.
+**Risk:** low. A manifest without the new keys will be re-rendered once; give a clear message, do not `--force` automatically.
 
-## 4. R-3. Benchmark 10 frame sebelum render penuh
+## 4. R-3. Benchmark 10 frames before a full render
 
-**File:** `scripts/bench_plate.py` (baru), `run.py`, `docs/RUNBOOK.md`
+**Files:** `scripts/bench_plate.py` (new), `run.py`, `docs/RUNBOOK.md`
 
-Runbook menyebut "ukur 10 frame pertama di mesin lain" tetapi tidak ada alatnya. Angka 2–3 dtk/frame di TUTORIAL.md berasal dari 16 samples di mesin ini dan akan menyesatkan kalau SPP berubah.
+The runbook says "measure the first 10 frames on another machine" but there is no tool for it. The 2–3 s/frame number in TUTORIAL.md comes from 16 samples on this machine and will mislead if SPP changes.
 
-- Render 10 frame tersebar (bukan 10 frame pertama: frame 1 kena kompilasi shader ~46 dtk).
-- Laporkan dtk/frame median, duty GPU, VRAM puncak, dan estimasi total.
-- Bandingkan dengan anggaran di runbook; kalau >1,5× anggaran, berhenti dan tanya manusia.
-- Tanpa GPU sampling: cukup median waktu antar file PNG.
+- Render 10 spread-out frames (not the first 10: frame 1 includes shader compilation, ~46 s).
+- Report median s/frame, GPU duty, peak VRAM, and the total estimate.
+- Compare with the budget in the runbook; if >1.5× the budget, stop and ask the human.
+- Without GPU sampling: the median time between PNG files is enough.
 
-**Acceptance:** `python scripts/bench_plate.py --production <slug>` selesai <60 dtk dan mencetak estimasi total yang cocok dengan render nyata ±10%.
+**Acceptance:** `python scripts/bench_plate.py --production <slug>` finishes in <60 s and prints a total estimate that matches the real render within ±10%.
 
-**Risiko:** rendah. Alat baru, tidak menyentuh produksi.
+**Risk:** low. New tool, does not touch production.
 
-## 5. R-4. Perbarui angka anggaran di dokumen
+## 5. R-4. Update the budget numbers in the docs
 
-**File:** `TUTORIAL.md` (§ benchmark), `docs/RUNBOOK.md` (§ anggaran waktu)
+**Files:** `TUTORIAL.md` (§ benchmark), `docs/RUNBOOK.md` (§ time budget)
 
-Angka: "2–3 dtk/frame; 1.804 frame ≈ 60–90 menit; frame pertama ~46 dtk". Terukur: **1,94 dtk/frame** untuk scene ini di 16 samples, 58 menit untuk 1.801 frame.
+Numbers: "2–3 s/frame; 1,804 frames ≈ 60–90 minutes; first frame ~46 s". Measured: **1.94 s/frame** for this scene at 16 samples, 58 minutes for 1,801 frames.
 
-- Tulis dekomposisi fase (raster / glare / PNG) supaya operator tahu ke mana waktu pergi.
-- Tulis bahwa duty GPU ~60–74% adalah normal.
-- Tulis bahwa grafik bergerigi di monitor GPU bukan indikasi masalah.
+- Write the phase decomposition (raster / glare / PNG) so the operator knows where the time goes.
+- Write that a GPU duty of ~60–74% is normal.
+- Write that the jagged graph in the GPU monitor is not an indication of a problem.
 
-**Acceptance:** operator baru bisa menjelaskan kenapa GPU tidak 100% tanpa bertanya.
+**Acceptance:** a new operator can explain why the GPU is not at 100% without asking.
 
-**Risiko:** nol.
+**Risk:** zero.
 
-## 6. R-5. (Opsional, perlu persetujuan) Tinjauan still glare MEDIUM dan SPP 12
+## 6. R-5. (Optional, needs approval) Still review of glare MEDIUM and SPP 12
 
-**File:** tidak ada perubahan kode; artefak di `06-output/qa/`
+**Files:** no code changes; artifacts in `06-output/qa/`
 
-- Render 5 frame terang (mis. 600, 720, 840, 960, 1080) dengan empat kombinasi: `SPP16+HIGH` (baseline), `SPP12+HIGH`, `SPP16+MEDIUM`, `SPP12+MEDIUM`.
-- Buat side-by-side dan diff yang diperbesar di area emissive dan tepi geometri.
-- Manusia memutuskan kombinasi mana yang masih diterima. Kalau setuju, ubah `SPP` dan `GLARE_QUALITY` di `job.env`.
+- Render 5 bright frames (e.g. 600, 720, 840, 960, 1080) with four combinations: `SPP16+HIGH` (baseline), `SPP12+HIGH`, `SPP16+MEDIUM`, `SPP12+MEDIUM`.
+- Make side-by-sides and magnified diffs on emissive areas and geometry edges.
+- The human decides which combination is still acceptable. If agreed, change `SPP` and `GLARE_QUALITY` in `job.env`.
 
-**Acceptance:** keputusan tertulis di `report.md` produksi berikutnya.
+**Acceptance:** the decision is written in the next production's `report.md`.
 
-**Risiko:** gambar berubah. Jangan dilakukan pada produksi yang sudah disetujui.
+**Risk:** the image changes. Do not do this on a production that has already been approved.
 
 ---
 
-## 7. Yang sengaja tidak dilakukan
+## 7. What is deliberately not done
 
-| Usulan | Alasan ditolak |
+| Proposal | Reason rejected |
 |---|---|
-| Compositor GPU | Terukur 0% manfaat, +98 MB VRAM. |
-| Render ke tmpfs | Terukur lebih lambat (1.858 vs 1.867 ms) — tidak menolong. |
-| PNG `compression` 15 → 6 | Hemat 97 ms tetapi file 2,9× lebih besar (2,05 → 5,94 MB), +7 GB total. |
-| Render paralel / 2 proses | Dilarang AGENTS.md §5. |
-| Pindah ke Cycles / GPU rental | Dilarang. |
-| Render EXR lalu compositing terpisah | Merombak arsitektur. Bisa dipertimbangkan sebagai plan terpisah, bukan bagian ini. |
-| Mengurangi resolusi | Melanggar kontrak 1080×1920. |
+| GPU compositor | Measurably 0% benefit, +98 MB VRAM. |
+| Render to tmpfs | Measurably slower (1,858 vs 1,867 ms) — does not help. |
+| PNG `compression` 15 → 6 | Saves 97 ms but files are 2.9× larger (2.05 → 5.94 MB), +7 GB total. |
+| Parallel render / 2 processes | Forbidden by AGENTS.md §5. |
+| Switch to Cycles / GPU rental | Forbidden. |
+| Render EXR then composite separately | Overhauls the architecture. Can be considered as a separate plan, not part of this one. |
+| Reduce resolution | Violates the 1080×1920 contract. |
 
-## 8. Urutan pengerjaan
+## 8. Order of work
 
-1. R-4 (dokumen) — nol risiko, bisa langsung.
-2. R-2 (manifest) — mencegah plate campuran.
-3. R-1 (kunci `job.env`) — setelah R-2, supaya kunci baru langsung tercatat.
-4. R-3 (benchmark tool) — memakai kunci dari R-1.
-5. R-5 — hanya kalau manusia ingin mengejar 7% tambahan.
+1. R-4 (docs) — zero risk, can be done immediately.
+2. R-2 (manifest) — prevents mixed plates.
+3. R-1 (keys in `job.env`) — after R-2, so new keys are recorded immediately.
+4. R-3 (benchmark tool) — uses the keys from R-1.
+5. R-5 — only if the human wants to chase the extra 7%.
 
-R-1 sampai R-4 tidak mengubah gambar sama sekali. R-5 satu-satunya yang mengubah visual. Penurunan default `SPP` (D1) juga mengubah visual, dan tidak boleh dilakukan sebelum R-5 membuktikan hasilnya diterima.
+R-1 through R-4 do not change the image at all. R-5 is the only one that changes the visuals. Lowering the default `SPP` (D1) also changes the visuals, and must not be done before R-5 proves the result is acceptable.
 
 ## 9. Definition of Done
 
-- `job.env` punya `GLARE_QUALITY` dan `PERSISTENT_DATA`; `scene.blend` mengikutinya.
-- `manifest.json` mencatat kelima setelan; `--resume` menolak plate campuran.
-- `bench_plate.py` mencetak estimasi total; selisih vs render nyata ≤10%.
-- TUTORIAL/RUNBOOK memuat dekomposisi fase dan penjelasan duty GPU.
-- `tests/selftest.sh` tetap lulus.
-- Tidak ada perubahan visual pada produksi yang sudah disetujui.
+- `job.env` has `GLARE_QUALITY` and `PERSISTENT_DATA`; `scene.blend` follows them.
+- `manifest.json` records all five settings; `--resume` refuses mixed plates.
+- `bench_plate.py` prints a total estimate; difference vs the real render ≤10%.
+- TUTORIAL/RUNBOOK contain the phase decomposition and the GPU duty explanation.
+- `tests/selftest.sh` still passes.
+- No visual change on productions that have already been approved.

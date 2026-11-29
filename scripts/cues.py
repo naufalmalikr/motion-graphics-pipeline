@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""cues.py — cue scene/overlay berbasis kata, bukan detik hardcoded.
+"""cues.py — word-based scene/overlay cues, not hardcoded seconds.
 
-Satu sumber waktu adalah ``04-audio/words.json`` schema
-``{dur, offset, tail, sentences, words}``; tiap kata wajib punya ``sid``.
-``04-audio/script.json`` opsional: kalau ada, teks/ID kalimat diambil dari
-sana; kalau tidak, metadata ``sentences`` di ``words.json`` dipakai. Konten
-produksi memanggil anchor kata atau kalimat; kalau naskah berubah dan audio
-di-align ulang, cue ikut bergeser sendiri.
+The single source of time is ``04-audio/words.json`` with the schema
+``{dur, offset, tail, sentences, words}``; every word must carry ``sid``.
+``04-audio/script.json`` is optional: when present, sentence text/ID comes
+from there; otherwise the ``sentences`` metadata in ``words.json`` is used.
+Production content calls a word or sentence anchor; when the narration changes
+and the audio is realigned, the cues shift with it.
 
 API:
 
@@ -15,23 +15,23 @@ API:
     C = Cues(words_path="production/<slug>/04-audio/words.json",
              script_path="production/<slug>/04-audio/script.json")
 
-    C.T("S02", "printer")            # waktu mulai kata
-    C.T("S02", "printer", end=True)  # waktu selesai kata
-    C.sentence("S02")                # waktu mulai kalimat
-    C.sentence("S02", end=True)      # waktu selesai kalimat
-    C.phrase("Buka printer")         # frasa lintas SID
-    C.dur                            # durasi audio (`words.dur`)
+    C.T("S02", "printer")            # word start time
+    C.T("S02", "printer", end=True)  # word end time
+    C.sentence("S02")                # sentence start time
+    C.sentence("S02", end=True)      # sentence end time
+    C.phrase("Buka printer")         # phrase across SIDs
+    C.dur                            # audio duration (`words.dur`)
 
-Normalisasi anchor: casefold, tanda baca dibuang, dan angka kata disamakan
-dengan digit (``satu`` → ``1`` … ``dua puluh`` → ``20``). Jadi ``"6 juta"``
-cocok dengan ``"enam juta"``, dan ``"1920"``/``"1080"`` tetap digit.
+Anchor normalization: casefold, punctuation stripped, and number words treated
+as their digit (``satu`` → ``1`` … ``dua puluh`` → ``20``). So ``"6 juta"``
+matches ``"enam juta"``, and ``"1920"``/``"1080"`` stay digits.
 
-Anchor yang tidak ditemukan **gagal keras** (``CueError`` turunan ``KeyError``
-dan ``SystemExit``) dengan pesan SID + kata + kalimat. Tidak ada nilai
-cadangan diam-diam: perbaiki anchor atau naskahnya.
+An anchor that is not found **fails hard** (``CueError``, a subclass of
+``KeyError`` and ``SystemExit``) with the SID + word + sentence in the message.
+There is no silent fallback value: fix the anchor or the narration.
 
-Tidak ada dependensi baru; modul ini hanya memakai stdlib dan
-``align_captions.muat_words``.
+No new dependencies; this module only uses the stdlib and
+``align_captions.load_words``.
 """
 
 from __future__ import annotations
@@ -47,18 +47,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
 class CueError(KeyError, SystemExit):
-    """Anchor tidak ditemukan.
+    """Anchor not found.
 
-    Mewarisi ``KeyError`` (untuk unit test) sekaligus ``SystemExit`` (pola
-    script pipeline yang berhenti dengan pesan jelas).
+    Inherits ``KeyError`` (for unit tests) and ``SystemExit`` (the pipeline
+    script pattern of stopping with a clear message).
     """
 
-    def __str__(self) -> str:  # KeyError memberi tanda kutip; ini lebih bersih.
-        return str(self.args[0]) if self.args else "cue tidak ditemukan"
+    def __str__(self) -> str:  # KeyError adds quotes; this is cleaner.
+        return str(self.args[0]) if self.args else "cue not found"
 
 
-# Angka yang lazim diucapkan di naskah. ``dua puluh`` dan ``dua belas``
-# ditangani sebagai dua token di ``_norm_stream``.
+# Numbers commonly spoken in the narration. ``dua puluh`` and ``dua belas``
+# are handled as two tokens in ``_norm_stream``.
 _WORD_NUMBER = {
     "nol": 0,
     "satu": 1,
@@ -76,21 +76,21 @@ _WORD_NUMBER = {
 
 
 def _tokens(text: str) -> list[str]:
-    """Casefold, buang aksen/tanda baca, pecah per spasi."""
+    """Casefold, drop accents/punctuation, split on whitespace."""
     text = unicodedata.normalize("NFKD", str(text))
     text = "".join(c for c in text if not unicodedata.combining(c))
     text = text.casefold()
-    # "1920×1080" dan tanda pisah panjang diperlakukan sebagai pemisah kata.
+    # "1920×1080" and the en/em dash are treated as word separators.
     text = text.replace("×", " ").replace("–", " ").replace("—", " ")
     text = re.sub(r"[^\w\s]", " ", text)
     return text.split()
 
 
 def _norm_stream(tokens: list[str]) -> list[tuple[str, int, int]]:
-    """Normalisasi deret token; kembalikan ``(teks, idx_awal, idx_akhir)``.
+    """Normalize a token stream; return ``(text, start_idx, end_idx)``.
 
-    ``dua puluh`` menjadi satu entri ``20`` dengan idx_awal/akhir menunjuk
-    dua token asli, supaya pencarian tetap bisa memetakan balik ke waktu kata.
+    ``dua puluh`` becomes one ``20`` entry whose start/end idx point at the
+    two original tokens, so lookups can still map back to word timings.
     """
     result: list[tuple[str, int, int]] = []
     i = 0
@@ -122,10 +122,10 @@ def _norm_tokens(text: str) -> list[str]:
 
 
 def _norm_list_word(word_list: list[str]) -> list[tuple[str, int, int]]:
-    """Normalisasi daftar kata per entri, bukan join-spasi.
+    """Normalize a word list entry by entry, not by joining with spaces.
 
-    Tiap kata bisa berisi tanda baca atau beberapa token (mis. ``1.920``);
-    index hasil tetap menunjuk kata asli di ``words.json``.
+    Each word may contain punctuation or several tokens (e.g. ``1.920``); the
+    resulting indices still point at the original word in ``words.json``.
     """
     token: list[str] = []
     origin: list[int] = []
@@ -142,7 +142,7 @@ def _norm_list_word(word_list: list[str]) -> list[tuple[str, int, int]]:
 
 def _find_order(stream: list[tuple[str, int, int]],
                  target: list[str]) -> tuple[int, int] | None:
-    """Cari urutan target di stream; kembalikan rentang index token asli."""
+    """Find the target order in the stream; return the original token range."""
     if not target:
         return None
     n = len(target)
