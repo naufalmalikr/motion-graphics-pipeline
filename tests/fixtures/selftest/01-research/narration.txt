@@ -1,3 +1,3 @@
-# Naskah fixture selftest: 2 kalimat, 13 kata. Bukan naskah tayang.
+# Selftest narration fixture: 2 sentences, 13 words. Not a publishable script.
 S01|Klik tombol daya, lampu langsung menyala.
 S02|Arus 5 volt mengalir lewat kabel tipis.

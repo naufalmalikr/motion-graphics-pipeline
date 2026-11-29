@@ -1,7 +1,7 @@
-# Rencana adegan — fixture selftest
+# Storyboard — selftest fixture
 
-Rencana 2 beat untuk naskah fixture 2 kalimat (S01–S02). Bukan isi film.
-Dipakai `tests/selftest.sh` untuk menguji `scripts/check_storyboard.py --strict`.
+A 2-beat plan for the 2-sentence fixture narration (S01–S02). Not film content.
+Used by `tests/selftest.sh` to exercise `scripts/check_storyboard.py --strict`.
 
 | SID | Objek | Aksi | Kamera | Peran |
 |---|---|---|---|---|

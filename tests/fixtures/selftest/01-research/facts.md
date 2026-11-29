@@ -1,7 +1,7 @@
-# Fakta — selftest
+# Facts — selftest
 
-Angka fiktif untuk menguji `check_narration.py`; bukan klaim produk nyata.
+Fictional numbers to exercise `check_narration.py`; not a real product claim.
 
-| Fakta | Angka / nilai | Label | Sumber |
+| Fact | Number / value | Label | Source |
 |---|---|---|---|
 | Tegangan arus kecil | 5 volt | RESMI | USB-IF |
