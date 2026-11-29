@@ -683,7 +683,7 @@ def print_diff(narration_text: str, whisper_words: list[dict],
 
     return {
         "diizinkan": allowed,
-        "tidak_diizinkan": tidak_allowed,
+        "not_allowed": tidak_allowed,
         "jumlah": len(trans),
     }
 
@@ -744,12 +744,12 @@ def validate_words(narration_text: str, word: list[dict],
             print(f"  ✅ No gaps > {GAP_MAX:.2f} s.")
 
     report = {
-        "jumlah_naskah": count_narration,
+        "narration_count": count_narration,
         "word_count": word_count,
-        "monoton": not down,
-        "turun": down,
-        "durasi_pendek": len(short),
-        "gap_besar": len(gap),
+        "monotonic": not down,
+        "going_backwards": down,
+        "short_duration": len(short),
+        "large_gap": len(gap),
         "gap": gap,
         "diff": {},
     }
@@ -760,7 +760,7 @@ def validate_words(narration_text: str, word: list[dict],
             print(f"→ Whisper vs narration diff "
                   f"({count_didengar} words heard):")
         report["diff"] = print_diff(narration_text, whisper_words)
-        report["jumlah_didengar"] = count_didengar
+        report["heard_count"] = count_didengar
 
     return report
 
@@ -876,7 +876,7 @@ def align_word(script: dict | None = None,
         else:
             print(f"  ✅ Alignment matches (audio tail {diff:.2f}s)")
 
-    if report["monoton"] and not report["durasi_pendek"]:
+    if report["monotonic"] and not report["short_duration"]:
         print("  ✅ Alignment validation passed.")
     else:
         print("  ⚠️  Alignment validation passed with warnings; "

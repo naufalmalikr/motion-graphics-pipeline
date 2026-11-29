@@ -174,7 +174,7 @@ class TestLabelCheck(unittest.TestCase):
             normal = check_labels.lint_labels(prod)
             strict_report = check_labels.lint_labels(prod, strict=True)
         self.assertEqual(normal["verdict"], "PASS")
-        self.assertEqual(normal["ringkasan"]["warn"], 1)
+        self.assertEqual(normal["summary"]["warn"], 1)
         self.assertEqual(strict_report["verdict"], "FAIL")
 
 

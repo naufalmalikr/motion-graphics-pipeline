@@ -328,7 +328,7 @@ def word_count(production: Path | None = None) -> int | None:
     return int(info["count"]) if info else None
 
 
-def _bersihkan_cell(value) -> str:
+def _clean_cell(value) -> str:
     """One table cell: no newline and no `|` that would break the column."""
     text = str(value).replace("\r", " ").replace("\n", " ")
     return text.replace("|", "/").strip()
@@ -340,7 +340,7 @@ def format_history_row(entry: dict) -> str:
     if version < 1:
         raise ValueError(f"history version must be >= 1, got {version}.")
     value = dict(entry, version=str(version))
-    cell = [_bersihkan_cell(value.get(key, "")) for key in HISTORY_COLUMNS]
+    cell = [_clean_cell(value.get(key, "")) for key in HISTORY_COLUMNS]
     return "| " + " | ".join(cell) + " |"
 
 

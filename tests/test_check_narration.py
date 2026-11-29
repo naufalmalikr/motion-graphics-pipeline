@@ -23,7 +23,7 @@ class TestNarrationCheck(unittest.TestCase):
         text = " ".join(["word"] * 150)
         report = check_narration.lint_text(text, mode="normal")
 
-        self.assertEqual(report["metrik"]["word"], 150)
+        self.assertEqual(report["metrics"]["word"], 150)
         self.assertEqual(check(report, "word_count")["status"], "ok")
         self.assertEqual(report["exit_code"], 0)
 
@@ -31,7 +31,7 @@ class TestNarrationCheck(unittest.TestCase):
         text = " ".join(["word"] * 180)
         report = check_narration.lint_text(text, mode="strict")
 
-        self.assertEqual(report["metrik"]["word"], 180)
+        self.assertEqual(report["metrics"]["word"], 180)
         self.assertEqual(check(report, "word_count")["status"], "fail")
         self.assertEqual(report["verdict"], "FAIL")
         self.assertEqual(report["exit_code"], 1)
@@ -143,7 +143,7 @@ class TestNarrationCheck(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout)
-        self.assertEqual(report["metrik"]["tail_detik"], 0.134)
+        self.assertEqual(report["metrics"]["tail_seconds"], 0.134)
 
     def test_number_word_without_unit_not_warning(self):
         report = check_narration.lint_text(
@@ -154,8 +154,8 @@ class TestNarrationCheck(unittest.TestCase):
 
         self.assertEqual(check(report, "number")["status"], "info")
         self.assertEqual(report["verdict"], "PASS")
-        self.assertEqual(report["metrik"]["angka_penting_hilang"], 0)
-        self.assertEqual(report["angka_penting_hilang"], [])
+        self.assertEqual(report["metrics"]["important_numbers_missing"], 0)
+        self.assertEqual(report["important_numbers_missing"], [])
 
     def test_number_500_watt_without_source_fail_at_strict(self):
         report = check_narration.lint_text(
@@ -179,7 +179,7 @@ class TestNarrationCheck(unittest.TestCase):
         self.assertEqual(check(report, "number")["status"], "warn")
         self.assertIn("500", detail)
         self.assertNotIn("Satu", detail)
-        self.assertEqual(report["metrik"]["angka_penting_hilang"], 1)
+        self.assertEqual(report["metrics"]["important_numbers_missing"], 1)
 
 
 if __name__ == "__main__":

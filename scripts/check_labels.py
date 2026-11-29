@@ -387,12 +387,12 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
     report = {
         "production": str(production),
         "labels_path": str(path_used) if path_used else None,
-        "fakta_path": str(facts_path) if facts_path.is_file() else None,
+        "facts_path": str(facts_path) if facts_path.is_file() else None,
         "strict": strict,
-        "jumlah_label": len(label_list),
+        "label_count": len(label_list),
         "label_valid": len(valid),
         "checks": checks,
-        "ringkasan": summary,
+        "summary": summary,
         "verdict": "FAIL" if failed else "PASS",
         "exit_code": 1 if failed else 0,
     }
@@ -402,15 +402,15 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
 def print_human_report(report: dict) -> None:
     print(f"Production : {report['production']}")
     print(f"Labels     : {report['labels_path'] or '(not found)'}")
-    print(f"Facts      : {report['fakta_path'] or '(not found)'}")
+    print(f"Facts      : {report['facts_path'] or '(not found)'}")
     print(f"Mode       : {'strict' if report['strict'] else 'normal'}")
-    print(f"Measure    : {report['jumlah_label']} labels, "
+    print(f"Measure    : {report['label_count']} labels, "
           f"{report['label_valid']} valid")
     print()
     for c in report["checks"]:
         print(f"[{c['status']}]".ljust(7) + f"{c['name']:<34} {c['detail']}")
     print()
-    r = report["ringkasan"]
+    r = report["summary"]
     print(f"Summary: {r['ok']} ok, {r['warn']} warn, "
           f"{r['fail']} fail, {r['info']} info")
     if report["verdict"] == "FAIL":

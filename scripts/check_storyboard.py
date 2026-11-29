@@ -217,12 +217,12 @@ def _report(production: Path, storyboard_path: Path, narration_path: Path,
     failed = summary["fail"] > 0 or (strict and summary["warn"] > 0)
     return {
         "production": str(production),
-        "adegan_path": str(storyboard_path),
-        "naskah_path": str(narration_path),
+        "storyboard_path": str(storyboard_path),
+        "narration_path": str(narration_path),
         "strict": strict,
-        "jumlah_beat": len(beats),
+        "beat_count": len(beats),
         "checks": checks,
-        "ringkasan": summary,
+        "summary": summary,
         "verdict": "FAIL" if failed else "PASS",
         "exit_code": 1 if failed else 0,
     }
@@ -501,15 +501,15 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
 
 def print_human_report(report: dict) -> None:
     print(f"Production : {report['production']}")
-    print(f"Storyboard : {report['adegan_path']}")
-    print(f"Narration  : {report['naskah_path']}")
+    print(f"Storyboard : {report['storyboard_path']}")
+    print(f"Narration  : {report['narration_path']}")
     print(f"Mode       : {'strict' if report['strict'] else 'normal'}")
-    print(f"Measure    : {report['jumlah_beat']} beats")
+    print(f"Measure    : {report['beat_count']} beats")
     print()
     for c in report["checks"]:
         print(f"[{c['status']}]".ljust(7) + f"{c['name']:<26} {c['detail']}")
     print()
-    r = report["ringkasan"]
+    r = report["summary"]
     print(f"Summary: {r['ok']} ok, {r['warn']} warn, "
           f"{r['fail']} fail, {r['info']} info")
     if report["verdict"] == "FAIL":

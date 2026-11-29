@@ -92,7 +92,7 @@ class TestStoryboardCheck(unittest.TestCase):
         report = self._lint(strict=True)
         self.assertEqual(report["verdict"], "PASS", report["checks"])
         self.assertEqual(report["exit_code"], 0)
-        self.assertEqual(report["jumlah_beat"], 3)
+        self.assertEqual(report["beat_count"], 3)
 
     def test_storyboard_missing_warn_then_fail_strict(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -260,7 +260,7 @@ class TestStoryboardCheck(unittest.TestCase):
                 json.dumps(report, ensure_ascii=False), encoding="utf-8"
             )
             repeat = json.loads(path.read_text(encoding="utf-8"))
-        self.assertEqual(repeat["jumlah_beat"], 3)
+        self.assertEqual(repeat["beat_count"], 3)
         self.assertEqual(repeat["verdict"], "PASS")
 
 

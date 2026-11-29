@@ -371,7 +371,7 @@ def lint_text(
     if syllable_word > SYLLABLE_WORD_WARN:
         checks.append(
             _check(
-                "suku_kata",
+                "syllables",
                 "Syllables",
                 "warn",
                 f"{syllable_word} syllables; above {SYLLABLE_WORD_WARN} "
@@ -380,7 +380,7 @@ def lint_text(
         )
     else:
         checks.append(
-            _check("suku_kata", "Syllables", "ok", f"{syllable_word} syllables")
+            _check("syllables", "Syllables", "ok", f"{syllable_word} syllables")
         )
 
     # 4. CTA
@@ -544,12 +544,12 @@ def lint_text(
     # 8. Questions
     if question == 0:
         checks.append(
-            _check("pertanyaan", "Questions", "warn", "no '?' mark")
+            _check("questions", "Questions", "warn", "no '?' mark")
         )
     else:
         checks.append(
             _check(
-                "pertanyaan",
+                "questions",
                 "Questions",
                 "ok",
                 f"{question} questions; at least one is met",
@@ -615,29 +615,29 @@ def lint_text(
 
     return {
         "mode": mode,
-        "prefix_baris": use_prefix,
-        "metrik": {
+        "line_prefix": use_prefix,
+        "metrics": {
             "word": word_count,
-            "suku_kata": syllable_word,
-            "estimasi_detik": round(duration, 2),
-            "pace_kata_per_detik": pace,
-            "tail_detik": tail,
-            "kalimat": len(sentence),
-            "pertanyaan": question,
-            "angka_diperiksa": len(visible),
-            "angka_hilang": len(missing),
-            "angka_penting_hilang": len(text_important),
-            "angka_diabaikan": len(text_ignored),
-            "angka_bersatuan_hilang": len(text_with_unit),
-            "kata_terpanjang": max((len(word_list(k)) for k in sentence), default=0),
+            "syllables": syllable_word,
+            "estimated_seconds": round(duration, 2),
+            "words_per_second": pace,
+            "tail_seconds": tail,
+            "sentences": len(sentence),
+            "questions": question,
+            "numbers_checked": len(visible),
+            "numbers_missing": len(missing),
+            "important_numbers_missing": len(text_important),
+            "numbers_ignored": len(text_ignored),
+            "unit_numbers_missing": len(text_with_unit),
+            "longest_sentence_words": max((len(word_list(k)) for k in sentence), default=0),
         },
-        "angka_hilang": text_missing,
-        "angka_penting_hilang": text_important,
-        "angka_diabaikan": text_ignored,
-        "angka_bersatuan_hilang": text_with_unit,
+        "numbers_missing": text_missing,
+        "important_numbers_missing": text_important,
+        "numbers_ignored": text_ignored,
+        "unit_numbers_missing": text_with_unit,
         "label_baris": line_label,
         "checks": checks,
-        "ringkasan": summary,
+        "summary": summary,
         "verdict": "FAIL" if summary["fail"] else "PASS",
         "exit_code": 1 if summary["fail"] else 0,
     }
@@ -712,7 +712,7 @@ def analyze(
         use_prefix=use_prefix,
     )
     report["production"] = str(production)
-    report["naskah_path"] = str(narration_path)
+    report["narration_path"] = str(narration_path)
     report["fakta_path"] = str(facts_path) if facts_path.is_file() else None
 
     # The posting caption is checked too when BRAND_GUARD=1.
@@ -734,36 +734,36 @@ def analyze(
             )
         )
         report["caption_path"] = str(caption_path)
-        report["ringkasan"] = _summary(report["checks"])
+        report["summary"] = _summary(report["checks"])
         report["verdict"] = (
-            "FAIL" if report["ringkasan"]["fail"] else "PASS"
+            "FAIL" if report["summary"]["fail"] else "PASS"
         )
-        report["exit_code"] = 1 if report["ringkasan"]["fail"] else 0
+        report["exit_code"] = 1 if report["summary"]["fail"] else 0
 
     return report
 
 
 def print_human_report(report: dict) -> None:
     print(f"Production : {report['production']}")
-    print(f"Narration  : {report['naskah_path']}")
+    print(f"Narration  : {report['narration_path']}")
     facts_path = report.get("fakta_path")
     print(f"Facts      : {facts_path if facts_path else '(not found)'}")
     mode = report["mode"]
     print(f"Mode       : {mode}")
-    if report.get("prefix_baris"):
+    if report.get("line_prefix"):
         print("Format     : S01|... line prefix detected (ignored when counting words)")
-    m = report["metrik"]
+    m = report["metrics"]
     print(
         "Measure    : "
-        f"{m['word']} words | {m['suku_kata']} syllables | "
-        f"{_fmt_number(m['estimasi_detik'])} s (estimate) | "
-        f"{m['angka_diperiksa']} numbers | {m['pertanyaan']} questions"
+        f"{m['word']} words | {m['syllables']} syllables | "
+        f"{_fmt_number(m['estimated_seconds'])} s (estimate) | "
+        f"{m['numbers_checked']} numbers | {m['questions']} questions"
     )
     print()
     for c in report["checks"]:
         print(f"[{c['status']}]".ljust(7) + f"{c['name']:<22} {c['detail']}")
     print()
-    r = report["ringkasan"]
+    r = report["summary"]
     print(
         f"Summary: {r['ok']} ok, {r['warn']} warn, "
         f"{r['fail']} fail, {r['info']} info"

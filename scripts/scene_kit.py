@@ -64,7 +64,7 @@ def _need_bpy() -> None:
         )
 
 
-def _impor_file_model(path: Path) -> None:
+def _import_model_file(path: Path) -> None:
     """Import one model file into the active scene (GLB/glTF preferred)."""
     _need_bpy()
     ext = path.suffix.lower()
@@ -342,7 +342,7 @@ class Kit:
 
         before = set(bpy.data.objects)
         bpy.ops.object.select_all(action="DESELECT")
-        _impor_file_model(path)
+        _import_model_file(path)
         bpy.context.view_layer.update()
 
         new = [o for o in bpy.data.objects if o not in before]

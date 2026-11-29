@@ -108,8 +108,8 @@ class TestWordValidation(unittest.TestCase):
             {"word": "c", "start": 0.5, "end": 0.7},
         ]
         report = tts.validate_words("a b c", word, verbose=False)
-        self.assertFalse(report["monoton"])
-        self.assertEqual(len(report["turun"]), 1)
+        self.assertFalse(report["monotonic"])
+        self.assertEqual(len(report["going_backwards"]), 1)
 
     def test_short_duration_fixed(self):
         word = [
@@ -117,7 +117,7 @@ class TestWordValidation(unittest.TestCase):
             {"word": "b", "start": 0.5, "end": 0.52},
         ]
         report = tts.validate_words("a b", word, verbose=False)
-        self.assertEqual(report["durasi_pendek"], 1)
+        self.assertEqual(report["short_duration"], 1)
         self.assertGreaterEqual(
             word[1]["end"] - word[1]["start"],
             tts.MIN_DURATION_WORD - 1e-9,
@@ -129,7 +129,7 @@ class TestWordValidation(unittest.TestCase):
             {"word": "b", "start": 1.0, "end": 1.4},
         ]
         report = tts.validate_words("a b", word, verbose=False)
-        self.assertEqual(report["gap_besar"], 1)
+        self.assertEqual(report["large_gap"], 1)
         self.assertAlmostEqual(report["gap"][0][0], 0.6, places=3)
 
     def test_diff_allowlist_technical_term(self):
@@ -140,7 +140,7 @@ class TestWordValidation(unittest.TestCase):
         ]
         with contextlib.redirect_stdout(io.StringIO()):
             report = tts.print_diff("Layar RGB Full HD", whisper)
-        self.assertEqual(report["tidak_diizinkan"], 0)
+        self.assertEqual(report["not_allowed"], 0)
         self.assertGreater(report["diizinkan"], 0)
 
     def test_diff_normal_word_not_allowed(self):
@@ -150,7 +150,7 @@ class TestWordValidation(unittest.TestCase):
         ]
         with contextlib.redirect_stdout(io.StringIO()):
             report = tts.print_diff("Kalimat lain", whisper)
-        self.assertGreater(report["tidak_diizinkan"], 0)
+        self.assertGreater(report["not_allowed"], 0)
 
 
 class TestAtempoFactor(unittest.TestCase):
