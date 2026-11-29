@@ -4,7 +4,7 @@ Pipeline explainer vertikal **1080×1920, 30 fps, Bahasa Indonesia**. Gambar dir
 
 ```mermaid
 flowchart TD
-  S1["1 · Riset & naskah<br/>naskah · fakta · caption · ejaan · labels"] --> A["adegan.md<br/>rencana beat — bagian tahap 1"]
+  S1["1 · Riset & naskah<br/>naskah · fakta · caption · ejaan · labels"] --> A["storyboard.md<br/>rencana beat — bagian tahap 1"]
   S1 --> G0{"Gate 0<br/>cek_naskah · cek_adegan"}
   A --> G0
   G0 --> S2["2 · TTS + alignment"]
@@ -23,7 +23,7 @@ flowchart TD
   S8 --> G4{"Gate 4 · wajib"}
 ```
 
-Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh melewatinya. `adegan.md` disetujui di Gate 0 dan jadi acuan menulis `scene.py` di tahap 3 (tidak dibaca otomatis oleh renderer); seam loop diukur alat (`qa_scene.py`, `cek_loop.py`) dan rasanya dinilai manusia di Gate 2 (still) dan Gate 4 (film).
+Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh melewatinya. `storyboard.md` disetujui di Gate 0 dan jadi acuan menulis `scene.py` di tahap 3 (tidak dibaca otomatis oleh renderer); seam loop diukur alat (`qa_scene.py`, `cek_loop.py`) dan rasanya dinilai manusia di Gate 2 (still) dan Gate 4 (film).
 
 Scene merender **N+1 frame**: frame `1..N` masuk video, frame `N+1` adalah guard yang harus identik dengan frame 1 dan tidak diencode. Tidak ada still frame pengganti; langkah N→1 adalah langkah gerak normal.
 
@@ -38,7 +38,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
 .venv/bin/python run.py --new "judul video"
-# isi production/<slug>/01-riset/naskah.txt, fakta.md, caption.txt, ejaan.json
+# isi production/<slug>/01-research/narration.txt, facts.md, caption.txt, spelling.json
 .venv/bin/python run.py <slug>
 ```
 
@@ -73,8 +73,8 @@ python3 -m venv .venv
 | Format | 1080×1920, 30 fps, H.264, audio AAC 48 kHz |
 | Loudness | −16 LUFS ±1; true peak ≤ −1,5 dBTP |
 | Caption | karaoke, maks 6 kata / 34 karakter per blok |
-| Angka di layar | semua ada di `fakta.md` dengan label RESMI / MEDIA / DIMODELKAN |
-| Rencana adegan | `01-riset/adegan.md`; tiap beat detail (benda, gerak, ilustrasi, kamera, sekitar); objek hook muncul lagi di beat terakhir; beat terakhir menyebut pose kembali ke frame pertama; dicek `cek_adegan.py --strict` |
+| Angka di layar | semua ada di `facts.md` dengan label RESMI / MEDIA / DIMODELKAN |
+| Rencana adegan | `01-research/storyboard.md`; tiap beat detail (benda, gerak, ilustrasi, kamera, sekitar); objek hook muncul lagi di beat terakhir; beat terakhir menyebut pose kembali ke frame pertama; dicek `cek_adegan.py --strict` |
 | Loop | scene render N+1 frame; frame N+1 = guard, identik frame 1, tidak diencode; `plate.mp4` tepat N frame |
 | Model 3D | benda utama dari aset CC0/CC BY/Public Domain; kredit di caption |
 | Kata brand | "bedah" dan turunannya dilarang di naskah, caption, label, cover |
@@ -86,7 +86,7 @@ Benda utama (produk, alat, komponen) diambil dari model open source, bukan
 digambar ulang dari primitif. Primitif tetap dipakai untuk lantai, meja,
 bidang, teks 3D, dan elemen grafis yang memang bukan benda nyata.
 
-Metadata model ada di `01-riset/models.json`; file model diunduh ke
+Metadata model ada di `01-research/models.json`; file model diunduh ke
 `02-blender/assets/models/<id>/` (tidak di-commit). Format yang didukung:
 GLB/glTF (diutamakan), OBJ, FBX, STL, USD/USDZ.
 
@@ -129,10 +129,10 @@ turunannya ditolak di naskah, caption, label, cover, dan teks 3D.
 ## Audio
 
 Default produksi: **tanpa musik, dengan SFX** (`SFX_DEFAULT=1`). Kalau
-`05-overlay/musik.json` belum ada, `06_finalize.sh` memanggil
+`05-overlay/music.json` belum ada, `06_finalize.sh` memanggil
 `scripts/sfx_default.py` untuk menulis tick halus di setiap label dan thump
-rendah di kalimat terakhir. Edit `musik.json` untuk mengganti cue. Set
-`SFX_DEFAULT=0` untuk mencegah cue default dibuat; hapus `musik.json` kalau
+rendah di kalimat terakhir. Edit `music.json` untuk mengganti cue. Set
+`SFX_DEFAULT=0` untuk mencegah cue default dibuat; hapus `music.json` kalau
 ingin narasi saja. Aset audio tidak di-commit; kit lokal dan provenance-nya
 ada di `template/05-overlay/assets/sfx/README.md`.
 
@@ -153,13 +153,13 @@ ada di `template/05-overlay/assets/sfx/README.md`.
 
 | Masuk git | Tidak masuk git |
 |---|---|
-| `01-riset/` (naskah, fakta, adegan, caption, ejaan, labels, `models.json`) | `02-blender/` (`scene.blend`, `preview.png`, `assets/models/`) |
+| `01-research/` (naskah, fakta, adegan, caption, ejaan, labels, `models.json`) | `02-blender/` (`scene.blend`, `preview.png`, `assets/models/`) |
 | `02-blender/scene.py`, `05-overlay/build.py` | `03-plate/` (frame + `manifest.json`) |
-| `04-audio/words.json`, `script.json` | `04-audio/narasi*.wav` |
+| `04-audio/words.json`, `script.json` | `04-audio/narration*.wav` |
 | `05-overlay/index.html`, `hyperframes.json` | `05-overlay/assets/plate.mp4`, aset musik/SFX |
-| `job.env`, `TITIK_PERIKSA.md`, `laporan.md`, `riwayat.md`, `07_cover.sh` | `06-output/` (film, cover, caption, `waktu.json`, `qa/`) |
+| `job.env`, `CHECKPOINTS.md`, `report.md`, `history.md`, `07_cover.sh` | `06-output/` (film, cover, caption, `timing.json`, `qa/`) |
 
-`06-output/juri/*.json` adalah pengecualian: hasil penilaian ikut di-commit.
+`06-output/judge/*.json` adalah pengecualian: hasil penilaian ikut di-commit.
 
 ## TTS
 
@@ -171,4 +171,4 @@ Aturan operasi: `AGENTS.md`. Langkah teknis: `TUTORIAL.md`. Batas angka dan pitf
 
 ## Lisensi
 
-Kode ditulis ulang dari pengamatan kanal referensi; tidak ada aset mereka yang dipakai. Referensi berlisensi GPL dipakai sebagai pola, bukan disalin. Aset pihak ketiga (model 3D, audio, tekstur) wajib mencantumkan lisensi dan atribusi di caption serta `laporan.md`.
+Kode ditulis ulang dari pengamatan kanal referensi; tidak ada aset mereka yang dipakai. Referensi berlisensi GPL dipakai sebagai pola, bukan disalin. Aset pihak ketiga (model 3D, audio, tekstur) wajib mencantumkan lisensi dan atribusi di caption serta `report.md`.

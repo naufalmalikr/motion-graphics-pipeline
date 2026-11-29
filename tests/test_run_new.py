@@ -31,14 +31,14 @@ class UjiBuatProduksi(unittest.TestCase):
             self.assertTrue(tujuan.is_dir())
 
             for rel in (
-                "TITIK_PERIKSA.md",
-                "laporan.md",
+                "CHECKPOINTS.md",
+                "report.md",
                 "job.env",
                 "02-blender/scene.py",
                 "05-overlay/build.py",
-                "01-riset/labels.json",
-                "01-riset/adegan.md",
-                "01-riset/models.json",
+                "01-research/labels.json",
+                "01-research/storyboard.md",
+                "01-research/models.json",
             ):
                 with self.subTest(rel=rel):
                     self.assertTrue((tujuan / rel).is_file(), rel)
@@ -53,7 +53,7 @@ class UjiBuatProduksi(unittest.TestCase):
             self.assertIn("BRAND_GUARD=1", job_env)
             self.assertIn("SFX_DEFAULT=1", job_env)
 
-            # Kit SFX lokal ikut tersalin; cue musik.json baru dibuat nanti.
+            # Kit SFX lokal ikut tersalin; cue music.json baru dibuat nanti.
             self.assertTrue(
                 (tujuan / "05-overlay" / "assets" / "sfx"
                  / "tick-label.wav").is_file()
@@ -63,17 +63,17 @@ class UjiBuatProduksi(unittest.TestCase):
                  / "thump-punch.wav").is_file()
             )
 
-            # musik.json.example tetap contoh, tidak di-rename jadi musik.json.
+            # music.json.example tetap contoh, tidak di-rename jadi music.json.
             self.assertTrue(
-                (tujuan / "05-overlay" / "musik.json.example").is_file()
+                (tujuan / "05-overlay" / "music.json.example").is_file()
             )
-            self.assertFalse((tujuan / "05-overlay" / "musik.json").exists())
+            self.assertFalse((tujuan / "05-overlay" / "music.json").exists())
 
 
 class UjiCekLabelOverlay(unittest.TestCase):
     def _produksi(self, tmp: str) -> Path:
         produksi = Path(tmp) / "produksi"
-        (produksi / "01-riset").mkdir(parents=True)
+        (produksi / "01-research").mkdir(parents=True)
         return produksi
 
     def test_tanpa_labels_gagal(self):
@@ -93,7 +93,7 @@ class UjiCekLabelOverlay(unittest.TestCase):
     def test_labels_ada_tetap_jalankan_cek_strict(self):
         with tempfile.TemporaryDirectory() as tmp:
             produksi = self._produksi(tmp)
-            (produksi / "01-riset" / "labels.json").write_text(
+            (produksi / "01-research" / "labels.json").write_text(
                 "{}\n", encoding="utf-8"
             )
             palsu = SimpleNamespace(returncode=0)
@@ -185,7 +185,7 @@ class UjiAlurMainBuild(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         produksi = root / "production" / "uji"
-        for sub in ("01-riset", "05-overlay", "06-output"):
+        for sub in ("01-research", "05-overlay", "06-output"):
             (produksi / sub).mkdir(parents=True)
         build = produksi / "05-overlay" / "build.py"
         build.write_text("# build\n", encoding="utf-8")

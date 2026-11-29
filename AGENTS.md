@@ -19,7 +19,7 @@ Semua `python` di bawah = `.venv/bin/python` dari root repo. Path produksi = `pr
 
 1. `AGENTS.md` (file ini).
 2. `production/<slug>/job.env` — satu sumber angka; baca lewat `scripts/jobcfg.py`.
-3. `production/<slug>/01-riset/` — naskah, fakta, caption, ejaan, labels.
+3. `production/<slug>/01-research/` — naskah, fakta, caption, ejaan, labels.
 4. `TUTORIAL.md` — cara kerja tiap tahap.
 5. `docs/RUNBOOK.md` — batas angka, gate, pitfall, troubleshooting.
 6. `docs/MODEL3D.md` — schema `models.json`, lisensi, impor model, kredit caption.
@@ -28,7 +28,7 @@ Semua `python` di bawah = `.venv/bin/python` dari root repo. Path produksi = `pr
 
 ```mermaid
 flowchart TD
-  S1["1 · Riset & naskah<br/>naskah · fakta · caption · ejaan · labels"] --> A["adegan.md<br/>rencana beat — bagian tahap 1"]
+  S1["1 · Riset & naskah<br/>naskah · fakta · caption · ejaan · labels"] --> A["storyboard.md<br/>rencana beat — bagian tahap 1"]
   S1 --> G0{"Gate 0<br/>cek_naskah · cek_adegan"}
   A --> G0
   G0 --> S2["2 · TTS + alignment"]
@@ -51,14 +51,14 @@ Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh me
 
 | # | Aksi | Output |
 |---|---|---|
-| **1** | Riset & naskah (manual/LLM, tidak otomatis) | `01-riset/naskah.txt`, `fakta.md`, `adegan.md` (beat detail: benda, gerak, ilustrasi, kamera, sekitar), `caption.txt`, `ejaan.json`, `labels.json`, `models.json` |
-| **2** | TTS + alignment | `04-audio/narasi.wav`, `narasi-rapi.wav`, `words.json`, `script.json` |
+| **1** | Riset & naskah (manual/LLM, tidak otomatis) | `01-research/narration.txt`, `facts.md`, `storyboard.md` (beat detail: benda, gerak, ilustrasi, kamera, sekitar), `caption.txt`, `spelling.json`, `labels.json`, `models.json` |
+| **2** | TTS + alignment | `04-audio/narration.wav`, `narration-clean.wav`, `words.json`, `script.json` |
 | **3** | Scene Blender; durasi ikut narasi; `scene.frame_end` = FRAMES+1 | `02-blender/scene.blend`, `preview.png` |
 | **4** | Render plat N+1 frame | `03-plate/f_0001.png` … `f_N+1.png` (N video + 1 guard), 1080×1920, `manifest.json` |
 | **5** | Encode plat (N frame; guard tidak diencode) | `05-overlay/assets/plate.mp4` |
 | **6** | Build overlay | `05-overlay/index.html` |
 | **7** | Render HyperFrames | `06-output/film-silent.mp4` (tanpa audio) |
-| **8** | Mux + cover + caption + versi | `film-final.mp4`, `<slug>-vN.mp4`, `-phone.mp4`, `-nomusic.mp4` (opsional), `cover.jpg`, `caption.txt`, baris `riwayat.md`; SFX default (tick label + thump punchline) untuk produksi |
+| **8** | Mux + cover + caption + versi | `film-final.mp4`, `<slug>-vN.mp4`, `-phone.mp4`, `-nomusic.mp4` (opsional), `cover.jpg`, `caption.txt`, baris `history.md`; SFX default (tick label + thump punchline) untuk produksi |
 
 `run.py` mulai dari tahap 2; tahap 1 manual. `--from 1` = `--from 2`.
 Audio sengaja sebelum render 3D: durasi plat = `words.json` + audio, jadi tidak ada freeze di akhir.
@@ -73,9 +73,9 @@ Kontrak naskah ada di `prompts/NASKAH.md`. Naskah adalah kontrak, bukan saran.
 | 1 | **Satu pertanyaan** | Satu pertanyaan yang bisa dijawab tuntas dalam ~60 detik; disetujui manusia sebelum menulis. |
 | 2 | **Hook 3 detik** | Momen konkret yang pernah dialami penonton; sebut bunyinya kalau ada. Bukan judul, sapaan, atau logo. |
 | 3 | **Sebab** | Kenapa terjadi. Satu istilah teknis per kalimat, dijelaskan di kalimat yang sama. |
-| 4 | **Mekanisme/angka** | Cara bagian-bagian bekerja; angka asli dan nama bagian asli. Angka wajib ada di `fakta.md`. |
+| 4 | **Mekanisme/angka** | Cara bagian-bagian bekerja; angka asli dan nama bagian asli. Angka wajib ada di `facts.md`. |
 | 5 | **Akibat/punchline** | Hasil akhir, satu kalimat. Ini yang diingat penonton. |
-| 6 | **Loop + caption** | Kalimat terakhir menyambung ke kalimat pertama. Loop visual: objek hook kembali di beat terakhir (`01-riset/adegan.md`). Caption karaoke ikut `words.json`; caption posting: hook → penjelasan → pertanyaan → hashtag. |
+| 6 | **Loop + caption** | Kalimat terakhir menyambung ke kalimat pertama. Loop visual: objek hook kembali di beat terakhir (`01-research/storyboard.md`). Caption karaoke ikut `words.json`; caption posting: hook → penjelasan → pertanyaan → hashtag. |
 
 Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget"; kalimat pendek; tanpa CTA di naskah/film.
 
@@ -86,13 +86,13 @@ Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget";
 | Durasi final | **58–62 dtk**. **>65 dtk = gagal**; perbaiki, jangan tayangkan. |
 | Naskah | **150–158 kata**. **>165 kata = gagal**. |
 | Kata brand | **Kata "bedah" dan turunannya dilarang** di naskah, caption, label overlay, cover, dan teks 3D untuk produksi (`BRAND_GUARD=1`). Pakai kata netral: dibongkar, dibuka, dijelaskan. |
-| Model 3D | Benda utama wajib dari model open source (CC0/CC BY/Public Domain) kalau tersedia; primitif hanya untuk set, teks, dan grafis. Metadata di `01-riset/models.json`; kredit otomatis di caption. |
+| Model 3D | Benda utama wajib dari model open source (CC0/CC BY/Public Domain) kalau tersedia; primitif hanya untuk set, teks, dan grafis. Metadata di `01-research/models.json`; kredit otomatis di caption. |
 | Caption karaoke | Maks **6 kata / 34 karakter per blok**. Jangan ganti style (`cards`/`phrases` dilarang). |
 | Narator | **Satu narator, satu request TTS**. Maks **2 take** tanpa persetujuan manusia. |
 | CTA | Tanpa follow/like/subscribe di naskah dan film; tanpa kartu logo di akhir. |
-| Angka di layar | Semua ada di `fakta.md` dengan label **RESMI / MEDIA / DIMODELKAN**. DIMODELKAN hanya sebagai hasil hitung dengan rumus terlihat. |
+| Angka di layar | Semua ada di `facts.md` dengan label **RESMI / MEDIA / DIMODELKAN**. DIMODELKAN hanya sebagai hasil hitung dengan rumus terlihat. |
 | Label on-screen | Muncul hanya saat kata anchor diucapkan; tidak lebih awal atau terlambat. |
-| Rencana adegan | `01-riset/adegan.md` wajib: satu baris per beat (SID, objek, aksi, peran). Beat harus detail — benda, gerakan, ilustrasi, bagian yang bergerak, kamera, dan objek sekitar — supaya Gate 0 bisa membayangkan frame-nya. Objek hook wajib muncul lagi di beat terakhir; beat terakhir juga harus menyebut kamera/pose kembali ke frame pertama. Dicek `cek_adegan.py --strict`. |
+| Rencana adegan | `01-research/storyboard.md` wajib: satu baris per beat (SID, objek, aksi, peran). Beat harus detail — benda, gerakan, ilustrasi, bagian yang bergerak, kamera, dan objek sekitar — supaya Gate 0 bisa membayangkan frame-nya. Objek hook wajib muncul lagi di beat terakhir; beat terakhir juga harus menyebut kamera/pose kembali ke frame pertama. Dicek `cek_adegan.py --strict`. |
 | Loudness | **−16 LUFS ±1**; true peak **≤ −1,5 dBTP**. |
 | Area aman | Top 10% dan bottom 20% bukan tempat teks kritis. |
 | Audio | Default produksi: **tanpa musik, dengan SFX** tick label + thump punchline (`SFX_DEFAULT=1`). Aset audio **tidak di-commit**; kit lokal ada di `template/05-overlay/assets/sfx/` (gitignored) dengan provenance/lisensi di README-nya. Jangan menambah aset tanpa lisensi jelas dan keputusan manusia. |
@@ -113,7 +113,7 @@ AI menyiapkan bahan dan pengukuran; manusia menyetujui. Gate 1 dan Gate 4 tidak 
 
 | Gate | Kapan | Yang dicek manusia | Alat |
 |---|---|---|---|
-| **0** | Sebelum tahap 2 | Naskah 150–158 kata; fakta/angka; rencana adegan detail (benda, gerak, ilustrasi, kamera, sekitar; objek hook kembali di beat terakhir); rencana label + anchor; caption; ejaan; tanpa CTA. | `cek_naskah.py`, `cek_adegan.py`, `TITIK_PERIKSA.md` |
+| **0** | Sebelum tahap 2 | Naskah 150–158 kata; fakta/angka; rencana adegan detail (benda, gerak, ilustrasi, kamera, sekitar; objek hook kembali di beat terakhir); rencana label + anchor; caption; ejaan; tanpa CTA. | `cek_naskah.py`, `cek_adegan.py`, `CHECKPOINTS.md` |
 | **1** | Setelah tahap 2 | Dengar narasi di HP: pace, ejaan, jeda; jumlah kata `words.json` vs naskah. Setujui `words.json`. | telinga manusia |
 | **2** | Setelah tahap 3 | `preview.png` + 3–5 still: komposisi, kamera, bagian terpotong, safe area. Baca `seam`: frame 1 vs N+1 sama, kecepatan menyambung. | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` |
 | **3** | Setelah tahap 6 | Label muncul saat anchor, caption aman/tidak overlap, tes render 3 detik. | `cek_label.py --strict`, `hyperframes lint/preview` |
@@ -146,8 +146,8 @@ AI menyiapkan bahan dan pengukuran; manusia menyetujui. Gate 1 dan Gate 4 tidak 
 | `python scripts/model_kit.py -p production/<slug> siapkan` | Unduh model 3D + verifikasi checksum. |
 | `python scripts/model_kit.py -p production/<slug> kredit --caption 06-output/caption.txt` | Tulis kredit model ke caption. |
 | `python scripts/cek_brand.py -p production/<slug>` | Cek kata brand terlarang. |
-| `python scripts/musik.py validasi --production production/<slug> [--allow-missing]` | Validasi `musik.json`. |
-| `python scripts/sfx_default.py --production production/<slug>` | Tulis cue SFX default (tick label + thump punchline) kalau `musik.json` belum ada. |
+| `python scripts/musik.py validasi --production production/<slug> [--allow-missing]` | Validasi `music.json`. |
+| `python scripts/sfx_default.py --production production/<slug>` | Tulis cue SFX default (tick label + thump punchline) kalau `music.json` belum ada. |
 | `cd production/<slug> && VERSION=N bash ../../scripts/06_finalize.sh` | Finalisasi versi tertentu (idempoten). |
 | `bash scripts/cek_rahasia.sh` | Scan API key/token. |
 | `bash tests/selftest.sh` | Pipeline 2 detik end-to-end. |
@@ -162,22 +162,22 @@ Berhenti, tulis pertanyaan jelas, tunggu manusia bila:
 - Fakta/angka diubah tanpa sumber, atau sumber tidak jelas.
 - Perlu render penuh ulang karena naskah, durasi, atau scene berubah.
 - Durasi di luar 58–62 dtk setelah render, atau melewati 65 dtk.
-- Ada angka di layar yang tidak ada di `fakta.md`, atau label sumber tidak cocok.
+- Ada angka di layar yang tidak ada di `facts.md`, atau label sumber tidak cocok.
 - Lisensi model 3D tidak jelas, NC/ND/SA, atau atribusi tidak lengkap.
 - Perlu mengubah gaya caption, font, warna, atau arsitektur render.
 - Perlu menghapus/menimpa output yang sudah disetujui.
 - Perlu posting atau menyentuh akun/platform.
-- Perlu take TTS ketiga, narator berbeda, atau mengubah `ejaan.json` yang disetujui.
+- Perlu take TTS ketiga, narator berbeda, atau mengubah `spelling.json` yang disetujui.
 - Loudness/true peak gagal setelah perbaikan wajar.
 
 Satu pertanyaan bagus lebih murah daripada render 1.801 frame yang salah.
 
 ## 9. Format laporan akhir
 
-`laporan.md` wajib berisi:
+`report.md` wajib berisi:
 
 1. **Hasil** — file jadi, durasi, resolusi, fps, status.
-2. **Angka terukur** — durasi, kata, frame, loudness, true peak, waktu per tahap dari `06-output/waktu.json`.
+2. **Angka terukur** — durasi, kata, frame, loudness, true peak, waktu per tahap dari `06-output/timing.json`.
 3. **Apa yang diperiksa** — gate, alat, hasil.
 4. **Aset 3D dan audio** — model, penulis, lisensi, sumber, dan perubahan; cocokkan dengan blok kredit di caption. Untuk audio: file SFX/musik yang dipakai, sumber, lisensi (Mixkit/CC0), dan catatan bahwa aset tidak di-commit.
 5. **Apa yang tidak bisa diperiksa AI** — pace, rasa, ejaan, komposisi, timing label, loop; sebut bahwa manusia sudah mendengar/menonton.
@@ -202,4 +202,4 @@ Tulis angka apa adanya. QA `WARN` bukan `PASS`; jangan membulatkan atau melongga
 
 ## 11. Lisensi
 
-Repo referensi `~/Projects/3d-engineering-video-claude-skills` berlisensi **GPL-3.0-or-later**. Ambil pola dan ide, tulis ulang implementasinya; jangan copy kode GPL. Aset pihak ketiga (NVIDIA SimReady, Google Scanned Objects, Poly Haven, ambientCG) wajib mencantumkan atribusi di `laporan.md`.
+Repo referensi `~/Projects/3d-engineering-video-claude-skills` berlisensi **GPL-3.0-or-later**. Ambil pola dan ide, tulis ulang implementasinya; jangan copy kode GPL. Aset pihak ketiga (NVIDIA SimReady, Google Scanned Objects, Poly Haven, ambientCG) wajib mencantumkan atribusi di `report.md`.

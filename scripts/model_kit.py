@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """model_kit.py — ambil, validasi, dan kreditkan model 3D open source.
 
-Satu sumber metadata per produksi: `01-riset/models.json`. File model
+Satu sumber metadata per produksi: `01-research/models.json`. File model
 diunduh ke `02-blender/assets/models/<id>/` (tidak di-commit; regenerable).
 `scene_kit.Kit.model()` mengimpor model dari cache itu, lalu finalisasi
 menambahkan blok kredit ke `06-output/caption.txt`.
@@ -70,7 +70,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prodpaths import production_root  # noqa: E402
 
-MANIFEST_REL = Path("01-riset") / "models.json"
+MANIFEST_REL = Path("01-research") / "models.json"
 CACHE_REL = Path("02-blender") / "assets" / "models"
 SCHEMA = 1
 USER_AGENT = "motion-graphics-pipeline/1.0 (local render; model attribution)"
@@ -568,7 +568,7 @@ def sisipkan_kredit(production: Path, caption_path: Path) -> bool:
 
     caption_path.write_text(_sisip_sebelum_hashtag(teks, blok),
                             encoding="utf-8")
-    audit = caption_path.parent / "kredit-model.txt"
+    audit = caption_path.parent / "model-credits.txt"
     audit.write_text(blok + "\n", encoding="utf-8")
     print(f"→ Kredit model 3D ditambahkan ke {caption_path}")
     return True
@@ -654,7 +654,7 @@ def tambah_polyhaven(production: Path, slug: str, *,
 # ------------------------------------------------------------
 def _daftar(models: list[Model]) -> None:
     if not models:
-        print("Belum ada model. Tambah entri ke 01-riset/models.json.")
+        print("Belum ada model. Tambah entri ke 01-research/models.json.")
         return
     for m in models:
         print(f"  {m.id:<18} {m.title} — {m.author} ({m.license_name})")
@@ -671,7 +671,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Folder produksi (default: MGP_PRODUCTION / folder aktif)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("validasi", help="Validasi 01-riset/models.json")
+    sub.add_parser("validasi", help="Validasi 01-research/models.json")
     sub.add_parser("daftar", help="Tampilkan model yang terdaftar")
 
     p_siap = sub.add_parser("siapkan", help="Unduh model ke cache produksi")
@@ -699,9 +699,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         production = (Path(args.production).expanduser().resolve()
                       if args.production else production_root())
-        if not (production / "01-riset").is_dir():
+        if not (production / "01-research").is_dir():
             raise ModelError(
-                f"{production} bukan folder produksi (01-riset/ tidak ada)."
+                f"{production} bukan folder produksi (01-research/ tidak ada)."
             )
         if args.command == "validasi":
             models = muat(production)

@@ -8,7 +8,7 @@ Engine memegang hal yang sama untuk semua film:
 - caption karaoke: `buat_chunks` (maks kata/karakter), `caption_clips`,
   dan `caption_html` yang menulis fade + sorot per kata;
 - label dari data: `muat_labels`, `waktu_anchor`, dan `label_clips` membaca
-  `01-riset/labels.json` (teks, anchor, offset, duration, style). Tidak ada
+  `01-research/labels.json` (teks, anchor, offset, duration, style). Tidak ada
   mapping label hardcoded di `build.py`; `labels.json` yang hilang gagal keras;
 - timeline GSAP (`Timeline.masuk`, `.keluar`, `.tambah`), penutupan seam
   (`loop_out`), dan perakitan dokumen HTML (`dokumen_html`);
@@ -167,7 +167,7 @@ def muat_konten(produksi: Path) -> tuple[list[dict], str]:
     """Baca naskah + words.json produksi; keluar dengan pesan jelas kalau
     salah satunya belum ada."""
     produksi = Path(produksi)
-    naskah_path = produksi / "01-riset" / "naskah.txt"
+    naskah_path = produksi / "01-research" / "narration.txt"
     words_path = produksi / "04-audio" / "words.json"
 
     if not words_path.exists():
@@ -348,7 +348,7 @@ def final_card(id_, start, end, theme, left, inner):
 
 
 # ------------------------------------------------------------
-# Label dari data (01-riset/labels.json)
+# Label dari data (01-research/labels.json)
 # ------------------------------------------------------------
 LABEL_STYLES = ("chip", "headline")
 LABEL_END = "END"  # anchor_end khusus: akhir film (total)
@@ -421,7 +421,7 @@ def waktu_anchor(cues, anchor: str, total: float):
 def muat_labels(judul_labels=None, produksi=None):
     """Baca label dari path/dict/list; kembalikan dict berisi ``labels``.
 
-    ``None`` berarti cari ``<produksi>/01-riset/labels.json``. Kalau file itu
+    ``None`` berarti cari ``<produksi>/01-research/labels.json``. Kalau file itu
     tidak ada, fungsi ini **gagal keras** (``FileNotFoundError``): setiap
     produksi wajib punya ``labels.json``.
     """
@@ -429,7 +429,7 @@ def muat_labels(judul_labels=None, produksi=None):
     if isinstance(judul_labels, (str, os.PathLike)):
         path = Path(judul_labels)
     elif judul_labels is None and produksi is not None:
-        path = Path(produksi) / "01-riset" / "labels.json"
+        path = Path(produksi) / "01-research" / "labels.json"
 
     if path is not None and path.is_file():
         data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -484,7 +484,7 @@ def label_clips(judul_labels, cues, total, *, produksi=None,
     """Bangun label overlay dari ``labels.json``.
 
     ``judul_labels`` boleh path, dict ``{"labels": [...]}``, list, atau
-    ``None`` (cari ``01-riset/labels.json`` di folder produksi). ``cues``
+    ``None`` (cari ``01-research/labels.json`` di folder produksi). ``cues``
     adalah objek `cues.Cues` (atau adaptor konten) untuk menyelesaikan
     ``anchor``/``anchor_end``; anchor yang hilang gagal keras. ``total``
     dipakai untuk anchor khusus ``END`` dan batas akhir film.
@@ -630,16 +630,16 @@ def _cues_preview(produksi: Path):
 
 def audio_overlay(overlay_dir: Path, total: float, *,
                   allow_missing: bool = False):
-    """`(html, js)` untuk musik/SFX, atau None kalau musik.json tidak ada.
+    """`(html, js)` untuk musik/SFX, atau None kalau music.json tidak ada.
 
-    Tanpa `05-overlay/musik.json`, fungsi ini tidak mengubah apa pun: HTML
+    Tanpa `05-overlay/music.json`, fungsi ini tidak mengubah apa pun: HTML
     yang ditulis tetap byte-identik dengan versi sebelum P2-3. `js` memakai
     GSAP `volume` supaya preview (`npx hyperframes preview`) mendengar musik
     turun saat narasi bicara — ducking yang sama dengan `scripts/musik.py`
     di finalisasi, hanya perkiraan audionya (bukan hasil mix final).
     """
     overlay_dir = Path(overlay_dir)
-    path = overlay_dir / "musik.json"
+    path = overlay_dir / "music.json"
     if not path.is_file():
         return None
 
@@ -959,7 +959,7 @@ def jalankan(bangun, produksi=None, argv=None, deskripsi=None) -> Hasil:
     )
     hasil = bangun(konteks)
 
-    # Musik/SFX hanya untuk preview (P2-3). Tanpa musik.json, HTML tidak
+    # Musik/SFX hanya untuk preview (P2-3). Tanpa music.json, HTML tidak
     # disentuh sama sekali (byte-identik dengan sebelum P2-3).
     audio = audio_overlay(overlay_dir, total)
     if audio is not None:

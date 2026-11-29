@@ -20,7 +20,7 @@
 05-overlay/assets/plate.mp4
 
 # Aset musik/SFX berlisensi milik produksi: TIDAK di-commit (P2-3).
-# musik.json (data cue) tetap di-commit; file audionya tidak.
+# music.json (data cue) tetap di-commit; file audionya tidak.
 05-overlay/assets/music/*
 !05-overlay/assets/music/.gitkeep
 05-overlay/assets/sfx/*
@@ -34,8 +34,8 @@
 !06-output/.gitkeep
 # Skor juri adalah keputusan, bukan output regenerable. Simpan di repo
 # supaya laporan/riwayat bisa diverifikasi (P0-5).
-!06-output/juri/
-!06-output/juri/*.json
+!06-output/judge/
+!06-output/judge/*.json
 
 # Output ber-versi (P2-1) — semua isi 06-output regenerable.
 # Pola ini eksplisit supaya nama file versi tidak ikut ter-commit.
@@ -43,4 +43,4 @@
 06-output/*-phone.mp4
 06-output/*-nomusic.mp4
 
-# riwayat.md sengaja TIDAK di-ignore: catatan versi ikut di-commit.
+# history.md sengaja TIDAK di-ignore: catatan versi ikut di-commit.

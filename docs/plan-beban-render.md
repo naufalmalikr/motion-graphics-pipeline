@@ -95,7 +95,7 @@ Angka: "2–3 dtk/frame; 1.804 frame ≈ 60–90 menit; frame pertama ~46 dtk". 
 - Buat side-by-side dan diff yang diperbesar di area emissive dan tepi geometri.
 - Manusia memutuskan kombinasi mana yang masih diterima. Kalau setuju, ubah `SPP` dan `GLARE_QUALITY` di `job.env`.
 
-**Acceptance:** keputusan tertulis di `laporan.md` produksi berikutnya.
+**Acceptance:** keputusan tertulis di `report.md` produksi berikutnya.
 
 **Risiko:** gambar berubah. Jangan dilakukan pada produksi yang sudah disetujui.
 

@@ -6,7 +6,7 @@ lewat `run.py --new`.
 
 Default produksi baru: tanpa musik, dengan SFX label + punchline. SFX dibuat
 oleh `scripts/sfx_default.py` setelah `words.json` ada; cue bisa diedit di
-`05-overlay/musik.json`. Set `SFX_DEFAULT=0` di `job.env` untuk mematikan.
+`05-overlay/music.json`. Set `SFX_DEFAULT=0` di `job.env` untuk mematikan.
 
 Semua file: WAV 48 kHz mono, 16-bit, peak **−6 dBFS**, sudah dipotong dan
 diberi fade 1–30 ms. Nama file sengaja deskriptif, bukan nama asli. Hash

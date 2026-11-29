@@ -3,14 +3,14 @@
 
 Kebijakan default sengaja konservatif dan terikat ke visual:
 
-- satu tick halus saat setiap label overlay muncul (`01-riset/labels.json`);
+- satu tick halus saat setiap label overlay muncul (`01-research/labels.json`);
 - satu thump rendah di awal kalimat terakhir (punchline).
 
 Tidak ada whoosh/pop otomatis: tanpa melihat cut visual, bunyi transisi
 mudah salah tempat. Aset lain di `05-overlay/assets/sfx/` tetap tersedia
-untuk cue manual di `musik.json`.
+untuk cue manual di `music.json`.
 
-Skrip ini hanya menulis `05-overlay/musik.json` kalau file itu belum ada.
+Skrip ini hanya menulis `05-overlay/music.json` kalau file itu belum ada.
 File yang sudah diedit manusia tidak pernah ditimpa tanpa `--force`.
 Kalau `words.json` atau aset belum ada, skrip keluar 0 dengan peringatan:
 finalisasi tetap bisa jalan sebagai narasi saja, bukan gagal karena SFX.
@@ -46,7 +46,7 @@ _SID_RE = re.compile(r"^(S\d+)(?:\s+(.+))?$", re.IGNORECASE)
 
 
 def _muat_labels(root: Path) -> list[dict]:
-    path = root / "01-riset" / "labels.json"
+    path = root / "01-research" / "labels.json"
     if not path.is_file():
         return []
     try:
@@ -204,7 +204,7 @@ def buat_cue(root: Path) -> list[dict] | None:
 
 def tulis(root: Path, cue: list[dict], *, force: bool = False,
           dry_run: bool = False) -> bool:
-    path = root / "05-overlay" / "musik.json"
+    path = root / "05-overlay" / "music.json"
     if path.exists() and not force:
         print(f"i️  SFX default: {path} sudah ada; tidak diubah.")
         return False
@@ -221,11 +221,11 @@ def tulis(root: Path, cue: list[dict], *, force: bool = False,
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
-        description="Buat musik.json default: tick label + thump punchline.")
+        description="Buat music.json default: tick label + thump punchline.")
     parser.add_argument("--production", metavar="DIR",
                         help="Folder produksi (default: folder aktif)")
     parser.add_argument("--force", action="store_true",
-                        help="timpa musik.json yang sudah ada")
+                        help="timpa music.json yang sudah ada")
     parser.add_argument("--dry-run", action="store_true",
                         help="cetak JSON, jangan tulis file")
     args = parser.parse_args(argv)

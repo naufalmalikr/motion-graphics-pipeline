@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 06_finalize.sh — mux audio (loudnorm dua pass + limiter), output ber-versi,
-# cover, caption, dan satu baris riwayat.md
+# cover, caption, dan satu baris history.md
 #
 # Pakai (dari folder produksi):
 #   bash ../../scripts/06_finalize.sh
@@ -9,10 +9,10 @@
 # Input:
 #   06-output/film-silent.mp4   (render HyperFrames, belum ada audio)
 #   06-output/film-final.mp4    (untuk finalisasi ulang tanpa render)
-#   04-audio/narasi-rapi.wav
+#   04-audio/narration-clean.wav
 #   04-audio/words.json         (jumlah kata + anchor SFX + interval ducking)
-#   01-riset/models.json        (opsional: model 3D open source + lisensi)
-#   05-overlay/musik.json       (opsional, P2-3: musik bed + SFX)
+#   01-research/models.json        (opsional: model 3D open source + lisensi)
+#   05-overlay/music.json       (opsional, P2-3: musik bed + SFX)
 #   05-overlay/assets/{music,sfx}/*  (aset berlisensi; tidak di-commit)
 #
 # Output:
@@ -22,14 +22,14 @@
 #   06-output/<slug>-v<N>-nomusic.mp4   hanya kalau ada music bed (narasi + SFX)
 #   06-output/cover.jpg                 1080×1920
 #   06-output/caption.txt               (draft + kredit model 3D, edit sebelum posting)
-#   06-output/kredit-model.txt          (salinan audit kredit model 3D)
+#   06-output/model-credits.txt          (salinan audit kredit model 3D)
 #   06-output/qa/loudness.txt           (ringkasan loudness: target, pass 1, hasil)
 #   06-output/qa/loudness-nomusic.txt   (kalau -nomusic dibuat)
-#   riwayat.md                          satu baris versi (production root)
+#   history.md                          satu baris versi (production root)
 #
 # Versi (P2-1):
 #   VERSION di job.env mematok nomor versi. Tanpa VERSION, nomor naik dari
-#   versi terakhir di riwayat.md (mulai 1). VERSION eksplisit bersifat
+#   versi terakhir di history.md (mulai 1). VERSION eksplisit bersifat
 #   idempoten: finalisasi ulang menimpa output versi itu dan memperbarui
 #   baris riwayat yang sama, bukan menambah baris baru.
 #
@@ -37,7 +37,7 @@
 #     RIWAYAT_CATATAN   isi kolom "Perubahan" (default: finalisasi)
 #
 # Musik/SFX (P2-3):
-#   `05-overlay/musik.json` mendefinisikan music bed (file, gain_db,
+#   `05-overlay/music.json` mendefinisikan music bed (file, gain_db,
 #   ducking_db, fade, loop) dan cue SFX (`at` detik absolut atau `anchor`
 #   "SID kata"). Skrip ini memanggil `scripts/musik.py` untuk validasi +
 #   filter_complex, merender campuran ke wav sementara, lalu menjalankan
@@ -45,12 +45,12 @@
 #   - Ada music bed  → film-final + <slug>-v<N> (dengan musik) dan
 #     <slug>-v<N>-nomusic (narasi + SFX). Keduanya wajib berbeda.
 #   - Hanya SFX      → campuran tetap dipakai, -nomusic tidak dibuat.
-#   - Tanpa musik.json + SFX_DEFAULT=1 → cue default (tick label + thump
+#   - Tanpa music.json + SFX_DEFAULT=1 → cue default (tick label + thump
 #     punchline) ditulis dulu oleh scripts/sfx_default.py.
-#   - Tanpa musik.json + SFX_DEFAULT=0 → narasi saja, tanpa -nomusic.
+#   - Tanpa music.json + SFX_DEFAULT=0 → narasi saja, tanpa -nomusic.
 #   Ducking memakai volume automation dari interval kalimat, bukan
 #   sidechaincompress (lihat docstring scripts/musik.py).
-#   Aset audio TIDAK di-commit: lisensi wajib dicatat di laporan.md.
+#   Aset audio TIDAK di-commit: lisensi wajib dicatat di report.md.
 #
 # TODO (belum diimplementasikan):
 #   - `--clean-master`: master tanpa caption/audio untuk arsip. Belum ada
@@ -84,11 +84,11 @@ source "$SCRIPT_DIR/lib.sh"
 ROOT="$(production_root)"
 OUT="$ROOT/06-output"
 SILENT="$OUT/film-silent.mp4"
-AUDIO="$ROOT/04-audio/narasi-rapi.wav"
+AUDIO="$ROOT/04-audio/narration-clean.wav"
 FINAL="$OUT/film-final.mp4"
 COVER="$OUT/cover.jpg"
 CAPTION="$OUT/caption.txt"
-NASKAH="$ROOT/01-riset/naskah.txt"
+NASKAH="$ROOT/01-research/narration.txt"
 SLUG="$(basename "$ROOT")"
 
 # Angka dari job.env lewat scripts/jobcfg.py. Jangan hardcode FPS/durasi
@@ -258,13 +258,13 @@ if [[ ! -f "$AUDIO" ]]; then
   exit 1
 fi
 
-# Musik/SFX (P2-3): satu file data di 05-overlay/musik.json. `musik_ada()`
+# Musik/SFX (P2-3): satu file data di 05-overlay/music.json. `musik_ada()`
 # di scripts/musik.py adalah definisi tunggal "ada music bed"; mode `sfx`
 # berarti hanya SFX, jadi -nomusic tidak dibuat (versi utama sudah tanpa
 # musik). Semua produksi (SFX_DEFAULT=1) mendapat cue default tick label +
-# thump punchline kalau musik.json belum ada. Tanpa musik.json dan tanpa
+# thump punchline kalau music.json belum ada. Tanpa music.json dan tanpa
 # SFX default, jalur di bawah sama seperti sebelumnya: narasi saja.
-MUSIK_JSON="$ROOT/05-overlay/musik.json"
+MUSIK_JSON="$ROOT/05-overlay/music.json"
 if [[ "$CFG_SFX_DEFAULT" == "1" && ! -f "$MUSIK_JSON" ]]; then
   if ! "$PYTHON" "$SCRIPT_DIR/sfx_default.py" --production "$ROOT"; then
     echo "⚠️  SFX default gagal dibuat; lanjut tanpa SFX." >&2
@@ -308,7 +308,7 @@ AUDIO_SRC="$AUDIO"
 if [[ "$MUSIK_MODE" == "musik" ]]; then
   echo "→ Campur musik: narasi + musik + SFX"
   if ! siapkan_mix "" "$TMP_MIX_MAIN" "$TMP_GRAPH_MAIN"; then
-    echo "ERROR: musik.json tidak menghasilkan campuran apa pun." >&2
+    echo "ERROR: music.json tidak menghasilkan campuran apa pun." >&2
     exit 1
   fi
   AUDIO_SRC="$TMP_MIX_MAIN"
@@ -565,10 +565,10 @@ fi
 # ------------------------------------------------------------
 # 3. Caption draft
 # ------------------------------------------------------------
-CAPTION_SRC="$ROOT/01-riset/caption.txt"
+CAPTION_SRC="$ROOT/01-research/caption.txt"
 if [[ -f "$CAPTION_SRC" ]]; then
   cp "$CAPTION_SRC" "$CAPTION"
-  echo "→ Caption dari 01-riset/caption.txt"
+  echo "→ Caption dari 01-research/caption.txt"
 elif [[ -f "$NASKAH" ]]; then
   {
     cat "$NASKAH"
@@ -581,7 +581,7 @@ elif [[ -f "$NASKAH" ]]; then
   echo "→ Caption draft: $CAPTION (edit dulu sebelum posting)"
 fi
 
-# Kredit model 3D open source. Metadata ada di 01-riset/models.json; blok
+# Kredit model 3D open source. Metadata ada di 01-research/models.json; blok
 # kredit disisipkan sebelum hashtag supaya hashtag tetap di akhir caption.
 if ! "$PYTHON" "$SCRIPT_DIR/model_kit.py" --production "$ROOT" \
      kredit --caption "$CAPTION"; then
@@ -658,7 +658,7 @@ echo "→ Riwayat v${VERSI}"
   --perubahan "${RIWAYAT_CATATAN:-finalisasi}" \
   --output "$OUTPUT_LIST" \
   --catatan "$CATATAN" \
-  --template "$SCRIPT_DIR/../template/riwayat.md.example"
+  --template "$SCRIPT_DIR/../template/history.md.example"
 
 # ------------------------------------------------------------
 # 5. Laporan

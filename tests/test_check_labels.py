@@ -4,7 +4,7 @@ Jalankan dari akar repo:
     .venv/bin/python -m unittest tests.test_cek_label -v
 
 Fixture kecil: dua kalimat, satu fakta angka. Setiap test menulis
-`01-riset/labels.json` sendiri ke folder sementara.
+`01-research/labels.json` sendiri ke folder sementara.
 """
 
 import json
@@ -45,14 +45,14 @@ FAKTA = "# Fakta\n\n| Fakta | Angka |\n|---|---|\n| Subpiksel | 3 subpiksel |\n"
 
 def buat_produksi(tmp: str, labels, fakta: str = FAKTA) -> Path:
     prod = Path(tmp) / "produksi"
-    (prod / "01-riset").mkdir(parents=True)
+    (prod / "01-research").mkdir(parents=True)
     (prod / "04-audio").mkdir()
-    (prod / "01-riset" / "naskah.txt").write_text(
+    (prod / "01-research" / "narration.txt").write_text(
         "Buka printer sekarang. Tiga subpiksel per piksel.\n", encoding="utf-8")
-    (prod / "01-riset" / "fakta.md").write_text(fakta, encoding="utf-8")
+    (prod / "01-research" / "facts.md").write_text(fakta, encoding="utf-8")
     (prod / "04-audio" / "words.json").write_text(
         json.dumps(WORDS), encoding="utf-8")
-    (prod / "01-riset" / "labels.json").write_text(
+    (prod / "01-research" / "labels.json").write_text(
         json.dumps({"labels": labels}), encoding="utf-8")
     return prod
 
@@ -170,7 +170,7 @@ class TestCekLabel(unittest.TestCase):
     def test_labels_json_hilang_warn_lalu_fail_strict(self):
         with tempfile.TemporaryDirectory() as tmp:
             prod = buat_produksi(tmp, [label()])
-            (prod / "01-riset" / "labels.json").unlink()
+            (prod / "01-research" / "labels.json").unlink()
             normal = cek_label.lint_labels(prod)
             ketat = cek_label.lint_labels(prod, strict=True)
         self.assertEqual(normal["verdict"], "PASS")

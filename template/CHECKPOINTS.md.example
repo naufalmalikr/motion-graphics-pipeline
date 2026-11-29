@@ -26,10 +26,10 @@ Gate ini tidak dipicu `run.py --pause`; periksa manual sebelum menjalankan
 tahap 2. Kalau ada yang berubah setelah Gate 0, ulangi pemeriksaan ini.
 
 - [ ] Naskah 150–158 kata dan satu pertanyaan inti yang disetujui manusia.
-- [ ] Semua angka di naskah ada di `01-riset/fakta.md` dengan label
+- [ ] Semua angka di naskah ada di `01-research/facts.md` dengan label
       RESMI / MEDIA / DIMODELKAN.
 - [ ] Rencana label on-screen sudah ditulis dan punya kata anchor.
-- [ ] `01-riset/adegan.md` sudah diisi: satu baris per beat (SID, objek,
+- [ ] `01-research/storyboard.md` sudah diisi: satu baris per beat (SID, objek,
       aksi, peran), beat pertama Hook, beat terakhir Loop/Penutup, objek
       hook muncul lagi di beat terakhir, dan beat terakhir menyebut kamera/pose
       kembali ke frame pertama (scene merender N+1; frame N+1 = frame 1).
@@ -38,12 +38,12 @@ tahap 2. Kalau ada yang berubah setelah Gate 0, ulangi pemeriksaan ini.
       bergerak, kamera di mana dan bergerak ke mana, serta objek apa saja di
       sekitarnya. Kalau satu beat masih bisa dibaca sebagai beberapa shot
       berbeda, beat itu belum selesai.
-- [ ] `01-riset/caption.txt` memakai pola hook → penjelasan → pertanyaan →
+- [ ] `01-research/caption.txt` memakai pola hook → penjelasan → pertanyaan →
       hashtag, tanpa ajakan follow/like.
 - [ ] Tidak ada kata brand terlarang di naskah, caption, label, cover.
-- [ ] Model 3D open source sudah tercatat di `01-riset/models.json` (lisensi,
+- [ ] Model 3D open source sudah tercatat di `01-research/models.json` (lisensi,
       penulis, sumber, perubahan) atau scene memang hanya memakai primitif set.
-- [ ] `01-riset/ejaan.json` sudah memuat istilah yang sering salah dibaca TTS.
+- [ ] `01-research/spelling.json` sudah memuat istilah yang sering salah dibaca TTS.
 - [ ] `cek_naskah.py --strict` sudah dijalankan dan FAIL/WARN-nya dibaca.
 
 Alat (dari root repo):
@@ -64,9 +64,9 @@ Dengarkan narasi sebelum render mahal. AI hanya bisa memeriksa angka dan teks
 
 - [ ] Dengarkan narasi di HP, bukan speaker laptop.
 - [ ] Pace terasa wajar untuk film ~60 detik.
-- [ ] Ejaan istilah teknis sesuai `01-riset/ejaan.json`.
+- [ ] Ejaan istilah teknis sesuai `01-research/spelling.json`.
 - [ ] Jeda antarkalimat tidak terlalu panjang atau terpotong.
-- [ ] Jumlah kata `04-audio/words.json` cocok dengan `naskah.txt`.
+- [ ] Jumlah kata `04-audio/words.json` cocok dengan `narration.txt`.
 - [ ] `words.json` disetujui sebelum tahap 3.
 
 Alat: telinga manusia, pemutar audio HP, `04-audio/words.json`.
@@ -118,7 +118,7 @@ detik hardcoded.
 - [ ] Caption maksimal 6 kata / 34 karakter per blok.
 - [ ] Tidak ada caption atau label yang saling menimpa.
 - [ ] Tes render 3 detik: caption dan label ikut bergerak.
-- [ ] Dengar SFX default di `05-overlay/musik.json`: tick label tidak
+- [ ] Dengar SFX default di `05-overlay/music.json`: tick label tidak
       menabrak narasi, thump punchline tidak terlalu keras.
 - [ ] `hyperframes lint` tidak melaporkan error.
 
@@ -140,7 +140,7 @@ caption, dan cover.
 - [ ] Loop: kalimat akhir menyambung ke kalimat pertama.
 - [ ] SFX tidak menutupi konsonan dan tidak ada bunyi yang salah tempat.
 - [ ] Loudness −16 LUFS ±1 dan true peak ≤ −1,5 dBTP.
-- [ ] Semua angka di layar ada di `01-riset/fakta.md` dengan label sumber.
+- [ ] Semua angka di layar ada di `01-research/facts.md` dengan label sumber.
 - [ ] Cover dan caption posting sudah dicek di ukuran kecil.
 - [ ] `qa_final.py --sync --colour` sudah dijalankan dan hasilnya dibaca.
 

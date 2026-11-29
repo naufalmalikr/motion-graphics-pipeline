@@ -254,7 +254,7 @@ class Kit:
 
     `file` adalah path `production/<slug>/02-blender/scene.py` (atau
     `template/02-blender/scene.py.example`). Produksi diturunkan dari posisi
-    file: `file.parents[1]` harus berisi `01-riset/`.
+    file: `file.parents[1]` harus berisi `01-research/`.
     """
 
     def __init__(self, file, argv=None):
@@ -269,9 +269,9 @@ class Kit:
 
         self._Cues = Cues
         self.root = self.file.parents[1]
-        if not (self.root / "01-riset").is_dir():
+        if not (self.root / "01-research").is_dir():
             raise SystemExit(
-                f"ERROR: {self.root} bukan folder produksi (01-riset/ tidak ada).\n"
+                f"ERROR: {self.root} bukan folder produksi (01-research/ tidak ada).\n"
                 "       Scene per produksi harus di production/<slug>/02-blender/."
             )
 
@@ -280,7 +280,7 @@ class Kit:
         self.blend_out = self.blend_dir / "scene.blend"
         self.words_json = self.root / "04-audio" / "words.json"
         self.script_json = self.root / "04-audio" / "script.json"
-        self.narasi_rapi = self.root / "04-audio" / "narasi-rapi.wav"
+        self.narasi_rapi = self.root / "04-audio" / "narration-clean.wav"
         self.models_used: list[dict] = []
 
         self.konfigurasi = muat_jobcfg(self.root)
@@ -305,7 +305,7 @@ class Kit:
     # Model 3D open source
     # ------------------------------------------------------------
     def daftar_model(self):
-        """Semua model dari `01-riset/models.json` (bisa kosong)."""
+        """Semua model dari `01-research/models.json` (bisa kosong)."""
         import model_kit
         return model_kit.muat(self.root)
 
@@ -447,7 +447,7 @@ class Kit:
             try:
                 with wave.open(str(self.narasi_rapi), "rb") as wav:
                     detik = wav.getnframes() / wav.getframerate()
-                return detik + 0.05, "narasi-rapi.wav"
+                return detik + 0.05, "narration-clean.wav"
             except (OSError, wave.Error) as err:
                 print(f"[!] Gagal baca {self.narasi_rapi}: {err}")
 

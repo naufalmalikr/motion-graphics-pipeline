@@ -14,9 +14,9 @@ Untuk AI operator. Aturan keras: `AGENTS.md`. Batas angka dan pitfall: `docs/RUN
 
 ```mermaid
 flowchart TD
-  N["naskah.txt + fakta.md + ejaan.json"] --> T["2 · TTS + align"]
-  A["adegan.md<br/>rencana beat"] --> S["3 · Scene"]
-  T --> W["words.json + narasi-rapi.wav"]
+  N["narration.txt + facts.md + spelling.json"] --> T["2 · TTS + align"]
+  A["storyboard.md<br/>rencana beat"] --> S["3 · Scene"]
+  T --> W["words.json + narration-clean.wav"]
   W --> S
   S --> R["4 · Render plat"]
   R --> E["5 · plate.mp4"]
@@ -63,13 +63,13 @@ Voice OpenRouter: `nadine`, `tabitha`, `bram`, `gareth`, `noelle`, `meredith`, `
 
 ```bash
 python run.py --new "judul video"
-# isi production/<slug>/01-riset/naskah.txt, fakta.md, adegan.md, caption.txt, ejaan.json, labels.json
+# isi production/<slug>/01-research/narration.txt, facts.md, storyboard.md, caption.txt, spelling.json, labels.json
 python scripts/cek_naskah.py --production production/<slug> --strict
 python scripts/cek_adegan.py --production production/<slug> --strict
 python run.py <slug> --tts-engine openrouter
 ```
 
-`run.py --new` menyalin `template/`, mengganti akhiran `.example` (kecuali `musik.json.example`), dan membuat `job.env`, `TITIK_PERIKSA.md`, `laporan.md`, `riwayat.md`, `scene.py`, `build.py`, `labels.json`, `adegan.md`, `models.json`.
+`run.py --new` menyalin `template/`, mengganti akhiran `.example` (kecuali `music.json.example`), dan membuat `job.env`, `CHECKPOINTS.md`, `report.md`, `history.md`, `scene.py`, `build.py`, `labels.json`, `storyboard.md`, `models.json`.
 
 Flag:
 
@@ -90,35 +90,35 @@ Flag:
 
 | Path | Isi | Commit |
 |---|---|---|
-| `01-riset/naskah.txt` | naskah 150–158 kata | ya |
-| `01-riset/fakta.md` | fakta + angka + label + sumber | ya |
-| `01-riset/adegan.md` | rencana adegan per beat (SID, objek, aksi, peran) | ya |
-| `01-riset/caption.txt` | caption posting + hashtag | ya |
-| `01-riset/models.json` | metadata model 3D open source + lisensi | ya |
-| `01-riset/ejaan.json` | koreksi baca TTS | ya |
-| `01-riset/labels.json` | label + anchor kata | ya |
+| `01-research/narration.txt` | naskah 150–158 kata | ya |
+| `01-research/facts.md` | fakta + angka + label + sumber | ya |
+| `01-research/storyboard.md` | rencana adegan per beat (SID, objek, aksi, peran) | ya |
+| `01-research/caption.txt` | caption posting + hashtag | ya |
+| `01-research/models.json` | metadata model 3D open source + lisensi | ya |
+| `01-research/spelling.json` | koreksi baca TTS | ya |
+| `01-research/labels.json` | label + anchor kata | ya |
 | `02-blender/scene.py` | konten scene produksi | ya |
 | `02-blender/assets/models/<id>/` | cache model 3D (diunduh) | tidak |
 | `02-blender/scene.blend` | hasil build | tidak |
 | `03-plate/f_*.png` | frame render + `manifest.json` | tidak |
 | `04-audio/words.json` | timestamp kata + `sentences` | ya |
 | `04-audio/script.json` | kalimat + SID | ya |
-| `04-audio/narasi*.wav` | audio | tidak |
+| `04-audio/narration*.wav` | audio | tidak |
 | `05-overlay/build.py` | konten overlay produksi | ya |
 | `05-overlay/index.html` | hasil build | ya |
 | `05-overlay/hyperframes.json` | konfigurasi komposisi | ya |
 | `05-overlay/assets/plate.mp4` | plat encode | tidak |
 | `05-overlay/assets/music/*`, `assets/sfx/*` | aset berlisensi | tidak |
-| `06-output/` | film, cover, caption, QA, `waktu.json` | tidak |
-| `06-output/juri/*.json` | hasil penilaian | ya |
+| `06-output/` | film, cover, caption, QA, `timing.json` | tidak |
+| `06-output/judge/*.json` | hasil penilaian | ya |
 | `job.env` | angka produksi | ya |
-| `TITIK_PERIKSA.md`, `laporan.md`, `riwayat.md` | kontrak + catatan | ya |
+| `CHECKPOINTS.md`, `report.md`, `history.md` | kontrak + catatan | ya |
 
-`06-output/juri/*.json` tetap di-commit (dikecualikan dari ignore). Jangan commit audio/frame/video.
+`06-output/judge/*.json` tetap di-commit (dikecualikan dari ignore). Jangan commit audio/frame/video.
 
 ## 5. Tahap 1 — riset & naskah
 
-Setiap angka wajib ada di `fakta.md` dengan label:
+Setiap angka wajib ada di `facts.md` dengan label:
 
 | Label | Arti |
 |---|---|
@@ -137,15 +137,15 @@ Naskah:
 - Tanpa sapaan, filler, superlatif kosong, CTA.
 - Caption posting: hook → 1–2 kalimat penjelasan → pertanyaan → hashtag.
 
-`ejaan.json` memetakan teks tertulis → yang diucapkan:
+`spelling.json` memetakan teks tertulis → yang diucapkan:
 
 ```json
 {"magic com": "mejikom", "timer": "taimer", "103 °C": "seratus tiga derajat", "CVT": "ce-fe-te"}
 ```
 
-`labels.json`: `text`, `anchor` (`S02`, `S02 komponen`, frasa, atau `END`), `anchor_end`/`duration` opsional, `offset` (|offset| ≤ 0,3), `style` (`chip/headline`), `area` opsional. Angka di label wajib ada di `fakta.md`.
+`labels.json`: `text`, `anchor` (`S02`, `S02 komponen`, frasa, atau `END`), `anchor_end`/`duration` opsional, `offset` (|offset| ≤ 0,3), `style` (`chip/headline`), `area` opsional. Angka di label wajib ada di `facts.md`.
 
-`adegan.md`: tabel beat visual. Kolom wajib `SID`, `Objek`, `Aksi`, `Peran`; kolom tambahan seperti `Kamera`, `Latar`, `Ilustrasi`, `Gerak` ikut dihitung sebagai deskripsi shot. SID boleh rentang (`S02–S06`). Beat pertama `Hook`, beat terakhir `Loop`/`Penutup`, dan objek di beat pertama harus muncul lagi di beat terakhir — ini yang memaksa loop visual, bukan hanya loop kalimat.
+`storyboard.md`: tabel beat visual. Kolom wajib `SID`, `Objek`, `Aksi`, `Peran`; kolom tambahan seperti `Kamera`, `Latar`, `Ilustrasi`, `Gerak` ikut dihitung sebagai deskripsi shot. SID boleh rentang (`S02–S06`). Beat pertama `Hook`, beat terakhir `Loop`/`Penutup`, dan objek di beat pertama harus muncul lagi di beat terakhir — ini yang memaksa loop visual, bukan hanya loop kalimat.
 
 Beat wajib detail, bukan placeholder. Untuk setiap beat tulis: benda apa yang tampil, gerakannya bagaimana, ilustrasinya seperti apa, bagian mana yang bergerak, kamera di mana dan bergerak ke mana, serta objek apa saja di sekitarnya. Standarnya: manusia di Gate 0 sudah bisa membayangkan frame-nya tanpa bertanya. `cek_adegan.py --strict` memeriksa SID vs naskah, cakupan semua SID, urutan beat, kembalinya objek hook, serta menandai beat yang deskripsinya di bawah 8 kata atau tidak menyebut kamera. `loop_pose` (warning) menuntut beat terakhir menyebut kamera/pose kembali ke frame pertama — objek yang sama saja tidak cukup untuk seam. Ambang itu penanda kasar, bukan jaminan mutu. Rencana ini niat sutradara, bukan kode: `scene.py` tetap menerjemahkannya.
 
@@ -165,8 +165,8 @@ Output:
 
 | File | Isi |
 |---|---|
-| `narasi.wav` | audio mentah TTS. |
-| `narasi-rapi.wav` | 48 kHz mono, jeda dipangkas, loudnorm prep. |
+| `narration.wav` | audio mentah TTS. |
+| `narration-clean.wav` | 48 kHz mono, jeda dipangkas, loudnorm prep. |
 | `words.json` | `{dur, offset, tail, sentences, words}`; tiap kata punya `sid`. |
 | `script.json` | kalimat + SID; default ditulis tahap 2. |
 
@@ -175,7 +175,7 @@ Output:
 Cek:
 
 ```bash
-ffprobe -v error -show_entries format=duration -of csv=p=0 04-audio/narasi-rapi.wav
+ffprobe -v error -show_entries format=duration -of csv=p=0 04-audio/narration-clean.wav
 ../../.venv/bin/python ../../scripts/jobcfg.py --production . --key DUR
 ```
 
@@ -190,7 +190,7 @@ Gate 1: manusia mendengar di HP dan menyetujui `words.json`.
 Benda utama diambil dari model open source, bukan primitif. Alurnya:
 
 ```bash
-# 1. Tambah model (contoh Poly Haven, CC0) ke 01-riset/models.json
+# 1. Tambah model (contoh Poly Haven, CC0) ke 01-research/models.json
 python scripts/model_kit.py -p production/<slug> \
   tambah-polyhaven vintage_electric_kettle --id kettle
 
@@ -370,7 +370,7 @@ Caption:
 
 Label: `cek_label.py --strict` sebelum build; anchor hilang = FAIL, bukan label diam-diam.
 
-Default produksi: **tanpa musik, dengan SFX** (`SFX_DEFAULT=1` di `job.env`). `06_finalize.sh` memanggil `scripts/sfx_default.py` kalau `musik.json` belum ada; skrip itu menulis tick halus di setiap label dan thump rendah di kalimat terakhir. Cue bisa diedit/dihapus di `musik.json`. Set `SFX_DEFAULT=0` untuk mencegah cue default dibuat; hapus `musik.json` kalau ingin narasi saja. Aset tidak di-commit; kit lokal + lisensi ada di `template/05-overlay/assets/sfx/README.md`, dan lisensi yang dipakai wajib dicatat di `laporan.md`.
+Default produksi: **tanpa musik, dengan SFX** (`SFX_DEFAULT=1` di `job.env`). `06_finalize.sh` memanggil `scripts/sfx_default.py` kalau `music.json` belum ada; skrip itu menulis tick halus di setiap label dan thump rendah di kalimat terakhir. Cue bisa diedit/dihapus di `music.json`. Set `SFX_DEFAULT=0` untuk mencegah cue default dibuat; hapus `music.json` kalau ingin narasi saja. Aset tidak di-commit; kit lokal + lisensi ada di `template/05-overlay/assets/sfx/README.md`, dan lisensi yang dipakai wajib dicatat di `report.md`.
 
 ```json
 {
@@ -433,18 +433,18 @@ Output:
 | `<slug>-vN-nomusic.mp4` | Hanya bila ada music bed; narasi + SFX. |
 | `cover.jpg` | 1080×1920; generik frame 1,5 dtk, lalu `07_cover.sh` bila ada. |
 | `caption.txt` | Draft caption + hashtag + kredit model 3D; edit sebelum posting. |
-| `kredit-model.txt` | Salinan audit blok kredit model 3D (kalau ada model). |
+| `model-credits.txt` | Salinan audit blok kredit model 3D (kalau ada model). |
 | `qa/loudness.txt` | Target, pass 1, mode, hasil. |
-| `riwayat.md` | Baris versi baru. |
+| `history.md` | Baris versi baru. |
 
 Loudness: loudnorm dua pass + `alimiter`; target **−16 LUFS**, TP **≤ −1,5 dBTP**. Jika TP sumber terlalu tinggi, loudnorm jatuh ke mode Dynamic dan skrip mencoba limiter lebih ketat (0,84 lalu 0,79 + koreksi volume). Masih gagal = exit 1; jangan longgarkan ambang.
 
-Kredit model 3D ditulis otomatis dari `01-riset/models.json` sebelum hashtag. CC BY wajib menyebut penulis, lisensi, sumber, dan perubahan; CC0 tetap dicantumkan. Jangan menghapus blok kredit dari caption final.
+Kredit model 3D ditulis otomatis dari `01-research/models.json` sebelum hashtag. CC BY wajib menyebut penulis, lisensi, sumber, dan perubahan; CC0 tetap dicantumkan. Jangan menghapus blok kredit dari caption final.
 
 Versi:
 
 - `VERSION=N` di `job.env`/environment mematok versi; finalisasi ulang menimpa versi itu dan memperbarui baris riwayat (idempoten).
-- Tanpa `VERSION`, versi = terakhir di `riwayat.md` + 1 (mulai 1).
+- Tanpa `VERSION`, versi = terakhir di `history.md` + 1 (mulai 1).
 - `RIWAYAT_CATATAN="..."` mengisi kolom perubahan (default `finalisasi`).
 
 Cover custom: `07_cover.sh`; kalau gagal, cover generik tetap dipakai. Jangan menimpa `cover.jpg` manual setelah finalisasi.
@@ -455,7 +455,7 @@ Gate 4:
 python scripts/qa_final.py --production production/<slug> --sync --colour
 ```
 
-Tanpa `--sync`/`--colour`, verdict `PASS (partial)` — tulis "belum diperiksa", bukan lulus. Manusia menonton dua kali dan menyetujui. Juri opsional: `prompts/AI_JURI.md` (rubrik 6+5), simpan hasilnya di `06-output/juri/juri-vN.json`.
+Tanpa `--sync`/`--colour`, verdict `PASS (partial)` — tulis "belum diperiksa", bukan lulus. Manusia menonton dua kali dan menyetujui. Juri opsional: `prompts/AI_JURI.md` (rubrik 6+5), simpan hasilnya di `06-output/judge/judge-vN.json`.
 
 ## 13. Gate & QA
 
@@ -486,7 +486,7 @@ AI tidak bisa menilai pace, rasa, ejaan, komposisi, timing label, atau loop. Con
 | Caption terpotong | `qa-final.json` → `caption_crops`; `CAPTION_BOTTOM`; still manusia. |
 | Model 3D hilang/tekstur pink | `model_kit.py siapkan`; cek `includes` glTF; checksum di `models.json`. |
 | Model raksasa/miring | `kit.model(size=...)`; `rotation` radian; cek bounding box di preview. |
-| Kredit model tidak muncul | `models.json` kosong/`credit: false`; cek `06-output/kredit-model.txt`. |
+| Kredit model tidak muncul | `models.json` kosong/`credit: false`; cek `06-output/model-credits.txt`. |
 | Brand guard menolak | Ganti kata `bedah` dengan dibongkar/dibuka/dijelaskan; jalankan `cek_brand.py --json`. |
 | Loudness gagal | `qa/loudness.txt`: TP sumber, mode, limiter. Jangan longgarkan target. |
 | Frame hitam/suspect | `qa_frames.py`, `scan.json`, crop; lalu `rerender_plate.sh --range`. |
@@ -496,7 +496,7 @@ AI tidak bisa menilai pace, rasa, ejaan, komposisi, timing label, atau loop. Con
 | `--resume` melewati frame rusak | Manifest hanya cek keberadaan; `qa_frames.py` + render ulang rentang. |
 | Film tanpa suara | Buka `film-final.mp4`, bukan `film-silent.mp4`. |
 | Sync kata gagal | `qa_final.py --sync`; schema `words.json`; jangan oper dict ke `token_transkrip`. |
-| Output versi tertimpa | `VERSION` di `job.env`/env; `riwayat.md`. |
+| Output versi tertimpa | `VERSION` di `job.env`/env; `history.md`. |
 | `?? .venv` | Symlink worktree; jangan commit. |
 | Temuan `cek_rahasia.sh` | Hapus key dari file tracked; pindahkan ke `tts/openrouter/api-key`/env. |
 

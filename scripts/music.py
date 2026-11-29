@@ -3,9 +3,9 @@
 
 Satu file data, satu mixer. Tidak ada aset yang dibundel di repo: file audio
 disimpan di `production/<slug>/05-overlay/assets/{music,sfx}/` dan **wajib
-berlisensi** (catat di `laporan.md`). Skrip ini tidak pernah mengunduh aset.
+berlisensi** (catat di `report.md`). Skrip ini tidak pernah mengunduh aset.
 
-Data: `production/<slug>/05-overlay/musik.json`
+Data: `production/<slug>/05-overlay/music.json`
 
     {
       "music": {"file": "assets/music/bed.mp3", "gain_db": -18,
@@ -54,7 +54,7 @@ CLI (dipakai `06_finalize.sh` dan `overlay_engine.py`):
     python scripts/musik.py graph --production production/<slug> \
         --duration 60.13 --graph-out /tmp/mix.filter --shell [--nomusic]
 
-`mode` mencetak `tidak` (tanpa musik.json), `musik` (ada music bed), atau
+`mode` mencetak `tidak` (tanpa music.json), `musik` (ada music bed), atau
 `sfx` (hanya SFX). `musik_ada()` berarti ada music bed — satu definisi yang
 dipakai finalisasi, overlay, dan test, supaya `-nomusic` tidak pernah dibuat
 kalau isinya akan sama dengan versi utama.
@@ -71,7 +71,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-MUSIK_REL = Path("05-overlay") / "musik.json"
+MUSIK_REL = Path("05-overlay") / "music.json"
 
 # Default yang disengaja: musik jauh di bawah narasi.
 MUSIC_GAIN_DB = -18.0
@@ -87,26 +87,26 @@ _MAKS_SFX = 24
 
 
 class MusikError(ValueError, SystemExit):
-    """musik.json tidak valid / aset hilang.
+    """music.json tidak valid / aset hilang.
 
     Mewarisi ``ValueError`` (unit test) sekaligus ``SystemExit`` (pola script
     pipeline: berhenti dengan pesan jelas, bukan traceback).
     """
 
     def __str__(self) -> str:
-        return str(self.args[0]) if self.args else "musik.json tidak valid"
+        return str(self.args[0]) if self.args else "music.json tidak valid"
 
 
 # ------------------------------------------------------------
 # Lokasi + muat
 # ------------------------------------------------------------
 def path_musik(root) -> Path:
-    """`production/<slug>/05-overlay/musik.json`."""
+    """`production/<slug>/05-overlay/music.json`."""
     return Path(root).resolve() / MUSIK_REL
 
 
 def muat(path) -> dict | None:
-    """Baca musik.json. None kalau file belum ada; error jelas kalau rusak."""
+    """Baca music.json. None kalau file belum ada; error jelas kalau rusak."""
     path = Path(path)
     if not path.is_file():
         return None
@@ -224,11 +224,11 @@ def validasi(data: dict, root, *, allow_missing: bool = False) -> dict:
     """
     if not isinstance(data, dict):
         raise MusikError(
-            f"musik.json harus objek JSON, bukan {type(data).__name__}."
+            f"music.json harus objek JSON, bukan {type(data).__name__}."
         )
     root = Path(root).resolve()
     overlay = root / "05-overlay"
-    _kunci_tak_dikenal(data, {"music", "sfx"}, "musik.json")
+    _kunci_tak_dikenal(data, {"music", "sfx"}, "music.json")
 
     hasil: dict = {
         "path": str(path_musik(root)),
@@ -351,7 +351,7 @@ def validasi(data: dict, root, *, allow_missing: bool = False) -> dict:
 
     if hasil["music"] is None and not hasil["sfx"]:
         raise MusikError(
-            "musik.json tidak berisi apa pun. Isi 'music', 'sfx', atau hapus "
+            "music.json tidak berisi apa pun. Isi 'music', 'sfx', atau hapus "
             "file itu kalau film memang tanpa musik."
         )
 
@@ -607,7 +607,7 @@ def _cmd_graph(args) -> int:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
-        description="Validasi musik.json dan bangun filter campuran audio.",
+        description="Validasi music.json dan bangun filter campuran audio.",
     )
     parser.add_argument("--production", metavar="DIR",
                         help="Folder produksi (default: folder aktif)")
@@ -619,7 +619,7 @@ def main(argv=None) -> int:
     p_ada = sub.add_parser("ada", help="cetak 1 kalau ada music bed, 0 kalau tidak")
     p_ada.add_argument("--production", metavar="DIR", default=argparse.SUPPRESS)
 
-    p_val = sub.add_parser("validasi", help="validasi + ringkas isi musik.json")
+    p_val = sub.add_parser("validasi", help="validasi + ringkas isi music.json")
     p_val.add_argument("--production", metavar="DIR", default=argparse.SUPPRESS)
     p_val.add_argument("--allow-missing", action="store_true",
                        help="jangan gagal kalau file audio belum ada (uji)")
@@ -659,7 +659,7 @@ def main(argv=None) -> int:
             norm = validasi(data, root, allow_missing=args.allow_missing)
             musik = norm["music"]
             label = "musik" if musik else ("sfx" if norm["sfx"] else "tidak")
-            print(f"OK: musik.json valid ({label})")
+            print(f"OK: music.json valid ({label})")
             if musik:
                 print(f"  music: {musik['file']} gain {musik['gain_db']:g} dB, "
                       f"ducking {musik['ducking_db']:g} dB, "

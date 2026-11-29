@@ -35,7 +35,7 @@ class TestCekBrandProduksi(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        (self.root / "01-riset").mkdir()
+        (self.root / "01-research").mkdir()
         (self.root / "02-blender").mkdir()
         (self.root / "05-overlay").mkdir()
 
@@ -48,18 +48,18 @@ class TestCekBrandProduksi(unittest.TestCase):
         p.write_text(teks, encoding="utf-8")
 
     def test_temuan_di_caption(self):
-        self.tulis("01-riset/caption.txt", "Mau dibedah apa lagi? #bedahwarna")
+        self.tulis("01-research/caption.txt", "Mau dibedah apa lagi? #bedahwarna")
         temuan = cek_brand.periksa(self.root)
         self.assertTrue(temuan)
         self.assertTrue(any("caption.txt" in t["path"] for t in temuan))
 
     def test_laporan_historis_tidak_dipindai(self):
-        self.tulis("01-riset/naskah.txt", "Naskah bersih tanpa kata terlarang.")
-        self.tulis("laporan.md", "Laporan historis: badge BEDAH DAPUR.")
+        self.tulis("01-research/narration.txt", "Naskah bersih tanpa kata terlarang.")
+        self.tulis("report.md", "Laporan historis: badge BEDAH DAPUR.")
         self.assertEqual(cek_brand.periksa(self.root), [])
 
     def test_caption_final_ikut_dipindai(self):
-        self.tulis("01-riset/naskah.txt", "Naskah bersih.")
+        self.tulis("01-research/narration.txt", "Naskah bersih.")
         caption = self.root / "06-output" / "caption.txt"
         caption.parent.mkdir()
         caption.write_text("Caption final bedah.", encoding="utf-8")
@@ -80,12 +80,12 @@ class TestCekNaskahBrand(unittest.TestCase):
     def test_caption_baru_diperiksa_saat_brand_guard_aktif(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "01-riset").mkdir()
-            (root / "01-riset" / "naskah.txt").write_text(
+            (root / "01-research").mkdir()
+            (root / "01-research" / "narration.txt").write_text(
                 "Naskah bersih. " + " ".join(["kata"] * 118),
                 encoding="utf-8",
             )
-            (root / "01-riset" / "caption.txt").write_text(
+            (root / "01-research" / "caption.txt").write_text(
                 "Mau dibedah apa lagi?", encoding="utf-8"
             )
             (root / "job.env").write_text("BRAND_GUARD=1\n", encoding="utf-8")

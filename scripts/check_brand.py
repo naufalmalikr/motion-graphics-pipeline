@@ -3,8 +3,8 @@
 
 Yang dipindai (kalau ada):
 
-- `01-riset/naskah.txt`, `caption.txt`, `fakta.md`, `adegan.md`,
-  `labels.json`, `ejaan.json`, dan `models.json` (judul model bisa jadi teks
+- `01-research/narration.txt`, `caption.txt`, `facts.md`, `storyboard.md`,
+  `labels.json`, `spelling.json`, dan `models.json` (judul model bisa jadi teks
   caption);
 - `02-blender/scene.py` (teks 3D dan label scene);
 - `05-overlay/build.py` dan `05-overlay/index.html` (label overlay);
@@ -12,7 +12,7 @@ Yang dipindai (kalau ada):
 - `job.env`;
 - `--caption PATH` (caption final di `06-output/`).
 
-Yang **tidak** dipindai: `laporan.md`, `riwayat.md`, dan `kinerja.md`.
+Yang **tidak** dipindai: `report.md`, `history.md`, dan `performance.md`.
 Itu catatan historis; mengubahnya akan memalsukan riwayat produksi.
 
 Exit 0 kalau bersih, 1 kalau ada kata terlarang.
@@ -31,13 +31,13 @@ from prodpaths import production_root  # noqa: E402
 
 # Path relatif terhadap folder produksi.
 FILE_AKTIF = (
-    "01-riset/naskah.txt",
-    "01-riset/caption.txt",
-    "01-riset/fakta.md",
-    "01-riset/adegan.md",
-    "01-riset/labels.json",
-    "01-riset/ejaan.json",
-    "01-riset/models.json",
+    "01-research/narration.txt",
+    "01-research/caption.txt",
+    "01-research/facts.md",
+    "01-research/storyboard.md",
+    "01-research/labels.json",
+    "01-research/spelling.json",
+    "01-research/models.json",
     "02-blender/scene.py",
     "05-overlay/build.py",
     "05-overlay/index.html",

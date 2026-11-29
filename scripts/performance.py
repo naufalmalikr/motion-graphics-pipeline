@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""kinerja.py — ranking analytics produksi dari `production/*/kinerja.md`.
+"""kinerja.py — ranking analytics produksi dari `production/*/performance.md`.
 
-Prompt pemilihan topik membaca kinerja.md bila ada; lihat improvement-plan P2-2.
+Prompt pemilihan topik membaca performance.md bila ada; lihat improvement-plan P2-2.
 
 Pakai:
     python3 scripts/kinerja.py
@@ -437,7 +437,7 @@ def find_kinerja_files(root: Path) -> list[tuple[str, Path]]:
     for child in sorted(root.iterdir(), key=lambda p: p.name.lower()):
         if not child.is_dir() or child.name.startswith("."):
             continue
-        path = child / "kinerja.md"
+        path = child / "performance.md"
         if path.is_file():
             found.append((child.name, path))
     return found
@@ -567,7 +567,7 @@ def load_records(root: Path, today: date) -> tuple[list[dict], list[str], int]:
         try:
             text = path.read_text(encoding="utf-8")
         except OSError as exc:
-            warnings.append(f"{slug}: gagal membaca kinerja.md ({exc}).")
+            warnings.append(f"{slug}: gagal membaca performance.md ({exc}).")
             continue
 
         observed = observation_date(text, today)
@@ -742,13 +742,13 @@ def render_text(result: dict) -> str:
             lines = ["Belum ada data kinerja."]
             if result["file_count"]:
                 lines.append(
-                    f"Ditemukan {result['file_count']} file kinerja.md, tetapi tidak ada baris data."
+                    f"Ditemukan {result['file_count']} file performance.md, tetapi tidak ada baris data."
                 )
             else:
-                lines.append(f"Tidak ada {result['root']}/*/kinerja.md.")
+                lines.append(f"Tidak ada {result['root']}/*/performance.md.")
             lines.append(
-                "Isi production/<slug>/kinerja.md setelah film tayang; "
-                "contoh ada di template/kinerja.md.example."
+                "Isi production/<slug>/performance.md setelah film tayang; "
+                "contoh ada di template/performance.md.example."
             )
         if result["warnings"]:
             lines.append("")
@@ -865,13 +865,13 @@ def render_text(result: dict) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Ranking retensi dan avg watch dari production/*/kinerja.md."
+        description="Ranking retensi dan avg watch dari production/*/performance.md."
     )
     parser.add_argument(
         "--root",
         type=Path,
         default=DEFAULT_ROOT,
-        help="folder produksi yang berisi <slug>/kinerja.md (default: production/)",
+        help="folder produksi yang berisi <slug>/performance.md (default: production/)",
     )
     parser.add_argument("--json", action="store_true", help="cetak JSON, bukan tabel teks")
     parser.add_argument(

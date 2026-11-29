@@ -9,7 +9,7 @@ ketiga wajib dikreditkan.
 ## Alur
 
 1. Cari model di sumber berlisensi jelas (lihat daftar di bawah).
-2. Tambahkan entri ke `01-riset/models.json` (atau lewat
+2. Tambahkan entri ke `01-research/models.json` (atau lewat
    `tambah-polyhaven`).
 3. Jalankan `siapkan` untuk mengunduh ke `02-blender/assets/models/<id>/`.
 4. Di `02-blender/scene.py`, panggil `kit.model("<id>", ...)`.
@@ -28,7 +28,7 @@ python scripts/model_kit.py -p production/<slug> kredit \
 model. `06_finalize.sh` menulis kredit otomatis. Perintah manual di atas untuk
 menguji atau memperbarui satu bagian saja.
 
-## Schema `01-riset/models.json`
+## Schema `01-research/models.json`
 
 ```json
 {
@@ -130,7 +130,7 @@ Kredit model 3D:
 ```
 
 Blok disisipkan sebelum baris hashtag. Kalau caption sudah memuat
-`Kredit model 3D:`, blok tidak diduplikasi. `06-output/kredit-model.txt`
+`Kredit model 3D:`, blok tidak diduplikasi. `06-output/model-credits.txt`
 disimpan sebagai salinan audit.
 
 ## Jebakan

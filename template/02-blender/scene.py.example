@@ -48,7 +48,7 @@ from scene_kit import jalankan  # noqa: E402
 def bangun(kit, ktx):
     """Konten contoh: lantai, model 3D, teks, kamera, satu lampu.
 
-    Utamakan model open source: isi `01-riset/models.json` lalu jalankan
+    Utamakan model open source: isi `01-research/models.json` lalu jalankan
     `python scripts/model_kit.py -p production/<slug> siapkan`. Kalau manifest
     belum diisi (mis. selftest offline), template memakai kubus sebagai
     fallback sementara. Jangan memakai primitif untuk benda utama kalau model
@@ -62,7 +62,7 @@ def bangun(kit, ktx):
     kit.plane(20, (0, 0, 0),
               kit.material("floor", (0.72, 0.74, 0.78), 0.48, metallic=0.12))
 
-    model_id = "benda"  # ganti dengan id di 01-riset/models.json
+    model_id = "benda"  # ganti dengan id di 01-research/models.json
     if kit.ada_model(model_id):
         ref = kit.model(model_id, location=(0, 0, 0), size=1.8)
         print(f"[OK] model 3D: {ref.model.title} ({ref.model.license_name})")

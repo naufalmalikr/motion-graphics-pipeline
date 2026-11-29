@@ -24,7 +24,7 @@ class BasisModel(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        (self.root / "01-riset").mkdir()
+        (self.root / "01-research").mkdir()
         (self.root / "02-blender").mkdir()
         self.sumber = self.root / "sumber"
         (self.sumber / "textures").mkdir(parents=True)
@@ -39,7 +39,7 @@ class BasisModel(unittest.TestCase):
     def tulis_manifest(self, models=None, **tambahan):
         data = {"schema": 1, "models": models if models is not None else []}
         data.update(tambahan)
-        path = self.root / "01-riset" / "models.json"
+        path = self.root / "01-research" / "models.json"
         path.write_text(json.dumps(data), encoding="utf-8")
         return path
 
@@ -151,7 +151,7 @@ class TestKredit(BasisModel):
         self.assertTrue(mk.sisipkan_kredit(self.root, caption))
         teks = caption.read_text(encoding="utf-8")
         self.assertLess(teks.index("Kredit model 3D:"), teks.index("#sains"))
-        self.assertTrue((self.root / "kredit-model.txt").is_file())
+        self.assertTrue((self.root / "model-credits.txt").is_file())
 
         self.assertFalse(mk.sisipkan_kredit(self.root, caption))
         self.assertEqual(teks.count("Kredit model 3D:"), 1)
@@ -199,7 +199,7 @@ class TestPolyHaven(BasisModel):
         self.assertIn("kettle.bin", model.includes)
         self.assertIn("textures/kettle.jpg", model.includes)
 
-        data = json.loads((self.root / "01-riset" / "models.json").read_text())
+        data = json.loads((self.root / "01-research" / "models.json").read_text())
         self.assertEqual(data["schema"], 1)
         self.assertEqual(data["models"][0]["id"], "kettle-uji")
 

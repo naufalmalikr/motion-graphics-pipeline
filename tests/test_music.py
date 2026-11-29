@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_musik.py — schema musik.json, mixer, dan perilaku `-nomusic` (P2-3).
+"""test_musik.py — schema music.json, mixer, dan perilaku `-nomusic` (P2-3).
 
 Tidak butuh ffmpeg/file audio sungguhan: aset diganti file kosong, dan
 filter graph diperiksa sebagai string. Uji ffmpeg nyata ada di verifikasi
@@ -70,15 +70,15 @@ class TestSchema(unittest.TestCase):
         self._tmp.cleanup()
 
     def muat(self, data) -> dict:
-        path = _tulis(self.root / "05-overlay" / "musik.json",
+        path = _tulis(self.root / "05-overlay" / "music.json",
                       json.dumps(data))
         return musik.muat(path)
 
     def test_tanpa_file_none(self):
-        self.assertIsNone(musik.muat(self.root / "05-overlay" / "musik.json"))
+        self.assertIsNone(musik.muat(self.root / "05-overlay" / "music.json"))
 
     def test_json_rusak_gagal_jelas(self):
-        path = _tulis(self.root / "05-overlay" / "musik.json", "{rusak")
+        path = _tulis(self.root / "05-overlay" / "music.json", "{rusak")
         with self.assertRaises(musik.MusikError):
             musik.muat(path)
 
@@ -304,7 +304,7 @@ class TestMusikAda(unittest.TestCase):
         self._tmp.cleanup()
 
     def tulis(self, data) -> None:
-        _tulis(self.root / "05-overlay" / "musik.json", json.dumps(data))
+        _tulis(self.root / "05-overlay" / "music.json", json.dumps(data))
 
     def test_tanpa_musik_json(self):
         self.assertFalse(musik.musik_ada(self.root))
@@ -379,7 +379,7 @@ class TestOverlayAudio(unittest.TestCase):
     def test_dengan_musik_menambah_audio_dan_ducking(self):
         import overlay_engine as oe
 
-        _tulis(self.root / "05-overlay" / "musik.json", json.dumps({
+        _tulis(self.root / "05-overlay" / "music.json", json.dumps({
             "music": {"file": "assets/music/bed.mp3"},
             "sfx": [{"file": "assets/sfx/klik.wav", "anchor": "S01 printer"}],
         }))

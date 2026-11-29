@@ -582,7 +582,7 @@ def _transkrip(video: Path) -> tuple[list[dict], dict]:
 
 def check_sync(video: Path, root: Path) -> dict:
     words_path = root / "04-audio" / "words.json"
-    naskah_path = root / "01-riset" / "naskah.txt"
+    naskah_path = root / "01-research" / "narration.txt"
 
     if not words_path.is_file():
         return {
@@ -604,7 +604,7 @@ def check_sync(video: Path, root: Path) -> dict:
         return {
             "status": "skipped",
             "detail": {"reason": f"{rel(naskah_path)} tidak ada"},
-            "_warn": ["sync: naskah.txt tidak ada — dilewati"],
+            "_warn": ["sync: narration.txt tidak ada — dilewati"],
         }
 
     # align_captions menghitung production_root() saat diimpor; arahkan dulu.

@@ -164,7 +164,7 @@ GAYA NASKAH (referensi gramatikal, bukan teks untuk disalin):
 - NAMA BAGIAN ASLI. Sebut nama material/bagian yang benar (contoh: stainless
   316L, titanium nitrida, bakelit), bukan "bahan khusus".
 - ANGKA. Maksimal 1-2 angka per naskah, dan hanya kalau angka itu mengejutkan
-  atau menjelaskan skala. Angka tetap wajib ada di fakta.md. Nama bagian dan
+  atau menjelaskan skala. Angka tetap wajib ada di facts.md. Nama bagian dan
   mekanisme lebih penting daripada banyak angka.
 - PENUTUP. Tutup dengan reframe "bukan X, tapi Y" atau "itu sebabnya...",
   lalu satu kalimat yang menunjuk kembali ke objek di hook. Jangan
@@ -208,7 +208,7 @@ Jumlah kata: **150** (target 150–158 untuk 60 detik pada ~154 WPM).
 3. **Loop:** reframe "bukan X, tapi Y" + callback ke objek hook; loop tetap
    wajib, tapi tidak harus mengulang kalimat pertama.
 4. **Angka:** maksimal 1–2 angka per naskah; semua angka tetap wajib ada di
-   `fakta.md` dengan label sumber.
+   `facts.md` dengan label sumber.
 5. **Kalimat panjang:** batas `cek_naskah.py` dinaikkan dari 15 ke **18 kata**;
    di atas 18 tetap WARN.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""riwayat.py — tulis satu baris `production/<slug>/riwayat.md` (P2-1).
+"""riwayat.py — tulis satu baris `production/<slug>/history.md` (P2-1).
 
 Dipanggil `scripts/06_finalize.sh` setelah semua output jadi. Skrip ini juga
 bisa dipakai manual kalau perlu mengoreksi catatan satu versi.
@@ -12,7 +12,7 @@ Yang diisi:
 - kata       : `--kata`, atau jumlah kata `04-audio/words.json`;
 - perubahan  : `--perubahan` (default "finalisasi");
 - skor juri  : `--skor`, atau rata-rata konten/teknis dari
-               `06-output/juri/juri-v<N>.json` terbaru (kosong kalau tidak ada);
+               `06-output/judge/judge-v<N>.json` terbaru (kosong kalau tidak ada);
 - output     : `--output`, daftar file yang dibuat;
 - catatan    : `--catatan`.
 
@@ -59,12 +59,12 @@ def _rata_angka(data: dict | None) -> float | None:
 
 
 def _nomor_juri(path: Path) -> int | None:
-    cocok = re.fullmatch(r"juri-v(\d+)\.json", path.name)
+    cocok = re.fullmatch(r"judge-v(\d+)\.json", path.name)
     return int(cocok.group(1)) if cocok else None
 
 
 def skor_juri(production: Path) -> str:
-    """Ringkas juri-v<N>.json terbaru: `konten / teknis (PUTUSAN)`.
+    """Ringkas judge-v<N>.json terbaru: `konten / teknis (PUTUSAN)`.
 
     Kosong kalau belum ada hasil juri. File yang bukan JSON valid dilewati;
     kalau file terbaru rusak, file sebelumnya dipakai.
@@ -74,7 +74,7 @@ def skor_juri(production: Path) -> str:
         return ""
 
     kandidat = []
-    for path in folder.glob("juri-v*.json"):
+    for path in folder.glob("judge-v*.json"):
         nomor = _nomor_juri(path)
         if nomor is not None:
             kandidat.append((nomor, path))
@@ -149,7 +149,7 @@ def tulis(production: Path, versi: int | None = None,
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Tulis satu baris riwayat.md untuk satu versi output.",
+        description="Tulis satu baris history.md untuk satu versi output.",
     )
     parser.add_argument("--production", metavar="DIR",
                         help="folder produksi (default: MGP_PRODUCTION/cwd)")
@@ -164,13 +164,13 @@ def main() -> None:
     parser.add_argument("--perubahan", default="finalisasi",
                         help="ringkasan perubahan (default: finalisasi)")
     parser.add_argument("--skor", default=None,
-                        help="skor juri; default: baca juri-v*.json terbaru")
+                        help="skor juri; default: baca judge-v*.json terbaru")
     parser.add_argument("--output", default="",
                         help="daftar file output yang dibuat")
     parser.add_argument("--catatan", default="",
                         help="catatan tambahan (mis. loudness)")
     parser.add_argument("--template", default=None,
-                        help="riwayat.md.example untuk produksi baru")
+                        help="history.md.example untuk produksi baru")
     args = parser.parse_args()
 
     if args.versi is not None and args.versi < 1:

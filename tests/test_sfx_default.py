@@ -37,7 +37,7 @@ def _words() -> dict:
 
 def _produksi(tmp: Path, labels: list[dict] | None = None,
               *, aset: bool = True) -> Path:
-    (tmp / "01-riset").mkdir(parents=True, exist_ok=True)
+    (tmp / "01-research").mkdir(parents=True, exist_ok=True)
     (tmp / "04-audio").mkdir(parents=True, exist_ok=True)
     (tmp / "05-overlay" / "assets" / "sfx").mkdir(parents=True, exist_ok=True)
     (tmp / "04-audio" / "words.json").write_text(
@@ -49,7 +49,7 @@ def _produksi(tmp: Path, labels: list[dict] | None = None,
             {"text": "AKHIR", "anchor": "S03"},
             {"text": "akhir film", "anchor": "END"},
         ]
-    (tmp / "01-riset" / "labels.json").write_text(
+    (tmp / "01-research" / "labels.json").write_text(
         json.dumps({"labels": labels}), encoding="utf-8")
     if aset:
         for nama in ("tick-label.wav", "thump-punch.wav"):
@@ -79,7 +79,7 @@ class SfxDefaultTest(unittest.TestCase):
         self.assertEqual(cue[2]["gain_db"], sfx_default.THUMP_GAIN_DB)
 
         self.assertTrue(sfx_default.tulis(self.root, cue))
-        path = self.root / "05-overlay" / "musik.json"
+        path = self.root / "05-overlay" / "music.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(len(data["sfx"]), 3)
         self.assertNotIn("music", data)
@@ -124,7 +124,7 @@ class SfxDefaultTest(unittest.TestCase):
         self.assertEqual(cue[-1]["anchor"], "S03")
 
     def test_musik_json_tidak_ditimpa(self):
-        path = self.root / "05-overlay" / "musik.json"
+        path = self.root / "05-overlay" / "music.json"
         path.write_text('{"sfx": [{"file": "x.wav", "at": 1.0}]}\n',
                         encoding="utf-8")
         cue = sfx_default.buat_cue(self.root)
@@ -147,7 +147,7 @@ class SfxDefaultTest(unittest.TestCase):
         self.assertIn("words.json", err.getvalue())
 
     def test_force_menimpa(self):
-        path = self.root / "05-overlay" / "musik.json"
+        path = self.root / "05-overlay" / "music.json"
         path.write_text("{}", encoding="utf-8")
         cue = sfx_default.buat_cue(self.root)
         self.assertTrue(sfx_default.tulis(self.root, cue, force=True))

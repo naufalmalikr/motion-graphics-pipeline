@@ -1,14 +1,14 @@
 {
   "_catatan": [
-    "Contoh schema musik.json (P2-3). Salin ke production/<slug>/05-overlay/musik.json",
-    "Produksi baru (SFX_DEFAULT=1) mendapat file musik.json otomatis berisi",
+    "Contoh schema music.json (P2-3). Salin ke production/<slug>/05-overlay/music.json",
+    "Produksi baru (SFX_DEFAULT=1) mendapat file music.json otomatis berisi",
     "tick label + thump punchline. Contoh ini untuk menambah/mengganti cue;",
     "tanpa file ini dan SFX_DEFAULT=0, film narasi saja.",
     "",
     "ATURAN ASET: file audio TIDAK boleh di-commit ke repo. Simpan di",
     "05-overlay/assets/music/ dan 05-overlay/assets/sfx/ (di-ignore), pakai",
     "aset yang lisensinya jelas, dan catat judul + sumber + lisensi di",
-    "laporan.md. Jangan mengunduh aset tanpa lisensi.",
+    "report.md. Jangan mengunduh aset tanpa lisensi.",
     "",
     "music.file relatif ke 05-overlay/. gain_db maksimal -18 dB (narasi harus",
     "dominan); ducking_db negatif = berapa dB musik turun saat narasi bicara.",

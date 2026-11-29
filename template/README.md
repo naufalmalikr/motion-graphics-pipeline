@@ -8,11 +8,11 @@ python run.py --new "judul video baru"
 ```
 
 `run.py --new` menyalin `template/` ke `production/<slug>/`, mengganti akhiran
-`.example` menjadi nama file sebenarnya (kecuali `musik.json.example`), lalu
-langsung menghasilkan file kontrak yang dipakai pipeline: `TITIK_PERIKSA.md`,
-`laporan.md`, `job.env`, `02-blender/scene.py`, `05-overlay/build.py`,
-`01-riset/labels.json`, `01-riset/adegan.md`, `01-riset/ejaan.json`,
-`01-riset/models.json`, dan `riwayat.md`. Isi naskah/fakta/adegan/caption/model
+`.example` menjadi nama file sebenarnya (kecuali `music.json.example`), lalu
+langsung menghasilkan file kontrak yang dipakai pipeline: `CHECKPOINTS.md`,
+`report.md`, `job.env`, `02-blender/scene.py`, `05-overlay/build.py`,
+`01-research/labels.json`, `01-research/storyboard.md`, `01-research/spelling.json`,
+`01-research/models.json`, dan `history.md`. Isi naskah/fakta/adegan/caption/model
 dulu; jangan menjalankan tahap 2 sebelum Gate 0.
 
 Kalau produksi sudah ada dan file kontraknya hilang atau rusak, salin ulang
@@ -20,9 +20,9 @@ dari template sebagai **perbaikan manual** (bukan cara normal membuat produksi
 baru). Contoh dari folder produksi:
 
 ```bash
-cp ../../template/TITIK_PERIKSA.md.example TITIK_PERIKSA.md
+cp ../../template/CHECKPOINTS.md.example CHECKPOINTS.md
 cp ../../template/job.env.example job.env
-cp ../../template/laporan.md.example laporan.md
+cp ../../template/report.md.example report.md
 cp ../../template/02-blender/scene.py.example 02-blender/scene.py
 cp ../../template/05-overlay/build.py.example 05-overlay/build.py
 ```
@@ -31,26 +31,26 @@ Yang perlu diisi sebelum menjalankan pipeline:
 
 | File | Isi |
 |---|---|
-| `01-riset/naskah.txt` | naskah **150–158 kata** (hard fail >165) |
-| `01-riset/fakta.md` | fakta + sumber + label |
-| `01-riset/adegan.md` | rencana adegan per beat: SID, objek, aksi, peran; tiap beat wajib detail (benda, gerak, ilustrasi, bagian bergerak, kamera, objek sekitar) |
-| `01-riset/models.json` | model 3D open source + lisensi + sumber |
-| `01-riset/ejaan.json` | istilah yang sering salah dibaca TTS |
-| `01-riset/caption.txt` | caption + hashtag untuk posting |
+| `01-research/narration.txt` | naskah **150–158 kata** (hard fail >165) |
+| `01-research/facts.md` | fakta + sumber + label |
+| `01-research/storyboard.md` | rencana adegan per beat: SID, objek, aksi, peran; tiap beat wajib detail (benda, gerak, ilustrasi, bagian bergerak, kamera, objek sekitar) |
+| `01-research/models.json` | model 3D open source + lisensi + sumber |
+| `01-research/spelling.json` | istilah yang sering salah dibaca TTS |
+| `01-research/caption.txt` | caption + hashtag untuk posting |
 
 ## File kontrak produksi (dibuat `run.py --new`)
 
 | File | Isi | Sumber |
 |---|---|---|
-| `TITIK_PERIKSA.md` | checklist Gate 0–4 untuk produksi ini | `template/TITIK_PERIKSA.md.example` |
-| `laporan.md` | laporan produksi | `template/laporan.md.example` |
+| `CHECKPOINTS.md` | checklist Gate 0–4 untuk produksi ini | `template/CHECKPOINTS.md.example` |
+| `report.md` | laporan produksi | `template/report.md.example` |
 | `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `BRAND_GUARD`, `SFX_DEFAULT`, `SPP`; `FRAMES`/`RENDER_FRAMES` dihitung `jobcfg.py` | `template/job.env.example` |
 | `02-blender/scene.py` | scene minimal produksi | `template/02-blender/scene.py.example` |
 | `05-overlay/build.py` | konten overlay minimal | `template/05-overlay/build.py.example` |
-| `01-riset/labels.json` | label + kata anchor | `template/01-riset/labels.json.example` |
-| `01-riset/adegan.md` | rencana adegan per beat | `template/01-riset/adegan.md.example` |
+| `01-research/labels.json` | label + kata anchor | `template/01-research/labels.json.example` |
+| `01-research/storyboard.md` | rencana adegan per beat | `template/01-research/storyboard.md.example` |
 
-`SFX_DEFAULT=1` berarti finalisasi menulis `05-overlay/musik.json` berisi
+`SFX_DEFAULT=1` berarti finalisasi menulis `05-overlay/music.json` berisi
 tick label + thump punchline kalau file itu belum ada. Aset SFX disalin dari
 `template/05-overlay/assets/sfx/` (lokal, gitignored); lisensi dan sumbernya
 ada di README folder itu.
@@ -89,7 +89,7 @@ karena frame guard terakhir harus sama dengan frame 1 dan tidak diencode.
 
 ## Model 3D open source
 
-`01-riset/models.json` sudah ada (kosong) di produksi baru. Isi dengan model
+`01-research/models.json` sudah ada (kosong) di produksi baru. Isi dengan model
 open source sebelum menulis scene; file diunduh ke
 `02-blender/assets/models/<id>/` dan tidak di-commit.
 
@@ -129,12 +129,12 @@ Batas keras yang tidak boleh dilanggar: durasi final **58–62 detik**
 
 File yang di-commit per produksi hanya sumber: naskah, riset, caption,
 `words.json`, `script.json`, scene (`02-blender/scene.py`), konten overlay
-(`05-overlay/build.py`), hasil `05-overlay/index.html`, `TITIK_PERIKSA.md`,
+(`05-overlay/build.py`), hasil `05-overlay/index.html`, `CHECKPOINTS.md`,
 dan laporan. Audio, frame, `.blend`, video, cover, dan `06-output/` di-ignore
-karena bisa dibuat ulang; `06-output/juri/*.json` tetap di-commit sebagai
+karena bisa dibuat ulang; `06-output/judge/*.json` tetap di-commit sebagai
 artefak keputusan kalau ada.
 
-`TITIK_PERIKSA.md` disalin dari template dan dipakai `run.py --pause` untuk
+`CHECKPOINTS.md` disalin dari template dan dipakai `run.py --pause` untuk
 menampilkan checklist Gate 0–4. Isi tanda tangan setelah manusia benar-benar
 memeriksa; jangan mengklaim gate lulus tanpa manusia.
 

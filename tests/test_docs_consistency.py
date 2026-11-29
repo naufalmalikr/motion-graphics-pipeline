@@ -1,7 +1,7 @@
 """Konsistensi dokumen utama dengan arsitektur pipeline saat ini.
 
 Test ini sengaja hanya memindai dokumen arus utama (README, TUTORIAL, AGENTS,
-template/README). Catatan historis di `laporan.md` tidak dipindai karena angka
+template/README). Catatan historis di `report.md` tidak dipindai karena angka
 di sana memang bagian dari riwayat produksi.
 """
 
@@ -18,7 +18,7 @@ MAIN_DOCS = (
     "template/README.md",
 )
 TITIK_FILES = (
-    ROOT / "template" / "TITIK_PERIKSA.md.example",
+    ROOT / "template" / "CHECKPOINTS.md.example",
 )
 
 # Frasa yang sudah tidak benar setelah P0-8/P1-2/P0-5 mendarat.
@@ -46,7 +46,7 @@ class DocsConsistencyTest(unittest.TestCase):
         teks = self._read(ROOT / "TUTORIAL.md")
         self.assertIn("6+5", teks)
         self.assertIn("bottom: 300px", teks)
-        self.assertIn("TITIK_PERIKSA.md", teks)
+        self.assertIn("CHECKPOINTS.md", teks)
 
     def test_docs_menyebut_script_json(self) -> None:
         for nama in ("README.md", "TUTORIAL.md", "AGENTS.md"):
@@ -62,7 +62,7 @@ class DocsConsistencyTest(unittest.TestCase):
         )
 
     def test_template_adegan_mewajibkan_detail(self) -> None:
-        teks = self._read(ROOT / "template" / "01-riset" / "adegan.md.example")
+        teks = self._read(ROOT / "template" / "01-research" / "storyboard.md.example")
         for kata in ("kamera", "ilustrasi", "bergerak", "sekitarnya"):
             with self.subTest(kata=kata):
                 self.assertIn(kata, teks)

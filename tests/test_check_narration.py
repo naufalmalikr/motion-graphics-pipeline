@@ -115,8 +115,8 @@ class TestCekNaskah(unittest.TestCase):
     def test_cli_tail_dibaca_dari_job_env(self):
         with tempfile.TemporaryDirectory() as tmp:
             produksi = Path(tmp) / "produksi"
-            (produksi / "01-riset").mkdir(parents=True)
-            (produksi / "01-riset" / "naskah.txt").write_text(
+            (produksi / "01-research").mkdir(parents=True)
+            (produksi / "01-research" / "narration.txt").write_text(
                 " ".join(["kata"] * 150) + "\n", encoding="utf-8"
             )
             (produksi / "job.env").write_text(

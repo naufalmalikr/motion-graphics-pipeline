@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cek_label.py — lint label overlay dari `01-riset/labels.json` (P1-5).
+"""cek_label.py — lint label overlay dari `01-research/labels.json` (P1-5).
 
 Label overlay (chip, headline) sekarang berasal dari data, bukan dari daftar
 hardcoded di `05-overlay/build.py`. Script ini memastikan data itu
@@ -16,7 +16,7 @@ Yang diperiksa:
 5. Tidak ada dua label di area yang sama yang tumpang tindih > 0,05 detik.
    `area` opsional dan default-nya `style`; chip dan headline di area berbeda
    boleh tampil bersamaan, tetapi dua style berbeda di `area` yang sama tidak.
-6. Semua digit di teks label ada di `01-riset/fakta.md`; tidak ada angka
+6. Semua digit di teks label ada di `01-research/facts.md`; tidak ada angka
    yang dikecualikan.
 
 Contoh:
@@ -26,7 +26,7 @@ Contoh:
     python scripts/cek_label.py --production production/<slug> --json
 
 Exit 1 kalau ada FAIL. `--strict` juga menggagalkan WARN (mis. `labels.json`
-hilang atau `fakta.md` tidak ada). Tanpa `--strict`, peringatan hanya dicatat.
+hilang atau `facts.md` tidak ada). Tanpa `--strict`, peringatan hanya dicatat.
 
 Skema satu label:
 
@@ -36,7 +36,7 @@ Skema satu label:
 `anchor` boleh SID kalimat (`S12`), `SID kata/frasa` (`S12 tiga subpiksel`),
 frasa lintas SID, atau `END` (akhir film). `anchor_end` opsional; kalau diisi,
 label berakhir di cue itu (kecuali `duration` juga diisi). `area` opsional;
-default-nya `style`. Lihat `template/01-riset/labels.json.example`.
+default-nya `style`. Lihat `template/01-research/labels.json.example`.
 
 Integrasi: `run.py` menjalankan `cek_label.py --production <dir> --strict`
 tepat sebelum tahap 6 (build overlay), setelah `words.json` siap. Gagal =
@@ -68,7 +68,7 @@ DURASI_MIN = 0.3
 OVERLAP_TOLERAN = 0.05
 BATAS_TOLERAN = 0.05
 
-# Semua digit di label adalah klaim yang harus ada di fakta.md.
+# Semua digit di label adalah klaim yang harus ada di facts.md.
 DIGIT_RE = re.compile(r"\d+(?:[.,]\d+)*")
 
 
@@ -87,12 +87,12 @@ def _fmt(nilai: float) -> str:
 
 
 def angka_label(teks: str) -> list[str]:
-    """Angka digit di teks label; semua wajib ada di fakta.md."""
+    """Angka digit di teks label; semua wajib ada di facts.md."""
     return DIGIT_RE.findall(str(teks))
 
 
 def angka_ada_di_fakta(token: str, fakta: str) -> bool:
-    """Cocokkan angka label dengan fakta.md (titik/ribuan dinormalisasi)."""
+    """Cocokkan angka label dengan facts.md (titik/ribuan dinormalisasi)."""
     if not fakta:
         return False
     kandidat = {token, token.replace(".", "").replace(",", "")}
@@ -146,8 +146,8 @@ def _muat_words(production: Path) -> tuple[Cues, float]:
 def lint_labels(production: Path, strict: bool = False) -> dict:
     """Periksa labels.json satu produksi. Tidak mencetak; dipakai unit test."""
     production = Path(production)
-    labels_path = production / "01-riset" / "labels.json"
-    fakta_path = production / "01-riset" / "fakta.md"
+    labels_path = production / "01-research" / "labels.json"
+    fakta_path = production / "01-research" / "facts.md"
     fakta = fakta_path.read_text(encoding="utf-8-sig") if fakta_path.is_file() else ""
 
     checks: list[dict] = []
@@ -319,7 +319,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
             f"{_fmt(mulai)}–{_fmt(akhir)} dtk ({_fmt(durasi)} dtk)",
         ))
 
-        # --- angka vs fakta.md ---
+        # --- angka vs facts.md ---
         angka = angka_label(teks)
         if angka:
             unik = list(dict.fromkeys(angka))
@@ -328,18 +328,18 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
                 checks.append(_check(
                     f"label_{i}_angka", nama,
                     "fail" if strict else "warn",
-                    "fakta.md tidak ada; angka label tidak bisa dicek: "
+                    "facts.md tidak ada; angka label tidak bisa dicek: "
                     + _potong(unik),
                 ))
             elif hilang:
                 checks.append(_check(
                     f"label_{i}_angka", nama, "fail",
-                    "angka tidak ada di fakta.md: " + _potong(hilang),
+                    "angka tidak ada di facts.md: " + _potong(hilang),
                 ))
             else:
                 checks.append(_check(
                     f"label_{i}_angka", nama, "ok",
-                    "angka ada di fakta.md: " + _potong(unik),
+                    "angka ada di facts.md: " + _potong(unik),
                 ))
 
         valid.append({
@@ -423,7 +423,7 @@ def cetak_manusia(laporan: dict) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Lint label overlay dari 01-riset/labels.json (P1-5).",
+        description="Lint label overlay dari 01-research/labels.json (P1-5).",
     )
     parser.add_argument(
         "--production",
@@ -431,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--strict", action="store_true",
-        help="WARN juga menggagalkan (mis. labels.json atau fakta.md tidak ada)",
+        help="WARN juga menggagalkan (mis. labels.json atau facts.md tidak ada)",
     )
     parser.add_argument("--json", action="store_true", help="Keluaran JSON")
     args = parser.parse_args(argv)

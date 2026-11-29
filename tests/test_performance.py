@@ -15,7 +15,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "scripts" / "kinerja.py"
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "kinerja"
-TEMPLATE = REPO_ROOT / "template" / "kinerja.md.example"
+TEMPLATE = REPO_ROOT / "template" / "performance.md.example"
 
 
 def load_module():

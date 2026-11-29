@@ -19,8 +19,8 @@ Kalau tahap tidak dijalankan, tulis **tidak dijalankan**, bukan 0.
 | `06-output/<slug>-v{N}-nomusic.mp4` | narasi + SFX tanpa music bed (hanya kalau ada musik) |
 | `06-output/cover.jpg` | cover vertikal 1080×1920 |
 | `06-output/caption.txt` | caption + hashtag siap posting |
-| `01-riset/fakta.md` | fakta + label sumber |
-| `01-riset/naskah.txt` | naskah {jumlah} kata |
+| `01-research/facts.md` | fakta + label sumber |
+| `01-research/narration.txt` | naskah {jumlah} kata |
 | `04-audio/words.json` | timestamp per kata |
 
 ## Hasil dan format
@@ -38,7 +38,7 @@ Kalau tahap tidak dijalankan, tulis **tidak dijalankan**, bukan 0.
 ## Naskah ({jumlah} kata, {suku kata} suku kata, {durasi} detik)
 
 Pace: **{kata}/detik** dan **{suku kata}/detik** (kata ÷ durasi film).
-Sumber: `01-riset/naskah.txt`, `04-audio/words.json`, `ffprobe`, dan
+Sumber: `01-research/narration.txt`, `04-audio/words.json`, `ffprobe`, dan
 `cek_naskah.py --json`. `cek_naskah.py` hanya memberi estimasi durasi; angka
 final dari `ffprobe`.
 
@@ -51,8 +51,8 @@ final dari `ffprobe`.
 | 0,0– | Hook |  |
 |  |  |  |
 
-Sumber urutan visual: `01-riset/adegan.md` (beat per SID). Kalau timing di
-tabel ini berbeda dari `adegan.md`, tulis bedanya di **Deviasi** — jangan
+Sumber urutan visual: `01-research/storyboard.md` (beat per SID). Kalau timing di
+tabel ini berbeda dari `storyboard.md`, tulis bedanya di **Deviasi** — jangan
 diam-diam mengubah tabel adegan setelah Gate 0 disetujui.
 
 ## Fakta & sumber (ringkas)
@@ -63,7 +63,7 @@ diam-diam mengubah tabel adegan setelah Gate 0 disetujui.
 
 Angka **DIMODELKAN** hanya boleh tampil sebagai hasil hitungan yang rumusnya
 terlihat di layar, bukan sebagai spesifikasi pabrikan. Semua angka di layar
-harus ada di `01-riset/fakta.md`.
+harus ada di `01-research/facts.md`.
 
 ## Aset 3D
 
@@ -71,7 +71,7 @@ harus ada di `01-riset/fakta.md`.
 |---|---|---|---|---|
 |  |  | CC0 / CC BY / Public Domain |  |  |
 
-Sumber: `01-riset/models.json` dan `06-output/kredit-model.txt`. Blok kredit
+Sumber: `01-research/models.json` dan `06-output/model-credits.txt`. Blok kredit
 wajib ada di caption final; CC BY wajib menyebut penulis, lisensi, sumber, dan
 perubahan.
 
@@ -105,7 +105,7 @@ untuk warna kalau `--colour` tidak dijalankan.
 
 ## Waktu mesin vs manusia
 
-Sumber angka: `06-output/waktu.json` yang ditulis `run.py` setelah tiap tahap.
+Sumber angka: `06-output/timing.json` yang ditulis `run.py` setelah tiap tahap.
 Salin dari file itu; jangan mengarang atau menaksir.
 
 | Tahap | Mesin (detik) | Manusia (detik) | Catatan |
@@ -124,7 +124,7 @@ Waktu manusia adalah lama menunggu di titik periksa (`wait_seconds` di
 `06-output/.checkpoint-N.json`): mendengar, menonton, dan memeriksa. Waktu
 mesin dan waktu manusia dijumlah terpisah; jangan membandingkan keduanya
 seolah satu satuan kerja yang sama. Kalau sebuah tahap tidak dijalankan, tulis
-"tidak dijalankan", bukan 0. Kalau `waktu.json` hanya berisi sebagian tahap,
+"tidak dijalankan", bukan 0. Kalau `timing.json` hanya berisi sebagian tahap,
 tulis tahap lain "belum diukur".
 
 ## Quality gate
@@ -132,7 +132,7 @@ tulis tahap lain "belum diukur".
 ### Gate manusia
 
 - [ ] Tonton sampai habis, dua kali
-- [ ] Semua angka di layar cocok dengan `fakta.md`
+- [ ] Semua angka di layar cocok dengan `facts.md`
 - [ ] Loudness −16 LUFS ±1 dan true peak ≤ −1,5 dBTP
 - [ ] Caption sudah diedit (hook + penjelasan + pertanyaan + hashtag)
 - [ ] Cover sudah dicek di ukuran kecil
@@ -140,7 +140,7 @@ tulis tahap lain "belum diukur".
 
 ### Skor juri (rubrik 6+5)
 
-Sumber: `06-output/juri/juri-v{N}.json` terbaru. Rubrik: `prompts/AI_JURI.md`
+Sumber: `06-output/judge/judge-v{N}.json` terbaru. Rubrik: `prompts/AI_JURI.md`
 Versi 4.
 
 | Konten | Skor | Teknis | Skor |
@@ -173,7 +173,7 @@ arsitektur render harus dihentikan dan ditanyakan ke manusia.
 
 - [ ] Pace, ejaan, dan jeda — sudah didengar manusia.
 - [ ] Hook, tempo, komposisi, timing label, dan loop — sudah ditonton manusia.
-- [ ] Angka di layar — sudah dicek manusia terhadap `fakta.md`.
+- [ ] Angka di layar — sudah dicek manusia terhadap `facts.md`.
 - [ ] Cover dan caption posting — sudah dicek manusia di ukuran kecil.
 
 AI hanya bisa memeriksa file, angka, still/contact sheet, dan log. Contact

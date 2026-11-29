@@ -178,11 +178,11 @@ mkdir -p "$TMP_DIR/production"
 cp -a "$REPO_ROOT/template" "$PROD"
 
 # Rename *.example → nama sebenarnya (naskah, fakta, scene, overlay, job.env, ...)
-# musik.json.example sengaja tetap contoh: kalau di-rename, produksi langsung
+# music.json.example sengaja tetap contoh: kalau di-rename, produksi langsung
 # punya musik dengan aset yang tidak ada (lihat run.py --new, P2-3).
 while IFS= read -r -d '' f; do
   case "$f" in
-    */musik.json.example) continue ;;
+    */music.json.example) continue ;;
   esac
   mv -- "$f" "${f%.example}"
 done < <(find "$PROD" -type f -name '*.example' -print0)
@@ -193,7 +193,7 @@ if [[ "$TMP_DIR" != "$REPO_ROOT"/* ]]; then
   ln -s "$REPO_ROOT/scripts" "$TMP_DIR/scripts"
 fi
 
-cp -a "$FIXTURES/01-riset/." "$PROD/01-riset/"
+cp -a "$FIXTURES/01-research/." "$PROD/01-research/"
 cp -a "$FIXTURES/04-audio/." "$PROD/04-audio/"
 cp -f "$FIXTURES/job.env" "$PROD/job.env"
 
@@ -205,15 +205,15 @@ export PLATE_HEIGHT=480
 # finalisasi yang menaikkan ke target, jadi tidak perlu loudness presisi di sini.
 if ! run_logged audio ffmpeg -y -v error \
   -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=2.0" \
-  -ac 1 -c:a pcm_s16le "$PROD/04-audio/narasi-rapi.wav"; then
+  -ac 1 -c:a pcm_s16le "$PROD/04-audio/narration-clean.wav"; then
   fail_step "siapkan produksi + audio fixture" "$S"
   print_summary
   exit 1
 fi
 
-if [[ ! -s "$PROD/04-audio/narasi-rapi.wav" ]]; then
+if [[ ! -s "$PROD/04-audio/narration-clean.wav" ]]; then
   fail_step "siapkan produksi + audio fixture" "$S"
-  echo "ERROR: narasi-rapi.wav fixture tidak terbentuk." >&2
+  echo "ERROR: narration-clean.wav fixture tidak terbentuk." >&2
   print_summary
   exit 1
 fi
@@ -542,7 +542,7 @@ assert abs(data["dur"] - 2.0) < 1e-6, data["dur"]
 assert data["offset"] == 0.0 and abs(data["tail"] - 0.2) < 1e-6
 
 naskah_kata = []
-for line in (root / "01-riset" / "naskah.txt").read_text(encoding="utf-8").splitlines():
+for line in (root / "01-research" / "narration.txt").read_text(encoding="utf-8").splitlines():
     line = line.strip()
     if not line or line.startswith("#"):
         continue
@@ -596,12 +596,12 @@ fi
 
 S=$SECONDS
 CTA_DIR="$TMP_DIR/cta-production"
-mkdir -p "$CTA_DIR/01-riset" "$CTA_DIR/05-overlay"
-cp -f "$PROD/01-riset/fakta.md" "$CTA_DIR/01-riset/fakta.md"
+mkdir -p "$CTA_DIR/01-research" "$CTA_DIR/05-overlay"
+cp -f "$PROD/01-research/facts.md" "$CTA_DIR/01-research/facts.md"
 {
-  cat "$PROD/01-riset/naskah.txt"
+  cat "$PROD/01-research/narration.txt"
   echo "S03|Follow akun ini sekarang."
-} > "$CTA_DIR/01-riset/naskah.txt"
+} > "$CTA_DIR/01-research/narration.txt"
 
 CTA_RC=0
 MGP_PRODUCTION="$CTA_DIR" "$PY" "$REPO_ROOT/scripts/cek_naskah.py" \
@@ -622,7 +622,7 @@ if run_logged cek_adegan "$PY" "$REPO_ROOT/scripts/cek_adegan.py" \
   --production "$PROD" --strict; then
   pass_step "cek_adegan: 2 beat, objek hook kembali" "$S"
 else
-  fail_step "cek_adegan menolak adegan.md fixture" "$S"
+  fail_step "cek_adegan menolak storyboard.md fixture" "$S"
 fi
 
 S=$SECONDS

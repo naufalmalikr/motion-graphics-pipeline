@@ -16,7 +16,7 @@ python scripts/cek_naskah.py --production production/<slug> --strict
 ```
 
 `--strict` menggagalkan CTA, pembuka bukan hook, dan angka bersatuan yang tidak
-ada di `fakta.md`. Script ini tidak menilai loop; loop dicek manusia di Gate 4.
+ada di `facts.md`. Script ini tidak menilai loop; loop dicek manusia di Gate 4.
 Angka durasi di script adalah **estimasi** kata/pace, bukan hasil render.
 
 ---
@@ -151,7 +151,7 @@ jangan yang rumit.
 
 ### Kalau sudah ada data tayang
 
-Kalau `production/*/kinerja.md` ada, jalankan dulu:
+Kalau `production/*/performance.md` ada, jalankan dulu:
 
 ```bash
 python scripts/kinerja.py
@@ -172,7 +172,7 @@ jaminan — jangan menjanjikan views di naskah atau caption.
   harus diukur ulang dari audio/render sebenarnya.
 - Pace 154 WPM diukur dari edge-tts `id-ID-ArdiNeural --rate +15%`: 150 kata
   menjadi 58,34 detik. Kalau audionya masih terlalu panjang, cek dulu jumlah
-  kata dan `ejaan.json`; jangan langsung menaikkan tempo. Kalau terlalu
+  kata dan `spelling.json`; jangan langsung menaikkan tempo. Kalau terlalu
   pendek, turunkan `--rate` ke +10% setelah dicek manusia.
 - Simpan semua naskah yang pernah dibuat. Setelah 20 film, kamu bisa lihat
   pola mana yang performanya bagus.

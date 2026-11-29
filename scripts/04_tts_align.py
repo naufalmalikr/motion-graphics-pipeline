@@ -9,7 +9,7 @@ Pakai:
     python ../../scripts/04_tts_align.py --engine google       # Google Cloud
     python ../../scripts/04_tts_align.py --engine piper        # Piper offline
 
-Format naskah (01-riset/naskah.txt):
+Format naskah (01-research/narration.txt):
     S01|Coba dekatkan mata ke layar.
     S02|Titiknya cuma merah, hijau, biru.
 
@@ -21,14 +21,14 @@ Format naskah (01-riset/naskah.txt):
     ID dan teks kalimat ditulis ke 04-audio/script.json:
         {"sentences": [{"sid": "S01", "text": "..."}], "text": "..."}
     ``text`` adalah gabungan tanpa ID yang dipakai untuk TTS (sudah
-    melewati ejaan.json). Pakai --no-script-json untuk melewatinya.
+    melewati spelling.json). Pakai --no-script-json untuk melewatinya.
     Pakai --script-only untuk hanya menulis script.json dari naskah (mis.
     produksi yang words.json-nya sudah disetujui); narasi dan words.json
     tidak disentuh.
 
 Output:
-    04-audio/narasi.wav
-    04-audio/narasi-rapi.wav    (jeda dipangkas)
+    04-audio/narration.wav
+    04-audio/narration-clean.wav    (jeda dipangkas)
     04-audio/script.json        (kalimat + SID)
     04-audio/words.json         schema:
         {
@@ -91,12 +91,12 @@ from jobcfg import muat as muat_jobcfg  # noqa: E402
 
 ROOT = production_root()
 AUDIO_DIR = ROOT / "04-audio"
-NASKAH = ROOT / "01-riset" / "naskah.txt"
-EJAAN_FILE = ROOT / "01-riset" / "ejaan.json"
+NASKAH = ROOT / "01-research" / "narration.txt"
+EJAAN_FILE = ROOT / "01-research" / "spelling.json"
 OPENROUTER_KEY = REPO_ROOT / "tts" / "openrouter" / "api-key"
 
-NARASI = AUDIO_DIR / "narasi.wav"
-NARASI_RAPI = AUDIO_DIR / "narasi-rapi.wav"
+NARASI = AUDIO_DIR / "narration.wav"
+NARASI_RAPI = AUDIO_DIR / "narration-clean.wav"
 SCRIPT_JSON = AUDIO_DIR / "script.json"
 WORDS_JSON = AUDIO_DIR / "words.json"
 
@@ -425,7 +425,7 @@ def tts_openrouter(teks: str, model: str, voice: str, key_path: Path,
     if generation:
         print(f"  Generation ID: {generation}")
     if "mpeg" not in ctype and "mp3" not in ctype:
-        print(f"  PCM {rate} Hz × {channels} ch → narasi.wav 48 kHz mono")
+        print(f"  PCM {rate} Hz × {channels} ch → narration.wav 48 kHz mono")
 
 
 def tts_google(teks: str) -> None:
@@ -580,7 +580,7 @@ def faktor_atempo(durasi: float, target: float) -> float:
 
 
 def vo_prep(target: float) -> None:
-    """Atempo (maks 1.10x) + loudnorm satu pass untuk narasi-rapi.wav."""
+    """Atempo (maks 1.10x) + loudnorm satu pass untuk narration-clean.wav."""
     if target <= 0:
         sys.exit(f"ERROR: TARGET_DUR={target} harus lebih dari 0.")
 

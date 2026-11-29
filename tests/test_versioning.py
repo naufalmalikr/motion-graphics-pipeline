@@ -1,4 +1,4 @@
-"""Unit test versioning output + riwayat.md (P2-1).
+"""Unit test versioning output + history.md (P2-1).
 
 Jalankan dari akar repo:
     .venv/bin/python -m unittest tests.test_versioning -v
@@ -34,12 +34,12 @@ class Basis(unittest.TestCase):
         self.tmp.cleanup()
 
     def tulis_riwayat(self, isi: str) -> Path:
-        path = self.root / "riwayat.md"
+        path = self.root / "history.md"
         path.write_text(isi, encoding="utf-8")
         return path
 
     def baris_data(self) -> list[str]:
-        path = self.root / "riwayat.md"
+        path = self.root / "history.md"
         if not path.exists():
             return []
         return [
@@ -189,7 +189,7 @@ class TestTulisRiwayat(Basis):
              "catatan": ""},
             template=template,
         )
-        teks = (self.root / "riwayat.md").read_text(encoding="utf-8")
+        teks = (self.root / "history.md").read_text(encoding="utf-8")
         self.assertIn("# Riwayat khusus", teks)
         self.assertEqual(len(self.baris_data()), 1)
 
@@ -208,7 +208,7 @@ class TestSkorJuri(Basis):
     def tulis_juri(self, nomor: int, konten, teknis, putusan):
         folder = self.root / "06-output" / "juri"
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"juri-v{nomor}.json").write_text(json.dumps({
+        (folder / f"judge-v{nomor}.json").write_text(json.dumps({
             "konten": {f"d{i}": v for i, v in enumerate(konten)},
             "teknis": {f"d{i}": v for i, v in enumerate(teknis)},
             "putusan": putusan,
@@ -226,7 +226,7 @@ class TestSkorJuri(Basis):
     def test_file_rusak_dilewati(self):
         self.tulis_juri(1, [8] * 6, [8] * 5, "TAYANG")
         folder = self.root / "06-output" / "juri"
-        (folder / "juri-v2.json").write_text("{rusak", encoding="utf-8")
+        (folder / "judge-v2.json").write_text("{rusak", encoding="utf-8")
         self.assertEqual(
             riwayat.skor_juri(self.root), "8,0 / 8,0 (TAYANG)")
 

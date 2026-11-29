@@ -6,7 +6,7 @@
 production_root() {
   local p="${MGP_PRODUCTION:-$PWD}"
 
-  if [[ ! -d "$p/01-riset" || ! -d "$p/05-overlay" ]]; then
+  if [[ ! -d "$p/01-research" || ! -d "$p/05-overlay" ]]; then
     echo "ERROR: folder produksi tidak ditemukan di $p" >&2
     echo "Jalankan dari production/<judul>, atau set MGP_PRODUCTION." >&2
     return 1

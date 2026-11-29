@@ -143,7 +143,7 @@ Balas JSON:
 ## Versi 4 — Rubrik 6 konten + 5 teknis (default penilaian final)
 
 Ini rubrik untuk keputusan tayang final. Versi 1–3 tetap dipakai untuk cek
-cepat dan pembanding, tetapi angka final di `laporan.md` memakai rubrik ini.
+cepat dan pembanding, tetapi angka final di `report.md` memakai rubrik ini.
 Juri menilai dari data yang dikirim, bukan dari menonton video.
 
 Data yang dikirim (path relatif terhadap `production/<slug>/`):
@@ -152,10 +152,10 @@ Data yang dikirim (path relatif terhadap `production/<slug>/`):
 |---|---|---|
 | `{judul}` | judul film | ya |
 | `{durasi}` | durasi final dari `ffprobe` | ya |
-| `{naskah}` | `01-riset/naskah.txt` | ya |
+| `{naskah}` | `01-research/narration.txt` | ya |
 | `{words_json}` | `04-audio/words.json` | ya |
-| `{labels_json}` | `01-riset/labels.json` (label + detik) | opsional |
-| `{fakta_md}` | `01-riset/fakta.md` | ya, untuk akurasi |
+| `{labels_json}` | `01-research/labels.json` (label + detik) | opsional |
+| `{fakta_md}` | `01-research/facts.md` | ya, untuk akurasi |
 | `{contact_sheet}` | `06-output/qa/contact-sheet.jpg` + `caption-crops.jpg` | opsional |
 
 Kalau contact sheet tidak ada, detail visual tidak boleh dikarang: tulis
@@ -186,7 +186,7 @@ TIMELINE KATA (detik, dari words.json):
 LABEL + WAKTU (opsional, dari labels.json; tulis "-" kalau tidak ada):
 {labels_json}
 
-FAKTA (dari fakta.md, dasar cek akurasi):
+FAKTA (dari facts.md, dasar cek akurasi):
 {fakta_md}
 
 CONTACT SHEET / CROPS (opsional; path atau lampiran; tulis "-" kalau tidak ada):
@@ -237,7 +237,7 @@ RUBRIK TEKNIS — nilai 1-10 untuk tiap dimensi
    Patokan: istilah asing dijelaskan di kalimat yang sama; caption >=28pt dan
    kalimat <=18 kata.
 3. akurasi — angka punya sumber jelas.
-   Patokan: tiap angka ada di fakta.md dan berlabel RESMI/MEDIA/DIMODELKAN.
+   Patokan: tiap angka ada di facts.md dan berlabel RESMI/MEDIA/DIMODELKAN.
 4. loop — akhir nyambung ke awal.
    Patokan: kalimat terakhir bisa disambung ke kalimat pertama; frame terakhir
    nyambung ke frame pertama.
@@ -313,10 +313,10 @@ Interpretasi dan tie-break:
 
 Penyimpanan hasil:
 
-- Simpan jawaban LLM di `production/<slug>/06-output/juri/juri-v<N>.json`.
-  `N` adalah urutan penilaian film itu (`juri-v1.json`, `juri-v2.json`, ...),
+- Simpan jawaban LLM di `production/<slug>/06-output/judge/judge-v<N>.json`.
+  `N` adalah urutan penilaian film itu (`judge-v1.json`, `judge-v2.json`, ...),
   bukan nomor versi rubrik. Jangan timpa hasil putaran sebelumnya.
-- Ringkas 6+5 di `laporan.md` bagian Quality gate. Contoh tabel:
+- Ringkas 6+5 di `report.md` bagian Quality gate. Contoh tabel:
 
 ```markdown
 | Konten | Skor | Teknis | Skor |
@@ -338,10 +338,10 @@ Contoh perintah penyalinan (manual, bukan otomatis):
 # dari root repo; simpan jawaban LLM ke /tmp/opencode/juri.json dulu
 PROD=production/<slug>
 N=1
-mkdir -p "$PROD/06-output/juri"
-cp /tmp/opencode/juri.json "$PROD/06-output/juri/juri-v$N.json"
-python3 -m json.tool "$PROD/06-output/juri/juri-v$N.json" > /dev/null \
-  && echo "JSON valid: $PROD/06-output/juri/juri-v$N.json"
+mkdir -p "$PROD/06-output/judge"
+cp /tmp/opencode/juri.json "$PROD/06-output/judge/judge-v$N.json"
+python3 -m json.tool "$PROD/06-output/judge/judge-v$N.json" > /dev/null \
+  && echo "JSON valid: $PROD/06-output/judge/judge-v$N.json"
 ```
 
 ---
@@ -350,7 +350,7 @@ python3 -m json.tool "$PROD/06-output/juri/juri-v$N.json" > /dev/null \
 
 - Jangan kirim seluruh video ke LLM. Transkrip + frame sudah cukup murah
   dan hasilnya lebih objektif.
-- Simpan semua hasil penilaian di `06-output/juri/`. Setelah 10 film, kamu
+- Simpan semua hasil penilaian di `06-output/judge/`. Setelah 10 film, kamu
   punya data untuk tahu dimensi mana yang paling berkorelasi dengan performa.
 - **AI juri bukan kebenaran.** Dia cepat, bukan benar. Kamu yang memutuskan.
 
@@ -364,7 +364,7 @@ tulis di `masalah`, jangan biarkan juri mengarang.
 - [ ] **Hook 3 detik pertama** punya situasi + bunyi konkret, bukan judul/logo.
 - [ ] **Satu pertanyaan** dijawab tuntas; tidak ada cerita sampingan yang menggantung.
 - [ ] **Istilah teknis** dijelaskan di kalimat yang sama saat muncul.
-- [ ] **Semua angka** ada di `fakta.md` dengan label RESMI/MEDIA/DIMODELKAN.
+- [ ] **Semua angka** ada di `facts.md` dengan label RESMI/MEDIA/DIMODELKAN.
 - [ ] **Caption tidak menutupi objek** dan tetap di area aman (cek `caption-crops.jpg`).
 - [ ] **Loop nyambung**: kalimat terakhir bisa disambung ke kalimat pertama.
 - [ ] **Loudness** −16 LUFS ±1 dan true peak ≤ −1,5 dBTP (dari `qa-final.json`).

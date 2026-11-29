@@ -41,9 +41,9 @@ Versi output (P2-1):
 
 - `VERSION` opsional di `job.env` (atau environment). Kalau diisi, versi
   dipatok ke angka itu — finalisasi ulang menimpa output versi yang sama.
-- Kalau tidak ada, `versi_berikut()` membaca `production/<slug>/riwayat.md`
+- Kalau tidak ada, `versi_berikut()` membaca `production/<slug>/history.md`
   dan memakai versi terakhir + 1 (mulai 1).
-- `riwayat.md` adalah tabel Markdown; `tulis_baris_riwayat()` menambah satu
+- `history.md` adalah tabel Markdown; `tulis_baris_riwayat()` menambah satu
   baris atau memperbarui baris dengan versi yang sama (tidak duplikat).
 """
 
@@ -74,7 +74,7 @@ DEFAULTS = {
     "CAPTION_BOTTOM": "300",
     # 1 = cek kata brand terlarang sebelum render/finalisasi.
     "BRAND_GUARD": "1",
-    # 1 = buat musik.json default (tick label + thump punchline) kalau file
+    # 1 = buat music.json default (tick label + thump punchline) kalau file
     # itu belum ada.
     "SFX_DEFAULT": "1",
     "SPP": "16",
@@ -89,13 +89,13 @@ INT_KEYS = {
 }
 FLOAT_KEYS = {"OFFSET", "TAIL", "TARGET_DUR"}
 
-# Kolom riwayat.md (P2-1). Urutan ini juga urutan sel di tabel Markdown.
+# Kolom history.md (P2-1). Urutan ini juga urutan sel di tabel Markdown.
 RIWAYAT_KOLOM = (
     "versi", "tanggal", "durasi", "kata",
     "perubahan", "skor", "output", "catatan",
 )
 
-# Dipakai hanya kalau template/riwayat.md.example tidak ada.
+# Dipakai hanya kalau template/history.md.example tidak ada.
 RIWAYAT_HEADER = """# Riwayat versi produksi
 
 Satu baris = satu finalisasi. Ditulis `scripts/06_finalize.sh`; jangan
@@ -168,7 +168,7 @@ def _produksi_aktif(production: Path):
     `align_captions` memanggil `production_root()` saat diimpor; kalau cwd
     bukan folder produksi dan environment kosong (mis. run.py dari akar
     repo), import itu akan berhenti. Fungsi ini menambal sementara, jadi
-    folder uji tanpa 01-riset/05-overlay pun tetap bisa membaca words.json.
+    folder uji tanpa 01-research/05-overlay pun tetap bisa membaca words.json.
     Nilai lama dipulihkan setelahnya.
     """
     import prodpaths
@@ -236,14 +236,14 @@ def muat(production: Path | None = None) -> dict:
 
 
 # ---------------------------------------------------------------
-# Versi output + riwayat.md (P2-1)
+# Versi output + history.md (P2-1)
 # ---------------------------------------------------------------
 def _root(production: Path | None = None) -> Path:
     return Path(production).resolve() if production else production_root()
 
 
 def parse_baris_riwayat(baris: str) -> dict | None:
-    """Ubah satu baris tabel riwayat.md jadi dict, atau None.
+    """Ubah satu baris tabel history.md jadi dict, atau None.
 
     Header, baris pemisah (`|---|`), dan baris yang kolom versinya bukan
     angka bulat positif diabaikan. Sel berisi teks bebas; `|` di dalam teks
@@ -268,8 +268,8 @@ def parse_baris_riwayat(baris: str) -> dict | None:
 
 
 def baca_riwayat(production: Path | None = None) -> list[dict]:
-    """Baca semua baris data riwayat.md (urutan file dipertahankan)."""
-    path = _root(production) / "riwayat.md"
+    """Baca semua baris data history.md (urutan file dipertahankan)."""
+    path = _root(production) / "history.md"
     if not path.exists():
         return []
 
@@ -282,7 +282,7 @@ def baca_riwayat(production: Path | None = None) -> list[dict]:
 
 
 def versi_terakhir(production: Path | None = None) -> int:
-    """Versi tertinggi di riwayat.md; 0 kalau riwayat belum ada/berisi."""
+    """Versi tertinggi di history.md; 0 kalau riwayat belum ada/berisi."""
     return max((baris["versi"] for baris in baca_riwayat(production)),
                default=0)
 
@@ -302,7 +302,7 @@ def versi_berikut(production: Path | None = None) -> int:
     Urutan sumber:
     1. environment `VERSION` (mis. `VERSION=3 bash ../../scripts/...`);
     2. `VERSION` di `job.env`;
-    3. versi terakhir di `riwayat.md` + 1 (mulai 1).
+    3. versi terakhir di `history.md` + 1 (mulai 1).
 
     Sumber 1 dan 2 mematok versi: finalisasi ulang memperbarui versi itu,
     bukan menaikkannya. Tanpa VERSION, setiap finalisasi naik satu versi.
@@ -344,10 +344,10 @@ def format_baris_riwayat(entri: dict) -> str:
 
 def tulis_baris_riwayat(production: Path | None = None, entri: dict | None = None,
                         template: Path | None = None) -> Path:
-    """Tambah/perbarui satu baris di production/<slug>/riwayat.md.
+    """Tambah/perbarui satu baris di production/<slug>/history.md.
 
     - File belum ada: disalin dari `template` (default
-      `template/riwayat.md.example`), atau header bawaan.
+      `template/history.md.example`), atau header bawaan.
     - Versi yang sama sudah ada: baris itu diganti di tempat (idempoten).
     - Versi baru: ditambahkan di akhir; baris lama tidak disentuh.
     """
@@ -355,14 +355,14 @@ def tulis_baris_riwayat(production: Path | None = None, entri: dict | None = Non
         raise ValueError("entri riwayat kosong.")
 
     root = _root(production)
-    path = root / "riwayat.md"
+    path = root / "history.md"
     baris_baru = format_baris_riwayat(entri)
 
     if path.exists():
         teks = path.read_text(encoding="utf-8")
     else:
         kandidat = template or (Path(__file__).resolve().parent.parent
-                                / "template" / "riwayat.md.example")
+                                / "template" / "history.md.example")
         if kandidat and Path(kandidat).is_file():
             teks = Path(kandidat).read_text(encoding="utf-8")
         else:

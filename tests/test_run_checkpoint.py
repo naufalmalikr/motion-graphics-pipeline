@@ -1,4 +1,4 @@
-"""Uji unit titik periksa (P0-2) dan waktu.json (P0-3) di run.py.
+"""Uji unit titik periksa (P0-2) dan timing.json (P0-3) di run.py.
 
 Jalankan dari root repo:
     .venv/bin/python -m unittest tests.test_run_checkpoint -v
@@ -77,7 +77,7 @@ class UjiChecklist(unittest.TestCase):
     def test_baca_gate_dari_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             produksi = Path(tmp)
-            (produksi / "TITIK_PERIKSA.md").write_text(
+            (produksi / "CHECKPOINTS.md").write_text(
                 "# Titik periksa\n\n"
                 "## Gate 1 — setelah tahap 2\n\n"
                 "- [ ] dengar di HP\n"
@@ -99,8 +99,8 @@ class UjiChecklist(unittest.TestCase):
     def test_template_punya_empat_gate_runtime(self):
         with tempfile.TemporaryDirectory() as tmp:
             produksi = Path(tmp)
-            sumber = run.TEMPLATE / "TITIK_PERIKSA.md.example"
-            (produksi / "TITIK_PERIKSA.md").write_text(
+            sumber = run.TEMPLATE / "CHECKPOINTS.md.example"
+            (produksi / "CHECKPOINTS.md").write_text(
                 sumber.read_text(encoding="utf-8"), encoding="utf-8"
             )
             for tahap in (2, 3, 6, 8):
@@ -158,7 +158,7 @@ class UjiCheckpoint(unittest.TestCase):
             self.assertIn("T", data["finished_at"])
 
             waktu = json.loads(
-                (produksi / "06-output" / "waktu.json").read_text(
+                (produksi / "06-output" / "timing.json").read_text(
                     encoding="utf-8"
                 )
             )
@@ -259,7 +259,7 @@ class UjiWaktu(unittest.TestCase):
             self.assertEqual(data["total_human_seconds"], 55.2)
             self.assertIsNotNone(data["finished_at"])
             self.assertFalse(
-                (produksi / "06-output" / "waktu.json.tmp").exists()
+                (produksi / "06-output" / "timing.json.tmp").exists()
             )
 
     def test_tahap_gagal_tetap_dicatat(self):
@@ -292,7 +292,7 @@ class UjiAlurMain(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         produksi = root / "production" / "uji"
-        for sub in ("01-riset", "05-overlay", "06-output"):
+        for sub in ("01-research", "05-overlay", "06-output"):
             (produksi / sub).mkdir(parents=True)
         panggilan = []
 
@@ -322,7 +322,7 @@ class UjiAlurMain(unittest.TestCase):
             run.main()
 
         data = json.loads(
-            (produksi / "06-output" / "waktu.json").read_text(
+            (produksi / "06-output" / "timing.json").read_text(
                 encoding="utf-8"
             )
         )
@@ -346,7 +346,7 @@ class UjiAlurMain(unittest.TestCase):
 
 
 class UjiRekamanAkumulatif(unittest.TestCase):
-    """`waktu.json` tidak boleh terhapus oleh run parsial/ulang."""
+    """`timing.json` tidak boleh terhapus oleh run parsial/ulang."""
 
     def _produksi(self, tmp):
         produksi = Path(tmp) / "production" / "uji"
@@ -364,7 +364,7 @@ class UjiRekamanAkumulatif(unittest.TestCase):
             )
 
             data = json.loads(
-                (produksi / "06-output" / "waktu.json").read_text(
+                (produksi / "06-output" / "timing.json").read_text(
                     encoding="utf-8"
                 )
             )
@@ -382,7 +382,7 @@ class UjiRekamanAkumulatif(unittest.TestCase):
             )
 
             data = json.loads(
-                (produksi / "06-output" / "waktu.json").read_text(
+                (produksi / "06-output" / "timing.json").read_text(
                     encoding="utf-8"
                 )
             )
@@ -396,7 +396,7 @@ class UjiRekamanAkumulatif(unittest.TestCase):
             run.Rekaman(produksi, "uji").tambah_checkpoint(8, 1.0, "lanjut")
 
             data = json.loads(
-                (produksi / "06-output" / "waktu.json").read_text(
+                (produksi / "06-output" / "timing.json").read_text(
                     encoding="utf-8"
                 )
             )

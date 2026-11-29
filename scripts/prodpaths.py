@@ -2,7 +2,7 @@
 
 Satu repo bisa berisi banyak video di `production/<judul>/`. Script tahap
 dijalankan dari folder produksi (oleh `run.py`), jadi modul ini mencari
-folder yang punya `01-riset/` dan `05-overlay/`.
+folder yang punya `01-research/` dan `05-overlay/`.
 
 Urutan pencarian:
 1. environment `MGP_PRODUCTION`
@@ -53,7 +53,7 @@ def production_root() -> Path:
         p = p.resolve()
         if p == TEMPLATE_DIR:
             continue
-        if (p / "01-riset").is_dir() and (p / "05-overlay").is_dir():
+        if (p / "01-research").is_dir() and (p / "05-overlay").is_dir():
             return p
 
     raise SystemExit(

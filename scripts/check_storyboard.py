@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cek_adegan.py — lint rencana adegan `01-riset/adegan.md` (Gate 0).
+"""cek_adegan.py — lint rencana adegan `01-research/storyboard.md` (Gate 0).
 
 Rencana adegan adalah tabel beat visual: satu baris = satu beat, kolom =
 SID naskah, objek yang tampil, aksi, dan peran beat. Script ini memastikan
@@ -7,10 +7,10 @@ rencana itu masih cocok dengan naskah sebelum TTS dirender.
 
 Yang diperiksa:
 
-1. `adegan.md` ada dan punya tabel dengan kolom `SID`, `Objek`, `Aksi`,
+1. `storyboard.md` ada dan punya tabel dengan kolom `SID`, `Objek`, `Aksi`,
    `Peran` (urutan bebas, huruf besar/kecil tidak masalah).
 2. Setiap baris beat mengisi keempat kolom; SID boleh rentang (`S02–S05`).
-3. Setiap SID di tabel ada di `01-riset/naskah.txt`. Naskah ber-prefix
+3. Setiap SID di tabel ada di `01-research/narration.txt`. Naskah ber-prefix
    (`S01|...`) dibaca per baris; naskah tanpa prefix dipecah per kalimat
    dengan aturan yang sama seperti tahap 2.
 4. Semua SID naskah tercakup minimal satu beat.
@@ -31,7 +31,7 @@ Contoh:
     python scripts/cek_adegan.py --production production/<slug> --strict
     python scripts/cek_adegan.py --production production/<slug> --json
 
-Exit 1 kalau ada FAIL. `--strict` juga menggagalkan WARN (mis. `adegan.md`
+Exit 1 kalau ada FAIL. `--strict` juga menggagalkan WARN (mis. `storyboard.md`
 hilang, SID naskah tidak tercakup, atau objek hook tidak kembali).
 
 Skema tabel (sel detail, bukan placeholder):
@@ -226,10 +226,10 @@ def _laporan(production: Path, adegan_path: Path, naskah_path: Path,
 
 
 def lint_adegan(production: Path, strict: bool = False) -> dict:
-    """Periksa adegan.md satu produksi. Tidak mencetak; dipakai unit test."""
+    """Periksa storyboard.md satu produksi. Tidak mencetak; dipakai unit test."""
     production = Path(production)
-    adegan_path = production / "01-riset" / "adegan.md"
-    naskah_path = production / "01-riset" / "naskah.txt"
+    adegan_path = production / "01-research" / "storyboard.md"
+    naskah_path = production / "01-research" / "narration.txt"
     checks: list[dict] = []
     beats: list[dict] = []
 
@@ -243,7 +243,7 @@ def lint_adegan(production: Path, strict: bool = False) -> dict:
         checks.append(_check(
             "adegan_ada", "Rencana adegan", status_warn(),
             f"{adegan_path} tidak ada; salin dari "
-            "template/01-riset/adegan.md.example lalu isi per beat",
+            "template/01-research/storyboard.md.example lalu isi per beat",
         ))
         return _laporan(production, adegan_path, naskah_path, strict,
                         beats, checks)
@@ -509,7 +509,7 @@ def cetak_manusia(laporan: dict) -> None:
     print(f"Ringkasan: {r['ok']} ok, {r['warn']} warn, "
           f"{r['fail']} fail, {r['info']} info")
     if laporan["verdict"] == "FAIL":
-        print("VERDICT: FAIL — perbaiki 01-riset/adegan.md sebelum TTS "
+        print("VERDICT: FAIL — perbaiki 01-research/storyboard.md sebelum TTS "
               f"(strict={laporan['strict']}).")
     elif r["warn"]:
         print(f"VERDICT: PASS — {r['warn']} peringatan "
@@ -541,7 +541,7 @@ def resolve_production(explicit: str | None) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Lint rencana adegan 01-riset/adegan.md (Gate 0).",
+        description="Lint rencana adegan 01-research/storyboard.md (Gate 0).",
     )
     parser.add_argument(
         "--production",
@@ -549,7 +549,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--strict", action="store_true",
-        help="WARN juga menggagalkan (mis. adegan.md hilang atau SID tidak tercakup)",
+        help="WARN juga menggagalkan (mis. storyboard.md hilang atau SID tidak tercakup)",
     )
     parser.add_argument("--json", action="store_true", help="Keluaran JSON")
     args = parser.parse_args(argv)

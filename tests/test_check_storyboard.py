@@ -3,7 +3,7 @@
 Jalankan dari akar repo:
     .venv/bin/python -m unittest tests.test_cek_adegan -v
 
-Setiap test menulis `01-riset/adegan.md` sendiri ke folder sementara.
+Setiap test menulis `01-research/storyboard.md` sendiri ke folder sementara.
 """
 
 import sys
@@ -36,10 +36,10 @@ TABEL = """# Rencana adegan
 def buat_produksi(tmp: str, adegan: str | None = TABEL,
                   naskah: str = NASKAH) -> Path:
     prod = Path(tmp) / "produksi"
-    (prod / "01-riset").mkdir(parents=True)
-    (prod / "01-riset" / "naskah.txt").write_text(naskah, encoding="utf-8")
+    (prod / "01-research").mkdir(parents=True)
+    (prod / "01-research" / "narration.txt").write_text(naskah, encoding="utf-8")
     if adegan is not None:
-        (prod / "01-riset" / "adegan.md").write_text(adegan, encoding="utf-8")
+        (prod / "01-research" / "storyboard.md").write_text(adegan, encoding="utf-8")
     return prod
 
 

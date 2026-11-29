@@ -2,7 +2,7 @@
 """cek_naskah.py — lint naskah sebelum TTS (Gate 0).
 
 Memeriksa naskah produksi terhadap aturan di AGENTS.md: jumlah kata, estimasi
-durasi, suku kata, CTA, pembuka, kalimat panjang, angka vs fakta.md, pertanyaan,
+durasi, suku kata, CTA, pembuka, kalimat panjang, angka vs facts.md, pertanyaan,
 label sumber, dan kata brand terlarang. Caption ikut diperiksa kalau
 `BRAND_GUARD=1`. Loop TIDAK diperiksa otomatis; itu tugas manusia di Gate 4.
 
@@ -20,7 +20,7 @@ dengan yang dipakai TTS/render. `--tail` eksplisit tetap menang.
 Untuk angka: kata bilangan tanpa satuan (mis. "Satu", "Dua") dan digit
 kecil/tahun tanpa satuan hanya dilaporkan sebagai info. Yang bisa jadi WARN
 (dan FAIL di `--strict`) adalah angka bersatuan/kuantitatif atau digit yang
-bukan angka kecil/tahun — itulah klaim fakta yang harus ada di `fakta.md`.
+bukan angka kecil/tahun — itulah klaim fakta yang harus ada di `facts.md`.
 """
 
 from __future__ import annotations
@@ -452,7 +452,7 @@ def lint_text(
             )
         )
 
-    # 7. Angka vs fakta.md
+    # 7. Angka vs facts.md
     angka = ekstrak_angka(text)
     hilang: list[dict] = []
     terlihat: set[tuple[str, str]] = set()
@@ -481,7 +481,7 @@ def lint_text(
                     "angka",
                     "Angka & fakta",
                     "fail",
-                    "fakta.md tidak ditemukan; angka yang perlu sumber "
+                    "facts.md tidak ditemukan; angka yang perlu sumber "
                     "tidak bisa diverifikasi: " + _potong_daftar(teks_penting),
                 )
             )
@@ -491,7 +491,7 @@ def lint_text(
                     "angka",
                     "Angka & fakta",
                     "warn",
-                    "fakta.md tidak ditemukan; angka tidak bisa dicek",
+                    "facts.md tidak ditemukan; angka tidak bisa dicek",
                 )
             )
     elif not angka:
@@ -504,7 +504,7 @@ def lint_text(
                 "angka",
                 "Angka & fakta",
                 "ok",
-                f"{len(terlihat)} angka unik, semua ditemukan di fakta.md",
+                f"{len(terlihat)} angka unik, semua ditemukan di facts.md",
             )
         )
     elif mode == "strict" and hilang_penting:
@@ -513,7 +513,7 @@ def lint_text(
                 "angka",
                 "Angka & fakta",
                 "fail",
-                "angka bersatuan/kuantitatif tidak ada di fakta.md: "
+                "angka bersatuan/kuantitatif tidak ada di facts.md: "
                 + _potong_daftar(teks_penting),
             )
         )
@@ -529,7 +529,7 @@ def lint_text(
         )
     else:
         detail = (
-            "angka tidak ditemukan di fakta.md: "
+            "angka tidak ditemukan di facts.md: "
             + _potong_daftar(teks_penting)
         )
         if teks_diabaikan:
@@ -564,7 +564,7 @@ def lint_text(
         )
     )
 
-    # 10. Label sumber di fakta.md
+    # 10. Label sumber di facts.md
     baris_label = 0
     baris_tabel_label = 0
     for line in fakta.splitlines():
@@ -575,7 +575,7 @@ def lint_text(
     ada_angka_fakta = bool(DIGIT_RE.search(fakta))
     if not fakta:
         checks.append(
-            _check("label_sumber", "Label sumber", "warn", "fakta.md tidak ada")
+            _check("label_sumber", "Label sumber", "warn", "facts.md tidak ada")
         )
     elif ada_angka_fakta and baris_label == 0:
         checks.append(
@@ -583,7 +583,7 @@ def lint_text(
                 "label_sumber",
                 "Label sumber",
                 "warn",
-                "fakta.md berisi angka tetapi tidak ada label "
+                "facts.md berisi angka tetapi tidak ada label "
                 "RESMI/MEDIA/DIMODELKAN",
             )
         )
@@ -594,7 +594,7 @@ def lint_text(
                 "Label sumber",
                 "ok",
                 f"{baris_label} baris berlabel "
-                f"({baris_tabel_label} baris tabel) di fakta.md",
+                f"({baris_tabel_label} baris tabel) di facts.md",
             )
         )
     else:
@@ -603,7 +603,7 @@ def lint_text(
                 "label_sumber",
                 "Label sumber",
                 "ok",
-                "fakta.md tidak berisi angka yang perlu label",
+                "facts.md tidak berisi angka yang perlu label",
             )
         )
 
@@ -689,14 +689,14 @@ def analyze(
     pace: float = DEFAULT_PACE,
     tail: float = DEFAULT_TAIL,
 ) -> dict:
-    naskah_path = production / "01-riset" / "naskah.txt"
+    naskah_path = production / "01-research" / "narration.txt"
     if not naskah_path.is_file():
         raise SystemExit(
             f"ERROR: naskah tidak ditemukan: {naskah_path}\n"
-            "Tahap 1 manual: buat 01-riset/naskah.txt (dan fakta.md) dulu, "
+            "Tahap 1 manual: buat 01-research/narration.txt (dan facts.md) dulu, "
             "atau cek --production production/<slug>."
         )
-    fakta_path = production / "01-riset" / "fakta.md"
+    fakta_path = production / "01-research" / "facts.md"
     fakta = ""
     if fakta_path.is_file():
         fakta = fakta_path.read_text(encoding="utf-8-sig")
@@ -718,7 +718,7 @@ def analyze(
         brand_guard_aktif = jobcfg.muat(production).get("BRAND_GUARD", "1")
     except (Exception, SystemExit):
         brand_guard_aktif = "1"
-    caption_path = production / "01-riset" / "caption.txt"
+    caption_path = production / "01-research" / "caption.txt"
     if brand_guard_aktif == "1" and caption_path.is_file():
         caption = caption_path.read_text(encoding="utf-8-sig")
         brand = brand_guard.temukan(caption)

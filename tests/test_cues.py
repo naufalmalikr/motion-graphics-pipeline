@@ -157,10 +157,10 @@ class TestMuatDariBerkas(unittest.TestCase):
     def test_words_path_dan_script_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             prod = Path(tmp) / "produksi"
-            (prod / "01-riset").mkdir(parents=True)
+            (prod / "01-research").mkdir(parents=True)
             (prod / "04-audio").mkdir()
             (prod / "05-overlay").mkdir()
-            (prod / "01-riset" / "naskah.txt").write_text(
+            (prod / "01-research" / "narration.txt").write_text(
                 "Buka printer sekarang.", encoding="utf-8")
             (prod / "04-audio" / "words.json").write_text(
                 json.dumps(WORDS_BARU), encoding="utf-8")

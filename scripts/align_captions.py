@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prodpaths import production_root  # noqa: E402
 
 ROOT = production_root()
-NASKAH = ROOT / "01-riset" / "naskah.txt"
+NASKAH = ROOT / "01-research" / "narration.txt"
 WORDS_JSON = ROOT / "04-audio" / "words.json"
 
 NUMBER_WORDS = {
