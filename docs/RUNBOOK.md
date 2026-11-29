@@ -40,9 +40,9 @@ flowchart LR
 |---|---|---|---|
 | 1 | topik disetujui | `01-riset/naskah.txt`, `fakta.md`, `adegan.md` (beat detail), `caption.txt`, `ejaan.json`, `labels.json` | `cek_naskah.py`, `cek_adegan.py` |
 | 2 | naskah, ejaan | `narasi.wav`, `narasi-rapi.wav`, `words.json`, `script.json` | Gate 1 |
-| 3 | `words.json`, audio | `scene.blend`, `preview.png` | `qa_scene.py`, `preview_cues.py` |
-| 4 | `scene.blend` | `03-plate/f_*.png`, `manifest.json` | `qa_frames.py` |
-| 5 | frame PNG | `plate.mp4`, `loop-frame.png` | — |
+| 3 | `words.json`, audio | `scene.blend` (frame_end = N+1), `preview.png` | `qa_scene.py`, `preview_cues.py` |
+| 4 | `scene.blend` (render N+1) | `03-plate/f_*.png` (1..N+1; N+1 guard), `manifest.json` | `qa_frames.py`, `cek_loop.py` |
+| 5 | frame PNG | `plate.mp4` (N frame; guard N+1 tidak diencode) | `cek_loop.py` |
 | 6 | `words.json`, naskah, plate, labels, musik opsional | `index.html` | `cek_label.py`, `hyperframes lint` |
 | 7 | `index.html`, plate | `film-silent.mp4` | — |
 | 8 | `film-silent.mp4`, audio, caption | `film-final.mp4`, versi, phone, `cover.jpg`, `caption.txt`, `riwayat.md` | `qa_final.py` |
@@ -73,7 +73,7 @@ Catatan: `cek_naskah.py` hard fail kata >165 dan estimasi durasi >65 dtk; `--str
 |---|---|---|
 | 0 | `cek_naskah.py`, `cek_adegan.py`, `TITIK_PERIKSA.md` | Setujui topik, fakta, rencana adegan detail, rencana label, caption, ejaan. Untuk setiap beat, pastikan sudah terbayang: benda, gerakan, ilustrasi, bagian yang bergerak, kamera, dan objek sekitar. Baca WARN, bukan hanya verdict. `cek_label.py` menyusul sebelum tahap 6. |
 | 1 | telinga + `ffprobe` + `words.json` | Dengar di HP; cek pace, ejaan, jeda; setujui `words.json`. |
-| 2 | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` | Buka `preview.png` + 3–5 still; cek komposisi, kamera, crop, safe area. |
+| 2 | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` | Buka `preview.png` + 3–5 still; cek komposisi, kamera, crop, safe area. Baca `seam`: frame 1 vs N+1 harus sama, kecepatan harus menyambung. |
 | 3 | `cek_label.py --strict`, `hyperframes lint/preview` | Cek label/anchor, caption tidak overlap, tes render 3 detik. |
 | 4 | `qa_final.py`, `ebur128` | Tonton dua kali; cek hook, tempo, loop, angka, caption, cover, loudness/format. |
 
@@ -84,6 +84,7 @@ Catatan: `cek_naskah.py` hard fail kata >165 dan estimasi durasi >65 dtk; `--str
 | `qa_scene.py` | lulus | defect kritis (atau WARN dengan `--strict`) | Blender/dump gagal |
 | `cek_label.py` | lulus | ada FAIL | — |
 | `qa_frames.py` | selesai; suspect boleh ada, critical memblokir encode | input frame tidak ada | — |
+| `cek_loop.py` | frame 1 vs guard N+1 dalam toleransi | guard beda/hilang (atau warning dengan `--strict`) | jobcfg gagal |
 | `qa_final.py` | PASS, PASS (partial), atau WARN | FAIL | — |
 
 `qa_final.py` tidak menjalankan `--sync`/`--colour` secara default. Tanpa keduanya, verdict `PASS (partial)`; tulis "belum diperiksa", bukan "lulus".
@@ -104,6 +105,7 @@ python scripts/preview_cues.py --production production/<slug>
 
 # Sebelum encode
 python scripts/qa_frames.py --production production/<slug>
+python scripts/cek_loop.py --production production/<slug>
 
 # Musik (opsional; cek schema tanpa aset)
 python scripts/musik.py validasi --production production/<slug> --allow-missing
@@ -165,7 +167,7 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 ### 6.7 Arti `--production` tidak seragam
 
-- `qa_scene.py`/`qa_frames.py`: relatif ke **cwd**; `--production .` dari folder produksi benar.
+- `qa_scene.py`/`qa_frames.py`/`cek_loop.py`: relatif ke **cwd**; `--production .` dari folder produksi benar.
 - `cek_label.py`/`qa_final.py`: lewat `prodpaths.production_root()`; non-absolut dicoba ke root repo lalu cwd.
 - `overlay_engine.py`: non-absolut hanya ke **root repo**; jangan `--production .` dari folder produksi.
 - Aman: jalankan dari folder produksi tanpa `--production`, atau dari root dengan `--production production/<slug>`.
@@ -208,13 +210,36 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 - Semua produksi punya `BRAND_GUARD=1`; `run.py` dan `06_finalize.sh` menolak kata itu.
 - `cek_brand.py -p production/<slug>` bisa dijalankan manual; `laporan.md`/`riwayat.md` tidak dipindai karena historis.
 
+### 6.12 Loop scene: render N+1, encode N
+
+Tidak ada mode loop lain. Setiap produksi memakai scene siklik:
+
+- `FRAMES` = N = durasi × fps (frame yang ditonton). `RENDER_FRAMES` = N+1.
+- `scene_kit.jalankan()` menulis `frame_end = N+1` ke scene dan dump. Jangan
+  menurunkan `frame_end` ke N: guard hilang dan encode menolak.
+- Frame `1..N` diencode dengan `-frames:v N`; frame `N+1` adalah guard dan
+  tidak pernah masuk video. Langkah N→1 karena itu sama dengan N→N+1.
+- `cek_loop.py` membandingkan frame 1 vs N+1 dengan toleransi max 4, mean 0,10,
+  p99.9 2,0. EEVEE/GPU tidak byte-identik (1–2 LSB, lihat
+  `docs/benchmark-render-gpu.md`); jangan ganti ke hash.
+- `qa_scene.py` memeriksa scene, bukan piksel: posisi/rotasi/ortho kamera dan
+  matrix objek/light di frame 1 vs N+1 harus sama (defect kritis), dan delta
+  transformasi di seam harus searah/sekitar delta frame 1→2 (warning).
+- Scene harus siklik dalam nilai **dan** kecepatan. Push-in lalu pull-out
+  kembali ke nilai awal tetapi kecepatannya berbalik → terasa berhenti.
+  Pakai kurva seperti `6.1 + 0.3*sin(2*pi*t)`, `t` 0→1 sepanjang film.
+- Overlay tidak punya still frame loop lagi; `loop_out()` hanya membersihkan
+  konten (fade + reset progress) sebelum frame video terakhir. Encode plat
+  menghapus aset still lama kalau masih ada di `05-overlay/assets/`.
+- Produksi lama tidak perlu dimigrasi; render ulang penuh menghasilkan guard.
+
 ## 7. Gejala → cek
 
 | Gejala | Cek dulu |
 |---|---|
 | Durasi beda dari `job.env` | `jobcfg --key DUR/FRAMES`; `words.json` (`dur/offset/tail`); jumlah frame; `ffprobe`. |
 | Naskah lolos kata tapi durasi aneh | `cek_naskah.py --json`; pace hanya estimasi; durasi final dari `ffprobe`. |
-| Objek hook tidak kembali di akhir | `cek_adegan.py --strict`; beat terakhir di `adegan.md`; still di sekitar `total − 0,5 dtk` (bukan frame terakhir, yang selalu ditutup `loop-frame.png`). |
+| Objek hook tidak kembali di akhir | `cek_adegan.py --strict`; beat terakhir di `adegan.md` harus menyebut kamera/pose kembali ke frame pertama (`loop_pose`); still di sekitar `total − 0,5 dtk`. Guard N+1 tidak diencode, jadi frame terakhir video adalah N, bukan still. |
 | Beat terasa beda dari bayangan saat Gate 0 | `cek_adegan.py --strict`; detailkan ulang beat itu di `adegan.md` (benda, gerak, ilustrasi, bagian bergerak, kamera, sekitar); minta persetujuan manusia sebelum render. |
 | Caption telat/awal | `words.json`, `script.json`/`sentences`, anchor `labels.json`, `cek_label.py --strict`. |
 | Caption terpotong | `qa-final.json` → `caption_crops`; `CAPTION_BOTTOM`; still manusia. |
@@ -222,6 +247,8 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 | Loudness gagal | `qa/loudness.txt`: TP sumber, mode, limiter, hasil. |
 | True peak > −1,5 dBTP | Retry limiter di log; perbaiki sumber, bukan ambang. |
 | Frame hitam/suspect | `qa_frames.py`, `scan.json`, crop; lalu `rerender_plate.sh --range`. |
+| Guard N+1 hilang / encode menolak | `jobcfg --key RENDER_FRAMES`; `02_render_plate.sh` (frame_end = N+1); manifest `last`; `cek_loop.py`. |
+| Loop terasa berhenti di sambungan | `cek_loop.py` bandingkan langkah N→1 vs 1→2; `qa_scene.py` warning `loop_kecepatan_kamera`/`loop_zoom_kamera`; perbaiki kurva, jangan tambal still. |
 | Model 3D hilang/tekstur pink | `model_kit.py siapkan`; cek `includes` glTF; `sha256`/`md5`. |
 | Model raksasa/miring | `kit.model(size=...)`; `rotation` radian; cek bounding box. |
 | Caption tidak ada kredit model | `models.json` kosong, `credit: false`, atau blok sudah ada; cek `kredit-model.txt`. |
@@ -246,7 +273,7 @@ Konteks: GTX 1050 Ti 4 GB, Blender 4.5.16, EEVEE 16 samples, 1080×1920, 30 fps.
 
 | Item | Anggaran |
 |---|---|
-| Render plat | ~2–3 dtk/frame; 1.804 frame ≈ 60–90 menit |
+| Render plat | ~2–3 dtk/frame; 1.801 frame (1.800 video + 1 guard) ≈ 60–90 menit |
 | Frame pertama | ~46 dtk (kompilasi shader) |
 | Render HyperFrames 60 dtk | ~2–4 menit |
 | Encode plat | ~1 menit |

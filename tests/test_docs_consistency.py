@@ -99,11 +99,36 @@ class DocsConsistencyTest(unittest.TestCase):
                     teks,
                 )
                 self.assertIn(
+                    "scripts/cek_loop.py --production production/<slug>",
+                    teks,
+                )
+                self.assertIn(
                     "scripts/qa_final.py --production production/<slug> "
                     "--sync --colour",
                     teks,
                 )
                 self.assertIn("PASS (partial)", teks)
+
+    def test_docs_tidak_menjanjikan_still_loop(self) -> None:
+        """Still loop sudah diganti guard N+1; dokumen arus utama harus ikut."""
+        for nama in MAIN_DOCS:
+            teks = self._read(ROOT / nama)
+            with self.subTest(doc=nama):
+                self.assertNotIn("loop-frame.png", teks)
+                self.assertNotIn("loop_frame(", teks)
+
+    def test_docs_menjelaskan_kontrak_guard(self) -> None:
+        for nama in ("README.md", "TUTORIAL.md", "AGENTS.md"):
+            teks = self._read(ROOT / nama)
+            with self.subTest(doc=nama):
+                self.assertIn("N+1", teks)
+                self.assertIn("guard", teks.lower())
+
+    def test_docs_menyebut_cek_loop(self) -> None:
+        for nama in ("README.md", "TUTORIAL.md", "AGENTS.md", "docs/RUNBOOK.md"):
+            teks = self._read(ROOT / nama)
+            with self.subTest(doc=nama):
+                self.assertIn("cek_loop.py", teks)
 
 
 if __name__ == "__main__":

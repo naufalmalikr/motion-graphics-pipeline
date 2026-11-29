@@ -45,6 +45,8 @@ shot-nya benar-benar terbayang tetap manusia di Gate 0.
 - Setiap SID naskah punya minimal satu beat.
 - Beat pertama berperan Hook; beat terakhir berperan Loop/Penutup.
 - Objek di beat pertama muncul lagi di beat terakhir (loop visual).
+- Beat terakhir menyebut kamera/pose kembali ke frame pertama (`loop_pose`).
+  Scene merender N+1 frame; frame N+1 harus identik dengan frame 1.
 - Urutan SID tidak mundur.
 - Deskripsi shot tidak boleh berupa placeholder ("objek utuh", "bagian
   bergerak") tanpa benda, gerak, kamera, dan sekitar yang jelas.

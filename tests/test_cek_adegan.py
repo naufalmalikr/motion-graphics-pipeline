@@ -167,6 +167,17 @@ class TestCekAdegan(unittest.TestCase):
     def test_objek_hook_kembali_pass(self):
         laporan = self._lint()
         self.assertIn("loop_visual", self._kode(laporan, "ok"))
+        self.assertIn("loop_pose", self._kode(laporan, "ok"))
+
+    def test_pose_loop_tidak_kembali_warn(self):
+        adegan = TABEL.replace(
+            "Kamera kembali ke posisi awal; filamen berpijar "
+            "lalu meredup, lampu utuh seperti frame pertama",
+            "Kamera menahan di sudut kanan; filamen berpijar "
+            "lalu meredup, lampu tetap di tempat",
+        )
+        laporan = self._lint(adegan)
+        self.assertIn("loop_pose", self._kode(laporan, "warn"))
 
     def test_aksi_ringkas_warn(self):
         adegan = TABEL.replace(

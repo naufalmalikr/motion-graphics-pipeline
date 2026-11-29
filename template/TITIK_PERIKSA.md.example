@@ -30,8 +30,9 @@ tahap 2. Kalau ada yang berubah setelah Gate 0, ulangi pemeriksaan ini.
       RESMI / MEDIA / DIMODELKAN.
 - [ ] Rencana label on-screen sudah ditulis dan punya kata anchor.
 - [ ] `01-riset/adegan.md` sudah diisi: satu baris per beat (SID, objek,
-      aksi, peran), beat pertama Hook, beat terakhir Loop/Penutup, dan objek
-      hook muncul lagi di beat terakhir.
+      aksi, peran), beat pertama Hook, beat terakhir Loop/Penutup, objek
+      hook muncul lagi di beat terakhir, dan beat terakhir menyebut kamera/pose
+      kembali ke frame pertama (scene merender N+1; frame N+1 = frame 1).
 - [ ] Setiap beat cukup detail untuk dibayangkan: benda apa yang tampil,
       gerakannya bagaimana, ilustrasinya seperti apa, bagian mana yang
       bergerak, kamera di mana dan bergerak ke mana, serta objek apa saja di
@@ -86,15 +87,21 @@ visual; frame still harus dilihat manusia.
       safe-area penuh.
 - [ ] Warna dan pencahayaan tidak membuat teks sulit dibaca.
 - [ ] `qa_scene.py --strict` lulus dan `preview_cues.py` sudah membuat still.
+- [ ] `qa_scene.py` melaporkan `seam` endpoint OK untuk kamera/objek dan
+      velocity yang menyambung; kalau ada warning `loop_kecepatan_*` /
+      `loop_zoom_*`, kurva gerak diperbaiki dulu (bukan ditambal still).
 
 Alat (dari root repo):
 `.venv/bin/python scripts/qa_scene.py --production production/<slug> --strict`,
 `.venv/bin/python scripts/preview_cues.py --production production/<slug>`,
 `preview_frames.py`, mata manusia.
 
-Sebelum tahap 5 (encode), `run.py` menjalankan `qa_frames.py`. Periksa
-`06-output/qa/scan.json`; suspect harus diselesaikan sebelum encode:
-`.venv/bin/python scripts/qa_frames.py --production production/<slug>`.
+Sebelum tahap 5 (encode), `run.py` menjalankan `qa_frames.py` lalu
+`cek_loop.py`. Periksa `06-output/qa/scan.json` dan `06-output/qa/seam.json`;
+suspect kritis atau guard N+1 yang beda dari frame 1 harus diselesaikan
+sebelum encode:
+`.venv/bin/python scripts/qa_frames.py --production production/<slug>`,
+`.venv/bin/python scripts/cek_loop.py --production production/<slug>`.
 
 | Tanggal | Inisial | Catatan |
 |---|---|---|

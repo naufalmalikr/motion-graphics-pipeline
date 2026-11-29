@@ -90,7 +90,7 @@ CHECKLIST_BAWAAN = {
     5: [
         "- [ ] plate.mp4 bisa diputar sampai akhir.",
         "- [ ] Durasi plat cocok dengan narasi.",
-        "- [ ] loop-frame.png ada.",
+        "- [ ] Guard f_{N+1}.png ada; frame 1 vs N+1 sudah dicek (cek_loop).",
     ],
     6: [
         "- [ ] Buka overlay/preview di HyperFrames.",
@@ -844,6 +844,23 @@ def cek_qa_frame(production: Path, py: str) -> None:
         print("❌ qa_frames gagal dijalankan.")
         sys.exit(hasil.returncode)
 
+    skrip_seam = SCRIPTS / "cek_loop.py"
+    if skrip_seam.exists():
+        print("")
+        print("=" * 64)
+        print("  CEK SEAM: frame 1 vs guard N+1")
+        print("=" * 64)
+        hasil = subprocess.run(
+            [py, str(skrip_seam), "--production", str(production)],
+            cwd=ROOT,
+        )
+        if hasil.returncode != 0:
+            print("❌ cek seam gagal: guard N+1 tidak identik dengan frame 1 "
+                  "atau tidak ada. Perbaiki scene, jangan encode.")
+            sys.exit(hasil.returncode)
+    else:
+        print("⚠️  scripts/cek_loop.py tidak ada; cek seam dilewati.")
+
     laporan = production / "06-output" / "qa" / "scan.json"
     try:
         data = json.loads(laporan.read_text(encoding="utf-8"))
@@ -1173,7 +1190,8 @@ def main():
         asal_cfg = "job.env" if (production / "job.env").exists() else "default"
         asal_dur = "" if cfg["words"] else " (TARGET_DUR, words.json belum ada)"
         print(f"→ Konfigurasi: {asal_cfg} (FPS {cfg['FPS']}, "
-              f"DUR {cfg['DUR']:.2f}s{asal_dur}, {cfg['FRAMES']} frame)")
+              f"DUR {cfg['DUR']:.2f}s{asal_dur}, {cfg['FRAMES']} frame video "
+              f"+ guard = {cfg['RENDER_FRAMES']} render)")
         print(f"→ Menjalankan tahap: {', '.join(map(str, urutan))}")
         if daftar_pause:
             aktif = sorted(daftar_pause & set(urutan))

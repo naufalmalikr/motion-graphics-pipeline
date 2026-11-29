@@ -53,6 +53,9 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from jobcfg import muat as muat_jobcfg  # noqa: E402
+
 THUMB = (135, 240)
 CACHE_VERSION = 1
 FRAME_RE = re.compile(r"^f_(\d+)\.png$", re.IGNORECASE)
@@ -363,6 +366,17 @@ def main(argv: list[str] | None = None) -> int:
                 **info,
             })
 
+    try:
+        konfig = muat_jobcfg(production)
+        video_frames = int(konfig["FRAMES"])
+        render_frames = int(konfig["RENDER_FRAMES"])
+    except Exception:
+        video_frames = max(1, len(rows) - 1)
+        render_frames = len(rows)
+
+    guard_frame = f"f_{render_frames:04d}.png"
+    guard_present = any(row["frame"].casefold() == guard_frame
+                        for row in rows)
     limited = suspects[: max(0, args.limit)]
     result = {
         "generated_at": now_iso(),
@@ -370,6 +384,10 @@ def main(argv: list[str] | None = None) -> int:
         "plate_dir": str(plate_dir),
         "threshold": args.threshold,
         "frame_count": len(rows),
+        "video_frames": video_frames,
+        "render_frames": render_frames,
+        "guard_frame": guard_frame,
+        "guard_present": guard_present,
         "first_frame": rows[0]["frame"],
         "last_frame": rows[-1]["frame"],
         "suspect_count": len(suspects),
@@ -392,7 +410,10 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write("\n")
         return 0
 
-    print(f"→ {len(rows)} frame di {plate_dir}")
+    print(f"→ {len(rows)} frame di {plate_dir} "
+          f"({video_frames} video + guard {guard_frame})")
+    if not guard_present:
+        print(f"⚠️  Guard {guard_frame} tidak ada; encode akan menolak.")
     print(f"→ cache: {reused} dipakai ulang, {computed} dihitung, {len(pruned)} dibuang")
     if errors:
         print(f"⚠️  {len(errors)} frame tidak bisa dibaca (lihat \"errors\" di scan.json).")

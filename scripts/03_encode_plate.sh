@@ -5,7 +5,10 @@
 #   bash ../../scripts/03_encode_plate.sh
 #
 # Output: 05-overlay/assets/plate.mp4
-#        05-overlay/assets/loop-frame.png (frame pertama, untuk loop akhir)
+#
+# Scene merender N+1 frame: frame 1..N masuk video, frame N+1 adalah guard
+# (harus sama dengan frame 1) dan TIDAK diencode. Video tetap N frame supaya
+# durasinya cocok dengan narasi; frame N -> 1 adalah langkah gerak normal.
 
 set -euo pipefail
 
@@ -13,6 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 ROOT="$(production_root)"
 SRC="$ROOT/03-plate"
+MANIFEST="$SRC/manifest.json"
 DEST_DIR="$ROOT/05-overlay/assets"
 DEST="$DEST_DIR/plate.mp4"
 
@@ -23,6 +27,8 @@ if [[ -x "$SCRIPT_DIR/../.venv/bin/python" ]]; then
   PY="$SCRIPT_DIR/../.venv/bin/python"
 fi
 FPS="$("$PY" "$SCRIPT_DIR/jobcfg.py" --production "$ROOT" --key FPS)"
+FRAMES="$("$PY" "$SCRIPT_DIR/jobcfg.py" --production "$ROOT" --key FRAMES)"
+RENDER_FRAMES="$("$PY" "$SCRIPT_DIR/jobcfg.py" --production "$ROOT" --key RENDER_FRAMES)"
 
 if [[ ! -d "$SRC" ]]; then
   echo "ERROR: folder $SRC tidak ada." >&2
@@ -36,13 +42,47 @@ if [[ "$COUNT" -eq 0 ]]; then
   exit 1
 fi
 
-echo "→ $COUNT frame ditemukan"
-echo "→ Encode @ ${FPS}fps → $DEST"
+GUARD_FILE="$SRC/$(printf 'f_%04d.png' "$RENDER_FRAMES")"
+if [[ ! -f "$GUARD_FILE" ]]; then
+  echo "ERROR: guard frame $GUARD_FILE tidak ada." >&2
+  echo "       Scene wajib merender $RENDER_FRAMES frame: $FRAMES video + 1 guard." >&2
+  exit 1
+fi
+if (( COUNT < RENDER_FRAMES )); then
+  echo "ERROR: baru $COUNT/$RENDER_FRAMES frame di $SRC." >&2
+  echo "       Jalankan ulang 02_render_plate.sh sampai guard frame ada." >&2
+  exit 1
+fi
+if (( COUNT > RENDER_FRAMES )); then
+  echo "⚠️  Ada $((COUNT - RENDER_FRAMES)) frame lama di luar guard; diabaikan." >&2
+fi
+
+# Manifest harus cocok: kalau scene berubah dari N ke N+1, render lama tidak
+# boleh dicampur. Cek last frame sebelum encode.
+if [[ -f "$MANIFEST" ]]; then
+  LAST_MANIFEST="$("$PY" - "$MANIFEST" <<'PY'
+import json, sys
+try:
+    print(json.load(open(sys.argv[1], encoding="utf-8")).get("last", ""))
+except Exception:
+    print("")
+PY
+)"
+  if [[ -n "$LAST_MANIFEST" && "$LAST_MANIFEST" != "$RENDER_FRAMES" ]]; then
+    echo "ERROR: manifest last=$LAST_MANIFEST, scene sekarang $RENDER_FRAMES." >&2
+    echo "       Render ulang penuh; jangan encode plate campuran." >&2
+    exit 1
+  fi
+fi
+
+echo "→ $COUNT frame ditemukan; guard f_$(printf '%04d' "$RENDER_FRAMES") tidak diencode"
+echo "→ Encode $FRAMES frame @ ${FPS}fps → $DEST"
 
 mkdir -p "$DEST_DIR"
 ffmpeg -y -v warning \
   -framerate "$FPS" \
   -i "$SRC/f_%04d.png" \
+  -frames:v "$FRAMES" \
   -c:v libx264 \
   -preset slow \
   -crf 18 \
@@ -50,14 +90,9 @@ ffmpeg -y -v warning \
   -movflags +faststart \
   "$DEST"
 
-# Frame pertama dari plate TERENKODE dipakai overlay sebagai loop di frame
-# terakhir. Ambil dari video, bukan PNG sumber, supaya warna/kompresi loop
-# sama dengan frame 0 yang dilihat pemutar.
-if [[ -f "$DEST" ]]; then
-  ffmpeg -y -v error -i "$DEST" -frames:v 1 -update 1 \
-    "$DEST_DIR/loop-frame.png"
-  echo "→ Loop frame: $DEST_DIR/loop-frame.png (dari plate terenkode)"
-fi
+# Tidak ada still loop. Hapus aset lama supaya build overlay tidak memakai
+# loop-frame.png dari produksi versi lama.
+rm -f "$DEST_DIR/loop-frame.png"
 
 SIZE=$(du -h "$DEST" | cut -f1)
 echo ""

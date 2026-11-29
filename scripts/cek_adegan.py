@@ -73,6 +73,13 @@ KATA_KAMERA_RE = re.compile(
     r"dolly|orbit|pan|tilt|zoom|tracking|fokus|focus)\b",
     re.IGNORECASE,
 )
+# Scene loop butuh lebih dari objek yang sama: kamera/pose harus kembali ke
+# frame pertama. Ini penanda teks; verifikasi sebenarnya di qa_scene/cek_loop.
+KATA_LOOP_POSE_RE = re.compile(
+    r"\b(kembali|sama|frame pertama|posisi awal|pose awal|"
+    r"komposisi awal|seperti semula)\b",
+    re.IGNORECASE,
+)
 
 # Sama dengan tahap 2: hanya `S01|...` yang dianggap prefix baris. `S01:`
 # tidak diterima supaya SID di sini tidak berbeda dari SID di words.json.
@@ -469,6 +476,20 @@ def lint_adegan(production: Path, strict: bool = False) -> dict:
                 "loop_visual", "Loop visual", status_warn(),
                 "objek beat pertama/terakhir kosong; loop visual tidak bisa "
                 "diperiksa",
+            ))
+
+        if KATA_LOOP_POSE_RE.search(beats[-1].get("detail", "")):
+            checks.append(_check(
+                "loop_pose", "Pose loop", "ok",
+                "beat terakhir menyebut kembali ke frame/pose awal",
+            ))
+        else:
+            checks.append(_check(
+                "loop_pose", "Pose loop", status_warn(),
+                "beat terakhir belum menyebut kamera/pose kembali ke frame "
+                "pertama. Tulis mis. 'kamera kembali ke posisi awal, benda "
+                "sama seperti frame pertama'; frame N+1 harus identik dengan "
+                "frame 1",
             ))
 
     return _laporan(production, adegan_path, naskah_path, strict, beats, checks)

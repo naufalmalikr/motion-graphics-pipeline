@@ -10,8 +10,8 @@ Engine memegang hal yang sama untuk semua film:
 - label dari data: `muat_labels`, `waktu_anchor`, dan `label_clips` membaca
   `01-riset/labels.json` (teks, anchor, offset, duration, style). Tidak ada
   mapping label hardcoded di `build.py`; `labels.json` yang hilang gagal keras;
-- timeline GSAP (`Timeline.masuk`, `.keluar`, `.tambah`), loop penutup
-  (`loop_frame`, `loop_out`), dan perakitan dokumen HTML (`dokumen_html`);
+- timeline GSAP (`Timeline.masuk`, `.keluar`, `.tambah`), penutupan seam
+  (`loop_out`), dan perakitan dokumen HTML (`dokumen_html`);
 - pembacaan produksi: `muat_jobcfg`, `muat_konten`, `durasi_plate`,
   `jalankan` (parser CLI + tulis `05-overlay/index.html`).
 
@@ -89,8 +89,9 @@ BLUE = "#1a4fd6"
 # CAPTION_BOTTOM.
 CAPTION_BOTTOM = 300
 
-# Event loop 50 ms sebelum akhir: frame terakhir 30 fps (2,9667 dtk untuk
-# film 3 dtk) sudah melihat loop-frame dan progress kosong.
+# Event seam 50 ms sebelum akhir: frame terakhir video (30 fps) sudah bersih
+# dari konten overlay dan progress kosong. Scene sendiri yang membuat gerakan
+# N -> 1 mulus; tidak ada still frame loop di sini.
 LOOP_EKOR = 0.05
 
 # Batas area aman teks kritis (persen tinggi frame). Dipakai bersama oleh
@@ -585,53 +586,15 @@ def lapisan_gelap(total):
     )
 
 
-def loop_frame(overlay_dir: Path, total, tl, mulai=None):
-    """Tandai <img> frame loop + fade-in; string kosong kalau asetnya tidak ada.
-
-    ``mulai`` default ``max(0, total - 0.05)`` supaya frame terakhir (30 fps)
-    sudah memakai frame pertama plat. Jangan memakai asumsi 60 dtk: film
-    pendek dan panjang punya ``total`` berbeda.
-    """
-    path = Path(overlay_dir) / "assets" / "loop-frame.png"
-    if not path.exists():
-        return ""
-    if mulai is None:
-        mulai = max(0.0, float(total) - 0.05)
-    tl.tambah(f'tl.to("#loop-frame", {{opacity:1, duration:0.01}}, {mulai:.2f});')
-    return (
-        f'<img id="loop-frame" class="clip loop-frame" src="assets/loop-frame.png" '
-        f'data-start="{mulai:.2f}" data-duration="{max(0.01, total - mulai):.2f}" '
-        f'data-track-index="1" alt="">'
-    )
-
-
-def loop_start(overlay_dir: Path, total, tl, dur=0.05):
-    """Tutup frame 0 dengan gambar loop yang sama seperti frame terakhir.
-
-    Tanpa ini, frame 0 berasal dari decode video sedangkan frame terakhir
-    dari PNG; beda ±1 LSB kompresi membuat loop tidak bit-identik. Gambar
-    pembuka hanya tampil ``dur`` detik pertama, lalu GSAP menyembunyikannya.
-    """
-    path = Path(overlay_dir) / "assets" / "loop-frame.png"
-    if not path.exists():
-        return ""
-    dur = max(0.01, min(float(dur), float(total)))
-    tl.tambah(f'tl.set("#loop-frame-start", {{opacity:0}}, {dur:.2f});')
-    return (
-        f'<img id="loop-frame-start" class="clip loop-frame loop-frame-start" '
-        f'src="assets/loop-frame.png" data-start="0" data-duration="{dur:.2f}" '
-        f'data-track-index="1" alt="">'
-    )
-
-
 def loop_out(tl, total, *, fade=0.22):
-    """Fade semua konten dan kosongkan progress sebelum frame terakhir.
+    """Fade konten dan kosongkan progress sebelum frame terakhir video.
 
-    Event loop sengaja di ``total - 0.05``, bukan ``total - 1/fps``: frame
-    terakhir 30 fps (2,9667 dtk untuk film 3 dtk) harus sudah melihat frame
-    loop dan progress kosong. Fade mulai ``max(0, loop_at - fade)`` dan
+    Event seam sengaja di ``total - 0.05``, bukan ``total - 1/fps``: frame
+    terakhir 30 fps (2,9667 dtk untuk film 3 dtk) harus sudah bersih dari
+    caption/kartu dan progress. Fade mulai ``max(0, loop_at - fade)`` dan
     berakhir di ``loop_at``, jadi kata caption terakhir tidak terpotong.
 
+    Frame N+1 (guard) tidak masuk video dan tidak punya elemen overlay.
     Tween progress dari ``progress_bar(..., loop=True)`` sudah selesai
     sebelum ``loop_at``, jadi satu ``tl.set`` cukup untuk mengosongkan bar
     di frame terakhir.
@@ -820,8 +783,6 @@ def css_dasar(caption_bottom=CAPTION_BOTTOM, tambahan=""):
       #root {{ width:100%; height:100%; position:relative; overflow:hidden; background:var(--ground); }}
       .plate {{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }}
       .dim-dark {{ position:absolute; inset:0; background:#08080a; opacity:0; pointer-events:none; }}
-      .loop-frame {{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:13; opacity:0; pointer-events:none; }}
-      .loop-frame.loop-frame-start {{ opacity:1; }}
       .progress {{ position:absolute; left:0; top:0; width:100%; height:6px; background:rgba(13,14,17,.18); z-index:40; }}
       #progress-fill {{ width:100%; height:100%; background:linear-gradient(90deg, var(--bronze-deep) 0%, var(--bronze) 42%, var(--bronze-light) 76%, var(--bronze) 100%); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 0 12px rgba(169,113,66,.35); transform-origin:left center; }}
       .headline {{ position:absolute; left:70px; width:940px; font-weight:900; line-height:.98; letter-spacing:-2px; color:var(--obsidian); z-index:12; }}

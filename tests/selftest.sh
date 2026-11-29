@@ -276,7 +276,7 @@ fi
 pass_step "scene Blender 270×480, 4 samples" "$S"
 
 # ---------------------------------------------------------------
-# 4. Render plat (~66 frame) + encode
+# 4. Render plat (~67 frame: 66 video + 1 guard) + encode
 # ---------------------------------------------------------------
 S=$SECONDS
 if ! run_logged render timeout 240 bash "$REPO_ROOT/scripts/02_render_plate.sh"; then
@@ -286,8 +286,13 @@ if ! run_logged render timeout 240 bash "$REPO_ROOT/scripts/02_render_plate.sh";
 fi
 
 PLATE_COUNT=$(find "$PROD/03-plate" -maxdepth 1 -name 'f_*.png' | wc -l)
-if [[ "$PLATE_COUNT" != "66" ]]; then
-  fail_step "render plat: ${PLATE_COUNT} frame (harap 66)" "$S"
+if [[ "$PLATE_COUNT" != "67" ]]; then
+  fail_step "render plat: ${PLATE_COUNT} frame (harap 67 = 66 video + guard)" "$S"
+  print_summary
+  exit 1
+fi
+if [[ ! -s "$PROD/03-plate/f_0067.png" ]]; then
+  fail_step "render plat: guard f_0067.png tidak ada" "$S"
   print_summary
   exit 1
 fi
@@ -299,7 +304,24 @@ if [[ "$PLATE_FRAME_DIM" != "270,480" ]]; then
   print_summary
   exit 1
 fi
-pass_step "render plat: 66 frame 270×480" "$S"
+pass_step "render plat: 67 frame (66 video + guard) 270×480" "$S"
+
+S=$SECONDS
+if ! run_logged qa_frames timeout 120 "$PY" "$REPO_ROOT/scripts/qa_frames.py" \
+  --production "$PROD"; then
+  fail_step "qa_frames" "$S"
+  print_summary
+  exit 1
+fi
+
+S=$SECONDS
+if ! run_logged cek_loop timeout 120 "$PY" "$REPO_ROOT/scripts/cek_loop.py" \
+  --production "$PROD"; then
+  fail_step "cek_loop: frame 1 vs guard f_0067" "$S"
+  print_summary
+  exit 1
+fi
+pass_step "cek_loop: frame 1 vs guard f_0067" "$S"
 
 S=$SECONDS
 if ! run_logged encode timeout 120 bash "$REPO_ROOT/scripts/03_encode_plate.sh"; then
@@ -313,11 +335,14 @@ PLATE_W=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of cs
 PLATE_H=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$PLATE")
 PLATE_FPS=$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$PLATE")
 PLATE_DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$PLATE")
-if [[ "$PLATE_W" == "270" && "$PLATE_H" == "480" && "$PLATE_FPS" == "30/1" ]] \
+PLATE_N=$(ffprobe -v error -select_streams v:0 -count_frames \
+  -show_entries stream=nb_read_frames -of csv=p=0 "$PLATE")
+if [[ "$PLATE_W" == "270" && "$PLATE_H" == "480" && "$PLATE_FPS" == "30/1" \
+      && "$PLATE_N" == "$FRAMES" ]] \
    && awk -v d="$PLATE_DUR" 'BEGIN { exit !(d >= 2.1 && d <= 2.3) }'; then
-  pass_step "encode plat: ${PLATE_W}×${PLATE_H} ${PLATE_FPS} ${PLATE_DUR}s" "$S"
+  pass_step "encode plat: ${PLATE_W}×${PLATE_H} ${PLATE_FPS} ${PLATE_N} frame ${PLATE_DUR}s" "$S"
 else
-  fail_step "encode plat: ${PLATE_W}×${PLATE_H} ${PLATE_FPS} ${PLATE_DUR}s" "$S"
+  fail_step "encode plat: ${PLATE_W}×${PLATE_H} ${PLATE_FPS} ${PLATE_N:-?} frame (harap ${FRAMES}) ${PLATE_DUR}s" "$S"
   print_summary
   exit 1
 fi

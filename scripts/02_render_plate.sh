@@ -276,13 +276,15 @@ write_manifest() {
   if (( DRY_RUN )); then
     echo "  [dry-run] tulis $MANIFEST:"
     echo "    scene_sha256=$SCENE_SHA frames=$FRAMES fps=$FPS samples=$SAMPLES"
-    echo "    first=$FIRST last=$LAST mode=$mode partial=$partial"
+    echo "    first=$FIRST last=$LAST video=$((FRAMES - 1)) guard=$LAST mode=$mode partial=$partial"
     return 0
   fi
   cat >"$MANIFEST_TMP" <<JSON
 {
   "scene_sha256": "$SCENE_SHA",
   "frames": $FRAMES,
+  "video_frames": $((FRAMES - 1)),
+  "guard_frame": $LAST,
   "fps": $FPS,
   "samples": $SAMPLES,
   "first": $FIRST,

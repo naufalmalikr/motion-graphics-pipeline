@@ -6,15 +6,12 @@ Jalankan dari akar repo:
 
 import ast
 import importlib.util
-import io
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-
-from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
@@ -39,13 +36,6 @@ def kata_uji(jumlah=40):
         {"word": f"k{i}", "start": i * 0.4, "end": i * 0.4 + 0.35}
         for i in range(jumlah)
     ]
-
-
-def png_1x1() -> bytes:
-    """PNG 1x1 transparan; loop_frame hanya memeriksa keberadaan file."""
-    buf = io.BytesIO()
-    Image.new("RGBA", (1, 1), (0, 0, 0, 0)).save(buf, "PNG")
-    return buf.getvalue()
 
 
 class TestEngineImpor(unittest.TestCase):
@@ -94,31 +84,6 @@ class TestLabels(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(FileNotFoundError):
                 oe.muat_labels(None, Path(tmp))
-
-
-class TestLoopFrame(unittest.TestCase):
-    def _overlay_dengan_png(self, tmp: str) -> Path:
-        overlay = Path(tmp)
-        (overlay / "assets").mkdir()
-        (overlay / "assets" / "loop-frame.png").write_bytes(png_1x1())
-        return overlay
-
-    def test_mulai_default_ikut_total_bukan_59_75(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            overlay = self._overlay_dengan_png(tmp)
-            tl = oe.Timeline()
-            html = oe.loop_frame(overlay, 2.2, tl)
-        self.assertIn('data-start="2.15"', html)
-        self.assertIn('data-duration="0.05"', html)
-        self.assertNotIn("59.75", html)
-        self.assertTrue(any("2.15" in baris for baris in tl.baris))
-
-    def test_mulai_eksplisit_dipakai(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            overlay = self._overlay_dengan_png(tmp)
-            html = oe.loop_frame(overlay, 60.13, oe.Timeline(),
-                                 mulai=60.13 - 0.65)
-        self.assertIn('data-start="59.48"', html)
 
 
 class TestDispatch(unittest.TestCase):

@@ -30,6 +30,7 @@ Output (relatif ke folder produksi):
     03-plate/f_XXXX.png          (mode anim tanpa --out-dir)
 """
 
+import math
 import sys
 from pathlib import Path
 
@@ -80,14 +81,14 @@ def bangun(kit, ktx):
     kit.lampu((3.0, -4.0, 6.0), 400, 5.0, (1.0, 0.98, 0.95), target)
     scene.camera = cam
 
-    # Kamera push-in lalu kembali: frame 1 = frame terakhir untuk loop.
-    tengah = max(2, ktx.frame_end // 2)
-    cam.data.ortho_scale = 6.4
-    cam.data.keyframe_insert("ortho_scale", frame=1)
-    cam.data.ortho_scale = 5.8
-    cam.data.keyframe_insert("ortho_scale", frame=tengah)
-    cam.data.ortho_scale = 6.4
-    cam.data.keyframe_insert("ortho_scale", frame=ktx.frame_end)
+    # Kamera siklik: frame 1 dan frame N+1 (guard) punya nilai DAN turunan
+    # yang sama. Jangan memakai push-in lalu pull-out yang berbalik arah di
+    # seam; itu hanya memindahkan freeze menjadi bounce.
+    # t = 0 di frame 1, t = 1 di frame N+1; periode gerak = N frame video.
+    for frame in range(1, ktx.frame_end + 1):
+        t = (frame - 1) / max(1, ktx.frame_end - 1)
+        cam.data.ortho_scale = 6.1 + 0.3 * math.sin(2 * math.pi * t)
+        cam.data.keyframe_insert("ortho_scale", frame=frame)
 
     # Template sederhana: tanpa glare/raytracing, exposure netral.
     kit.setup_render(ktx.frame_end, exposure=0.0, raytracing=False,

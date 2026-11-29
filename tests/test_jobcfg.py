@@ -127,6 +127,7 @@ class TestShell(BasisJobCfg):
         self.assertEqual(hasil["FPS"], "30")
         self.assertEqual(hasil["DUR"], "60.0")
         self.assertEqual(hasil["FRAMES"], "1800")
+        self.assertEqual(hasil["RENDER_FRAMES"], "1801")
 
     def test_cli_shell_dan_key(self):
         self.tulis_job_env(NAME="dua kata", TARGET_DUR=45)
@@ -169,6 +170,7 @@ class TestSchemaWords(BasisJobCfg):
 
         self.assertAlmostEqual(cfg["DUR"], 10.4)
         self.assertEqual(cfg["FRAMES"], 312)
+        self.assertEqual(cfg["RENDER_FRAMES"], 313)
         self.assertEqual(cfg["words"]["count"], 1)
 
     def test_tanpa_words_json_pakai_target_dur(self):

@@ -147,7 +147,7 @@ Naskah:
 
 `adegan.md`: tabel beat visual. Kolom wajib `SID`, `Objek`, `Aksi`, `Peran`; kolom tambahan seperti `Kamera`, `Latar`, `Ilustrasi`, `Gerak` ikut dihitung sebagai deskripsi shot. SID boleh rentang (`S02–S06`). Beat pertama `Hook`, beat terakhir `Loop`/`Penutup`, dan objek di beat pertama harus muncul lagi di beat terakhir — ini yang memaksa loop visual, bukan hanya loop kalimat.
 
-Beat wajib detail, bukan placeholder. Untuk setiap beat tulis: benda apa yang tampil, gerakannya bagaimana, ilustrasinya seperti apa, bagian mana yang bergerak, kamera di mana dan bergerak ke mana, serta objek apa saja di sekitarnya. Standarnya: manusia di Gate 0 sudah bisa membayangkan frame-nya tanpa bertanya. `cek_adegan.py --strict` memeriksa SID vs naskah, cakupan semua SID, urutan beat, kembalinya objek hook, serta menandai beat yang deskripsinya di bawah 8 kata atau tidak menyebut kamera. Ambang itu penanda kasar, bukan jaminan mutu. Rencana ini niat sutradara, bukan kode: `scene.py` tetap menerjemahkannya.
+Beat wajib detail, bukan placeholder. Untuk setiap beat tulis: benda apa yang tampil, gerakannya bagaimana, ilustrasinya seperti apa, bagian mana yang bergerak, kamera di mana dan bergerak ke mana, serta objek apa saja di sekitarnya. Standarnya: manusia di Gate 0 sudah bisa membayangkan frame-nya tanpa bertanya. `cek_adegan.py --strict` memeriksa SID vs naskah, cakupan semua SID, urutan beat, kembalinya objek hook, serta menandai beat yang deskripsinya di bawah 8 kata atau tidak menyebut kamera. `loop_pose` (warning) menuntut beat terakhir menyebut kamera/pose kembali ke frame pertama — objek yang sama saja tidak cukup untuk seam. Ambang itu penanda kasar, bukan jaminan mutu. Rencana ini niat sutradara, bukan kode: `scene.py` tetap menerjemahkannya.
 
 Gate 0: manusia menyetujui topik, fakta, adegan, label, caption, ejaan. Alat: `cek_naskah.py --strict` + `cek_adegan.py --strict`; rencana label ditinjau manusia, dan `cek_label.py --strict` dijalankan nanti sebelum tahap 6.
 
@@ -260,6 +260,7 @@ Visual:
 | Cutaway | Boolean `DIFFERENCE`, solver `EXACT`, potong 1/4 dekat kamera. |
 | Warna | Konsisten antarfilm; pakai kode di bawah. |
 | Gerak | Kamera tenang; satu gerakan pelan. |
+| Loop | Scene harus siklik dalam nilai **dan** kecepatan, bukan push-in lalu pull-out yang berbalik di seam. Contoh: `6.1 + 0.3*sin(2*pi*t)` untuk ortho scale, dengan `t` 0→1 sepanjang film. |
 
 | Warna | Nilai 0–1 | Arti |
 |---|---|---|
@@ -285,7 +286,7 @@ C.phrase("Buka panel")             # frasa lintas SID
 
 Anchor tidak ditemukan = gagal keras. Scene memakai cue untuk batas shot, marker, visibilitas.
 
-Gate 2: `qa_scene.py` memeriksa lompatan kamera, HUD anak kamera, flash tak terdaftar; `preview_cues.py` membuat contact sheet/motion strip. Manusia membuka `preview.png` + 3–5 still.
+Gate 2: `qa_scene.py` memeriksa lompatan kamera, HUD anak kamera, flash tak terdaftar, dan seam loop (`frame_end` = N+1 harus sama dengan frame 1; kecepatan yang berbalik = warning); `preview_cues.py` membuat contact sheet/motion strip. Manusia membuka `preview.png` + 3–5 still.
 
 ## 8. Tahap 4 — render plat
 
@@ -298,7 +299,9 @@ python run.py <slug> --only 4
 bash ../../scripts/02_render_plate.sh --resume
 ```
 
-Manifest `03-plate/manifest.json` mencatat `scene_sha256`, `frames`, `fps`, `samples`, `first`, `last`, `partial`, `ranges`. `--resume` hanya melompati frame bila hash + jumlah + fps + samples cocok dan bukan `partial`. Scene berubah → TTY minta konfirmasi, non-TTY berhenti; `--force` mengizinkan render penuh dan mengarsipkan frame sebelumnya ke `03-plate.old/<timestamp>/` (bukan menghapus). `--clean-old --force` satu-satunya cara menghapus.
+Scene merender **N+1 frame**: `1..N` masuk video, frame `N+1` adalah guard yang harus sama dengan frame 1 dan tidak diencode. `FRAMES` (dari `jobcfg.py`) tetap N = durasi × fps; `RENDER_FRAMES` = N+1. Jangan mengubah `scene.frame_end` menjadi N — kalau guard hilang, encode menolak.
+
+Manifest `03-plate/manifest.json` mencatat `scene_sha256`, `frames`, `video_frames`, `guard_frame`, `fps`, `samples`, `first`, `last`, `partial`, `ranges`. `--resume` hanya melompati frame bila hash + jumlah + fps + samples cocok dan bukan `partial`. Scene berubah → TTY minta konfirmasi, non-TTY berhenti; `--force` mengizinkan render penuh dan mengarsipkan frame sebelumnya ke `03-plate.old/<timestamp>/` (bukan menghapus). `--clean-old --force` satu-satunya cara menghapus.
 
 ```bash
 bash ../../scripts/02_render_plate.sh --range 420-480
@@ -316,7 +319,7 @@ python scripts/qa_frames.py --production production/<slug>
 
 Near-black (`dark_ratio ≥ 0,98` dan `mean ≤ 16`) = critical dan memblokir encode; perbedaan tetangga = advisory. Hasil `06-output/qa/scan.json`, crop `frame-suspect-*.jpg`. Exit 0 walau ada suspect; keputusan di manusia.
 
-Benchmark: GTX 1050 Ti 4 GB, 1080×1920, 16 samples ≈ 2–3 dtk/frame; 1.804 frame ≈ 60–90 menit. Frame pertama ~46 dtk (shader). Ukur 10 frame pertama di mesin lain.
+Benchmark: GTX 1050 Ti 4 GB, 1080×1920, 16 samples ≈ 2–3 dtk/frame; 1.801 frame (1.800 video + 1 guard) ≈ 60–90 menit. Frame pertama ~46 dtk (shader). Ukur 10 frame pertama di mesin lain.
 
 ## 9. Tahap 5 — encode plat
 
@@ -325,7 +328,7 @@ Benchmark: GTX 1050 Ti 4 GB, 1080×1920, 16 samples ≈ 2–3 dtk/frame; 1.804 f
 bash ../../scripts/03_encode_plate.sh
 ```
 
-Menghasilkan `05-overlay/assets/plate.mp4` (H.264, CRF 18, yuv420p) + `loop-frame.png`. Jangan `crf 0`; file besar dan decode Chrome lambat.
+Menghasilkan `05-overlay/assets/plate.mp4` (H.264, CRF 18, yuv420p, tepat N frame). Encode memverifikasi guard `f_<N+1>.png` ada, jumlah frame ≥ N+1, dan manifest `last == N+1`; kalau tidak, encode berhenti. Jangan `crf 0`; file besar dan decode Chrome lambat.
 
 ## 10. Tahap 6 — overlay
 
@@ -460,11 +463,11 @@ Tanpa `--sync`/`--colour`, verdict `PASS (partial)` — tulis "belum diperiksa",
 |---|---|---|
 | 0 | `cek_naskah.py`, `cek_brand.py`, `model_kit.py validasi` | 0 PASS/WARN; 1 FAIL. |
 | 1 | telinga manusia | Persetujuan `words.json`. |
-| 2 | `qa_scene.py` | 0 lulus; 1 defect kritis; 2 Blender/dump gagal. |
+| 2 | `qa_scene.py` | 0 lulus; 1 defect kritis (termasuk seam kamera/objek); 2 Blender/dump gagal. |
 | 3 | `hyperframes lint/preview`, `cek_label.py` | Manual + lint. |
 | 4 | `qa_final.py`, `ebur128` | 0 PASS/partial/WARN; 1 FAIL. |
 
-`qa_frames.py`: 0 selesai (suspect boleh ada; `run.py` memblokir critical); 1 input frame tidak ada. `cek_naskah.py`: hard fail kata >165 dan estimasi durasi >65 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 58–62 dtk dan 150–158 kata. `qa_final.py` memakai batas final: 58–62, hard fail >65.
+`qa_frames.py`: 0 selesai (suspect boleh ada; `run.py` memblokir critical); 1 input frame tidak ada. `cek_loop.py` (dijalankan `run.py` setelah `qa_frames.py`, sebelum encode): membandingkan frame 1 vs guard N+1 (toleransi max 4, mean 0,10, p99.9 2,0 karena EEVEE tidak byte-identik) dan melaporkan langkah 1→2, N→1, N−1→N; guard beda = exit 1, langkah janggal = warning (`--strict` menggagalkan). `cek_naskah.py`: hard fail kata >165 dan estimasi durasi >65 dtk; `--strict` juga menggagalkan CTA/pembuka/angka tanpa sumber. Kontrak tetap 58–62 dtk dan 150–158 kata. `qa_final.py` memakai batas final: 58–62, hard fail >65.
 
 AI tidak bisa menilai pace, rasa, ejaan, komposisi, timing label, atau loop. Contact sheet/crop adalah still, bukan playback.
 
@@ -487,6 +490,8 @@ AI tidak bisa menilai pace, rasa, ejaan, komposisi, timing label, atau loop. Con
 | Brand guard menolak | Ganti kata `bedah` dengan dibongkar/dibuka/dijelaskan; jalankan `cek_brand.py --json`. |
 | Loudness gagal | `qa/loudness.txt`: TP sumber, mode, limiter. Jangan longgarkan target. |
 | Frame hitam/suspect | `qa_frames.py`, `scan.json`, crop; lalu `rerender_plate.sh --range`. |
+| Guard N+1 hilang/tidak sama dengan frame 1 | `cek_loop.py` + `qa_scene.py` (`seam`); pastikan `scene.frame_end` = N+1 dan semua kurva siklik (nilai + kecepatan) di frame 1/N+1. |
+| Loop terasa berhenti di sambungan | `cek_loop.py` langkah N→1 vs 1→2; `qa_scene.py` warning `loop_kecepatan_kamera`/`loop_zoom_kamera`; jangan tambal dengan still frame — perbaiki kurva. |
 | `--resume` menolak | Hash scene berubah; cek still lalu `--force` (arsip) atau `--range`. |
 | `--resume` melewati frame rusak | Manifest hanya cek keberadaan; `qa_frames.py` + render ulang rentang. |
 | Film tanpa suara | Buka `film-final.mp4`, bukan `film-silent.mp4`. |
@@ -509,7 +514,7 @@ AI tidak bisa menilai pace, rasa, ejaan, komposisi, timing label, atau loop. Con
 | Riset & naskah | 10–20 menit |
 | TTS + alignment | 3–5 menit |
 | Scene | 2–10 menit |
-| Render plat (1.804 frame) | 60–90 menit |
+| Render plat (1.801 frame: 1.800 video + guard) | 60–90 menit |
 | Encode plat | ~1 menit |
 | Build overlay | <10 detik |
 | Render HyperFrames | 2–4 menit |

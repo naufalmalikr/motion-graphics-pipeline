@@ -57,6 +57,72 @@ class TestKamera(unittest.TestCase):
         self.assertEqual(len(hasil["per_camera"]), 2)
 
 
+class TestSeam(unittest.TestCase):
+    def _dump(self, akhir=(0.0, 0.0, 0.0)):
+        n = 31
+        loc = [[i * 0.01, 0.0, 0.0] for i in range(n)]
+        loc[0] = [0.0, 0.0, 0.0]
+        loc[-1] = list(akhir)
+        return {
+            "fps": 30,
+            "frame_end": n,
+            "video_frames": n - 1,
+            "cameras": [{
+                "name": "cam",
+                "location": loc,
+                "ortho": [5.0] * n,
+                "rotation": [[0.0, 0.0, 0.0, 1.0]] * n,
+            }],
+            "loop": {"samples": []},
+        }
+
+    def test_endpoint_sama_lulus(self):
+        hasil = qa_scene.analisis_seam(self._dump(), fps=30)
+        self.assertEqual(hasil["defects"], [])
+        self.assertTrue(hasil["cameras"][0]["endpoint_ok"])
+
+    def test_endpoint_beda_defect(self):
+        hasil = qa_scene.analisis_seam(self._dump(akhir=(0.5, 0.0, 0.0)),
+                                       fps=30)
+        self.assertEqual([d["code"] for d in hasil["defects"]],
+                         ["loop_kamera"])
+
+    def test_kecepatan_balik_warning(self):
+        # Frame 30 -> 31 kembali ke 0; arah berlawanan dari 1 -> 2.
+        hasil = qa_scene.analisis_seam(self._dump(), fps=30)
+        kode = [w["code"] for w in hasil["warnings"]]
+        self.assertIn("loop_kecepatan_kamera", kode)
+
+    def test_dump_tanpa_blok_loop_dilewati(self):
+        dump = self._dump()
+        del dump["loop"]
+        hasil = qa_scene.analisis_seam(dump, fps=30)
+        self.assertIn("skipped", hasil)
+        self.assertEqual(hasil["defects"], [])
+        self.assertEqual(hasil["warnings"], [])
+
+    def test_dump_lama_tanpa_video_frames(self):
+        # Dump lama: frame_end = N, tidak ada video_frames/loop. Jangan
+        # memotong satu frame terakhir sebagai "guard" palsu.
+        dump = self._dump()
+        del dump["loop"]
+        del dump["video_frames"]
+        laporan = qa_scene.bangun_laporan(dump, "uji", "scene.py")
+        self.assertEqual(laporan["video_frames"], 31)
+        self.assertIn("skipped", laporan["seam"])
+        self.assertEqual(laporan["hud"]["count"], 0)
+        self.assertEqual(laporan["defects"], [])
+
+    def test_kamera_analisis_hanya_video_frames(self):
+        # Guard N+1 tidak boleh muncul sebagai lompatan satu frame di max_step.
+        dump = self._dump()
+        dump["cameras"][0]["location"][-1] = [9.0, 0.0, 0.0]
+        laporan = qa_scene.bangun_laporan(dump, "uji", "scene.py")
+        self.assertEqual(laporan["camera"]["jumps"], [])
+        self.assertAlmostEqual(laporan["camera"]["max_step"]["step"], 0.01,
+                               places=6)
+
+
 class TestHUD(unittest.TestCase):
     def test_rentang_tiga_blok(self):
         vis = [True] * 10 + [False] * 10 + [True] * 10

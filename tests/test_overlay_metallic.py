@@ -1,4 +1,4 @@
-"""Unit test untuk revamp UI metalik (palette, caption, kartu, chip, loop).
+"""Unit test untuk revamp UI metalik (palette, caption, kartu, chip, seam).
 
 Jalankan dari akar repo:
     .venv/bin/python -m unittest tests.test_overlay_metallic -v
@@ -101,7 +101,7 @@ class TestChipMetalik(unittest.TestCase):
         self.assertIn("class=\"chip\"", html)
 
 
-class TestLoopOut(unittest.TestCase):
+class TestSeamOut(unittest.TestCase):
     def test_fade_dan_reset_progress(self):
         tl = oe.Timeline()
         oe.loop_out(tl, 3.0)
@@ -113,41 +113,6 @@ class TestLoopOut(unittest.TestCase):
         self.assertIn("scaleX:0", gabung)
         self.assertIn("2.95", gabung)
 
-    def _overlay_png(self, tmp):
-        import io
-        from PIL import Image
-
-        buf = io.BytesIO()
-        Image.new("RGBA", (1, 1), (0, 0, 0, 0)).save(buf, "PNG")
-        overlay = Path(tmp)
-        (overlay / "assets").mkdir()
-        (overlay / "assets" / "loop-frame.png").write_bytes(buf.getvalue())
-        return overlay
-
-    def test_loop_frame_bisa_satu_frame(self):
-        import tempfile
-
-        with tempfile.TemporaryDirectory() as tmp:
-            overlay = self._overlay_png(tmp)
-            html = oe.loop_frame(
-                overlay, 3.0, oe.Timeline(), mulai=3.0 - 0.05,
-            )
-        self.assertIn('data-start="2.95"', html)
-        self.assertIn('data-duration="0.05"', html)
-
-    def test_loop_start_menutup_frame_0(self):
-        import tempfile
-
-        with tempfile.TemporaryDirectory() as tmp:
-            overlay = self._overlay_png(tmp)
-            tl = oe.Timeline()
-            html = oe.loop_start(overlay, 3.0, tl)
-            self.assertIn('id="loop-frame-start"', html)
-            self.assertIn('data-start="0"', html)
-            self.assertIn('data-duration="0.05"', html)
-            self.assertIn("loop-frame-start", html)
-            self.assertIn('"#loop-frame-start"', " ".join(tl.baris))
-
 
 class TestTemplateBuild(unittest.TestCase):
     def test_kartu_title_description(self):
@@ -157,10 +122,10 @@ class TestTemplateBuild(unittest.TestCase):
         self.assertNotIn("body=(", sumber)
         self.assertNotIn('class="note"', sumber)
 
-    def test_loop_frame_dan_loop_out(self):
+    def test_tanpa_still_loop_dan_tetap_loop_out(self):
         sumber = TEMPLATE_BUILD.read_text(encoding="utf-8")
-        self.assertIn("oe.loop_start(", sumber)
-        self.assertIn("oe.loop_frame(", sumber)
+        self.assertNotIn("oe.loop_start(", sumber)
+        self.assertNotIn("oe.loop_frame(", sumber)
         self.assertIn("oe.loop_out(", sumber)
 
 

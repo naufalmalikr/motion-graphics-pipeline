@@ -53,9 +53,9 @@ Gate adalah titik persetujuan manusia; tanda **wajib** berarti AI tidak boleh me
 |---|---|---|
 | **1** | Riset & naskah (manual/LLM, tidak otomatis) | `01-riset/naskah.txt`, `fakta.md`, `adegan.md` (beat detail: benda, gerak, ilustrasi, kamera, sekitar), `caption.txt`, `ejaan.json`, `labels.json`, `models.json` |
 | **2** | TTS + alignment | `04-audio/narasi.wav`, `narasi-rapi.wav`, `words.json`, `script.json` |
-| **3** | Scene Blender; durasi ikut narasi | `02-blender/scene.blend`, `preview.png` |
-| **4** | Render plat | `03-plate/f_0001.png` … 1080×1920, `manifest.json` |
-| **5** | Encode plat | `05-overlay/assets/plate.mp4`, `loop-frame.png` |
+| **3** | Scene Blender; durasi ikut narasi; `scene.frame_end` = FRAMES+1 | `02-blender/scene.blend`, `preview.png` |
+| **4** | Render plat N+1 frame | `03-plate/f_0001.png` … `f_N+1.png` (N video + 1 guard), 1080×1920, `manifest.json` |
+| **5** | Encode plat (N frame; guard tidak diencode) | `05-overlay/assets/plate.mp4` |
 | **6** | Build overlay | `05-overlay/index.html` |
 | **7** | Render HyperFrames | `06-output/film-silent.mp4` (tanpa audio) |
 | **8** | Mux + cover + caption + versi | `film-final.mp4`, `<slug>-vN.mp4`, `-phone.mp4`, `-nomusic.mp4` (opsional), `cover.jpg`, `caption.txt`, baris `riwayat.md`; SFX default (tick label + thump punchline) untuk produksi |
@@ -92,11 +92,12 @@ Tanpa "hai guys", "jadi gini", "oke", "nah"; tanpa "sangat", "sekali", "banget";
 | CTA | Tanpa follow/like/subscribe di naskah dan film; tanpa kartu logo di akhir. |
 | Angka di layar | Semua ada di `fakta.md` dengan label **RESMI / MEDIA / DIMODELKAN**. DIMODELKAN hanya sebagai hasil hitung dengan rumus terlihat. |
 | Label on-screen | Muncul hanya saat kata anchor diucapkan; tidak lebih awal atau terlambat. |
-| Rencana adegan | `01-riset/adegan.md` wajib: satu baris per beat (SID, objek, aksi, peran). Beat harus detail — benda, gerakan, ilustrasi, bagian yang bergerak, kamera, dan objek sekitar — supaya Gate 0 bisa membayangkan frame-nya. Objek hook wajib muncul lagi di beat terakhir. Dicek `cek_adegan.py --strict`. |
+| Rencana adegan | `01-riset/adegan.md` wajib: satu baris per beat (SID, objek, aksi, peran). Beat harus detail — benda, gerakan, ilustrasi, bagian yang bergerak, kamera, dan objek sekitar — supaya Gate 0 bisa membayangkan frame-nya. Objek hook wajib muncul lagi di beat terakhir; beat terakhir juga harus menyebut kamera/pose kembali ke frame pertama. Dicek `cek_adegan.py --strict`. |
 | Loudness | **−16 LUFS ±1**; true peak **≤ −1,5 dBTP**. |
 | Area aman | Top 10% dan bottom 20% bukan tempat teks kritis. |
 | Audio | Default produksi: **tanpa musik, dengan SFX** tick label + thump punchline (`SFX_DEFAULT=1`). Aset audio **tidak di-commit**; kit lokal ada di `template/05-overlay/assets/sfx/` (gitignored) dengan provenance/lisensi di README-nya. Jangan menambah aset tanpa lisensi jelas dan keputusan manusia. |
 | Frame rate | **30 fps**. Jangan ubah ke 24 fps. |
+| Loop | Scene merender **N+1 frame**; frame N+1 = guard, harus identik dengan frame 1, tidak diencode. `plate.mp4` tepat N frame. Tanpa still frame, tanpa `LOOP_MODE`. Scene harus siklik dalam nilai **dan** kecepatan. |
 | Rahasia | API key/kata sandi tidak boleh di prompt, commit, atau file tracked. `tts/openrouter/api-key` di-ignore. |
 | Posting | **Tidak ada auto-post.** Manusia yang memposting. |
 | Render | Lokal, **satu proses**, EEVEE, GTX 1050 Ti. Tanpa Cycles, GPU rental, atau render paralel. |
@@ -114,7 +115,7 @@ AI menyiapkan bahan dan pengukuran; manusia menyetujui. Gate 1 dan Gate 4 tidak 
 |---|---|---|---|
 | **0** | Sebelum tahap 2 | Naskah 150–158 kata; fakta/angka; rencana adegan detail (benda, gerak, ilustrasi, kamera, sekitar; objek hook kembali di beat terakhir); rencana label + anchor; caption; ejaan; tanpa CTA. | `cek_naskah.py`, `cek_adegan.py`, `TITIK_PERIKSA.md` |
 | **1** | Setelah tahap 2 | Dengar narasi di HP: pace, ejaan, jeda; jumlah kata `words.json` vs naskah. Setujui `words.json`. | telinga manusia |
-| **2** | Setelah tahap 3 | `preview.png` + 3–5 still: komposisi, kamera, bagian terpotong, safe area. | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` |
+| **2** | Setelah tahap 3 | `preview.png` + 3–5 still: komposisi, kamera, bagian terpotong, safe area. Baca `seam`: frame 1 vs N+1 sama, kecepatan menyambung. | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` |
 | **3** | Setelah tahap 6 | Label muncul saat anchor, caption aman/tidak overlap, tes render 3 detik. | `cek_label.py --strict`, `hyperframes lint/preview` |
 | **4** | Setelah tahap 8 | Tonton dua kali: hook, tempo, loop, angka, caption, cover; cek loudness/format. | `qa_final.py`, `ebur128` |
 
@@ -134,13 +135,14 @@ AI menyiapkan bahan dan pengukuran; manusia menyetujui. Gate 1 dan Gate 4 tidak 
 | `python run.py <slug> --pause 2,3,6,8` (atau `--pause none`, `--yes`) | Atur titik periksa. |
 | `python run.py --list` | Daftar produksi, versi terakhir, output. |
 | `python scripts/cek_naskah.py --production production/<slug> --strict` | Gate 0. |
-| `python scripts/cek_adegan.py --production production/<slug> --strict` | Gate 0: rencana adegan + loop visual. |
+| `python scripts/cek_adegan.py --production production/<slug> --strict` | Gate 0: rencana adegan + loop visual + pose loop. |
 | `python scripts/qa_scene.py --production production/<slug> [--strict]` | Gate 2. |
 | `python scripts/preview_cues.py --production production/<slug>` | Still/contact sheet murah. |
 | `python scripts/cek_label.py --production production/<slug> --strict` | Cek label + anchor. |
 | `python scripts/qa_frames.py --production production/<slug>` | Scan frame sebelum encode. |
+| `python scripts/cek_loop.py --production production/<slug> [--strict]` | Seam: frame 1 vs guard N+1, langkah N→1. |
 | `python scripts/qa_final.py --production production/<slug> --sync --colour` | Gate 4 lengkap. |
-| `python scripts/jobcfg.py --production production/<slug> --key DUR` / `--key FRAMES` | Angka kontrak produksi. |
+| `python scripts/jobcfg.py --production production/<slug> --key DUR` / `--key FRAMES` / `--key RENDER_FRAMES` | Angka kontrak produksi. |
 | `python scripts/model_kit.py -p production/<slug> siapkan` | Unduh model 3D + verifikasi checksum. |
 | `python scripts/model_kit.py -p production/<slug> kredit --caption 06-output/caption.txt` | Tulis kredit model ke caption. |
 | `python scripts/cek_brand.py -p production/<slug>` | Cek kata brand terlarang. |
@@ -168,7 +170,7 @@ Berhenti, tulis pertanyaan jelas, tunggu manusia bila:
 - Perlu take TTS ketiga, narator berbeda, atau mengubah `ejaan.json` yang disetujui.
 - Loudness/true peak gagal setelah perbaikan wajar.
 
-Satu pertanyaan bagus lebih murah daripada render 1.804 frame yang salah.
+Satu pertanyaan bagus lebih murah daripada render 1.801 frame yang salah.
 
 ## 9. Format laporan akhir
 

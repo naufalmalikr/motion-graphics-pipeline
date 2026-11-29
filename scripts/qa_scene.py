@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -77,6 +78,203 @@ def _rentang_visibilitas(vis: list[bool], frames: list[int] | None = None) -> li
 
 def _step_camera(locs: list[list[float]]) -> list[float]:
     return [_jarak(locs[i], locs[i - 1]) for i in range(1, len(locs))]
+
+
+def _quat_angle(a, b) -> float:
+    """Sudut antara dua quaternion (radian), tahan tanda q/-q."""
+    if len(a) != 4 or len(b) != 4:
+        return 0.0
+    dot = abs(sum(float(x) * float(y) for x, y in zip(a, b)))
+    dot = min(1.0, max(-1.0, dot))
+    return 2.0 * math.acos(dot)
+
+
+def analisis_seam(dump: dict, fps: int = 30) -> dict:
+    """Cek sambungan N -> 1: endpoint dan kecepatan.
+
+    Frame guard N+1 harus sama dengan frame 1. Endpoint yang beda = defect
+    kritis (Gate 2 gagal). Kecepatan yang berbalik/berhenti hanya warning:
+    nilainya perlu dinilai manusia, bukan ambang otomatis.
+    """
+    frame_end = int(dump.get("frame_end") or 1)
+    # Dump baru punya `video_frames` eksplisit (= N, guard = N+1). Dump lama
+    # tidak punya: semua frame di dump memang frame video.
+    if "video_frames" in dump or dump.get("loop"):
+        video_frames = int(dump.get("video_frames")
+                           or max(1, frame_end - 1))
+    else:
+        video_frames = frame_end
+
+    # Dump lama (sebelum kontrak guard) tidak dimaksudkan untuk dinilai
+    # seam-nya. Render ulang penuh menghasilkan dump baru.
+    if not dump.get("loop"):
+        return {
+            "video_frames": video_frames,
+            "guard_frame": frame_end,
+            "skipped": "dump tanpa blok loop (scene lama); render ulang penuh",
+            "cameras": [],
+            "objects": [],
+            "defects": [],
+            "warnings": [],
+        }
+
+    guard = video_frames  # index 0-based frame N+1 di array sample
+    tol = 1e-5
+    defects: list[dict] = []
+    warnings: list[dict] = []
+    cameras_out: list[dict] = []
+    objects_out: list[dict] = []
+
+    for cam in dump.get("cameras") or []:
+        nama = cam.get("name", "?")
+        loc = cam.get("location") or []
+        ortho = [float(x) for x in (cam.get("ortho") or [])]
+        rot = cam.get("rotation") or []
+        if (len(loc) <= guard or len(ortho) <= guard
+                or len(rot) <= guard):
+            continue
+
+        end_loc = _jarak(loc[0], loc[guard])
+        end_ortho = abs(ortho[0] - ortho[guard])
+        end_rot = _quat_angle(rot[0], rot[guard])
+        endpoint_ok = (end_loc <= tol and end_ortho <= tol
+                       and end_rot <= 1e-4)
+
+        v_start = [float(loc[1][i]) - float(loc[0][i])
+                   for i in range(3)]
+        v_end = [float(loc[guard][i]) - float(loc[guard - 1][i])
+                 for i in range(3)]
+        speed = max(_jarak(v_start, [0, 0, 0]),
+                    _jarak(v_end, [0, 0, 0]))
+        dv = _jarak(v_start, v_end)
+        velocity_ok = dv <= max(0.25 * speed, 1e-5)
+
+        d_ortho_start = ortho[1] - ortho[0]
+        d_ortho_end = ortho[guard] - ortho[guard - 1]
+        ortho_balik = (abs(d_ortho_start) > 1e-5
+                       and abs(d_ortho_end) > 1e-5
+                       and d_ortho_start * d_ortho_end < 0)
+        ortho_ok = (not ortho_balik
+                    and abs(abs(d_ortho_start) - abs(d_ortho_end))
+                    <= max(0.25 * max(abs(d_ortho_start),
+                                      abs(d_ortho_end)), 1e-5))
+
+        if not endpoint_ok:
+            defects.append({
+                "code": "loop_kamera",
+                "level": "critical",
+                "message": (
+                    f"kamera {nama}: frame 1 vs {frame_end} beda "
+                    f"(posisi {end_loc:.6f}, ortho {end_ortho:.6f}, "
+                    f"rotasi {end_rot:.6f})"
+                ),
+            })
+        if speed > 1e-5 and not velocity_ok:
+            warnings.append({
+                "code": "loop_kecepatan_kamera",
+                "level": "warning",
+                "message": (
+                    f"kamera {nama}: kecepatan seam tidak nyambung "
+                    f"(Δ{v_start} -> Δ{v_end}); cek kurva siklik"
+                ),
+            })
+        if speed > 1e-5 and not ortho_ok:
+            warnings.append({
+                "code": "loop_zoom_kamera",
+                "level": "warning",
+                "message": (
+                    f"kamera {nama}: arah/besar zoom berubah di seam "
+                    f"({d_ortho_start:+.6f} -> {d_ortho_end:+.6f})"
+                ),
+            })
+
+        cameras_out.append({
+            "name": nama,
+            "endpoint_ok": endpoint_ok,
+            "endpoint_error": {
+                "location": round(end_loc, 6),
+                "ortho": round(end_ortho, 6),
+                "rotation": round(end_rot, 6),
+            },
+            "velocity_ok": velocity_ok,
+            "ortho_ok": ortho_ok,
+        })
+
+    # Sampel objek/light dari dump scene_kit. Semua objek disampel di frame
+    # 1, 2, N, N+1; static object otomatis lolos (delta nol).
+    samples = (dump.get("loop") or {}).get("samples") or []
+    per_objek: dict[str, dict[int, dict]] = {}
+    for item in samples:
+        per_objek.setdefault(item.get("name", "?"), {})[
+            int(item.get("frame", 0))] = item
+
+    for nama, frames in per_objek.items():
+        s1, s2 = frames.get(1), frames.get(2)
+        sn, sg = frames.get(video_frames), frames.get(frame_end)
+        if not (s1 and s2 and sn and sg):
+            continue
+
+        m1, m2 = s1.get("matrix") or [], s2.get("matrix") or []
+        mn, mg = sn.get("matrix") or [], sg.get("matrix") or []
+        if not (len(m1) == len(m2) == len(mn) == len(mg) == 16):
+            continue
+
+        end_matrix = max(abs(float(a) - float(b))
+                         for a, b in zip(m1, mg))
+        endpoint_ok = end_matrix <= tol
+        if bool(s1.get("hide_render")) != bool(sg.get("hide_render")):
+            endpoint_ok = False
+        for kunci in ("energy",):
+            if kunci in s1 or kunci in sg:
+                if abs(float(s1.get(kunci, 0.0))
+                       - float(sg.get(kunci, 0.0))) > tol:
+                    endpoint_ok = False
+        for a, b in zip(s1.get("color") or [], sg.get("color") or []):
+            if abs(float(a) - float(b)) > tol:
+                endpoint_ok = False
+
+        v_start = [float(b) - float(a) for a, b in zip(m1, m2)]
+        v_end = [float(b) - float(a) for a, b in zip(mn, mg)]
+        skala = max(max(abs(x) for x in v_start),
+                    max(abs(x) for x in v_end), 1e-6)
+        dv = max(abs(a - b) for a, b in zip(v_start, v_end))
+        velocity_ok = dv <= max(0.25 * skala, 1e-6)
+
+        if not endpoint_ok:
+            defects.append({
+                "code": "loop_objek",
+                "level": "critical",
+                "message": (
+                    f"objek {nama}: frame 1 vs {frame_end} beda "
+                    f"(matrix {end_matrix:.6f})"
+                ),
+            })
+        if skala > 1e-5 and not velocity_ok:
+            warnings.append({
+                "code": "loop_kecepatan_objek",
+                "level": "warning",
+                "message": (
+                    f"objek {nama}: delta transformasi seam berubah; "
+                    "cek kurva siklik"
+                ),
+            })
+
+        objects_out.append({
+            "name": nama,
+            "endpoint_ok": endpoint_ok,
+            "endpoint_matrix": round(end_matrix, 6),
+            "velocity_ok": velocity_ok,
+        })
+
+    return {
+        "video_frames": video_frames,
+        "guard_frame": frame_end,
+        "tolerance": tol,
+        "cameras": cameras_out,
+        "objects": objects_out,
+        "defects": defects,
+        "warnings": warnings,
+    }
 
 
 def analisis_kamera(cameras: list[dict], fps: int,
@@ -330,14 +528,48 @@ def bangun_laporan(dump: dict, produksi: str, scene_path: str,
     """Gabungkan analisis menjadi laporan siap tulis."""
     fps = int(dump.get("fps") or 30)
     frame_end = int(dump.get("frame_end") or 1)
-    objects = dump.get("objects") or []
+    # Dump baru punya `video_frames` eksplisit (= N, guard = N+1). Dump lama
+    # tidak punya: semua frame di dump memang frame video.
+    if "video_frames" in dump or dump.get("loop"):
+        video_frames = int(dump.get("video_frames")
+                           or max(1, frame_end - 1))
+    else:
+        video_frames = frame_end
 
-    kamera = analisis_kamera(dump.get("cameras") or [], fps,
-                             faktor=faktor, min_step=min_step)
-    hud = analisis_hud(objects, frame_end, fps)
+    # Guard N+1 bukan bagian video. Analisis HUD/flash/event memakai N frame;
+    # seam memakai N+1 untuk membandingkan endpoint.
+    objects = []
+    for obj in dump.get("objects") or []:
+        item = dict(obj)
+        for kunci in ("visibility", "scale"):
+            if isinstance(item.get(kunci), list):
+                item[kunci] = item[kunci][:video_frames]
+        if isinstance(item.get("visibility_events"), list):
+            item["visibility_events"] = [
+                ev for ev in item["visibility_events"]
+                if int(ev.get("frame", 0)) <= video_frames
+            ]
+        objects.append(item)
+
+    kamera = analisis_kamera(
+        [
+            {
+                **cam,
+                **{
+                    kunci: cam[kunci][:video_frames]
+                    for kunci in ("location", "ortho", "rotation")
+                    if isinstance(cam.get(kunci), list)
+                },
+            }
+            for cam in dump.get("cameras") or []
+        ],
+        fps, faktor=faktor, min_step=min_step,
+    )
+    hud = analisis_hud(objects, video_frames, fps)
     flash = analisis_flash(objects, fps,
                            dump.get("flash_peaks_registered") or [])
     event = kumpulkan_event(objects)
+    seam = analisis_seam(dump, fps)
     for ev in event:
         ev["time"] = _waktu(ev["frame"], fps)
 
@@ -400,6 +632,9 @@ def bangun_laporan(dump: dict, produksi: str, scene_path: str,
             "message": "scene tidak punya kamera",
         })
 
+    defects.extend(seam["defects"])
+    warnings.extend(seam["warnings"])
+
     return {
         "ok": not defects,
         "production": produksi,
@@ -410,11 +645,13 @@ def bangun_laporan(dump: dict, produksi: str, scene_path: str,
         "dur": dump.get("dur"),
         "frame_start": dump.get("frame_start", 1),
         "frame_end": frame_end,
+        "video_frames": video_frames,
         "counts": dump.get("counts") or {},
         "camera": kamera,
         "hud": hud,
         "flash": flash,
         "events": event,
+        "seam": seam,
         "defects": defects,
         "warnings": warnings,
     }
@@ -494,8 +731,23 @@ def cetak_manusia(laporan: dict) -> None:
           f"keyframe {c.get('keyframes')} "
           f"di {c.get('animated_objects')} objek beranimasi")
     print(f"durasi {laporan.get('dur')}s · "
-          f"frame {laporan.get('frame_start')}–{laporan.get('frame_end')} "
-          f"@ {laporan.get('fps')}fps")
+          f"video frame {laporan.get('frame_start')}–"
+          f"{laporan.get('video_frames')} (+ guard "
+          f"{laporan.get('frame_end')}) @ {laporan.get('fps')}fps")
+    seam = laporan.get("seam") or {}
+    if seam.get("skipped"):
+        print(f"seam: dilewati ({seam['skipped']})")
+    else:
+        kam_seam = seam.get("cameras") or []
+        obj_seam = seam.get("objects") or []
+        endpoint_ok = sum(1 for x in kam_seam + obj_seam
+                          if x.get("endpoint_ok"))
+        velocity_ok = sum(1 for x in kam_seam
+                          if x.get("velocity_ok") and x.get("ortho_ok"))
+        print(f"seam: video {seam.get('video_frames')} + guard "
+              f"{seam.get('guard_frame')}; endpoint OK "
+              f"{endpoint_ok}/{len(kam_seam) + len(obj_seam)}; "
+              f"velocity kamera OK {velocity_ok}/{len(kam_seam)}")
 
     kam = laporan["camera"]
     maks = kam["max_step"]

@@ -225,6 +225,9 @@ class Konteks:
     sumber: str
     frame_end: int
     cues: object | None
+    # Frame video (N). frame_end = N + 1: frame guard N+1 = frame 1, tidak
+    # diencode. Default None untuk pemanggil lama; Kit.jalankan selalu mengisi.
+    frame_video: int | None = None
 
 
 @dataclass(frozen=True)
@@ -818,11 +821,18 @@ class Kit:
         scene = self.reset()
 
         durasi, sumber = self.durasi_narasi()
-        frame_end = max(1, round(durasi * self.fps))
+        frame_video = max(1, round(durasi * self.fps))
+        # Scene selalu merender satu frame guard. Video hanya memakai frame
+        # 1..N; frame N+1 harus sama dengan frame 1 dan menjadi bukti bahwa
+        # langkah N -> 1 adalah langkah normal, bukan lompatan.
+        frame_end = frame_video + 1
         os.makedirs(self.blend_dir, exist_ok=True)
         cues = self.cues() if butuh_cues else None
 
-        konteks = Konteks(self, scene, durasi, sumber, frame_end, cues)
+        konteks = Konteks(
+            self, scene, durasi, sumber, frame_end, cues,
+            frame_video=frame_video,
+        )
         bangun(self, konteks)
 
         if "flash_peaks_json" not in scene:
@@ -836,13 +846,14 @@ class Kit:
 
         if self.mode == "none":
             print(f"[OK] mode none: scene dibangun tanpa render "
-                  f"({frame_end} frame @ {self.fps}fps, {durasi:.2f}s)")
+                  f"({frame_video} frame video + 1 guard @ {self.fps}fps, "
+                  f"{durasi:.2f}s)")
             return
 
         if self.mode == "blend":
             self.simpan_blend()
-            print(f"[OK] durasi:  {durasi:.2f}s → {frame_end} frame "
-                  f"@ {self.fps}fps ({sumber})")
+            print(f"[OK] durasi:  {durasi:.2f}s → {frame_video} frame video "
+                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({sumber})")
             return
 
         if self.mode == "build":
@@ -851,8 +862,8 @@ class Kit:
             bpy.ops.render.render(write_still=True)
             print(f"[OK] preview: {self.preview_png}")
             self.simpan_blend()
-            print(f"[OK] durasi:  {durasi:.2f}s → {frame_end} frame "
-                  f"@ {self.fps}fps ({sumber})")
+            print(f"[OK] durasi:  {durasi:.2f}s → {frame_video} frame video "
+                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({sumber})")
             return
 
         # Mode render terarah: still / list / anim.
@@ -869,8 +880,8 @@ class Kit:
                 frame = min(self.preview_frame, frame_end)
             path = self.cli.out or self.path_still_default(frame)
             self.render_frame(scene, frame, path)
-            print(f"[OK] durasi:  {durasi:.2f}s → {frame_end} frame "
-                  f"@ {self.fps}fps ({sumber})")
+            print(f"[OK] durasi:  {durasi:.2f}s → {frame_video} frame video "
+                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({sumber})")
             return
 
         if self.mode == "list":
@@ -883,8 +894,8 @@ class Kit:
                 self.render_frame(scene, frame,
                                   os.path.join(out_dir, f"f_{frame:04d}.png"))
             print(f"[OK] {len(frames)} frame → {out_dir}")
-            print(f"[OK] durasi:  {durasi:.2f}s → {frame_end} frame "
-                  f"@ {self.fps}fps ({sumber})")
+            print(f"[OK] durasi:  {durasi:.2f}s → {frame_video} frame video "
+                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({sumber})")
             return
 
         if self.mode == "anim":
@@ -897,8 +908,8 @@ class Kit:
             scene.render.filepath = os.path.join(out_dir, "f_")
             print(f"[OK] anim: frame {awal}–{akhir} → {out_dir}/f_####.png")
             bpy.ops.render.render(animation=True)
-            print(f"[OK] durasi:  {durasi:.2f}s → {frame_end} frame "
-                  f"@ {self.fps}fps ({sumber})")
+            print(f"[OK] durasi:  {durasi:.2f}s → {frame_video} frame video "
+                  f"+ 1 guard ({frame_end} render) @ {self.fps}fps ({sumber})")
             return
 
         raise SystemExit(f"ERROR: mode {self.mode!r} tidak dikenal.")
@@ -959,6 +970,7 @@ def tulis_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
     """
     _butuh_bpy()
     frames = list(range(1, frame_end + 1))
+    video_frames = max(1, frame_end - 1)
     kams = [o for o in bpy.data.objects if o.type == "CAMERA"]
 
     vis_objs = []
@@ -1024,6 +1036,29 @@ def tulis_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
             item["scale_keyed"] = True
         objek.append(item)
 
+    # Sampel seam: frame 1, 2, N, dan guard N+1. Dipakai qa_scene untuk
+    # memastikan endpoint identik dan kecepatan tidak berbalik di sambungan.
+    loop_frames = sorted({1, 2, max(1, frame_end - 1), frame_end})
+    loop_samples = []
+    for f in loop_frames:
+        scene.frame_set(f)
+        for obj in bpy.data.objects:
+            if obj.type == "CAMERA":
+                continue
+            mat = [round(float(v), 6) for row in obj.matrix_world for v in row]
+            sampel = {
+                "name": obj.name,
+                "type": obj.type,
+                "frame": f,
+                "matrix": mat,
+                "hide_render": bool(obj.hide_render),
+            }
+            if obj.type == "LIGHT":
+                sampel["energy"] = round(float(obj.data.energy), 6)
+                sampel["color"] = [round(float(v), 6)
+                                   for v in obj.data.color]
+            loop_samples.append(sampel)
+
     markers = []
     for m in scene.timeline_markers:
         markers.append({
@@ -1057,6 +1092,12 @@ def tulis_dump(path, scene, *, durasi: float, frame_end: int, fps: int,
         "dur": round(durasi, 4),
         "frame_start": 1,
         "frame_end": frame_end,
+        "video_frames": video_frames,
+        "loop": {
+            "video_frames": video_frames,
+            "guard_frame": frame_end,
+            "samples": loop_samples,
+        },
         "counts": {
             "objects": len(bpy.data.objects),
             "meshes": len([o for o in bpy.data.objects if o.type == "MESH"]),

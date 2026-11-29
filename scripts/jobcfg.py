@@ -9,8 +9,13 @@ Sumber, urut dari yang paling kuat:
 
 `DUR` dihitung dari `words.json`:
 
-    DUR    = OFFSET + words.dur + TAIL
-    FRAMES = round(DUR * FPS)
+    DUR           = OFFSET + words.dur + TAIL
+    FRAMES        = round(DUR * FPS)   # frame yang masuk video
+    RENDER_FRAMES = FRAMES + 1         # frame guard; N+1 = frame 1
+
+Scene selalu merender `RENDER_FRAMES`; encode hanya `FRAMES`. Frame guard
+tidak masuk video: ia hanya membuktikan langkah N -> 1 adalah langkah normal,
+bukan lompatan.
 
 `words.json` berbentuk `{dur, offset, tail, sentences, words}`; `words.dur`
 dipakai langsung. Kalau `words.json` belum ada, `DUR = TARGET_DUR` dan
@@ -225,6 +230,7 @@ def muat(production: Path | None = None) -> dict:
 
     cfg["DUR"] = round(dur, 3)
     cfg["FRAMES"] = int(round(dur * cfg["FPS"]))
+    cfg["RENDER_FRAMES"] = cfg["FRAMES"] + 1
     cfg["words"] = words_info
     return cfg
 
@@ -401,7 +407,7 @@ def kutip_shell(nilai) -> str:
 
 
 def baris_shell(cfg: dict) -> list[str]:
-    kunci = URUTAN + ["DUR", "FRAMES"]
+    kunci = URUTAN + ["DUR", "FRAMES", "RENDER_FRAMES"]
     return [f"{k}={kutip_shell(cfg[k])}" for k in kunci]
 
 
@@ -450,7 +456,7 @@ def main() -> None:
         if kunci not in cfg:
             sys.exit(
                 f"ERROR: kunci {args.key!r} tidak dikenal. "
-                f"Pilihan: {', '.join(URUTAN + ['DUR', 'FRAMES', 'VERSION'])}"
+                f"Pilihan: {', '.join(URUTAN + ['DUR', 'FRAMES', 'RENDER_FRAMES', 'VERSION'])}"
             )
         print(_teks_nilai(cfg[kunci]))
         return

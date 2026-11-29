@@ -44,7 +44,7 @@ Yang perlu diisi sebelum menjalankan pipeline:
 |---|---|---|
 | `TITIK_PERIKSA.md` | checklist Gate 0–4 untuk produksi ini | `template/TITIK_PERIKSA.md.example` |
 | `laporan.md` | laporan produksi | `template/laporan.md.example` |
-| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `BRAND_GUARD`, `SFX_DEFAULT`, `SPP` | `template/job.env.example` |
+| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `BRAND_GUARD`, `SFX_DEFAULT`, `SPP`; `FRAMES`/`RENDER_FRAMES` dihitung `jobcfg.py` | `template/job.env.example` |
 | `02-blender/scene.py` | scene minimal produksi | `template/02-blender/scene.py.example` |
 | `05-overlay/build.py` | konten overlay minimal | `template/05-overlay/build.py.example` |
 | `01-riset/labels.json` | label + kata anchor | `template/01-riset/labels.json.example` |
@@ -82,8 +82,10 @@ cp ../../template/05-overlay/build.py.example 05-overlay/build.py
 `05-overlay/build.py` versi minimal.
 
 Keduanya membaca `job.env` lewat `scripts/jobcfg.py` (`FPS`, `DUR`, `FRAMES`,
-`SPP`) dan mencari root repo sendiri (naik ke atas sampai menemukan
-`scripts/`), jadi bisa dijalankan dari folder mana pun di dalam repo.
+`RENDER_FRAMES`, `SPP`) dan mencari root repo sendiri (naik ke atas sampai
+menemukan `scripts/`), jadi bisa dijalankan dari folder mana pun di dalam repo.
+`FRAMES` adalah jumlah frame video; scene merender `RENDER_FRAMES` = `FRAMES+1`
+karena frame guard terakhir harus sama dengan frame 1 dan tidak diencode.
 
 ## Model 3D open source
 
