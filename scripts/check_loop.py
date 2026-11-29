@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""check_loop.py — cek seam video N frame terhadap guard N+1.
+"""check_loop.py — check the seam of the N-frame video against the N+1 guard.
 
-Scene merender N+1 frame. Frame 1..N masuk video; frame N+1 adalah guard:
-harus sama dengan frame 1, tetapi tidak diencode. Kalau guard sama, langkah
-N -> 1 adalah langkah gerak normal, bukan lompatan.
+The scene renders N+1 frames. Frames 1..N go into the video; frame N+1 is the
+guard: it must equal frame 1, but it is not encoded. When the guard matches,
+the N -> 1 step is a normal motion step, not a jump.
 
-Yang diukur:
-1. Identitas piksel frame 1 vs frame N+1 (max, mean, p99.9). Toleransi kecil
-   dipakai karena EEVEE/GPU tidak byte-identik (lihat
+What is measured:
+1. Pixel identity of frame 1 vs frame N+1 (max, mean, p99.9). A small
+   tolerance is used because EEVEE/GPU output is not byte-identical (see
    docs/benchmark-render-gpu.md).
-2. Besar langkah 1->2, N->1, dan N-1->N. Langkah seam yang jauh lebih besar
-   atau jauh lebih kecil dari tetangganya adalah warning; arah gerak tetap
-   diperiksa di qa_scene (kamera/objek), bukan dari rata-rata piksel.
+2. The size of steps 1->2, N->1, and N-1->N. A seam step far larger or far
+   smaller than its neighbours is a warning; motion direction is still
+   checked in qa_scene (camera/objects), not from pixel averages.
 
-Exit 1 kalau identitas guard gagal. Warning tidak menggagalkan kecuali
-`--strict`. Ini alat ukur; keputusan tayang tetap manusia di Gate 4.
+Exit 1 when guard identity fails. Warnings do not fail unless `--strict`.
+This is a measuring tool; the publish decision stays with the human at Gate 4.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ def _load_rgb(path: Path) -> np.ndarray:
 
 def _diff(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     if a.shape != b.shape:
-        raise ValueError(f"ukuran frame beda: {a.shape} vs {b.shape}")
+        raise ValueError(f"frame sizes differ: {a.shape} vs {b.shape}")
     return np.abs(a - b)
 
 
@@ -55,21 +55,21 @@ def _frame_path(plate: Path, number_data: int) -> Path:
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
-        description="Cek identitas frame 1 vs guard N+1 dan langkah seam.",
+        description="Check frame 1 vs guard N+1 identity and the seam step.",
     )
     p.add_argument("--production", metavar="DIR",
-                   help="folder produksi (default MGP_PRODUCTION / cwd)")
+                   help="production folder (default MGP_PRODUCTION / cwd)")
     p.add_argument("--out", metavar="PATH",
-                   help="laporan JSON (default 06-output/qa/seam.json)")
-    p.add_argument("--json", action="store_true", help="cetak JSON ke stdout")
+                   help="JSON report (default 06-output/qa/seam.json)")
+    p.add_argument("--json", action="store_true", help="print JSON to stdout")
     p.add_argument("--max-diff", type=int, default=4,
-                   help="selisih kanal maksimum frame 1 vs N+1 (default 4)")
+                   help="maximum channel difference frame 1 vs N+1 (default 4)")
     p.add_argument("--max-mean", type=float, default=0.10,
-                   help="rata-rata selisih kanal maksimum (default 0.10)")
+                   help="maximum mean channel difference (default 0.10)")
     p.add_argument("--max-p999", type=float, default=2.0,
-                   help="persentil 99,9 selisih kanal maksimum (default 2.0)")
+                   help="maximum 99.9th percentile channel difference (default 2.0)")
     p.add_argument("--strict", action="store_true",
-                   help="warning juga membuat exit 1")
+                   help="warnings also make exit 1")
     return p.parse_args(argv)
 
 
@@ -80,7 +80,7 @@ def main(argv=None) -> int:
     try:
         cfg = load_jobcfg(root)
     except Exception as err:
-        print(f"ERROR: jobcfg gagal: {err}", file=sys.stderr)
+        print(f"ERROR: jobcfg failed: {err}", file=sys.stderr)
         return 2
 
     video_frames = int(cfg["FRAMES"])
@@ -96,7 +96,7 @@ def main(argv=None) -> int:
     if not first_path.is_file() or not guard_path.is_file():
         defects.append({
             "code": "guard_hilang",
-            "message": f"{first_path.name} atau {guard_path.name} tidak ada",
+            "message": f"{first_path.name} or {guard_path.name} is missing",
         })
     else:
         try:
@@ -117,7 +117,7 @@ def main(argv=None) -> int:
                 defects.append({
                     "code": "guard_beda",
                     "message": (
-                        f"frame 1 vs {render_frames} beda: "
+                        f"frame 1 vs {render_frames} differ: "
                         f"max {identity['max']} (>{args.max_diff}), "
                         f"mean {identity['mean']} (>{args.max_mean}), "
                         f"p99.9 {identity['p999']} (>{args.max_p999})"
@@ -138,16 +138,16 @@ def main(argv=None) -> int:
             warnings.append({
                 "code": "langkah_seam_besar",
                 "message": (
-                    f"langkah N->1 {steps['seam_N_1']} jauh lebih besar "
-                    f"dari tetangga {ref}; cek gerak/kecepatan di qa_scene"
+                    f"N->1 step {steps['seam_N_1']} is far larger "
+                    f"than its neighbours {ref}; check motion/velocity in qa_scene"
                 ),
             })
         elif ref > 0.05 and steps["seam_N_1"] < 0.2 * ref:
             warnings.append({
                 "code": "langkah_seam_kecil",
                 "message": (
-                    f"langkah N->1 {steps['seam_N_1']} jauh lebih kecil "
-                    f"dari tetangga {ref}; cek apakah ada pause di seam"
+                    f"N->1 step {steps['seam_N_1']} is far smaller "
+                    f"than its neighbours {ref}; check for a pause at the seam"
                 ),
             })
 
@@ -177,14 +177,14 @@ def main(argv=None) -> int:
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        print(f"=== Cek seam: {root.name} ===")
-        print(f"video {video_frames} frame; render {render_frames} "
-              f"(guard {render_frames} tidak diencode)")
+        print(f"=== Seam check: {root.name} ===")
+        print(f"video {video_frames} frames; render {render_frames} "
+              f"(guard {render_frames} not encoded)")
         if identity:
             print(f"frame 1 vs {render_frames}: max {identity['max']}, "
                   f"mean {identity['mean']}, p99.9 {identity['p999']}")
         if all(v is not None for v in steps.values()):
-            print(f"langkah: 1->2 {steps['start_1_2']}, "
+            print(f"steps: 1->2 {steps['start_1_2']}, "
                   f"N->1 {steps['seam_N_1']}, "
                   f"N-1->N {steps['prev_Nm1_N']}")
         for d in defects:
@@ -193,7 +193,7 @@ def main(argv=None) -> int:
             print(f"⚠️  {w['code']}: {w['message']}")
         print(f"verdict: {'PASS' if not defects else 'FAIL'} "
               f"({len(warnings)} warning)")
-        print(f"laporan: {out}")
+        print(f"report: {out}")
 
     gagal = bool(defects) or (args.strict and bool(warnings))
     return 1 if gagal else 0

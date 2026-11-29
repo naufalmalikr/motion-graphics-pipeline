@@ -1,7 +1,7 @@
-"""Render beberapa frame uji dari scene.blend untuk inspeksi cepat.
+"""Render a few test frames from scene.blend for a quick inspection.
 
-Bukan bagian pipeline final. Pakai dari folder produksi:
-    cd production/<judul>
+Not part of the final pipeline. Use from the production folder:
+    cd production/<slug>
     blender -b 02-blender/scene.blend --python ../../scripts/preview_frames.py
 """
 import os

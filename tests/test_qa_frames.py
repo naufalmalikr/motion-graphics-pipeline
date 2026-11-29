@@ -1,6 +1,6 @@
-"""Test `scripts/qa_frames.py` dengan fixture PNG sintetis.
+"""Tests for `scripts/qa_frames.py` with synthetic PNG fixtures.
 
-Jalankan dari root repo:
+Run from the repo root:
     .venv/bin/python -m unittest tests.test_qa_frames -v
 """
 
@@ -32,7 +32,7 @@ class QaFramesTest(unittest.TestCase):
             shutil.copy2(source, self.plate / source.name)
 
     def copy_frame_dark(self, *names):
-        """Salin frame hitam fixture `dark` (f_0004) ke nama lain."""
+        """Copy the `dark` fixture's black frame (f_0004) to other names."""
         source = FIXTURES / "dark" / "f_0004.png"
         for name in names:
             shutil.copy2(source, self.plate / name)
@@ -48,7 +48,7 @@ class QaFramesTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return json.loads(proc.stdout)
 
-    def test_frame_normal_tidak_suspect(self):
+    def test_normal_frame_not_suspect(self):
         self.copy_fixture("normal")
         data = self.run_qa()
 
@@ -59,7 +59,7 @@ class QaFramesTest(unittest.TestCase):
         self.assertEqual(data["suspects"], [])
         self.assertEqual(data["crops"], [])
 
-    def test_frame_dark_detected(self):
+    def test_dark_frame_detected(self):
         self.copy_fixture("dark")
         data = self.run_qa()
 
@@ -85,13 +85,13 @@ class QaFramesTest(unittest.TestCase):
         self.assertEqual(report["critical_count"], 1)
         self.assertEqual(report["advisory_count"], 0)
 
-    def test_rangkaian_frame_black_detected(self):
+    def test_run_of_black_frames_detected(self):
         self.copy_fixture("dark")
         self.copy_frame_dark("f_0003.png", "f_0005.png")
         data = self.run_qa()
 
-        # Tiga frame hitam berurutan; tetangganya sama, jadi deteksi delta
-        # tidak mungkin menemukannya. near-black harus tetap menangkap semua.
+        # Three black frames in a row; their neighbors match, so delta
+        # detection cannot find them. near-black must still catch all of them.
         self.assertEqual(data["critical_count"], 3)
         self.assertEqual(data["advisory_count"], 0)
         self.assertEqual(data["suspect_count"], 3)
@@ -101,13 +101,13 @@ class QaFramesTest(unittest.TestCase):
             self.assertEqual(item["kind"], "near_black")
             self.assertEqual(item["severity"], "critical")
 
-    def test_frame_black_first_detected(self):
+    def test_first_black_frame_detected(self):
         self.copy_fixture("normal")
         self.copy_frame_dark("f_0001.png")
         data = self.run_qa()
 
-        # Frame tepi tidak punya dua tetangga, jadi hanya near-black yang bisa
-        # menangkapnya.
+        # Edge frames have no two neighbors, so only near-black can catch
+        # them.
         self.assertEqual(data["critical_count"], 1)
         self.assertEqual(data["suspect_count"], 1)
         suspect = data["suspects"][0]
@@ -115,8 +115,8 @@ class QaFramesTest(unittest.TestCase):
         self.assertEqual(suspect["kind"], "near_black")
         self.assertIsNone(suspect["diff_left"])
 
-    def test_delta_tetangga_only_advisory(self):
-        from PIL import Image  # qa_frames sendiri butuh Pillow
+    def test_neighbor_delta_advisory_only(self):
+        from PIL import Image  # qa_frames itself needs Pillow
 
         self.copy_fixture("normal")
         path = self.plate / "f_0004.png"
@@ -126,7 +126,7 @@ class QaFramesTest(unittest.TestCase):
 
         data = self.run_qa()
 
-        # Cerah, bukan near-black: hanya delta tetangga yang menandai.
+        # Bright, not near-black: only the neighbor delta flags it.
         self.assertEqual(data["critical_count"], 0)
         self.assertEqual(data["advisory_count"], 1)
         self.assertEqual(data["suspect_count"], 1)
@@ -135,7 +135,7 @@ class QaFramesTest(unittest.TestCase):
         self.assertEqual(suspect["kind"], "delta")
         self.assertEqual(suspect["severity"], "advisory")
 
-    def test_cache_used_repeat(self):
+    def test_cache_used_on_repeat(self):
         self.copy_fixture("normal")
         first = self.run_qa()
         self.assertEqual(first["cache"]["computed"], 6)
@@ -146,7 +146,7 @@ class QaFramesTest(unittest.TestCase):
         self.assertEqual(second["cache"]["reused"], 6)
         self.assertEqual(second["suspect_count"], 0)
 
-    def test_frame_tidak_ada_exit_1(self):
+    def test_no_frames_exit_1(self):
         proc = subprocess.run(
             [sys.executable, str(SCRIPT), "--production", str(self.production), "--json"],
             cwd=REPO_ROOT,

@@ -1,9 +1,9 @@
-"""Uji unit titik periksa (P0-2) dan timing.json (P0-3) di run.py.
+"""Unit tests for checkpoints (P0-2) and timing.json (P0-3) in run.py.
 
-Jalankan dari root repo:
+Run from the repo root:
     .venv/bin/python -m unittest tests.test_run_checkpoint -v
 
-Tidak menjalankan TTS, Blender, HyperFrames, atau ffmpeg.
+Does not run TTS, Blender, HyperFrames, or ffmpeg.
 """
 
 import io
@@ -18,11 +18,11 @@ from unittest import mock
 import run
 
 
-class UjiParsePause(unittest.TestCase):
-    def test_list_stage(self):
+class ParsePauseTest(unittest.TestCase):
+    def test_stage_list(self):
         self.assertEqual(run.parse_pause("2,3,6,8"), {2, 3, 6, 8})
 
-    def test_spasi_duplicate_order_bebas(self):
+    def test_spaces_duplicates_any_order(self):
         self.assertEqual(run.parse_pause(" 8, 2,2 , 6 "), {2, 6, 8})
 
     def test_all(self):
@@ -32,20 +32,20 @@ class UjiParsePause(unittest.TestCase):
         self.assertEqual(run.parse_pause("none"), set())
         self.assertEqual(run.parse_pause(""), set())
 
-    def test_number_at_outer_range(self):
+    def test_number_outside_range(self):
         for value in ("1", "9", "2,10", "0"):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     run.parse_pause(value)
 
-    def test_not_number(self):
+    def test_not_a_number(self):
         for value in ("dua", "2,abc", "2,,3"):
             with self.subTest(value=value):
                 with self.assertRaises(ValueError):
                     run.parse_pause(value)
 
 
-class UjiTentukanPause(unittest.TestCase):
+class ResolvePauseTest(unittest.TestCase):
     def test_default_tty(self):
         self.assertEqual(
             run.resolve_pause_stages(None, False, True), set(run.PAUSE_GATE)
@@ -54,26 +54,26 @@ class UjiTentukanPause(unittest.TestCase):
     def test_default_non_tty(self):
         self.assertEqual(run.resolve_pause_stages(None, False, False), set())
 
-    def test_eksplisit_non_tty_rejected_and_sebut_yes(self):
+    def test_explicit_non_tty_rejected_and_mentions_yes(self):
         with self.assertRaises(SystemExit) as ctx:
             run.resolve_pause_stages("8", False, False)
         message = str(ctx.exception)
         self.assertIn("--yes", message)
         self.assertIn("non-interaktif", message)
 
-    def test_none_eksplisit_allowed_at_non_tty(self):
+    def test_explicit_none_allowed_on_non_tty(self):
         self.assertEqual(run.resolve_pause_stages("none", False, False), set())
 
-    def test_yes_overwrite_pause(self):
+    def test_yes_overrides_pause(self):
         self.assertEqual(run.resolve_pause_stages("2,3,6,8", True, True), set())
         self.assertEqual(run.resolve_pause_stages("2", True, False), set())
 
-    def test_pause_tidak_valid_gagal(self):
+    def test_invalid_pause_fails(self):
         with self.assertRaises(SystemExit):
             run.resolve_pause_stages("99", False, True)
 
 
-class UjiChecklist(unittest.TestCase):
+class ChecklistTest(unittest.TestCase):
     def test_read_gate_from_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = Path(tmp)
@@ -96,7 +96,7 @@ class UjiChecklist(unittest.TestCase):
             )
             self.assertIsNone(run.read_gate_checklist(production, 6))
 
-    def test_template_punya_four_gate_runtime(self):
+    def test_template_has_four_runtime_gates(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = Path(tmp)
             source = run.TEMPLATE / "CHECKPOINTS.md.example"
@@ -110,13 +110,13 @@ class UjiChecklist(unittest.TestCase):
                     self.assertTrue(all(b.startswith("- [") for b in line))
             self.assertIsNone(run.read_gate_checklist(production, 4))
 
-            # Gate 0 memakai frasa "sebelum tahap 2"; jangan sampai terambil
-            # sebagai checklist setelah tahap 2 (Gate 1).
+            # Gate 0 uses the phrase "sebelum tahap 2"; make sure it is not
+            # picked up as the checklist after stage 2 (Gate 1).
             gate_2 = run.read_gate_checklist(production, 2)
             self.assertTrue(any("Dengarkan narasi di HP" in b for b in gate_2))
             self.assertFalse(any("Naskah 115" in b for b in gate_2))
 
-    def test_file_tidak_ada_use_bawaan(self):
+    def test_missing_file_uses_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = Path(tmp)
             self.assertIsNone(run.read_gate_checklist(production, 2))
@@ -124,7 +124,7 @@ class UjiChecklist(unittest.TestCase):
             self.assertTrue(run.default_checklist(8))
 
 
-class UjiCheckpoint(unittest.TestCase):
+class CheckpointTest(unittest.TestCase):
     def _production(self, tmp):
         production = Path(tmp) / "production" / "uji"
         (production / "06-output").mkdir(parents=True)
@@ -166,7 +166,7 @@ class UjiCheckpoint(unittest.TestCase):
             self.assertEqual(time["checkpoints"][0]["decision"], "lanjut")
             self.assertGreaterEqual(time["total_human_seconds"], 0)
 
-    def test_cancel_exit_non_zero_and_checkpoint_cancel(self):
+    def test_cancel_exits_non_zero_and_records_cancel(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             recording = run.Recording(production, "uji")
@@ -185,7 +185,7 @@ class UjiCheckpoint(unittest.TestCase):
             )
             self.assertEqual(data["decision"], "batal")
 
-    def test_answer_tidak_dikenal_ditanya_repeat(self):
+    def test_unknown_answer_asked_again(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             recording = run.Recording(production, "uji")
@@ -219,7 +219,7 @@ class UjiCheckpoint(unittest.TestCase):
                 )
 
 
-class UjiWaktu(unittest.TestCase):
+class TimingTest(unittest.TestCase):
     def test_structure_and_total(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = Path(tmp) / "production" / "uji"
@@ -238,7 +238,7 @@ class UjiWaktu(unittest.TestCase):
             recording.add_checkpoint(2, 45.2, "lanjut")
             recording.add_checkpoint(3, 10.0, "lanjut")
 
-            # Inkremental: file sudah ada sebelum run selesai.
+            # Incremental: the file already exists before the run finishes.
             temporary = json.loads(
                 recording.path.read_text(encoding="utf-8")
             )
@@ -262,7 +262,7 @@ class UjiWaktu(unittest.TestCase):
                 (production / "06-output" / "timing.json.tmp").exists()
             )
 
-    def test_stage_gagal_keep_dicatat(self):
+    def test_failed_stage_still_recorded(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = Path(tmp) / "production" / "uji"
             (production / "06-output").mkdir(parents=True)
@@ -284,8 +284,8 @@ class UjiWaktu(unittest.TestCase):
             self.assertGreaterEqual(data["stages"][0]["seconds"], 0)
 
 
-class UjiAlurMain(unittest.TestCase):
-    """Uji wiring main() tanpa menjalankan TTS/Blender/ffmpeg sungguhan."""
+class MainFlowTest(unittest.TestCase):
+    """Test main() wiring without running real TTS/Blender/ffmpeg."""
 
     def _run_main(self, argument):
         tmp = tempfile.TemporaryDirectory()
@@ -294,16 +294,16 @@ class UjiAlurMain(unittest.TestCase):
         production = root / "production" / "uji"
         for sub in ("01-research", "05-overlay", "06-output"):
             (production / sub).mkdir(parents=True)
-        panggilan = []
+        calls = []
 
         def fake_run(number, name, cmd, cwd, env, recording):
-            panggilan.append(("mesin", number))
+            calls.append(("machine", number))
             return recording.add_stage(
                 number, name, cmd, run.now_iso(), run.now_iso(), 0.01,
             )
 
         def fake_wait(number, name, production, recording, stage_start):
-            panggilan.append(("manusia", number))
+            calls.append(("human", number))
 
         with mock.patch.object(run, "use_venv"), \
                 mock.patch.object(run, "select_production",
@@ -326,34 +326,34 @@ class UjiAlurMain(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        return panggilan, data
+        return calls, data
 
-    def test_pause_correct_correct_called_after_stage(self):
-        panggilan, data = self._run_main(
+    def test_pause_called_right_after_stage(self):
+        calls, data = self._run_main(
             ["uji", "--only", "6", "--pause", "6"]
         )
-        self.assertEqual(panggilan, [("mesin", 6), ("manusia", 6)])
+        self.assertEqual(calls, [("machine", 6), ("human", 6)])
         self.assertEqual(len(data["stages"]), 1)
         self.assertEqual(data["stages"][0]["stage"], 6)
         self.assertEqual(data["total_machine_seconds"], 0.01)
 
-    def test_yes_melewati_point_check(self):
-        panggilan, data = self._run_main(
+    def test_yes_skips_checkpoints(self):
+        calls, data = self._run_main(
             ["uji", "--only", "6", "--yes"]
         )
-        self.assertEqual(panggilan, [("mesin", 6)])
+        self.assertEqual(calls, [("machine", 6)])
         self.assertEqual(data["checkpoints"], [])
 
 
-class UjiRekamanAkumulatif(unittest.TestCase):
-    """`timing.json` tidak boleh terhapus oleh run parsial/ulang."""
+class CumulativeRecordingTest(unittest.TestCase):
+    """`timing.json` must not be erased by a partial/repeated run."""
 
     def _production(self, tmp):
         production = Path(tmp) / "production" / "uji"
         (production / "06-output").mkdir(parents=True)
         return production
 
-    def test_stage_lintas_run_preserved(self):
+    def test_stages_across_runs_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             run.Recording(production, "uji").add_stage(
@@ -371,7 +371,7 @@ class UjiRekamanAkumulatif(unittest.TestCase):
             self.assertEqual([s["stage"] for s in data["stages"]], [3, 8])
             self.assertAlmostEqual(data["total_machine_seconds"], 23.0)
 
-    def test_stage_yang_diulang_diganti_not_diduplikasi(self):
+    def test_repeated_stage_replaced_not_duplicated(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             run.Recording(production, "uji").add_stage(
@@ -389,7 +389,7 @@ class UjiRekamanAkumulatif(unittest.TestCase):
             self.assertEqual(len(data["stages"]), 1)
             self.assertAlmostEqual(data["stages"][0]["seconds"], 9.5)
 
-    def test_checkpoint_lintas_run_preserved(self):
+    def test_checkpoints_across_runs_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             run.Recording(production, "uji").add_checkpoint(2, 4.0, "lanjut")

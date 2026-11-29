@@ -1,40 +1,42 @@
 #!/usr/bin/env python3
-"""check_storyboard.py — lint rencana adegan `01-research/storyboard.md` (Gate 0).
+"""check_storyboard.py — lint the storyboard plan `01-research/storyboard.md` (Gate 0).
 
-Rencana adegan adalah tabel beat visual: satu baris = satu beat, kolom =
-SID naskah, objek yang tampil, aksi, dan peran beat. Script ini memastikan
-rencana itu masih cocok dengan naskah sebelum TTS dirender.
+The storyboard is a table of visual beats: one row = one beat, columns =
+narration SID, objects shown, action, and beat role. This script ensures the
+plan still matches the narration before TTS is rendered.
 
-Yang diperiksa:
+What is checked:
 
-1. `storyboard.md` ada dan punya tabel dengan kolom `SID`, `Objek`, `Aksi`,
-   `Peran` (urutan bebas, huruf besar/kecil tidak masalah).
-2. Setiap baris beat mengisi keempat kolom; SID boleh rentang (`S02–S05`).
-3. Setiap SID di tabel ada di `01-research/narration.txt`. Naskah ber-prefix
-   (`S01|...`) dibaca per baris; naskah tanpa prefix dipecah per kalimat
-   dengan aturan yang sama seperti tahap 2.
-4. Semua SID naskah tercakup minimal satu beat.
-5. Beat pertama berperan Hook; beat terakhir berperan Loop/Penutup.
-6. Objek di beat pertama muncul lagi di beat terakhir (loop visual).
-7. Urutan beat tidak mundur; SID yang dipakai lebih dari satu beat dicatat.
-8. Beat cukup detail secara kasar: kolom `Aksi` minimal 8 kata dan menyebut
-   kamera/sudut. Ambang ini rendah dan hanya penanda; apakah shot-nya benar-
-   benar terbayang tetap dinilai manusia di Gate 0.
+1. `storyboard.md` exists and has a table with the columns `SID`, `Objek`,
+   `Aksi`, `Peran` (any order, case-insensitive).
+2. Every beat row fills all four columns; SID may be a range (`S02–S05`).
+3. Every SID in the table exists in `01-research/narration.txt`. Prefixed
+   narration (`S01|...`) is read per line; narration without prefixes is split
+   per sentence with the same rules as stage 2.
+4. Every narration SID is covered by at least one beat.
+5. The first beat has the Hook role; the last beat has the Loop/Penutup role.
+6. The object in the first beat appears again in the last beat (visual loop).
+7. Beat order does not go backwards; SIDs used by more than one beat are noted.
+8. Beats are roughly detailed enough: the `Aksi` column has at least 8 words
+   and mentions the camera/angle. This threshold is low and only a marker;
+   whether the shot is really imaginable is still judged by the human at
+   Gate 0.
 
-Yang **tidak** dinilai: apakah detailnya masuk akal, komposisi, gerak, dan
-rasa visual. Itu tetap milik manusia di Gate 0/Gate 2. Script ini juga tidak
-membaca `scene.py`; rencana adalah kontrak kreatif, bukan kode render.
+What is **not** scored: whether the details make sense, composition, motion,
+and the visual feel. That stays with the human at Gate 0/Gate 2. This script
+also does not read `scene.py`; the plan is a creative contract, not render
+code.
 
-Contoh:
+Examples:
 
     python scripts/check_storyboard.py --production production/<slug>
     python scripts/check_storyboard.py --production production/<slug> --strict
     python scripts/check_storyboard.py --production production/<slug> --json
 
-Exit 1 kalau ada FAIL. `--strict` juga menggagalkan WARN (mis. `storyboard.md`
-hilang, SID naskah tidak tercakup, atau objek hook tidak kembali).
+Exit 1 if there is a FAIL. `--strict` also fails on WARN (e.g. `storyboard.md`
+missing, narration SID not covered, or the hook object not returning).
 
-Skema tabel (sel detail, bukan placeholder):
+Table schema (detailed cells, not placeholders):
 
     | SID | Objek | Aksi | Peran |
     |---|---|---|---|
@@ -64,25 +66,26 @@ COLUMN_REQUIRED = ("sid", "objek", "aksi", "peran")
 ROLE_START = "hook"
 ROLE_END = ("loop", "penutup")
 
-# Ambang detail sengaja rendah: menangkap sel placeholder seperti "objek utuh",
-# bukan menilai mutu rencana. Kamera wajib disebut karena setiap shot punya
-# sudut pandang; tanpa itu manusia di Gate 0 tidak bisa membayangkan frame.
+# The detail threshold is deliberately low: it catches placeholder cells like
+# "objek utuh", not the quality of the plan. Camera must be mentioned because
+# every shot has a viewpoint; without it the human at Gate 0 cannot picture
+# the frame.
 MIN_WORD_ACTION = 8
 WORD_CAMERA_RE = re.compile(
     r"\b(kamera|shot|angle|close|medium|wide|makro|macro|overhead|pov|"
     r"dolly|orbit|pan|tilt|zoom|tracking|fokus|focus)\b",
     re.IGNORECASE,
 )
-# Scene loop butuh lebih dari objek yang sama: kamera/pose harus kembali ke
-# frame pertama. Ini penanda teks; verifikasi sebenarnya di qa_scene/cek_loop.
+# A loop scene needs more than the same object: the camera/pose must return to
+# the first frame. This is a text marker; real verification is qa_scene/check_loop.
 WORD_LOOP_POSE_RE = re.compile(
     r"\b(kembali|sama|frame pertama|posisi awal|pose awal|"
     r"komposisi awal|seperti semula)\b",
     re.IGNORECASE,
 )
 
-# Sama dengan tahap 2: hanya `S01|...` yang dianggap prefix baris. `S01:`
-# tidak diterima supaya SID di sini tidak berbeda dari SID di words.json.
+# Same as stage 2: only `S01|...` counts as a line prefix. `S01:` is not
+# accepted so the SID here does not differ from the SID in words.json.
 PREFIX_RE = re.compile(r"^\s*(S\d{1,3})\s*\|\s*(.*)$")
 SID_RE = re.compile(r"^S(\d{1,3})$", re.IGNORECASE)
 RANGE_RE = re.compile(
@@ -109,7 +112,7 @@ def _norm_sid(token: str) -> str:
 
 
 def parse_sid_cell(text: str) -> tuple[list[str], list[str]]:
-    """Pecah sel SID jadi daftar SID; rentang `S02–S05` diperluas."""
+    """Split an SID cell into a list of SIDs; ranges `S02–S05` are expanded."""
     result: list[str] = []
     wrong: list[str] = []
     for part in re.split(r"[,;/]", text):
@@ -121,7 +124,7 @@ def parse_sid_cell(text: str) -> tuple[list[str], list[str]]:
             start = int(SID_RE.match(m.group(1)).group(1))
             end = int(SID_RE.match(m.group(2)).group(1))
             if end < start:
-                wrong.append(f"{part} (rentang terbalik)")
+                wrong.append(f"{part} (reversed range)")
                 continue
             result.extend(f"S{n:02d}" for n in range(start, end + 1))
             continue
@@ -133,7 +136,7 @@ def parse_sid_cell(text: str) -> tuple[list[str], list[str]]:
 
 
 def split_objects(text: str) -> list[str]:
-    """Pisahkan objek dengan koma/titik koma; spasi dirapikan."""
+    """Split objects on commas/semicolons; whitespace is normalized."""
     result: list[str] = []
     for part in re.split(r"[,;/]", text):
         name = " ".join(part.split()).strip(" .")
@@ -148,7 +151,7 @@ def _cell(cell: list[str], i: int) -> str:
 
 def parse_table(text: str) -> tuple[list[str] | None, dict[str, int] | None,
                                     list[tuple[int, list[str]]]]:
-    """Ambil tabel pertama yang punya semua kolom wajib."""
+    """Take the first table that has all required columns."""
     header: list[str] | None = None
     idx: dict[str, int] | None = None
     baris: list[tuple[int, list[str]]] = []
@@ -174,15 +177,15 @@ def parse_table(text: str) -> tuple[list[str] | None, dict[str, int] | None,
 
 
 def read_narration_sids(path: Path) -> tuple[list[str], str | None]:
-    """SID naskah sesuai aturan tahap 2; (daftar, pesan_error|None)."""
+    """Narration SIDs per the stage 2 rules; (list, error_message|None)."""
     if not path.is_file():
-        return [], f"{path} tidak ada"
+        return [], f"{path} does not exist"
     line_2 = [
         b.strip() for b in path.read_text(encoding="utf-8-sig").splitlines()
         if b.strip() and not b.strip().startswith("#")
     ]
     if not line_2:
-        return [], f"{path} kosong"
+        return [], f"{path} is empty"
 
     berprefix = [PREFIX_RE.match(b) is not None for b in line_2]
     if all(berprefix):
@@ -190,16 +193,16 @@ def read_narration_sids(path: Path) -> tuple[list[str], str | None]:
         for b in line_2:
             m = PREFIX_RE.match(b)
             if not m.group(2).strip():
-                return [], f"{path}: kalimat {m.group(1)} kosong"
+                return [], f"{path}: sentence {m.group(1)} is empty"
             sids.append(f"S{int(m.group(1)[1:]):02d}")
         if len(set(sids)) != len(sids):
-            return [], f"{path}: SID duplikat ({_cut(sids)})"
+            return [], f"{path}: duplicate SID ({_cut(sids)})"
         return sids, None
 
     if any(berprefix):
         return [], (
-            f"{path} mencampur baris ber-ID dan tanpa ID; "
-            "pakai S01|... untuk semua baris atau tanpa ID sama sekali"
+            f"{path} mixes lines with and without an ID; "
+            "use S01|... for every line or no ID at all"
         )
 
     sentence = check_narration.split_sentences(" ".join(line_2))
@@ -226,7 +229,7 @@ def _report(production: Path, storyboard_path: Path, narration_path: Path,
 
 
 def lint_storyboard(production: Path, strict: bool = False) -> dict:
-    """Periksa storyboard.md satu produksi. Tidak mencetak; dipakai unit test."""
+    """Check one production's storyboard.md. Does not print; used by unit tests."""
     production = Path(production)
     storyboard_path = production / "01-research" / "storyboard.md"
     narration_path = production / "01-research" / "narration.txt"
@@ -237,40 +240,40 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
         return "fail" if strict else "warn"
 
     if not storyboard_path.is_file():
-        # Mengikuti pola cek_label: hilang = WARN di mode normal, FAIL di
-        # --strict. Produksi lama tetap bisa jalan; produksi baru wajib
-        # mengisinya karena `run.py --new` menyalin template.
+        # Following the check_labels pattern: missing = WARN in normal mode,
+        # FAIL with --strict. Old productions can still run; new productions
+        # must fill it in because `run.py --new` copies the template.
         checks.append(_check(
-            "adegan_ada", "Rencana adegan", warn_status(),
-            f"{storyboard_path} tidak ada; salin dari "
-            "template/01-research/storyboard.md.example lalu isi per beat",
+            "adegan_ada", "Storyboard", warn_status(),
+            f"{storyboard_path} does not exist; copy from "
+            "template/01-research/storyboard.md.example then fill in each beat",
         ))
         return _report(production, storyboard_path, narration_path, strict,
                         beats, checks)
 
-    checks.append(_check("adegan_ada", "Rencana adegan", "ok",
+    checks.append(_check("adegan_ada", "Storyboard", "ok",
                          str(storyboard_path)))
     text = storyboard_path.read_text(encoding="utf-8-sig")
     header, idx, rows = parse_table(text)
 
     if header is None or idx is None:
         checks.append(_check(
-            "adegan_tabel", "Tabel adegan", "fail",
-            "tabel dengan kolom SID, Objek, Aksi, Peran tidak ditemukan",
+            "adegan_tabel", "Beat table", "fail",
+            "no table with the columns SID, Objek, Aksi, Peran found",
         ))
         return _report(production, storyboard_path, narration_path, strict,
                         beats, checks)
     checks.append(_check(
-        "adegan_tabel", "Tabel adegan", "ok",
-        f"{len(rows)} baris; kolom: " + ", ".join(
+        "adegan_tabel", "Beat table", "ok",
+        f"{len(rows)} rows; columns: " + ", ".join(
             k.capitalize() for k in COLUMN_REQUIRED
         ),
     ))
 
     if not rows:
         checks.append(_check(
-            "adegan_baris", "Baris beat", "fail",
-            "tabel ditemukan tetapi tidak ada baris beat",
+            "adegan_baris", "Beat rows", "fail",
+            "table found but it has no beat rows",
         ))
         return _report(production, storyboard_path, narration_path, strict,
                         beats, checks)
@@ -280,9 +283,9 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
         object_text = _cell(cell, idx["objek"])
         sids, wrong = parse_sid_cell(sid_text)
         action = _cell(cell, idx["aksi"])
-        # Kolom tambahan (mis. Kamera, Latar, Ilustrasi) dihitung sebagai
-        # bagian deskripsi shot supaya penulis tidak dipaksa meringkas semuanya
-        # ke satu sel.
+        # Extra columns (e.g. Kamera, Latar, Ilustrasi) count as part of the
+        # shot description so the writer is not forced to cram everything into
+        # a single cell.
         used_2 = set(idx.values())
         tambahan = [
             s for i, s in enumerate(cell) if i not in used_2 and s.strip()
@@ -300,55 +303,55 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
         })
 
     less = [
-        f"baris {b['baris']}" for b in beats
+        f"row {b['baris']}" for b in beats
         if not (b["sid_teks"] and b["objek_teks"] and b["aksi"] and b["peran"])
     ]
     if less:
         checks.append(_check(
-            "beat_lengkap", "Kelengkapan beat", "fail",
-            "SID/Objek/Aksi/Peran kosong di " + _cut(less),
+            "beat_lengkap", "Beat completeness", "fail",
+            "empty SID/Objek/Aksi/Peran in " + _cut(less),
         ))
     else:
         checks.append(_check(
-            "beat_lengkap", "Kelengkapan beat", "ok",
-            f"{len(beats)} beat mengisi SID, Objek, Aksi, dan Peran",
+            "beat_lengkap", "Beat completeness", "ok",
+            f"{len(beats)} beats fill SID, Objek, Aksi, and Peran",
         ))
 
-    # Detail kasar: penanda, bukan penilai mutu. Manusia di Gate 0 tetap yang
-    # memutuskan apakah shot-nya sudah terbayang dari kalimatnya.
+    # Coarse detail: a marker, not a quality judge. The human at Gate 0 still
+    # decides whether the shot is already imaginable from the sentence.
     summary_line = [
-        f"baris {b['baris']} ({len(check_narration.word_list(b['detail']))} kata)"
+        f"row {b['baris']} ({len(check_narration.word_list(b['detail']))} words)"
         for b in beats
         if b["detail"] and len(check_narration.word_list(b["detail"])) < MIN_WORD_ACTION
     ]
     if summary_line:
         checks.append(_check(
-            "beat_detail", "Detail aksi", warn_status(),
-            f"deskripsi shot terlalu ringkas (<{MIN_WORD_ACTION} kata): "
-            f"{_cut(summary_line)}. Tulis benda, gerakan, bagian yang bergerak, "
-            "ilustrasi, kamera, dan objek sekitar",
+            "beat_detail", "Action detail", warn_status(),
+            f"shot description too brief (<{MIN_WORD_ACTION} words): "
+            f"{_cut(summary_line)}. Write the object, motion, moving part, "
+            "illustration, camera, and surrounding objects",
         ))
     elif beats:
         checks.append(_check(
-            "beat_detail", "Detail aksi", "ok",
-            f"semua deskripsi shot ≥{MIN_WORD_ACTION} kata",
+            "beat_detail", "Action detail", "ok",
+            f"all shot descriptions ≥{MIN_WORD_ACTION} words",
         ))
 
     without_camera = [
-        f"baris {b['baris']}" for b in beats
+        f"row {b['baris']}" for b in beats
         if b["detail"] and not WORD_CAMERA_RE.search(b["detail"])
     ]
     if without_camera:
         checks.append(_check(
-            "beat_kamera", "Sudut kamera", warn_status(),
-            "deskripsi shot belum menyebut kamera/sudut di "
+            "beat_kamera", "Camera angle", warn_status(),
+            "shot description does not mention a camera/angle in "
             + _cut(without_camera)
-            + "; tulis posisi kamera atau gerakannya (mis. close-up, "
+            + "; write the camera position or its motion (e.g. close-up, "
             "overhead, orbit)",
         ))
     elif beats:
         checks.append(_check(
-            "beat_kamera", "Sudut kamera", "ok",
+            "beat_kamera", "Camera angle", "ok",
             "setiap beat menyebut kamera/sudut",
         ))
 

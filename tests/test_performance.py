@@ -1,7 +1,7 @@
-"""Test `scripts/performance.py` dengan tiga produksi sintetis.
+"""Tests for `scripts/performance.py` with three synthetic productions.
 
-Jalankan dari root repo:
-    python3 -m unittest tests.test_kinerja -v
+Run from the repo root:
+    python3 -m unittest tests.test_performance -v
 """
 
 import json
@@ -19,7 +19,7 @@ TEMPLATE = REPO_ROOT / "template" / "performance.md.example"
 
 
 def load_module():
-    spec = importlib.util.spec_from_file_location("kinerja_modul", SCRIPT)
+    spec = importlib.util.spec_from_file_location("performance_module", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -44,7 +44,7 @@ def run_json(*args):
     return json.loads(proc.stdout)
 
 
-class KinerjaFixtureTest(unittest.TestCase):
+class PerformanceFixtureTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.result = run_json("--root", FIXTURES)
@@ -53,7 +53,7 @@ class KinerjaFixtureTest(unittest.TestCase):
             for record in cls.result["records"]
         }
 
-    def test_scan_three_production_and_ignore_folder_point(self):
+    def test_scan_three_productions_and_ignore_dot_folder(self):
         self.assertEqual(self.result["file_count"], 3)
         self.assertEqual(self.result["record_count"], 4)
         slugs = {record["slug"] for record in self.result["records"]}
@@ -67,14 +67,14 @@ class KinerjaFixtureTest(unittest.TestCase):
             2,
         )
 
-    def test_number_campur_diparse(self):
+    def test_mixed_numbers_parsed(self):
         alpha = self.records[("alpha-sintetis", "TikTok")]
         self.assertEqual(alpha["views_24h"], 1200)
         self.assertEqual(alpha["views_24h_raw"], "1.2k")
         self.assertEqual(alpha["retention"], 95.0)
         self.assertEqual(alpha["avg_watch_raw"], "34 dtk")
         self.assertAlmostEqual(alpha["avg_watch_sec"], 34.0, places=2)
-        # 34 detik / durasi 60 detik dari words.json = 56,67%.
+        # 34 seconds / 60 second duration from words.json = 56.67%.
         self.assertAlmostEqual(alpha["avg_watch_pct"], 56.67, places=2)
         self.assertEqual(alpha["duration_source"], "words.json")
 
@@ -94,19 +94,19 @@ class KinerjaFixtureTest(unittest.TestCase):
         self.assertEqual(gamma["saves"], 3400)
         self.assertEqual(gamma["retention"], 45.0)
         self.assertAlmostEqual(gamma["avg_watch_pct"], 20.0, places=2)
-        self.assertIsNone(gamma["avg_watch_sec"])  # durasi film tidak ada
+        self.assertIsNone(gamma["avg_watch_sec"])  # film duration is missing
 
         facebook = self.records[("gamma-sintetis", "Facebook")]
         self.assertIsNone(facebook["retention"])
         self.assertIsNone(facebook["avg_watch_pct"])
         self.assertEqual(facebook["notes"], "tidak ada retensi")
 
-    def test_header_diacak_dikenali(self):
+    def test_shuffled_headers_recognized(self):
         beta = self.records[("beta-sintetis", "Instagram Reels")]
         self.assertEqual(beta["tayang"], "2026-11-20")
         self.assertEqual(beta["views_7d"], 12300)
 
-    def test_umur_and_bucket_dipisah(self):
+    def test_age_and_bucket_separated(self):
         alpha = self.records[("alpha-sintetis", "TikTok")]
         beta = self.records[("beta-sintetis", "Instagram Reels")]
         gamma = self.records[("gamma-sintetis", "YouTube Shorts")]
@@ -137,7 +137,7 @@ class KinerjaFixtureTest(unittest.TestCase):
         self.assertEqual(by_bucket["30 hari"][1]["platform"], "Facebook")
         self.assertEqual(by_bucket["7 hari"][0]["rank"], 1)
 
-    def test_min_views_menyaring_line_small(self):
+    def test_min_views_filters_small_rows(self):
         result = run_json("--root", FIXTURES, "--min-views", "10000")
         self.assertEqual(result["record_count"], 3)
         slugs = {record["slug"] for record in result["records"]}
@@ -148,7 +148,7 @@ class KinerjaFixtureTest(unittest.TestCase):
         self.assertEqual(excluded["reference_views"], 1200)
         self.assertEqual(result["record_count"] + len(result["excluded_by_min_views"]), 4)
 
-    def test_output_text_memuat_warning_and_table(self):
+    def test_output_text_contains_warning_and_table(self):
         proc = run_performance("--root", FIXTURES)
         self.assertEqual(proc.returncode, 0)
         self.assertIn("Kinerja produksi", proc.stdout)
@@ -160,7 +160,7 @@ class KinerjaFixtureTest(unittest.TestCase):
         self.assertNotIn("999%", proc.stdout)
 
 
-class KinerjaTanpaDataTest(unittest.TestCase):
+class PerformanceWithoutDataTest(unittest.TestCase):
     def test_without_file_exit_zero(self):
         with tempfile.TemporaryDirectory() as temp:
             (Path(temp) / "kosong").mkdir()
@@ -168,18 +168,18 @@ class KinerjaTanpaDataTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("Belum ada data kinerja", proc.stdout)
 
-    def test_root_tidak_ada_exit_two(self):
+    def test_missing_root_exit_two(self):
         proc = run_performance("--root", REPO_ROOT / "tests" / "tidak-ada")
         self.assertEqual(proc.returncode, 2)
         self.assertIn("folder tidak ditemukan", proc.stderr)
 
 
-class KinerjaParserTest(unittest.TestCase):
+class PerformanceParserTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.module = load_module()
 
-    def test_number_unit_campur(self):
+    def test_mixed_units(self):
         parse_count = self.module.parse_count
         self.assertEqual(parse_count("1.2k"), 1200)
         self.assertEqual(parse_count("12,3k"), 12300)
@@ -200,7 +200,7 @@ class KinerjaParserTest(unittest.TestCase):
         self.assertEqual(self.module.parse_avg_watch("42"), (None, 42.0))
         self.assertEqual(self.module.parse_avg_watch("70%"), (70.0, None))
 
-    def test_header_with_description_inner_kurung(self):
+    def test_header_with_description_in_parentheses(self):
         fields, unknown = self.module.map_headers(
             ["Avg. Watch (detik)", "Views (24h)"]
         )
@@ -231,8 +231,8 @@ class KinerjaParserTest(unittest.TestCase):
             )
 
 
-class KinerjaTemplateTest(unittest.TestCase):
-    def test_header_table_persis(self):
+class PerformanceTemplateTest(unittest.TestCase):
+    def test_header_table_exact(self):
         text = TEMPLATE.read_text(encoding="utf-8")
         header = (
             "| Platform | Tayang | Views 24h | Views 7d | Views 30d | "
@@ -245,7 +245,7 @@ class KinerjaTemplateTest(unittest.TestCase):
             2,
         )
 
-    def test_cara_membaca(self):
+    def test_how_to_read(self):
         text = TEMPLATE.read_text(encoding="utf-8")
         self.assertIn("## Cara membaca", text)
         self.assertIn("100%", text)

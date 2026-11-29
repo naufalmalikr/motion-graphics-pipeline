@@ -1,4 +1,4 @@
-"""Unit test analisis qa_scene.py dengan dump sintetis (tanpa Blender)."""
+"""Unit tests for qa_scene.py analysis with synthetic dumps (without Blender)."""
 
 import sys
 import unittest
@@ -17,35 +17,35 @@ def _camera_linear(n=100, step=0.01):
     }
 
 
-class TestKamera(unittest.TestCase):
-    def test_motion_linear_clean(self):
+class TestCamera(unittest.TestCase):
+    def test_linear_motion_clean(self):
         result = qa_scene.analyze_camera([_camera_linear()], fps=30)
         self.assertEqual(result["count"], 1)
         self.assertEqual(result["jumps"], [])
         self.assertAlmostEqual(result["max_step"]["step"], 0.01, places=6)
 
-    def test_step_tunggal_more_from_4x_tetangga(self):
+    def test_single_step_more_than_4x_neighbors(self):
         cam = _camera_linear()
-        # Lompatan permanen satu kali: frame 51 bergeser 5 unit.
+        # A single permanent jump: frame 51 shifts by 5 units.
         for i in range(51, len(cam["location"])):
             cam["location"][i] = [cam["location"][i][0] + 5.0, 0.0, 0.0]
         result = qa_scene.analyze_camera([cam], fps=30)
-        lompat = [j for j in result["jumps"] if j["type"] == "step"]
-        self.assertEqual(len(lompat), 1)
-        self.assertEqual(lompat[0]["frame"], 52)
-        self.assertGreater(lompat[0]["step"], 4.9)
+        jumps = [j for j in result["jumps"] if j["type"] == "step"]
+        self.assertEqual(len(jumps), 1)
+        self.assertEqual(jumps[0]["frame"], 52)
+        self.assertGreater(jumps[0]["step"], 4.9)
 
-    def test_position_one_frame_menyimpang(self):
+    def test_position_deviates_for_one_frame(self):
         cam = _camera_linear()
-        # Hanya frame 51 yang salah lalu kembali: dua step besar bersebelahan,
-        # jadi harus tertangkap sebagai excursion, bukan step.
+        # Only frame 51 is wrong and then returns: two big adjacent steps,
+        # so it must be caught as an excursion, not a step.
         cam["location"][51] = [9.0, 0.0, 0.0]
         result = qa_scene.analyze_camera([cam], fps=30)
-        lompat = [j for j in result["jumps"] if j["type"] == "excursion"]
-        self.assertEqual(len(lompat), 1)
-        self.assertEqual(lompat[0]["frame"], 52)
+        jumps = [j for j in result["jumps"] if j["type"] == "excursion"]
+        self.assertEqual(len(jumps), 1)
+        self.assertEqual(jumps[0]["frame"], 52)
 
-    def test_cut_antar_camera_tidak_computed(self):
+    def test_cut_between_cameras_not_computed(self):
         a = _camera_linear()
         b = {
             "name": "cam_lain",
@@ -76,24 +76,24 @@ class TestSeam(unittest.TestCase):
             "loop": {"samples": []},
         }
 
-    def test_endpoint_same_lulus(self):
+    def test_same_endpoints_pass(self):
         result = qa_scene.analyze_seam(self._dump(), fps=30)
         self.assertEqual(result["defects"], [])
         self.assertTrue(result["cameras"][0]["endpoint_ok"])
 
-    def test_endpoint_diff_defect(self):
+    def test_different_endpoints_defect(self):
         result = qa_scene.analyze_seam(self._dump(end=(0.5, 0.0, 0.0)),
                                        fps=30)
         self.assertEqual([d["code"] for d in result["defects"]],
                          ["loop_kamera"])
 
-    def test_speed_back_warning(self):
-        # Frame 30 -> 31 kembali ke 0; arah berlawanan dari 1 -> 2.
+    def test_speed_reversal_warning(self):
+        # Frame 30 -> 31 returns to 0; opposite direction from 1 -> 2.
         result = qa_scene.analyze_seam(self._dump(), fps=30)
         code = [w["code"] for w in result["warnings"]]
         self.assertIn("loop_kecepatan_kamera", code)
 
-    def test_dump_without_block_loop_skipped(self):
+    def test_dump_without_loop_block_skipped(self):
         dump = self._dump()
         del dump["loop"]
         result = qa_scene.analyze_seam(dump, fps=30)
@@ -101,9 +101,9 @@ class TestSeam(unittest.TestCase):
         self.assertEqual(result["defects"], [])
         self.assertEqual(result["warnings"], [])
 
-    def test_dump_old_without_video_frames(self):
-        # Dump lama: frame_end = N, tidak ada video_frames/loop. Jangan
-        # memotong satu frame terakhir sebagai "guard" palsu.
+    def test_old_dump_without_video_frames(self):
+        # Old dump: frame_end = N, no video_frames/loop. Do not cut off the
+        # last frame as a fake "guard".
         dump = self._dump()
         del dump["loop"]
         del dump["video_frames"]
@@ -114,7 +114,7 @@ class TestSeam(unittest.TestCase):
         self.assertEqual(report["defects"], [])
 
     def test_camera_analyze_only_video_frames(self):
-        # Guard N+1 tidak boleh muncul sebagai lompatan satu frame di max_step.
+        # The N+1 guard must not show up as a one-frame jump in max_step.
         dump = self._dump()
         dump["cameras"][0]["location"][-1] = [9.0, 0.0, 0.0]
         report = qa_scene.build_report(dump, "uji", "scene.py")
@@ -124,15 +124,15 @@ class TestSeam(unittest.TestCase):
 
 
 class TestHUD(unittest.TestCase):
-    def test_range_three_block(self):
+    def test_three_visible_ranges(self):
         vis = [True] * 10 + [False] * 10 + [True] * 10
-        rentang = qa_scene._range_visibilitas(vis)
+        ranges = qa_scene._range_visibilitas(vis)
         self.assertEqual(
-            rentang,
+            ranges,
             [{"start": 1, "end": 10}, {"start": 21, "end": 30}],
         )
 
-    def test_hud_back_after_hilang(self):
+    def test_hud_comes_back_after_disappearing(self):
         obj = {
             "name": "hud_1",
             "hud": True,
@@ -149,7 +149,7 @@ class TestHUD(unittest.TestCase):
         self.assertEqual(result["stays_to_end"], ["hud_2"])
         self.assertEqual(result["comes_back"], [])
 
-    def test_hud_hilang_before_end_lulus(self):
+    def test_hud_disappears_before_end_pass(self):
         vis = [True] * 10 + [False] * 20
         obj = {"name": "hud_3", "hud": True, "visibility": vis}
         result = qa_scene.analyze_hud([obj], frame_end=30, fps=30)
@@ -157,7 +157,7 @@ class TestHUD(unittest.TestCase):
         self.assertEqual(result["stays_to_end"], [])
         self.assertFalse(result["objects"][0]["never_visible"])
 
-    def test_not_hud_ignored(self):
+    def test_non_hud_ignored(self):
         obj = {"name": "biasa", "hud": False, "visibility": [True] * 30}
         result = qa_scene.analyze_hud([obj], frame_end=30, fps=30)
         self.assertEqual(result["count"], 0)
@@ -171,7 +171,7 @@ class TestFlash(unittest.TestCase):
             "scale_keyed": True,
         }
 
-    def test_flash_one_frame_detected_without_registri(self):
+    def test_one_frame_flash_detected_without_registry(self):
         value = [1.0] * 10
         value[5] = 3.0
         result = qa_scene.analyze_flash([self._object(value)], fps=30)
@@ -183,7 +183,7 @@ class TestFlash(unittest.TestCase):
         self.assertFalse(p["registered"])
         self.assertEqual(len(result["unregistered"]), 1)
 
-    def test_flash_terdaftar_lulus(self):
+    def test_registered_flash_pass(self):
         value = [1.0] * 10
         value[5] = 3.0
         result = qa_scene.analyze_flash(
@@ -194,14 +194,14 @@ class TestFlash(unittest.TestCase):
         self.assertEqual(result["unregistered"], [])
         self.assertEqual(result["registered_missing"], [])
 
-    def test_scale_bertahan_not_flash(self):
+    def test_sustained_scale_not_flash(self):
         value = [1.0] * 12
         for i in range(3, 8):
             value[i] = 2.0
         result = qa_scene.analyze_flash([self._object(value)], fps=30)
         self.assertEqual(result["peaks"], [])
 
-    def test_registri_tapi_peak_hilang(self):
+    def test_registry_entry_but_peak_missing(self):
         result = qa_scene.analyze_flash(
             [self._object([1.0] * 10)], fps=30,
             registri=[{"object": "lampu", "frame": 6}],
@@ -209,7 +209,7 @@ class TestFlash(unittest.TestCase):
         self.assertEqual(len(result["registered_missing"]), 1)
 
 
-class TestLaporan(unittest.TestCase):
+class TestReport(unittest.TestCase):
     def _dump(self):
         cam = _camera_linear(n=30)
         cam["location"][10] = [8.0, 0.0, 0.0]
@@ -235,7 +235,7 @@ class TestLaporan(unittest.TestCase):
             "flash_peaks_registered": [],
         }
 
-    def test_defect_critical_terkumpul(self):
+    def test_critical_defects_collected(self):
         report = qa_scene.build_report(
             self._dump(), "uji", "/tmp/scene.py", blender="Blender test")
         code = {d["code"] for d in report["defects"]}

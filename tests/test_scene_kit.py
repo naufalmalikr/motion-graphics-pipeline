@@ -1,6 +1,6 @@
-"""Unit test untuk `scripts/scene_kit.py` dan scene produksi (P2-7).
+"""Unit tests for `scripts/scene_kit.py` and the production scene (P2-7).
 
-Jalankan dari akar repo (tanpa Blender):
+Run from the repo root (without Blender):
     .venv/bin/python -m unittest tests.test_scene_kit -v
 """
 
@@ -27,11 +27,11 @@ def function(path: Path) -> set[str]:
             if isinstance(n, ast.FunctionDef)}
 
 
-class TestKonfigurasiMurni(unittest.TestCase):
+class TestPureConfiguration(unittest.TestCase):
     def test_find_repo(self):
         self.assertEqual(sk.find_repo(SCENE_TPL.parent), ROOT)
 
-    def test_list_frame_urut_unique_and_clamp(self):
+    def test_frame_list_sorted_unique_and_clamped(self):
         self.assertEqual(sk.frame_list("1,5-7,3,99", 10),
                          [1, 3, 5, 6, 7, 10])
         self.assertEqual(sk.frame_list("", 10), [])
@@ -41,7 +41,7 @@ class TestKonfigurasiMurni(unittest.TestCase):
         self.assertEqual(sk.frame_from_time(12.5, 30, 1804), 375)
         self.assertEqual(sk.frame_from_time(999, 30, 1804), 1804)
 
-    def test_range_anim(self):
+    def test_anim_range(self):
         self.assertEqual(sk.anim_range("10-20", None, None, 100), (10, 20))
         self.assertEqual(sk.anim_range("20:10", None, None, 100), (10, 20))
         self.assertEqual(sk.anim_range("", 5, 8, 100), (5, 8))
@@ -51,14 +51,14 @@ class TestKonfigurasiMurni(unittest.TestCase):
             sk.anim_range("bukan-angka", None, None, 100)
 
 
-class TestVisibilitas(unittest.TestCase):
-    def test_two_shot(self):
+class TestVisibility(unittest.TestCase):
+    def test_two_shots(self):
         schedule = sk.visibility_schedule([(1.0, 2.0), (3.0, 4.0)],
                                        fps=10, frame_end=50, duration=5.0)
         self.assertEqual(schedule, [(1, False), (10, True), (20, False),
                                   (30, True), (40, False)])
 
-    def test_shot_last_until_end_film_keep_visible(self):
+    def test_last_shot_until_end_stays_visible(self):
         schedule = sk.visibility_schedule([(3.0, 5.0)],
                                        fps=10, frame_end=50, duration=5.0)
         self.assertEqual(schedule, [(1, False), (30, True)])
@@ -68,14 +68,14 @@ class TestVisibilitas(unittest.TestCase):
                                        fps=10, frame_end=50, duration=20.0)
         self.assertEqual(schedule, [(1, False)])
 
-    def test_end_clamped_frame_end(self):
+    def test_end_clamped_to_frame_end(self):
         schedule = sk.visibility_schedule([(1.0, 99.0)],
                                        fps=10, frame_end=50, duration=100.0)
         self.assertEqual(schedule, [(1, False), (10, True), (50, False)])
 
 
-class TestKitTanpaBlender(unittest.TestCase):
-    def test_kit_read_production(self):
+class TestKitWithoutBlender(unittest.TestCase):
+    def test_kit_reads_production(self):
         kit = sk.Kit(SCENE_TPL, argv=[])
         self.assertEqual(kit.root, ROOT / "template")
         self.assertEqual(kit.fps, 30)
@@ -83,16 +83,16 @@ class TestKitTanpaBlender(unittest.TestCase):
         self.assertEqual(kit.path_asset("04-audio", "words.json"),
                          ROOT / "template" / "04-audio" / "words.json")
 
-    def test_without_bpy_gagal_clear(self):
+    def test_without_bpy_fails_clearly(self):
         kit = sk.Kit(SCENE_TPL, argv=[])
-        if sk.bpy is not None:  # test dijalankan di dalam Blender
-            self.skipTest("bpy tersedia; jalur non-Blender tidak diuji")
+        if sk.bpy is not None:  # test is running inside Blender
+            self.skipTest("bpy is available; non-Blender path not tested")
         with self.assertRaises(SystemExit):
             kit.reset()
 
 
-class TestTemplateMemakaiKit(unittest.TestCase):
-    def test_template_scene_impor_kit(self):
+class TestTemplateUsesKit(unittest.TestCase):
+    def test_template_scene_imports_kit(self):
         source = SCENE_TPL.read_text(encoding="utf-8")
         self.assertIn("from scene_kit import", source)
         self.assertIn("run(bangun", source)
@@ -100,19 +100,19 @@ class TestTemplateMemakaiKit(unittest.TestCase):
         self.assertNotIn("primitive_cube_add", source)
         self.assertNotIn("read_factory_settings", source)
 
-    def test_template_scene_tidak_copy_helper(self):
+    def test_template_scene_does_not_copy_helpers(self):
         name = function(SCENE_TPL)
-        dilarang = {
+        forbidden = {
             "reset_scene", "make_material", "make_emissive", "add_cube",
             "add_cylinder", "add_torus", "add_sphere", "add_camera",
             "setup_render", "animate_visibility", "write_dump",
             "frame_list", "frame_from_time", "save_blend",
             "render_frame", "scene_parser",
         }
-        self.assertEqual(name & dilarang, set())
+        self.assertEqual(name & forbidden, set())
 
-    def test_kit_can_imported_without_bpy(self):
-        # Modul sudah diimpor di atas; pastikan permukaan publik ada.
+    def test_kit_can_be_imported_without_bpy(self):
+        # The module was already imported above; make sure the public surface exists.
         for name in ("Kit", "run", "visibility_schedule", "write_dump",
                      "scene_parser", "MODE_SCENE", "ModelRef"):
             self.assertTrue(hasattr(sk, name), name)

@@ -744,20 +744,20 @@ def analyze(
 
 
 def print_human_report(report: dict) -> None:
-    print(f"Produksi : {report['production']}")
-    print(f"Naskah   : {report['naskah_path']}")
+    print(f"Production : {report['production']}")
+    print(f"Narration  : {report['naskah_path']}")
     facts_path = report.get("fakta_path")
-    print(f"Fakta    : {facts_path if facts_path else '(tidak ditemukan)'}")
+    print(f"Facts      : {facts_path if facts_path else '(not found)'}")
     mode = report["mode"]
-    print(f"Mode     : {mode}")
+    print(f"Mode       : {mode}")
     if report.get("prefix_baris"):
-        print("Format   : prefix baris S01|... terdeteksi (diabaikan saat hitung kata)")
+        print("Format     : S01|... line prefix detected (ignored when counting words)")
     m = report["metrik"]
     print(
-        "Ukur     : "
-        f"{m['word']} kata | {m['suku_kata']} suku kata | "
-        f"{_fmt_number(m['estimasi_detik'])} dtk (estimasi) | "
-        f"{m['angka_diperiksa']} angka | {m['pertanyaan']} pertanyaan"
+        "Measure    : "
+        f"{m['word']} words | {m['suku_kata']} syllables | "
+        f"{_fmt_number(m['estimasi_detik'])} s (estimate) | "
+        f"{m['angka_diperiksa']} numbers | {m['pertanyaan']} questions"
     )
     print()
     for c in report["checks"]:
@@ -765,55 +765,55 @@ def print_human_report(report: dict) -> None:
     print()
     r = report["ringkasan"]
     print(
-        f"Ringkasan: {r['ok']} ok, {r['warn']} warn, "
+        f"Summary: {r['ok']} ok, {r['warn']} warn, "
         f"{r['fail']} fail, {r['info']} info"
     )
     if report["verdict"] == "FAIL":
         print(
-            f"VERDICT: FAIL — {r['fail']} kegagalan. "
-            "Perbaiki naskah; jangan lanjut ke TTS."
+            f"VERDICT: FAIL — {r['fail']} failures. "
+            "Fix the narration; do not continue to TTS."
         )
     elif r["warn"]:
-        print(f"VERDICT: PASS — {r['warn']} peringatan (boleh lanjut, catat di laporan)")
+        print(f"VERDICT: PASS — {r['warn']} warnings (may continue, note them in the report)")
     else:
-        print("VERDICT: PASS — tidak ada peringatan")
+        print("VERDICT: PASS — no warnings")
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Lint naskah sebelum TTS (Gate 0)."
+        description="Lint the narration before TTS (Gate 0)."
     )
     parser.add_argument(
         "--production",
-        help="Folder produksi, mis. production/<slug> (default: cari otomatis)",
+        help="Production folder, e.g. production/<slug> (default: find automatically)",
     )
     grup = parser.add_mutually_exclusive_group()
     grup.add_argument(
         "--strict",
         action="store_true",
-        help="CTA/pembuka/angka bersatuan tanpa sumber = FAIL",
+        help="CTA/opening/numbers with a unit but no source = FAIL",
     )
-    parser.add_argument("--json", action="store_true", help="Keluaran JSON")
+    parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument(
         "--pace",
         type=float,
         default=DEFAULT_PACE,
-        help=f"Kecepatan bicara kata/detik (default {DEFAULT_PACE})",
+        help=f"Speaking pace in words/second (default {DEFAULT_PACE})",
     )
     parser.add_argument(
         "--tail",
         type=float,
         default=None,
         help=(
-            "Tail audio detik (default: TAIL dari job.env lewat jobcfg.py; "
+            "Audio tail in seconds (default: TAIL from job.env via jobcfg.py; "
             f"fallback {DEFAULT_TAIL})"
         ),
     )
     args = parser.parse_args(argv)
     if args.pace <= 0:
-        parser.error("--pace harus > 0")
+        parser.error("--pace must be > 0")
     if args.tail is not None and args.tail < 0:
-        parser.error("--tail tidak boleh negatif")
+        parser.error("--tail must not be negative")
 
     mode = "strict" if args.strict else "normal"
     production = resolve_production(args.production)

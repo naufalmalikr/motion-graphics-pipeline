@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
-"""preview_cues.py — preview ladder murah sebelum render film penuh (P1-6).
+"""preview_cues.py — cheap preview ladder before the full film render (P1-6).
 
-Yang dihasilkan (default ke `production/<slug>/06-output/qa/preview/`):
+What it produces (default to `production/<slug>/06-output/qa/preview/`):
 
-1. **Still cue** 270×480, 4 samples, di hook, tiap section (awal kalimat),
-   finale, dan frame loop.
-2. **Contact sheet** JPEG berlabel frame/detik/nama cue.
-3. **Motion strip** 5–7 frame di sekitar event visibilitas (part swap /
-   entry / exit) dari laporan `qa_scene.py`.
-4. **Peak frame full-res** untuk setiap flash yang dilaporkan `qa_scene.py`.
-5. **Colour check** ≥12 sample (grid 3×4 per still): mean RGB, saturation,
+1. **Cue stills** 270×480, 4 samples, at the hook, each section (sentence
+   start), the finale, and the loop frame.
+2. **Contact sheet** JPEG labelled with frame/second/cue name.
+3. **Motion strip** 5–7 frames around visibility events (part swap /
+   entry / exit) from the `qa_scene.py` report.
+4. **Full-res peak frame** for every flash reported by `qa_scene.py`.
+5. **Colour check** ≥12 samples (3×4 grid per still): mean RGB, saturation,
    luminance.
 
-Script tidak pernah merender film penuh. Semua render memakai mode
-`list`/`still` dari `02-blender/scene.py`. Default `--max-stills 0` dan
-`--max-flash 0` berarti semua cue/flash dirender; nilai positif hanya
-pagar opsional kalau preview terlalu mahal.
+The script never renders the full film. Every render uses `list`/`still`
+mode from `02-blender/scene.py`. Defaults `--max-stills 0` and
+`--max-flash 0` mean every cue/flash is rendered; a positive value is only
+an optional cap if the preview gets too expensive.
 
-Contoh:
+Examples:
 
     python scripts/preview_cues.py --production production/<slug>
     python scripts/preview_cues.py --production production/<slug> --max-stills 8
     python scripts/preview_cues.py --production production/<slug> --json
 
 Output JSON: `06-output/qa/preview/preview-cues.json`.
-Exit: 0 sukses, 2 Blender/Pillow tidak tersedia atau render gagal.
+Exit: 0 success, 2 Blender/Pillow unavailable or render failed.
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ from jobcfg import load as load_jobcfg  # noqa: E402
 
 try:
     from PIL import Image, ImageDraw, ImageFont
-except ImportError:  # pragma: no cover - pesan ramah saja
+except ImportError:  # pragma: no cover - friendly message only
     Image = None
 
 
@@ -65,10 +65,10 @@ def frame_from_seconds(seconds: float, frame_end: int, fps: int) -> int:
 
 def cue_important(cues: Cues, frame_end: int, fps: int,
                 max_stills: int) -> list[dict]:
-    """Hook + tiap section + finale + loop.
+    """Hook + each section + finale + loop.
 
-    ``max_stills <= 0`` berarti semua cue (tanpa pemotongan); nilai positif
-    membatasi jumlah still.
+    ``max_stills <= 0`` means every cue (no cut); a positive value limits
+    the number of stills.
     """
     urut = sorted(cues.sentences.items(), key=lambda kv: kv[1]["start"])
     kandidat = []
@@ -86,7 +86,7 @@ def cue_important(cues: Cues, frame_end: int, fps: int,
     if not kandidat or kandidat[-1]["frame"] != loop["frame"]:
         kandidat.append(loop)
 
-    # Buang frame yang terlalu rapat (dalam 2 frame), utamakan yang awal.
+    # Drop frames that are too close (within 2 frames), prefer the earlier one.
     unique = []
     for item in kandidat:
         if any(abs(item["frame"] - u["frame"]) <= 1 for u in unique):
@@ -113,7 +113,7 @@ def cue_important(cues: Cues, frame_end: int, fps: int,
 
 def select_event(report: dict | None, frame_end: int, count: int,
                 menu: int = 6) -> list[dict]:
-    """Pilih event entry/exit yang tersebar untuk motion strip."""
+    """Pick spread-out entry/exit events for the motion strip."""
     if not report:
         return []
     event = []
@@ -154,12 +154,12 @@ def _run(cmd: list[str], timeout: int) -> None:
                                timeout=timeout)
     except subprocess.TimeoutExpired as err:
         raise RuntimeError(
-            f"Blender melewati batas waktu {timeout} dtk."
+            f"Blender exceeded the {timeout} s timeout."
         ) from err
     if result.returncode != 0:
         ekor = (result.stderr or result.stdout or "").strip().splitlines()[-10:]
         raise RuntimeError(
-            f"Blender gagal (exit {result.returncode}):\n" + "\n".join(ekor)
+            f"Blender failed (exit {result.returncode}):\n" + "\n".join(ekor)
         )
 
 
@@ -185,7 +185,7 @@ def render_list(scene: Path, frames: list[int], out_dir: Path,
 
 
 # ============================================================
-# GAMBAR
+# IMAGES
 # ============================================================
 def _font(size: int):
     for path in (
@@ -223,7 +223,7 @@ def make_contact_sheet(stills: list[dict], out: Path) -> bool:
     draw = ImageDraw.Draw(sheet)
     font = _font(18)
     small = _font(14)
-    draw.text((gap, 12), "Preview cue — 270×480, 4 samples",
+    draw.text((gap, 12), "Cue preview — 270×480, 4 samples",
               fill=(235, 235, 230), font=font)
 
     for i, s in enumerate(ada):
@@ -281,7 +281,7 @@ def make_motion_strip(images: list[dict], out: Path, title: str) -> bool:
 
 
 def color_sample(path: Path, column: int = 3, line: int = 4) -> list[dict]:
-    """Sample grid 3×4 per still: mean RGB, saturation, luminance."""
+    """3×4 grid samples per still: mean RGB, saturation, luminance."""
     if Image is None:
         return []
     try:
@@ -339,7 +339,7 @@ def summarize_color(samples: list[dict]) -> dict:
 # QA
 # ============================================================
 def load_qa(production: Path, blender: str | None, timeout: int) -> dict | None:
-    """Baca qa-scene.json; kalau belum ada/basi, jalankan mode none."""
+    """Read qa-scene.json; if missing/stale, run none mode."""
     qa_path = production / "06-output" / "qa" / "qa-scene.json"
     scene = production / "02-blender" / "scene.py"
     if qa_path.exists() and (not scene.exists()
@@ -354,7 +354,7 @@ def load_qa(production: Path, blender: str | None, timeout: int) -> dict | None:
         dump, version = qa_scene.fetch_dump(
             scene, qa_path.parent / "scene-dump.json", blender, timeout)
     except RuntimeError as err:
-        print(f"⚠️  QA scene gagal: {err}", file=sys.stderr)
+        print(f"⚠️  QA scene failed: {err}", file=sys.stderr)
         return None
     report = qa_scene.build_report(
         dump, production.name, str(scene), blender=version)
@@ -373,49 +373,49 @@ def _name_safe(text: str) -> str:
 # ============================================================
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
-        description="Preview ladder murah: cue still, contact sheet, motion.",
+        description="Cheap preview ladder: cue stills, contact sheet, motion.",
     )
     p.add_argument("--production", required=True, metavar="DIR")
     p.add_argument("--out", metavar="DIR",
-                   help="folder output (default 06-output/qa/preview)")
+                   help="output folder (default 06-output/qa/preview)")
     p.add_argument("--max-stills", type=int, default=0,
-                   help="maksimum still cue; 0 = semua cue (default: 0)")
+                   help="maximum cue stills; 0 = all cues (default: 0)")
     p.add_argument("--motion-frames", type=int, default=6,
-                   help="frame per motion strip, 5–7 (default 6)")
+                   help="frames per motion strip, 5–7 (default 6)")
     p.add_argument("--max-motion-strips", type=int, default=3)
     p.add_argument("--max-flash", type=int, default=0,
-                   help="maksimum peak flash full-res; 0 = semua peak "
+                   help="maximum full-res flash peaks; 0 = all peaks "
                         "(default: 0)")
     p.add_argument("--width", type=int, default=270)
     p.add_argument("--height", type=int, default=480)
     p.add_argument("--samples", type=int, default=4)
     p.add_argument("--blender", metavar="PATH")
     p.add_argument("--timeout", type=int, default=1200,
-                   help="batas waktu per panggilan Blender (detik)")
+                   help="timeout per Blender call (seconds)")
     p.add_argument("--json", action="store_true",
-                   help="cetak ringkasan JSON ke stdout")
+                   help="print a JSON summary to stdout")
     args = p.parse_args(argv)
 
     if Image is None:
-        print("ERROR: Pillow belum terpasang (pip install Pillow).",
+        print("ERROR: Pillow is not installed (pip install Pillow).",
               file=sys.stderr)
         return 2
 
     production = Path(args.production).resolve()
     scene = production / "02-blender" / "scene.py"
     if not scene.exists():
-        print(f"ERROR: scene tidak ada: {scene}", file=sys.stderr)
+        print(f"ERROR: scene missing: {scene}", file=sys.stderr)
         return 2
     blender = find_blender(args.blender)
     if not blender:
-        print("ERROR: Blender tidak ditemukan (set BLENDER atau PATH).",
+        print("ERROR: Blender not found (set BLENDER or PATH).",
               file=sys.stderr)
         return 2
 
     try:
         config = load_jobcfg(production)
     except SystemExit as err:
-        print(f"ERROR: jobcfg gagal: {err}", file=sys.stderr)
+        print(f"ERROR: jobcfg failed: {err}", file=sys.stderr)
         return 2
 
     fps = int(config["FPS"])
@@ -432,13 +432,13 @@ def main(argv: list[str] | None = None) -> int:
         cues = Cues(words_path=words,
                     script_path=script if script.exists() else None)
     except (OSError, ValueError, KeyError) as err:
-        print(f"ERROR: cue tidak terbaca: {err}", file=sys.stderr)
+        print(f"ERROR: cues unreadable: {err}", file=sys.stderr)
         return 2
 
     stills = cue_important(cues, frame_end, fps, args.max_stills)
     report_qa = load_qa(production, blender, args.timeout)
 
-    # Motion strip di sekitar event visibilitas.
+    # Motion strips around visibility events.
     events = select_event(report_qa, frame_end, args.max_motion_strips,
                          args.motion_frames)
     motion = []
@@ -456,10 +456,10 @@ def main(argv: list[str] | None = None) -> int:
                       width=args.width, height=args.height,
                       samples=args.samples)
     except RuntimeError as err:
-        print(f"ERROR: render preview gagal: {err}", file=sys.stderr)
+        print(f"ERROR: preview render failed: {err}", file=sys.stderr)
         return 2
 
-    # Contact sheet cue.
+    # Cue contact sheet.
     list_still = []
     for s in stills:
         path = raw / f"f_{s['frame']:04d}.png"
@@ -488,7 +488,7 @@ def main(argv: list[str] | None = None) -> int:
         if make_motion_strip(images, path, title):
             strip_files.append(str(path))
 
-    # Peak frame full-res untuk flash yang dilaporkan qa_scene.
+    # Full-res peak frame for each flash reported by qa_scene.
     flash_files = []
     all_flash = []
     if report_qa:
@@ -501,7 +501,7 @@ def main(argv: list[str] | None = None) -> int:
             render_list(scene, flash_frames, flash_dir, blender,
                           args.timeout)
         except RuntimeError as err:
-            print(f"⚠️  render flash full-res gagal: {err}", file=sys.stderr)
+            print(f"⚠️  full-res flash render failed: {err}", file=sys.stderr)
         else:
             for p in flash_peak:
                 path = flash_dir / f"f_{int(p['frame']):04d}.png"
@@ -513,7 +513,7 @@ def main(argv: list[str] | None = None) -> int:
                     "exists": path.exists(),
                 })
 
-    # Colour check: minimal 12 sample; grid 3x4 per still.
+    # Colour check: at least 12 samples; 3x4 grid per still.
     samples = []
     for s in list_still:
         if Path(s["path"]).exists():
@@ -521,7 +521,7 @@ def main(argv: list[str] | None = None) -> int:
                 samples.append({**smp, "frame": s["frame"],
                                 "label": s["label"]})
     if len(samples) < 12:
-        # Tambahan dari frame motion supaya ambang 12 sample tetap terpenuhi.
+        # Extra samples from motion frames so the 12-sample threshold is still met.
         for m in motion:
             for f in m["frames"]:
                 path = raw / f"f_{f:04d}.png"
@@ -567,8 +567,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        print(f"=== Preview cue: {production.name} ===")
-        print(f"still cue: {len(stills)} frame "
+        print(f"=== Cue preview: {production.name} ===")
+        print(f"cue stills: {len(stills)} frames "
               f"({args.width}×{args.height}, {args.samples} samples)")
         for s in stills:
             print(f"  f{s['frame']:04d} {s['time']:6.2f}s  {s['label']}")
@@ -583,8 +583,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"contact sheet: {contact}")
         for path in strip_files:
             print(f"motion:        {path}")
-        print(f"laporan:       {json_path}")
-        print(f"waktu:         {result['elapsed_s']} dtk")
+        print(f"report:        {json_path}")
+        print(f"time:          {result['elapsed_s']} s")
     return 0
 
 

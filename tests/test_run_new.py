@@ -1,9 +1,9 @@
-"""Uji unit `run.py --new`, Gate label, dan pesan prasyarat.
+"""Unit tests for `run.py --new`, gate labels, and prerequisite messages.
 
-Jalankan dari root repo:
+Run from the repo root:
     python3 -m unittest tests.test_run_new -v
 
-Tidak menjalankan TTS, Blender, HyperFrames, atau ffmpeg.
+Does not run TTS, Blender, HyperFrames, or ffmpeg.
 """
 
 import io
@@ -17,8 +17,8 @@ from unittest import mock
 import run
 
 
-class UjiBuatProduksi(unittest.TestCase):
-    def test_template_disalin_complete_and_name_diisi(self):
+class CreateProductionTest(unittest.TestCase):
+    def test_template_copied_complete_and_name_filled(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             production = root / "production"
@@ -46,14 +46,14 @@ class UjiBuatProduksi(unittest.TestCase):
             job_env = (target / "job.env").read_text(encoding="utf-8")
             self.assertIn("NAME=tes-judul", job_env)
             self.assertNotIn("NAME=judul-produksi", job_env)
-            # Hanya baris NAME yang diganti; nilai lain tetap dari template.
+            # Only the NAME line is replaced; other values stay from the template.
             self.assertIn("SCENE=02-blender/scene.py", job_env)
             self.assertIn("TARGET_DUR=60", job_env)
             self.assertIn("AUDIO_PREP=1", job_env)
             self.assertIn("BRAND_GUARD=1", job_env)
             self.assertIn("SFX_DEFAULT=1", job_env)
 
-            # Kit SFX lokal ikut tersalin; cue music.json baru dibuat nanti.
+            # The local SFX kit is copied too; a new music.json cue comes later.
             self.assertTrue(
                 (target / "05-overlay" / "assets" / "sfx"
                  / "tick-label.wav").is_file()
@@ -63,20 +63,20 @@ class UjiBuatProduksi(unittest.TestCase):
                  / "thump-punch.wav").is_file()
             )
 
-            # music.json.example tetap contoh, tidak di-rename jadi music.json.
+            # music.json.example stays an example, not renamed to music.json.
             self.assertTrue(
                 (target / "05-overlay" / "music.json.example").is_file()
             )
             self.assertFalse((target / "05-overlay" / "music.json").exists())
 
 
-class UjiCekLabelOverlay(unittest.TestCase):
+class CheckOverlayLabelsTest(unittest.TestCase):
     def _production(self, tmp: str) -> Path:
         production = Path(tmp) / "produksi"
         (production / "01-research").mkdir(parents=True)
         return production
 
-    def test_without_labels_gagal(self):
+    def test_without_labels_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             output = io.StringIO()
@@ -90,7 +90,7 @@ class UjiCekLabelOverlay(unittest.TestCase):
             self.assertIn("--strict", message)
             self.assertIn("wajib", message)
 
-    def test_labels_ada_keep_run_cek_strict(self):
+    def test_labels_present_still_runs_strict_check(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             (production / "01-research" / "labels.json").write_text(
@@ -99,16 +99,16 @@ class UjiCekLabelOverlay(unittest.TestCase):
             fake = SimpleNamespace(returncode=0)
             with mock.patch.object(
                 run.subprocess, "run", return_value=fake
-            ) as panggil, redirect_stdout(io.StringIO()):
+            ) as called, redirect_stdout(io.StringIO()):
                 run.check_overlay_labels(production, "python")
 
-            cmd = panggil.call_args.args[0]
+            cmd = called.call_args.args[0]
             self.assertEqual(cmd[:2], ["python", str(run.SCRIPTS / "check_labels.py")])
             self.assertIn("--production", cmd)
             self.assertIn("--strict", cmd)
 
 
-class UjiCekPrasyarat(unittest.TestCase):
+class CheckPrerequisitesTest(unittest.TestCase):
     def _production(self, tmp: str) -> Path:
         production = Path(tmp) / "produksi"
         (production / "02-blender").mkdir(parents=True)
@@ -116,7 +116,7 @@ class UjiCekPrasyarat(unittest.TestCase):
             "# scene\n", encoding="utf-8")
         return production
 
-    def test_hint_stage_4_use_scene_production(self):
+    def test_stage_4_hint_uses_production_scene(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             output = io.StringIO()
@@ -130,7 +130,7 @@ class UjiCekPrasyarat(unittest.TestCase):
             message = output.getvalue()
             self.assertIn("blender -b --python 02-blender/scene.py", message)
 
-    def test_hint_stage_4_mengikuti_scene_rel(self):
+    def test_stage_4_hint_follows_scene_rel(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             output = io.StringIO()
@@ -148,7 +148,7 @@ class UjiCekPrasyarat(unittest.TestCase):
                 output.getvalue(),
             )
 
-    def test_warning_stage_3_sebut_target_dur(self):
+    def test_stage_3_warning_mentions_target_dur(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             output = io.StringIO()
@@ -162,7 +162,7 @@ class UjiCekPrasyarat(unittest.TestCase):
             self.assertIn("job.env", message)
             self.assertNotIn("8 detik", message)
 
-    def test_message_stage_2_use_150_158_word(self):
+    def test_stage_2_message_uses_150_158_words(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             output = io.StringIO()
@@ -177,10 +177,10 @@ class UjiCekPrasyarat(unittest.TestCase):
             self.assertNotIn("95-130", message)
 
 
-class UjiAlurMainBuild(unittest.TestCase):
-    """Pastikan tahap 6 memakai build.py produksi, bukan konten cadangan."""
+class MainBuildFlowTest(unittest.TestCase):
+    """Ensure stage 6 uses the production build.py, not fallback content."""
 
-    def test_build_overlay_production_called(self):
+    def test_production_overlay_build_called(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
