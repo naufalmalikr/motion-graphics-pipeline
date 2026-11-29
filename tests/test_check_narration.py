@@ -88,14 +88,14 @@ class TestNarrationCheck(unittest.TestCase):
 
     def test_number_extraction_finds_1920_and_60(self):
         number = check_narration.extract_numbers("Layar 1.920 piksel dan 60 detik.")
-        token = [n["teks"] for n in number]
+        token = [n["text"] for n in number]
 
         self.assertIn("1.920", token)
         self.assertIn("60", token)
         self.assertTrue(
-            check_narration._number_ada_at_facts("1.920", "1920 x 1080", "digit")
+            check_narration._number_in_facts("1.920", "1920 x 1080", "digit")
         )
-        unit_60 = next(n for n in number if n["teks"] == "60")["satuan"]
+        unit_60 = next(n for n in number if n["text"] == "60")["unit"]
         self.assertEqual(unit_60, "detik")
 
     def test_number_with_unit_without_source_fail_at_strict(self):

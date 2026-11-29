@@ -215,25 +215,25 @@ def word_count_message(count: int) -> tuple[str, str]:
     if count < TARGET_WORD_MIN:
         return (
             "warn",
-            f"{count} words — di bawah target {TARGET_WORD_MIN}–"
+            f"{count} words — below target {TARGET_WORD_MIN}–"
             f"{TARGET_WORD_MAX} words (60 s).",
         )
     if count > LIMIT_HARD_WORD:
         return (
             "warn",
-            f"{count} words — di atas hard fail {LIMIT_HARD_WORD} words; "
-            "do not continue without persetujuan manusia.",
+            f"{count} words — above the hard fail of {LIMIT_HARD_WORD} words; "
+            "do not continue without human approval.",
         )
     if count > TARGET_WORD_MAX:
         return (
             "info",
-            f"{count} words — di atas target {TARGET_WORD_MIN}–"
+            f"{count} words — above target {TARGET_WORD_MIN}–"
             f"{TARGET_WORD_MAX} words, still below the hard fail "
             f"{LIMIT_HARD_WORD}.",
         )
     return (
         "info",
-        f"{count} words — di dalam target {TARGET_WORD_MIN}–"
+        f"{count} words — within target {TARGET_WORD_MIN}–"
         f"{TARGET_WORD_MAX} words (60 s).",
     )
 
@@ -256,8 +256,8 @@ def read_script() -> dict:
             print(f"  ⚠️  {k['sid']} holds more than one sentence; "
                   "split it into its own line if you want separate cues.")
     level, message = word_count_message(word_count)
-    ikon = "⚠️" if level == "warn" else "i️"
-    print(f"  {ikon}  {message}")
+    icon = "⚠️" if level == "warn" else "i️"
+    print(f"  {icon}  {message}")
 
     return {"sentences": sentence, "text": text}
 

@@ -173,30 +173,30 @@ def extract_numbers(text: str) -> list[dict]:
         token = m.group(0)
         result.append(
             {
-                "teks": token,
-                "jenis": "digit",
-                "mulai": m.start(),
-                "selesai": m.end(),
-                "satuan": _unit_around(text, m.start(), m.end()),
+                "text": token,
+                "kind": "digit",
+                "start": m.start(),
+                "end": m.end(),
+                "unit": _unit_around(text, m.start(), m.end()),
             }
         )
     for m in NUMBER_WORD_RE.finditer(text):
         result.append(
             {
-                "teks": m.group(0),
-                "jenis": "word",
-                "mulai": m.start(),
-                "selesai": m.end(),
-                "satuan": _unit_around(text, m.start(), m.end()),
+                "text": m.group(0),
+                "kind": "word",
+                "start": m.start(),
+                "end": m.end(),
+                "unit": _unit_around(text, m.start(), m.end()),
             }
         )
-    result.sort(key=lambda n: n["mulai"])
+    result.sort(key=lambda n: n["start"])
     return result
 
 
 def _unit_around(text: str, start: int, finished: int) -> str | None:
-    sesudah = text[finished: finished + 24]
-    m = UNIT_SUFFIX_RE.match(sesudah)
+    following = text[finished: finished + 24]
+    m = UNIT_SUFFIX_RE.match(following)
     if m:
         return m.group(1)
     before = text[max(0, start - 16):start]
@@ -215,26 +215,26 @@ def _value_number(token: str) -> float | None:
         return None
 
 
-def _number_small_or_tahun(token: str) -> bool:
+def _number_small_or_year(token: str) -> bool:
     value = _value_number(token)
     if value is None:
         return False
     if value.is_integer():
-        bulat = int(value)
-        if 0 <= bulat <= 10:
+        whole = int(value)
+        if 0 <= whole <= 10:
             return True
-        if 1900 <= bulat <= 2100:
+        if 1900 <= whole <= 2100:
             return True
     return False
 
 
-def _number_ada_at_facts(token: str, facts: str, kind: str) -> bool:
+def _number_in_facts(token: str, facts: str, kind: str) -> bool:
     if not facts:
         return False
     if kind == "digit":
-        kandidat = {token, token.replace(".", "").replace(",", "")}
-        for varian in kandidat:
-            pattern = rf"(?<![\d.,]){re.escape(varian)}(?![\d.,])"
+        candidates = {token, token.replace(".", "").replace(",", "")}
+        for variant in candidates:
+            pattern = rf"(?<![\d.,]){re.escape(variant)}(?![\d.,])"
             if re.search(pattern, facts):
                 return True
         return False
@@ -250,34 +250,34 @@ def _number_important(n: dict) -> bool:
     unit/quantitative context ("500 watt", "60 detik") or a digit that is not a
     small number/year.
     """
-    if n["satuan"]:
+    if n["unit"]:
         return True
-    return n["jenis"] == "digit" and not _number_small_or_tahun(n["teks"])
+    return n["kind"] == "digit" and not _number_small_or_year(n["text"])
 
 
 def find_cta(text: str) -> list[str]:
-    ketemu: list[str] = []
+    found: list[str] = []
     for pattern, name in CTA_PATTERNS:
         if pattern.search(text):
-            ketemu.append(name)
-    return ketemu
+            found.append(name)
+    return found
 
 
 def find_opening(text: str) -> list[str]:
     start = " ".join(word_list(text)[:OPENING_WORD])
     start = re.sub(r"[^\w\s]", " ", start)
-    ketemu = []
+    found = []
     for pattern, name in OPENING_PATTERNS:
         if pattern.search(start):
-            ketemu.append(name)
-    return ketemu
+            found.append(name)
+    return found
 
 
 # --- Checks ---------------------------------------------------------------
 
 
-def _check(cek_id: str, name: str, status: str, detail: str) -> dict:
-    return {"id": cek_id, "nama": name, "status": status, "detail": detail}
+def _check(check_id: str, name: str, status: str, detail: str) -> dict:
+    return {"id": check_id, "name": name, "status": status, "detail": detail}
 
 
 def _summary(checks: list[dict]) -> dict:
@@ -287,10 +287,10 @@ def _summary(checks: list[dict]) -> dict:
     return summary
 
 
-def _cut_list(items: list[str], maks: int = 8) -> str:
-    if len(items) <= maks:
+def _cut_list(items: list[str], limit: int = 8) -> str:
+    if len(items) <= limit:
         return ", ".join(items)
-    return ", ".join(items[:maks]) + f", ... (+{len(items) - maks})"
+    return ", ".join(items[:limit]) + f", ... (+{len(items) - limit})"
 
 
 def _fmt_number(value: float, digit: int = 1) -> str:
@@ -398,7 +398,7 @@ def lint_text(
     checks.append(_check("cta", "CTA", status, detail))
 
     # 4b. The forbidden brand word is always a FAIL.
-    brand = brand_guard.temukan(text)
+    brand = brand_guard.find(text)
     if brand:
         checks.append(
             _check(
@@ -455,29 +455,29 @@ def lint_text(
         )
 
     # 7. Numbers vs facts.md
-    number = extract_numbers(text)
-    hilang: list[dict] = []
+    numbers = extract_numbers(text)
+    missing: list[dict] = []
     visible: set[tuple[str, str]] = set()
-    for n in number:
-        key = (n["teks"].casefold(), n["jenis"])
+    for n in numbers:
+        key = (n["text"].casefold(), n["kind"])
         if key in visible:
             continue
         visible.add(key)
-        if not _number_ada_at_facts(n["teks"], facts, n["jenis"]):
-            hilang.append(n)
-    hilang_important = [n for n in hilang if _number_important(n)]
-    hilang_bersatuan = [
+        if not _number_in_facts(n["text"], facts, n["kind"]):
+            missing.append(n)
+    missing_important = [n for n in missing if _number_important(n)]
+    missing_with_unit = [
         n
-        for n in hilang
-        if n["satuan"] and not _number_small_or_tahun(n["teks"])
+        for n in missing
+        if n["unit"] and not _number_small_or_year(n["text"])
     ]
-    text_hilang = [n["teks"] for n in hilang]
-    text_important = [n["teks"] for n in hilang_important]
-    text_bersatuan = [n["teks"] for n in hilang_bersatuan]
-    text_ignored = [n["teks"] for n in hilang if not _number_important(n)]
+    text_missing = [n["text"] for n in missing]
+    text_important = [n["text"] for n in missing_important]
+    text_with_unit = [n["text"] for n in missing_with_unit]
+    text_ignored = [n["text"] for n in missing if not _number_important(n)]
 
     if not facts:
-        if mode == "strict" and hilang_important:
+        if mode == "strict" and missing_important:
             checks.append(
                 _check(
                     "number",
@@ -496,11 +496,11 @@ def lint_text(
                     "facts.md not found; numbers cannot be checked",
                 )
             )
-    elif not number:
+    elif not numbers:
         checks.append(
             _check("number", "Numbers & facts", "ok", "no numbers in the narration")
         )
-    elif not hilang:
+    elif not missing:
         checks.append(
             _check(
                 "number",
@@ -509,7 +509,7 @@ def lint_text(
                 f"{len(visible)} unique numbers, all found in facts.md",
             )
         )
-    elif mode == "strict" and hilang_important:
+    elif mode == "strict" and missing_important:
         checks.append(
             _check(
                 "number",
@@ -519,7 +519,7 @@ def lint_text(
                 + _cut_list(text_important),
             )
         )
-    elif not hilang_important:
+    elif not missing_important:
         checks.append(
             _check(
                 "number",
@@ -625,16 +625,16 @@ def lint_text(
             "kalimat": len(sentence),
             "pertanyaan": question,
             "angka_diperiksa": len(visible),
-            "angka_hilang": len(hilang),
+            "angka_hilang": len(missing),
             "angka_penting_hilang": len(text_important),
             "angka_diabaikan": len(text_ignored),
-            "angka_bersatuan_hilang": len(text_bersatuan),
+            "angka_bersatuan_hilang": len(text_with_unit),
             "kata_terpanjang": max((len(word_list(k)) for k in sentence), default=0),
         },
-        "angka_hilang": text_hilang,
+        "angka_hilang": text_missing,
         "angka_penting_hilang": text_important,
         "angka_diabaikan": text_ignored,
-        "angka_bersatuan_hilang": text_bersatuan,
+        "angka_bersatuan_hilang": text_with_unit,
         "label_baris": line_label,
         "checks": checks,
         "ringkasan": summary,
@@ -723,7 +723,7 @@ def analyze(
     caption_path = production / "01-research" / "caption.txt"
     if brand_guard_active == "1" and caption_path.is_file():
         caption = caption_path.read_text(encoding="utf-8-sig")
-        brand = brand_guard.temukan(caption)
+        brand = brand_guard.find(caption)
         report["checks"].append(
             _check(
                 "brand_caption",
@@ -761,7 +761,7 @@ def print_human_report(report: dict) -> None:
     )
     print()
     for c in report["checks"]:
-        print(f"[{c['status']}]".ljust(7) + f"{c['nama']:<22} {c['detail']}")
+        print(f"[{c['status']}]".ljust(7) + f"{c['name']:<22} {c['detail']}")
     print()
     r = report["ringkasan"]
     print(

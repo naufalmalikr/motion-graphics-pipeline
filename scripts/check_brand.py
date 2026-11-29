@@ -73,7 +73,7 @@ def check(production: str | Path, caption: str | Path | None = None) -> list[dic
             print(f"⚠️  Cannot read {path}: {err}", file=sys.stderr)
             continue
         for number, line in enumerate(text.splitlines(), start=1):
-            word = brand_guard.temukan(line)
+            word = brand_guard.find(line)
             if not word:
                 continue
             finding.append({

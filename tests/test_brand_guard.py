@@ -19,11 +19,11 @@ class TestBrandGuard(unittest.TestCase):
     def test_find_word_and_derivatives(self):
         for text in ("BEDAH WARNA", "dibedah", "membedah", "bedahwarna"):
             with self.subTest(text=text):
-                self.assertTrue(brand_guard.temukan(text))
+                self.assertTrue(brand_guard.find(text))
 
     def test_neutral_word_not_caught(self):
         self.assertEqual(
-            brand_guard.temukan("dibongkar, dibuka, dijelaskan"), []
+            brand_guard.find("dibongkar, dibuka, dijelaskan"), []
         )
 
     def test_ensure_clean_raises_valueerror(self):

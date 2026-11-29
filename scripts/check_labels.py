@@ -74,8 +74,8 @@ LIMIT_TOLERAN = 0.05
 DIGIT_RE = re.compile(r"\d+(?:[.,]\d+)*")
 
 
-def _check(cek_id: str, name: str, status: str, detail: str) -> dict:
-    return {"id": cek_id, "nama": name, "status": status, "detail": detail}
+def _check(check_id: str, name: str, status: str, detail: str) -> dict:
+    return {"id": check_id, "name": name, "status": status, "detail": detail}
 
 
 def _cut(items: list[str], maks: int = 6) -> str:
@@ -408,7 +408,7 @@ def print_human_report(report: dict) -> None:
           f"{report['label_valid']} valid")
     print()
     for c in report["checks"]:
-        print(f"[{c['status']}]".ljust(7) + f"{c['nama']:<34} {c['detail']}")
+        print(f"[{c['status']}]".ljust(7) + f"{c['name']:<34} {c['detail']}")
     print()
     r = report["ringkasan"]
     print(f"Summary: {r['ok']} ok, {r['warn']} warn, "

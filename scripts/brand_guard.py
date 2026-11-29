@@ -14,22 +14,22 @@ Used by:
 from __future__ import annotations
 
 # casefold: "BEDAH", "Bedah", "dibedah", "bedahwarna" are all caught.
-WORD_TERLARANG = ("bedah",)
+FORBIDDEN_WORDS = ("bedah",)
 
 
-def temukan(text: str) -> list[str]:
+def find(text: str) -> list[str]:
     """Return the forbidden words found (without duplicates)."""
     if not text:
         return []
-    lipat = text.casefold()
-    return [word for word in WORD_TERLARANG if word in lipat]
+    folded = text.casefold()
+    return [word for word in FORBIDDEN_WORDS if word in folded]
 
 
-def ensure_clean(text: str, konteks: str = "text") -> None:
+def ensure_clean(text: str, context: str = "text") -> None:
     """Raise ValueError if `text` contains a forbidden word."""
-    ketemu = temukan(text)
-    if ketemu:
+    found = find(text)
+    if found:
         raise ValueError(
-            f"{konteks} contains a forbidden word: {', '.join(ketemu)}. "
+            f"{context} contains a forbidden word: {', '.join(found)}. "
             "Replace it with a neutral word (e.g. dibongkar, dibuka, dijelaskan)."
         )

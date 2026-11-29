@@ -58,18 +58,18 @@ Indonesian productions; the headers stay as above.
 `scripts/music.py` returns one of:
 
 ```
-tidak | musik | sfx
+none | music | sfx
 ```
 
-`scripts/06_finalize.sh` compares `MUSIK_MODE` against the literal `tidak`.
-These are internal enum values, not user-facing prose. Keep them.
+`scripts/06_finalize.sh` compares `MUSIC_MODE` against `none`, `music`, and
+`sfx`. These are internal enum values, not user-facing prose. Keep them.
 
 ## 5. Forbidden brand word
 
 `BRAND_GUARD=1` rejects the Indonesian word **bedah** and its derivatives.
 The literal word appears in:
 
-- `scripts/brand_guard.py` → `KATA_TERLARANG = ("bedah",)`
+- `scripts/brand_guard.py` → `FORBIDDEN_WORDS = ("bedah",)`
 - `scripts/check_brand.py`, `scripts/check_narration.py` (via `brand_guard`)
 - docs and prompts, as the quoted forbidden term.
 
@@ -78,7 +78,7 @@ Keep it exactly; it is the thing being detected.
 ## 6. Filler/CTA patterns
 
 `check_narration.py` has `CTA_PATTERNS` (`follow`, `like`, `subscribe`, …) and
-`PEMBUKA_PATTERNS` (`hai guys`, `jadi gini`, `oke`, `nah`, …). Those pattern
+`OPENING_PATTERNS` (`hai guys`, `jadi gini`, `oke`, `nah`, …). Those pattern
 strings are Indonesian/English phrases being matched in an Indonesian
 narration. Keep the patterns and their literal alternatives.
 

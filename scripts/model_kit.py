@@ -33,10 +33,14 @@ Example manifest:
             "textures/vintage_electric_kettle_diff_1k.jpg": "https://.../diff.jpg"
           },
           "changes": "Diskalakan dan ditempatkan untuk komposisi film.",
-          "usage": "Badan ketel di shot 1-3."
+          "usage": "Kettle body in shots 1-3."
         }
       ]
     }
+
+`changes` is copied into the Indonesian caption credit, so keep that value in
+Bahasa Indonesia (see docs/MODEL3D.md); `usage` is an internal note for the
+scene/report and follows the operator language.
 
 Commands:
 

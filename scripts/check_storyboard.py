@@ -93,8 +93,8 @@ RANGE_RE = re.compile(
 )
 
 
-def _check(cek_id: str, name: str, status: str, detail: str) -> dict:
-    return {"id": cek_id, "nama": name, "status": status, "detail": detail}
+def _check(check_id: str, name: str, status: str, detail: str) -> dict:
+    return {"id": check_id, "name": name, "status": status, "detail": detail}
 
 
 def _cut(items: list[str], maks: int = 6) -> str:
@@ -507,7 +507,7 @@ def print_human_report(report: dict) -> None:
     print(f"Measure    : {report['jumlah_beat']} beats")
     print()
     for c in report["checks"]:
-        print(f"[{c['status']}]".ljust(7) + f"{c['nama']:<26} {c['detail']}")
+        print(f"[{c['status']}]".ljust(7) + f"{c['name']:<26} {c['detail']}")
     print()
     r = report["ringkasan"]
     print(f"Summary: {r['ok']} ok, {r['warn']} warn, "

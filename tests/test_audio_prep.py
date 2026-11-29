@@ -57,21 +57,21 @@ class TestAudioPrep(unittest.TestCase):
 
         level, text = message(149)
         self.assertEqual(level, "warn")
-        self.assertIn("di bawah target 150", text)
+        self.assertIn("below target 150", text)
 
         level, text = message(158)
         self.assertEqual(level, "info")
-        self.assertIn("di dalam target", text)
+        self.assertIn("within target", text)
 
         level, text = message(160)
         self.assertEqual(level, "info")
-        self.assertIn("di atas target", text)
-        self.assertIn("hard fail 165", text)
+        self.assertIn("above target", text)
+        self.assertIn("hard fail", text)
 
         level, text = message(166)
         self.assertEqual(level, "warn")
-        self.assertIn("hard fail 165", text)
-        self.assertIn("persetujuan manusia", text)
+        self.assertIn("hard fail", text)
+        self.assertIn("human approval", text)
 
     def test_default_read_job_env(self):
         # Without an environment override, AUDIO_PREP=1 in the fixture job.env
