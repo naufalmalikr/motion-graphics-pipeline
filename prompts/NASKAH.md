@@ -1,178 +1,184 @@
-# Prompt Naskah
+# Narration Prompt
 
-Prompt untuk menghasilkan naskah explainer 60 detik.
+Prompt for producing 60-second explainer narration.
 
-| Film | Target kata | Hard fail |
+| Film | Target words | Hard fail |
 |---|---|---|
-| **60 detik** | **150–158 kata** | **>165 kata** |
+| **60 seconds** | **150–158 words** | **>165 words** |
 
-## Cek cepat sebelum TTS
+## Quick check before TTS
 
-Jalankan dari root repo:
+Run from the repo root:
 
 ```bash
 python scripts/check_narration.py --production production/<slug>
 python scripts/check_narration.py --production production/<slug> --strict
 ```
 
-`--strict` menggagalkan CTA, pembuka bukan hook, dan angka bersatuan yang tidak
-ada di `facts.md`. Script ini tidak menilai loop; loop dicek manusia di Gate 4.
-Angka durasi di script adalah **estimasi** kata/pace, bukan hasil render.
+`--strict` fails CTA, an opening that is not a hook, and numbers with units that
+are not in `facts.md`. This script does not judge the loop; the human checks the
+loop at Gate 4. The duration figures in the script are **estimates** from
+words/pace, not render output.
 
 ---
 
-## Prompt riset + naskah (satu tembakan)
+## Research + narration prompt (one shot)
 
-Target: **film 60 detik, 150–158 kata**. Pace target ~154 WPM (edge-tts
+Target: **60-second film, 150–158 words**. Target pace ~154 WPM (edge-tts
 `--rate +15%`).
 
 ```
-Kamu penulis naskah video pendek edukasi berbahasa Indonesia. Gaya: padat,
-konkret, tanpa basa-basi. Audiens: orang awam yang penasaran "kok bisa?".
+You write narration for short educational videos in Bahasa Indonesia. Style: dense,
+concrete, no filler. Audience: laypeople who are curious "how can that be?".
 
-TOPIK: {topik}
+TOPIC: {topic}
 
-TUGAS:
+TASK:
 
-1. RISET. Cari fakta teknis tentang topik ini. Untuk tiap angka, tentukan
-   sumbernya dan beri label:
-   - RESMI: buku manual, datasheet, standar (SNI, IEC), brosur pabrikan
-   - MEDIA: artikel, review, video (kurang kredibel)
-   - DIMODELKAN: perhitunganmu sendiri (TIDAK boleh ditulis sebagai fakta di layar)
+1. RESEARCH. Find technical facts about this topic. For each number, determine
+   its source and give it a label:
+   - RESMI: manuals, datasheets, standards (SNI, IEC), manufacturer brochures
+   - MEDIA: articles, reviews, videos (less credible)
+   - DIMODELKAN: your own calculation (must NOT be written as fact on screen)
 
-2. PILIH SATU PERTANYAAN. Bukan "segala hal tentang X". Satu pertanyaan yang
-   bisa dijawab tuntas dalam 60 detik.
+2. CHOOSE ONE QUESTION. Not "everything about X". One question that can be
+   answered completely in 60 seconds.
 
-3. TULIS NASKAH 150-158 kata untuk film 60 detik. Struktur:
-   - HOOK (1-2 kalimat, maksimal 8 kata pertama): pilih satu dari
-     (a) pertanyaan "kok bisa / kenapa / gimana caranya" tentang benda konkret,
-     (b) pengalaman yang pernah dialami penonton, (c) "bayangkan jika ...".
-     Bukan judul, bukan sapaan.
-   - SEBAB (2-3 kalimat): kenapa ini terjadi. Satu istilah teknis per kalimat,
-     langsung dijelaskan.
-   - MEKANISME (2-3 kalimat): bagaimana bagian-bagiannya bekerja. Sebut nama
-     bagian asli dan angka asli kalau ada.
-   - AKIBAT (1 kalimat): hasil akhirnya.
-   - LOOP (1 kalimat): reframe "bukan X, tapi Y", lalu kaitkan ke objek di
-     hook. Harus bisa disambung mulus ke kalimat pertama.
+3. WRITE 150-158 WORDS OF NARRATION for a 60-second film. Structure:
+   - HOOK (1-2 sentences, first 8 words at most): pick one of
+     (a) a "kok bisa / kenapa / gimana caranya" question about a concrete object,
+     (b) an experience the viewer has had, (c) "bayangkan jika ...".
+     Not a title, not a greeting.
+   - CAUSE (2-3 sentences): why this happens. One technical term per sentence,
+     explained immediately.
+   - MECHANISM (2-3 sentences): how the parts work. Name the real parts and
+     real numbers if available.
+   - EFFECT (1 sentence): the end result.
+   - LOOP (1 sentence): reframe "bukan X, tapi Y", then connect back to the
+     object in the hook. Must join smoothly to the first sentence.
 
-GAYA:
-- Satu objek, satu mekanisme. Jangan membuat daftar fakta.
-- Ritme pendek-panjang: setiap 2-3 kalimat penjelas, sisipkan satu kalimat
-  pendek (<=8 kata). Kalimat penjelas umumnya 10-15 kata, maksimal 18 kata.
-- Kata sambung sebab-akibat: karena, ketika/saat, sehingga, tapi.
-- Nama bagian asli lebih penting daripada angka. Maksimal 1-2 angka per
-  naskah, dan hanya kalau angka itu mengejutkan atau menjelaskan skala.
-- Tone impersonal, percaya diri. Tanpa "sangat", "banget", "sekali".
+STYLE:
+- One object, one mechanism. Do not make a list of facts.
+- Short-long rhythm: every 2-3 explanatory sentences, insert one short sentence
+  (<=8 words). Explanatory sentences are usually 10-15 words, 18 words max.
+- Cause-effect connectives: karena, ketika/saat, sehingga, tapi.
+- Real part names matter more than numbers. At most 1-2 numbers per narration,
+  and only if the number is surprising or explains scale.
+- Impersonal, confident tone. No "sangat", "banget", "sekali".
 
-ATURAN KERAS:
-- Tanpa "hai guys", "jadi gini", "oke", "nah". Langsung.
-- Tanpa kata "bedah" dan turunannya (dibedah, membedah, bedahwarna),
-  tanpa nama brand. Pakai kata netral: dibongkar, dibuka, dijelaskan.
-- Setiap istilah teknis dijelaskan di kalimat yang sama.
-- Tidak ada ajakan follow/like di dalam naskah.
-- Kata kerja aktif, kalimat utuh.
+HARD RULES:
+- No "hai guys", "jadi gini", "oke", "nah". Get to the point.
+- No word "bedah" or its derivatives (dibedah, membedah, bedahwarna),
+  no brand names. Use neutral words: dibongkar, dibuka, dijelaskan.
+- Every technical term is explained in the same sentence.
+- No follow/like request inside the narration.
+- Active verbs, complete sentences.
 
-BALAS dengan format:
+REPLY with the format:
 
-## FAKTA
-| Fakta | Angka | Label | Sumber |
+## FACTS
+| Fact | Number | Label | Source |
 |---|---|---|---|
 | ... | ... | RESMI/MEDIA/DIMODELKAN | ... |
 
-## NASKAH
-<naskah 150-158 kata untuk 60 detik, satu paragraf>
+## NARRATION
+<narration, 150-158 words for 60 seconds, one paragraph, in Bahasa Indonesia>
 
-## EJAAN TTS
+## TTS SPELLING
 ```json
 {
-  "kata di naskah": "cara baca"
+  "word in narration": "pronunciation"
 }
 ```
 
-## CATATAN
-- jumlah kata: <n> (target 150-158 untuk 60 detik)
-- estimasi durasi: <n> detik
-- istilah teknis yang dijelaskan: <list>
+## NOTES
+- word count: <n> (target 150-158 for 60 seconds)
+- estimated duration: <n> seconds
+- technical terms explained: <list>
+```
+
+The three source labels RESMI/MEDIA/DIMODELKAN are data values and stay in
+Bahasa Indonesia because `check_narration.py`, `facts.md`, and the judge rubric
+parse them. The narration is written in Bahasa Indonesia; the surrounding
+instructions and section labels are in English.
+
+---
+
+## Narration validation prompt (after getting a draft)
+
+```
+You are a strict editor. This is the narration for a 60-second video:
+
+{narration}
+
+Check it, and reply with the list of violations ONLY (if none, write "clean"):
+
+1. Are there filler words? (jadi gini, nah, oke, guys, sangat, banget, sekali)
+2. Is there a technical term that is NOT explained in the same sentence?
+3. Is there a sentence > 18 words?
+4. Is there a number without a unit?
+5. Is there a claim without a checkable source?
+6. How many words? (150-158 for 60 seconds; hard fail >165)
+7. Can the last sentence be joined to the first sentence?
+
+Reply format:
+- [number] problematic sentence → suggested fix
 ```
 
 ---
 
-## Prompt validasi naskah (setelah dapat draft)
+## Topic selection prompt (if there is no idea yet)
 
 ```
-Kamu editor keras. Ini naskah video 60 detik:
+You are an educational content producer. Propose 5 "how it works" video topics
+for an Indonesian audience.
 
-{naskah}
+CRITERIA for each topic:
+- An object found in almost every Indonesian home
+- Priced below Rp500 thousand (viewers feel this is about them)
+- Has an interesting internal mechanism when taken apart
+- Can be answered in 60 seconds
+- Has one surprising number that can be checked
 
-Periksa, dan balas dengan daftar pelanggaran SAJA (kalau tidak ada, tulis "bersih"):
+For each topic, give:
+- Title (question form, max 8 words)
+- Core question (one sentence)
+- 3 key facts + source label
+- 3D model difficulty (1-5, 1 = a simple open-source model already exists)
+- Viral potential score (1-10) + short reason
 
-1. Ada kata pengisi? (jadi gini, nah, oke, guys, sangat, banget, sekali)
-2. Ada istilah teknis yang TIDAK dijelaskan di kalimat yang sama?
-3. Ada kalimat > 18 kata?
-4. Ada angka tanpa satuan?
-5. Ada klaim tanpa sumber yang bisa dicek?
-6. Berapa kata? (150-158 untuk 60 detik; hard fail >165)
-7. Apakah kalimat terakhir bisa disambung ke kalimat pertama?
+Sort from easiest to make but with the biggest potential.
 
-Format balasan:
-- [nomor] kalimat bermasalah → perbaikan yang disarankan
+Reply as a markdown table.
 ```
 
----
+Pick one with **low 3D difficulty but a high viral score**. Do not start with a
+complicated film.
 
-## Prompt pemilihan topik (kalau belum ada ide)
+### If there is already published-performance data
 
-```
-Kamu produser konten edukasi. Usulkan 5 topik video "how it works" untuk
-audiens Indonesia.
-
-KRITERIA tiap topik:
-- Benda yang ada di hampir semua rumah Indonesia
-- Harganya di bawah Rp500 ribu (penonton merasa ini soal dirinya)
-- Ada mekanisme internal yang menarik saat dibongkar
-- Bisa dijawab dalam 60 detik
-- Ada satu angka mengejutkan yang bisa dicek
-
-Untuk tiap topik, beri:
-- Judul (bentuk pertanyaan, maks 8 kata)
-- Pertanyaan inti (satu kalimat)
-- 3 fakta kunci + label sumber
-- Tingkat kesulitan model 3D (1-5, 1 = model open source sederhana sudah ada)
-- Skor potensi viral (1-10) + alasan singkat
-
-Urutkan dari yang paling mudah dibuat tapi paling besar potensinya.
-
-Balas sebagai tabel markdown.
-```
-
-Pilih yang **kesulitan 3D rendah tapi skor viral tinggi**. Film pertama
-jangan yang rumit.
-
-### Kalau sudah ada data tayang
-
-Kalau `production/*/performance.md` ada, jalankan dulu:
+If `production/*/performance.md` exists, run this first:
 
 ```bash
 python scripts/performance.py
 ```
 
-Pakai ranking **retensi** dan **average watch** sebagai masukan: bandingkan
-film pada umur tayang yang sama, bukan angka absolut. Topik yang polanya mirip
-dengan film beretensi tinggi boleh diprioritaskan; topik yang mirip film
-beretensi rendah jangan diulang tanpa alasan baru. Data ini masukan, bukan
-jaminan — jangan menjanjikan views di naskah atau caption.
+Use the **retention** and **average watch** ranking as input: compare films at
+the same age since publication, not absolute numbers. Topics whose pattern
+resembles high-retention films may be prioritized; topics that resemble
+low-retention films should not be repeated without a new reason. This data is
+input, not a guarantee — do not promise views in the narration or caption.
 
 ---
 
-## Catatan
+## Notes
 
-- **Film 60 detik:** naskah **150-158 kata**; **hard fail >165 kata**. Estimasi
-  kerja memakai pace **2,57 kata/detik** (154 WPM) + tail 0,4 detik, dan tetap
-  harus diukur ulang dari audio/render sebenarnya.
-- Pace 154 WPM diukur dari edge-tts `id-ID-ArdiNeural --rate +15%`: 150 kata
-  menjadi 58,34 detik. Kalau audionya masih terlalu panjang, cek dulu jumlah
-  kata dan `spelling.json`; jangan langsung menaikkan tempo. Kalau terlalu
-  pendek, turunkan `--rate` ke +10% setelah dicek manusia.
-- Simpan semua naskah yang pernah dibuat. Setelah 20 film, kamu bisa lihat
-  pola mana yang performanya bagus.
+- **60-second film:** narration **150-158 words**; **hard fail >165 words**.
+  The working estimate uses a pace of **2.57 words/second** (154 WPM) + a 0.4 s
+  tail, and still has to be re-measured from the actual audio/render.
+- 154 WPM was measured from edge-tts `id-ID-ArdiNeural --rate +15%`: 150 words
+  became 58.34 seconds. If the audio is still too long, check the word count and
+  `spelling.json` first; do not immediately raise the tempo. If it is too short,
+  lower `--rate` to +10% after a human check.
+- Keep every narration ever written. After 20 films, you can see which patterns
+  perform well.

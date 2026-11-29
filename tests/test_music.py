@@ -110,7 +110,7 @@ class TestSchema(unittest.TestCase):
             music.validate(self.load({
                 "music": {"file": "assets/music/tidak-ada.mp3"},
             }), self.root)
-        self.assertIn("tidak ditemukan", str(ctx.exception))
+        self.assertIn("not found", str(ctx.exception))
 
     def test_missing_file_allow_missing(self):
         data = self.load({"music": {"file": "assets/music/tidak-ada.mp3"}})
@@ -124,7 +124,7 @@ class TestSchema(unittest.TestCase):
                 "sfx": [{"file": "assets/sfx/klik.wav",
                          "at": 1.0, "anchor": "S01 printer"}],
             }), self.root)
-        self.assertIn("tepat satu", str(ctx.exception))
+        self.assertIn("exactly one", str(ctx.exception))
 
     def test_sfx_without_time_rejected(self):
         with self.assertRaises(music.MusikError):
@@ -143,7 +143,7 @@ class TestSchema(unittest.TestCase):
             music.validate(self.load({
                 "music": {"file": "assets/music/bed.mp3", "gain": -18},
             }), self.root)
-        self.assertIn("tidak dikenal", str(ctx.exception))
+        self.assertIn("unknown key", str(ctx.exception))
 
     def test_absolute_and_dotdot_path_rejected(self):
         for bad in ("/etc/passwd.mp3", "../rahasia.mp3"):

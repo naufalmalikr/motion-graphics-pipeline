@@ -72,8 +72,8 @@ class DocsConsistencyTest(unittest.TestCase):
             text = self._read(path)
             name = str(path.relative_to(ROOT))
             with self.subTest(file=name):
-                self.assertIn("di mana", text)
-                self.assertIn("sekitarnya", text)
+                self.assertIn("where", text)
+                self.assertIn("surroundings", text)
 
     def test_checkpoints_use_real_commands(self) -> None:
         for path in CHECKPOINT_FILES:

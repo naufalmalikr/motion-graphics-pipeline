@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""sfx_default.py — cue SFX default untuk produksi baru (tanpa musik).
+"""sfx_default.py — default SFX cues for a new production (no music).
 
-Kebijakan default sengaja konservatif dan terikat ke visual:
+The default policy is deliberately conservative and tied to the visuals:
 
-- satu tick halus saat setiap label overlay muncul (`01-research/labels.json`);
-- satu thump rendah di awal kalimat terakhir (punchline).
+- one soft tick when each overlay label appears (`01-research/labels.json`);
+- one low thump at the start of the last sentence (punchline).
 
-Tidak ada whoosh/pop otomatis: tanpa melihat cut visual, bunyi transisi
-mudah salah tempat. Aset lain di `05-overlay/assets/sfx/` tetap tersedia
-untuk cue manual di `music.json`.
+No automatic whoosh/pop: without seeing the visual cut, transition sounds
+land in the wrong place easily. Other assets in `05-overlay/assets/sfx/` stay
+available for manual cues in `music.json`.
 
-Skrip ini hanya menulis `05-overlay/music.json` kalau file itu belum ada.
-File yang sudah diedit manusia tidak pernah ditimpa tanpa `--force`.
-Kalau `words.json` atau aset belum ada, skrip keluar 0 dengan peringatan:
-finalisasi tetap bisa jalan sebagai narasi saja, bukan gagal karena SFX.
+This script only writes `05-overlay/music.json` when that file does not exist
+yet. A file a human has already edited is never overwritten without
+`--force`. If `words.json` or the asset is missing, the script exits 0 with a
+warning: finalization can still run as narration only, rather than fail over
+SFX.
 
 CLI:
 
@@ -52,19 +53,19 @@ def _load_labels(root: Path) -> list[dict]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as e:
-        print(f"⚠️  sfx default: {path} tidak bisa dibaca ({e}); "
-              "label tick dilewati.", file=sys.stderr)
+        print(f"⚠️  sfx default: cannot read {path} ({e}); "
+              "label tick skipped.", file=sys.stderr)
         return []
     labels = data.get("labels") if isinstance(data, dict) else data
     if not isinstance(labels, list):
-        print(f"⚠️  sfx default: {path}: 'labels' bukan list; "
-              "label tick dilewati.", file=sys.stderr)
+        print(f"⚠️  sfx default: {path}: 'labels' is not a list; "
+              "label tick skipped.", file=sys.stderr)
         return []
     return [x for x in labels if isinstance(x, dict)]
 
 
 def _label_cue(lab: dict, C: cue_mod.Cues) -> dict | None:
-    """Satu cue tick dari satu label; None kalau anchor tidak bisa dipakai."""
+    """One tick cue from one label; None when the anchor cannot be used."""
     text = str(lab.get("text", "")).strip()
     anchor = str(lab.get("anchor", "")).strip()
     if not anchor or anchor.upper() in ("END", "TOTAL", "$END"):
@@ -72,7 +73,7 @@ def _label_cue(lab: dict, C: cue_mod.Cues) -> dict | None:
     try:
         offset = float(lab.get("offset", 0.0))
     except (TypeError, ValueError):
-        print(f"⚠️  sfx default: label {text!r}: offset bukan angka; dilewati.",
+        print(f"⚠️  sfx default: label {text!r}: offset is not a number; skipped.",
               file=sys.stderr)
         return None
 
@@ -84,7 +85,7 @@ def _label_cue(lab: dict, C: cue_mod.Cues) -> dict | None:
             time = C.T(sid, word) if word else C.sentence(sid)
         except (KeyError, SystemExit, ValueError) as e:
             print(f"⚠️  sfx default: label {text!r}: anchor {anchor!r} "
-                  f"tidak ditemukan ({e}); dilewati.", file=sys.stderr)
+                  f"not found ({e}); skipped.", file=sys.stderr)
             return None
         time_abs = float(time) + offset
         if time_abs < 0:
@@ -98,12 +99,12 @@ def _label_cue(lab: dict, C: cue_mod.Cues) -> dict | None:
         cue["offset"] = round(offset, 3)
         cue["_time"] = time_abs
     else:
-        # Frasa lintas SID / teks bebas: resolusi ke detik absolut.
+        # Cross-SID phrase / free text: resolve to absolute seconds.
         try:
             time = C.phrase(anchor)
         except (KeyError, SystemExit, ValueError) as e:
-            print(f"⚠️  sfx default: label {text!r}: frasa {anchor!r} "
-                  f"tidak ditemukan ({e}); dilewati.", file=sys.stderr)
+            print(f"⚠️  sfx default: label {text!r}: phrase {anchor!r} "
+                  f"not found ({e}); skipped.", file=sys.stderr)
             return None
         time_abs = max(0.0, float(time) + offset)
         cue = {
@@ -117,19 +118,20 @@ def _label_cue(lab: dict, C: cue_mod.Cues) -> dict | None:
 
 
 def build_cues(root: Path) -> list[dict] | None:
-    """Daftar cue siap tulis, atau None kalau tidak ada yang bisa dibuat."""
+    """List of cues ready to write, or None when nothing can be built."""
     overlay = root / "05-overlay"
     for rel in (TICK_FILE, THUMP_FILE):
         if not (overlay / rel).is_file():
-            print(f"⚠️  sfx default: {overlay / rel} tidak ada; "
-                  "SFX default dilewati. Salin kit dari template/05-overlay/"
-                  "assets/sfx/ atau set SFX_DEFAULT=0.", file=sys.stderr)
+            print(f"⚠️  sfx default: {overlay / rel} does not exist; "
+                  "default SFX skipped. Copy the kit from "
+                  "template/05-overlay/assets/sfx/ or set SFX_DEFAULT=0.",
+                  file=sys.stderr)
             return None
 
     words = root / "04-audio" / "words.json"
     if not words.is_file():
-        print("⚠️  sfx default: 04-audio/words.json belum ada; "
-              "SFX default dilewati.", file=sys.stderr)
+        print("⚠️  sfx default: 04-audio/words.json does not exist yet; "
+              "default SFX skipped.", file=sys.stderr)
         return None
     script = root / "04-audio" / "script.json"
     try:
@@ -138,8 +140,8 @@ def build_cues(root: Path) -> list[dict] | None:
             script_path=script if script.is_file() else None,
         )
     except (KeyError, SystemExit, ValueError, OSError) as e:
-        print(f"⚠️  sfx default: words.json tidak siap ({e}); "
-              "SFX default dilewati.", file=sys.stderr)
+        print(f"⚠️  sfx default: words.json is not ready ({e}); "
+              "default SFX skipped.", file=sys.stderr)
         return None
 
     labels = _load_labels(root)
@@ -156,11 +158,11 @@ def build_cues(root: Path) -> list[dict] | None:
         tick.append(cue)
 
     if len(tick) > MAX_TICK:
-        print(f"⚠️  sfx default: {len(tick)} label; hanya {MAX_TICK} tick "
-              "pertama yang dipakai.", file=sys.stderr)
+        print(f"⚠️  sfx default: {len(tick)} labels; only the first "
+              f"{MAX_TICK} ticks are used.", file=sys.stderr)
         tick = tick[:MAX_TICK]
 
-    # Punchline: awal kalimat terakhir.
+    # Punchline: the start of the last sentence.
     thump = None
     if C.sentences:
         sid_end = max(C.sentences,
@@ -172,7 +174,7 @@ def build_cues(root: Path) -> list[dict] | None:
             "gain_db": THUMP_GAIN_DB,
             "_time": float(C.sentence(sid_end)) + THUMP_OFFSET,
         }
-        # Jangan menumpuk tick dan thump di titik yang sama.
+        # Do not stack a tick and the thump at the same point.
         limit = thump["_time"]
         tick = [c for c in tick
                 if abs(float(c.get("_time", -99)) - limit) > DISTANCE_THUMP]
@@ -186,17 +188,17 @@ def build_cues(root: Path) -> list[dict] | None:
 
     result = tick + ([thump] if thump else [])
     if not result:
-        print("⚠️  sfx default: tidak ada label/kalimat untuk diberi SFX; "
-              "dilewati.", file=sys.stderr)
+        print("⚠️  sfx default: no labels/sentences to give SFX; "
+              "skipped.", file=sys.stderr)
         return None
 
-    # Validasi schema + resolusi anchor sebelum menulis apa pun.
+    # Validate the schema + resolve anchors before writing anything.
     data = {"sfx": result}
     try:
         norm = music.validate(data, root)
         music.resolve_sfx(norm, C, duration=C.dur)
     except (music.MusikError, KeyError, SystemExit) as e:
-        print(f"⚠️  sfx default: cue tidak valid ({e}); tidak ditulis.",
+        print(f"⚠️  sfx default: invalid cue ({e}); not written.",
               file=sys.stderr)
         return None
     return result
@@ -206,7 +208,7 @@ def write(root: Path, cue: list[dict], *, force: bool = False,
           dry_run: bool = False) -> bool:
     path = root / "05-overlay" / "music.json"
     if path.exists() and not force:
-        print(f"i️  SFX default: {path} sudah ada; tidak diubah.")
+        print(f"i️  SFX default: {path} already exists; not changed.")
         return False
     text = json.dumps({"sfx": cue}, indent=2, ensure_ascii=False) + "\n"
     if dry_run:
@@ -214,20 +216,20 @@ def write(root: Path, cue: list[dict], *, force: bool = False,
         return True
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
-    print(f"→ SFX default: {len(cue)} cue ditulis ke {path} "
-          "(tick label + thump punchline).")
+    print(f"→ SFX default: {len(cue)} cues written to {path} "
+          "(label tick + punchline thump).")
     return True
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
-        description="Buat music.json default: tick label + thump punchline.")
+        description="Create a default music.json: label tick + punchline thump.")
     parser.add_argument("--production", metavar="DIR",
-                        help="Folder produksi (default: folder aktif)")
+                        help="Production folder (default: current folder)")
     parser.add_argument("--force", action="store_true",
-                        help="timpa music.json yang sudah ada")
+                        help="overwrite an existing music.json")
     parser.add_argument("--dry-run", action="store_true",
-                        help="cetak JSON, jangan tulis file")
+                        help="print the JSON, do not write a file")
     args = parser.parse_args(argv)
 
     root = Path(args.production).resolve() if args.production \

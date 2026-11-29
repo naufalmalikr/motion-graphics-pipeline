@@ -1,34 +1,34 @@
 #!/usr/bin/env bash
-# 02_render_plate.sh — render frame plat dari scene.blend
+# 02_render_plate.sh — render plate frames from scene.blend
 #
-# Pakai (dari folder produksi):
-#   bash ../../scripts/02_render_plate.sh                  # render penuh
-#   bash ../../scripts/02_render_plate.sh --resume         # lanjutkan render terputus
-#   bash ../../scripts/02_render_plate.sh --range 6-6      # render satu rentang saja
-#   bash ../../scripts/02_render_plate.sh --dry-run ...    # cetak rencana, tidak render
+# Usage (from the production folder):
+#   bash ../../scripts/02_render_plate.sh                  # full render
+#   bash ../../scripts/02_render_plate.sh --resume         # continue an interrupted render
+#   bash ../../scripts/02_render_plate.sh --range 6-6      # render one range only
+#   bash ../../scripts/02_render_plate.sh --dry-run ...    # print the plan, do not render
 #
-# Opsi:
-#   --resume      Lewati frame yang sudah ada, HANYA kalau manifest cocok:
-#                 sha256 scene.blend + jumlah frame + fps + samples sama, dan
-#                 plate tidak ditandai partial. Tanpa manifest = render penuh
-#                 (dengan peringatan).
-#   --range A-B   Render hanya frame A–B. Frame sebelumnya di rentang itu dipindah ke
-#                 03-plate.old/<timestamp>/ sebelum render (tidak dihapus).
-#   --dry-run     Cetak rencana: frame yang dirender, arsip, isi manifest.
-#                 Tidak memindahkan frame, tidak merender, tidak menulis
-#                 manifest. Metadata scene tetap dibaca lewat Blender.
-#   --force       Izinkan render penuh non-interaktif saat hash scene berubah,
-#                 dan izinkan --clean-old. Tanpa ini, perubahan hash di TTY
-#                 minta konfirmasi; di non-TTY script berhenti dengan pesan.
-#   --clean-old   Hapus frame sebelumnya, bukan arsipkan. Hanya berlaku bersama
-#                 --force.
-#   -h, --help    Bantuan.
+# Options:
+#   --resume      Skip frames that already exist, ONLY when the manifest matches:
+#                 sha256 of scene.blend + frame count + fps + samples equal, and
+#                 the plate is not marked partial. No manifest = full render
+#                 (with a warning).
+#   --range A-B   Render only frames A–B. Earlier frames in that range are moved
+#                 to 03-plate.old/<timestamp>/ before rendering (not deleted).
+#   --dry-run     Print the plan: frames rendered, archive, manifest contents.
+#                 It does not move frames, does not render, does not write the
+#                 manifest. Scene metadata is still read through Blender.
+#   --force       Allow a non-interactive full render when the scene hash
+#                 changed, and allow --clean-old. Without this, a hash change on
+#                 a TTY asks for confirmation; on a non-TTY the script stops.
+#   --clean-old   Delete the previous frames instead of archiving. Only valid
+#                 together with --force.
+#   -h, --help    Help.
 #
-# Manifest: 03-plate/manifest.json (ditulis atomik), berisi:
+# Manifest: 03-plate/manifest.json (written atomically), containing:
 #   scene_sha256, frames, fps, samples, first, last, started_at, finished_at,
 #   blender, mode ("full" | "range" | "resume"), partial, ranges.
-#   partial=true berarti plate campuran (sebagian frame dari scene sebelumnya),
-#   sehingga --resume berikutnya tidak boleh melompati frame.
+#   partial=true means a mixed plate (some frames from the previous scene), so a
+#   later --resume must not skip frames.
 #
 # Output: 03-plate/f_0001.png, f_0002.png, ...
 
@@ -48,7 +48,7 @@ DRY_RUN=0
 RANGES=()
 
 usage() {
-  sed -n '2,34p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,37p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -58,21 +58,21 @@ while [[ $# -gt 0 ]]; do
     --force) FORCE=1; shift ;;
     --clean-old) CLEAN_OLD=1; shift ;;
     --range)
-      [[ $# -ge 2 ]] || { echo "ERROR: --range butuh nilai A-B." >&2; exit 1; }
+      [[ $# -ge 2 ]] || { echo "ERROR: --range needs an A-B value." >&2; exit 1; }
       RANGES+=("$2"); shift 2 ;;
     --range=*) RANGES+=("${1#--range=}"); shift ;;
     -h|--help) usage; exit 0 ;;
-    *) echo "ERROR: argumen/opsi tidak dikenal: $1" >&2; exit 1 ;;
+    *) echo "ERROR: unknown argument/option: $1" >&2; exit 1 ;;
   esac
 done
 
 if [[ ${#RANGES[@]} -gt 1 ]]; then
-  echo "ERROR: hanya satu --range per pemanggilan." >&2
-  echo "Untuk beberapa rentang sekaligus pakai: bash ../../scripts/rerender_plate.sh --range A-B --range C-D" >&2
+  echo "ERROR: only one --range per invocation." >&2
+  echo "For several ranges at once use: bash ../../scripts/rerender_plate.sh --range A-B --range C-D" >&2
   exit 1
 fi
 if [[ ${#RANGES[@]} -eq 1 && $RESUME -eq 1 ]]; then
-  echo "ERROR: --range dan --resume tidak bisa dipakai bersama." >&2
+  echo "ERROR: --range and --resume cannot be used together." >&2
   exit 1
 fi
 
@@ -80,13 +80,13 @@ RANGE_A=""
 RANGE_B=""
 if [[ ${#RANGES[@]} -eq 1 ]]; then
   if [[ ! ${RANGES[0]} =~ ^([0-9]+)-([0-9]+)$ ]]; then
-    echo "ERROR: --range harus berbentuk A-B, mis. 6-6 atau 120-240." >&2
+    echo "ERROR: --range must be shaped A-B, e.g. 6-6 or 120-240." >&2
     exit 1
   fi
   RANGE_A=$((10#${BASH_REMATCH[1]}))
   RANGE_B=$((10#${BASH_REMATCH[2]}))
   if (( RANGE_A < 1 || RANGE_B < RANGE_A )); then
-    echo "ERROR: rentang tidak valid: $RANGE_A-$RANGE_B." >&2
+    echo "ERROR: invalid range: $RANGE_A-$RANGE_B." >&2
     exit 1
   fi
 fi
@@ -99,10 +99,10 @@ ARCHIVE_ROOT="$ROOT/03-plate.old"
 
 if [[ ! -f "$BLEND" ]]; then
   if (( DRY_RUN )); then
-    echo "⚠️  $BLEND tidak ada — dry-run lanjut tanpa metadata scene." >&2
+    echo "⚠️  $BLEND is missing — dry-run continues without scene metadata." >&2
   else
-    echo "ERROR: $BLEND tidak ada." >&2
-    echo "Jalankan dulu: blender -b --python 02-blender/scene.py" >&2
+    echo "ERROR: $BLEND is missing." >&2
+    echo "Run first: blender -b --python 02-blender/scene.py" >&2
     exit 1
   fi
 fi
@@ -128,8 +128,8 @@ blender_version() {
   fi
 }
 
-# Baca first/last/fps/samples dari scene.blend lewat satu load Blender.
-# Mengembalikan 1 kalau metadata tidak bisa dibaca.
+# Read first/last/fps/samples from scene.blend with a single Blender load.
+# Returns 1 when the metadata cannot be read.
 detect_meta() {
   command -v blender >/dev/null 2>&1 || return 1
   [[ -f "$BLEND" ]] || return 1
@@ -164,8 +164,8 @@ else:
 PY
 }
 
-# Manifest cocok kalau hash, frame count, fps, dan samples sama, dan plate
-# tidak ditandai campuran.
+# The manifest matches when hash, frame count, fps, and samples are equal and
+# the plate is not marked mixed.
 manifest_matches() {
   [[ -f "$MANIFEST" ]] || return 1
   local mh mf mfp ms mp
@@ -199,13 +199,13 @@ next_archive_dir() {
   echo "$dest"
 }
 
-# Pindahkan (bukan hapus) frame di rentang a–b ke folder arsip baru.
-# a=0,b=999999999 berarti semua frame.
+# Move (not delete) frames in range a–b to a new archive folder.
+# a=0,b=999999999 means every frame.
 archive_range() {
   local a=$1 b=$2 dest moved=0 f name num
   dest=$(next_archive_dir)
   if (( DRY_RUN )); then
-    echo "  [dry-run] arsipkan frame $a–$b ke $dest/"
+    echo "  [dry-run] archive frames $a–$b to $dest/"
     return 0
   fi
   for f in "$OUT_DIR"/f_*.png; do
@@ -221,14 +221,14 @@ archive_range() {
     fi
   done
   if (( moved > 0 )); then
-    echo "→ $moved frame sebelumnya diarsipkan ke $dest/"
+    echo "→ $moved previous frames archived to $dest/"
   fi
 }
 
 delete_range() {
   local a=$1 b=$2 f name num deleted=0
   if (( DRY_RUN )); then
-    echo "  [dry-run] hapus frame $a–$b (--clean-old)"
+    echo "  [dry-run] delete frames $a–$b (--clean-old)"
     return 0
   fi
   for f in "$OUT_DIR"/f_*.png; do
@@ -243,26 +243,26 @@ delete_range() {
     fi
   done
   if (( deleted > 0 )); then
-    echo "→ $deleted frame sebelumnya dihapus (--clean-old --force)"
+    echo "→ $deleted previous frames deleted (--clean-old --force)"
   fi
 }
 
 confirm_or_die() {
-  local pesan=$1 jawab
+  local message=$1 answer
   if (( FORCE )); then
     return 0
   fi
   if [[ -t 0 ]]; then
-    read -r -p "$pesan [y/N] " jawab
-    if [[ "$jawab" == "y" || "$jawab" == "Y" ]]; then
+    read -r -p "$message [y/N] " answer
+    if [[ "$answer" == "y" || "$answer" == "Y" ]]; then
       return 0
     fi
-    echo "Dibatalkan." >&2
+    echo "Cancelled." >&2
     exit 1
   fi
-  echo "ERROR: $pesan" >&2
-  echo "Jalankan ulang dengan --force untuk melanjutkan tanpa prompt," >&2
-  echo "atau pakai --range A-B kalau hanya ingin merender sebagian." >&2
+  echo "ERROR: $message" >&2
+  echo "Re-run with --force to continue without a prompt," >&2
+  echo "or use --range A-B if you only want to render part of it." >&2
   exit 1
 }
 
@@ -274,7 +274,7 @@ write_manifest() {
   ver=$(blender_version)
   ver=${ver//\"/}
   if (( DRY_RUN )); then
-    echo "  [dry-run] tulis $MANIFEST:"
+    echo "  [dry-run] write $MANIFEST:"
     echo "    scene_sha256=$SCENE_SHA frames=$FRAMES fps=$FPS samples=$SAMPLES"
     echo "    first=$FIRST last=$LAST video=$((FRAMES - 1)) guard=$LAST mode=$mode partial=$partial"
     return 0
@@ -303,7 +303,7 @@ JSON
 
 render_full() {
   local started=$1
-  echo "→ Render semua frame ($FIRST–$LAST, ${FRAMES} frame, ${FPS}fps, ${SAMPLES} samples)"
+  echo "→ Render every frame ($FIRST–$LAST, ${FRAMES} frames, ${FPS}fps, ${SAMPLES} samples)"
   if (( ! DRY_RUN )); then
     blender -b "$BLEND" -o "$OUT_DIR/f_####" -F PNG --enable-autoexec -a
   else
@@ -314,17 +314,17 @@ render_full() {
 
 render_one_range() {
   local a=$1 b=$2 started=$3
-  echo "→ Render frame $a–$b"
+  echo "→ Render frames $a–$b"
   if (( ! DRY_RUN )); then
     blender -b "$BLEND" -o "$OUT_DIR/f_####" -F PNG --enable-autoexec -s "$a" -e "$b" -a
   else
     echo "  [dry-run] blender -b scene.blend -o 03-plate/f_#### -F PNG -s $a -e $b -a"
   fi
-  echo "  (manifest ditulis setelah render selesai)"
+  echo "  (manifest written after the render finishes)"
 }
 
 # ---------------------------------------------------------------
-# Metadata scene
+# Scene metadata
 # ---------------------------------------------------------------
 SCENE_SHA=$(scene_sha)
 FIRST=1
@@ -342,30 +342,30 @@ elif [[ -f "$MANIFEST" ]]; then
   LAST=$(manifest_get last || echo 0)
   FPS=$(manifest_get fps || echo 30)
   SAMPLES=$(manifest_get samples || echo 0)
-  echo "⚠️  Metadata scene tidak terbaca; memakai nilai manifest lama." >&2
+  echo "⚠️  Scene metadata unreadable; using the old manifest values." >&2
 else
-  echo "⚠️  Metadata scene tidak terbaca (blender/scene.blend tidak tersedia)." >&2
-  echo "    Nilai frame/fps/samples di manifest akan 0/30/0." >&2
+  echo "⚠️  Scene metadata unreadable (blender/scene.blend unavailable)." >&2
+  echo "    The frame/fps/samples values in the manifest will be 0/30/0." >&2
 fi
 
 if ! [[ "$FIRST" =~ ^[0-9]+$ && "$LAST" =~ ^[0-9]+$ && "$FPS" =~ ^[0-9]+$ ]]; then
-  echo "ERROR: metadata scene tidak valid (first=$FIRST last=$LAST fps=$FPS)." >&2
+  echo "ERROR: invalid scene metadata (first=$FIRST last=$LAST fps=$FPS)." >&2
   exit 1
 fi
 FRAMES=$((LAST - FIRST + 1))
 (( FRAMES > 0 )) || FRAMES=0
 
 EXISTING=$(count_existing)
-echo "→ Scene: ${FRAMES} frame (${FIRST}–${LAST}), ${FPS}fps, ${SAMPLES} samples"
-echo "   sha256: ${SCENE_SHA:-'(tidak ada)'}"
-echo "   frame di 03-plate: $EXISTING"
+echo "→ Scene: ${FRAMES} frames (${FIRST}–${LAST}), ${FPS}fps, ${SAMPLES} samples"
+echo "   sha256: ${SCENE_SHA:-'(none)'}"
+echo "   frames in 03-plate: $EXISTING"
 
 # ---------------------------------------------------------------
 # Mode: range
 # ---------------------------------------------------------------
 if [[ -n "$RANGE_A" ]]; then
   if (( FRAMES > 0 && (RANGE_A < FIRST || RANGE_B > LAST) )); then
-    echo "⚠️  Rentang $RANGE_A–$RANGE_B di luar frame scene ($FIRST–$LAST)." >&2
+    echo "⚠️  Range $RANGE_A–$RANGE_B is outside the scene frames ($FIRST–$LAST)." >&2
   fi
 
   HASH_MATCH=0
@@ -381,13 +381,13 @@ if [[ -n "$RANGE_A" ]]; then
 
   echo "→ Mode: range $RANGE_A–$RANGE_B"
   if (( CLEAN_OLD )); then
-    echo "   Frame sebelumnya di rentang akan dihapus (--clean-old --force)."
+    echo "   Previous frames in the range will be deleted (--clean-old --force)."
   else
-    echo "   Frame sebelumnya di rentang diarsipkan ke 03-plate.old/ dulu."
+    echo "   Previous frames in the range are archived to 03-plate.old/ first."
   fi
   if (( CLEAN_OLD )); then
     if (( ! FORCE )); then
-      echo "ERROR: --clean-old butuh --force (supaya tidak ada penghapusan tak sengaja)." >&2
+      echo "ERROR: --clean-old needs --force (so nothing is deleted by accident)." >&2
       exit 1
     fi
     delete_range "$RANGE_A" "$RANGE_B"
@@ -404,8 +404,8 @@ if [[ -n "$RANGE_A" ]]; then
     PARTIAL="false"
   else
     PARTIAL="true"
-    echo "⚠️  Plate jadi campuran: frame di luar $RANGE_A–$RANGE_B berasal dari scene sebelumnya." >&2
-    echo "    Jangan encode sebelum render penuh kalau scene memang berubah." >&2
+    echo "⚠️  The plate becomes mixed: frames outside $RANGE_A–$RANGE_B come from the previous scene." >&2
+    echo "    Do not encode before a full render if the scene really changed." >&2
   fi
 
   write_manifest "range" "$PARTIAL" "$STARTED" "[[$RANGE_A, $RANGE_B]]"
@@ -413,9 +413,9 @@ if [[ -n "$RANGE_A" ]]; then
   if (( ! DRY_RUN )); then
     COUNT=$(count_existing)
     echo ""
-    echo "✅ Selesai. $COUNT frame di $OUT_DIR"
-    echo "Langkah berikutnya:"
-    echo "  bash ../../scripts/rerender_plate.sh --range $RANGE_A-$RANGE_B   # kalau perlu kontrol"
+    echo "✅ Done. $COUNT frames in $OUT_DIR"
+    echo "Next step:"
+    echo "  bash ../../scripts/rerender_plate.sh --range $RANGE_A-$RANGE_B   # when a control frame is needed"
     echo "  bash ../../scripts/03_encode_plate.sh"
   fi
   exit 0
@@ -426,8 +426,8 @@ fi
 # ---------------------------------------------------------------
 if (( RESUME )); then
   if [[ ! -f "$MANIFEST" ]]; then
-    echo "⚠️  --resume: manifest tidak ada di $MANIFEST." >&2
-    echo "    Tidak bisa memastikan frame sebelumnya cocok; render penuh." >&2
+    echo "⚠️  --resume: no manifest at $MANIFEST." >&2
+    echo "    Cannot confirm the previous frames match; full render." >&2
     STARTED=$(now_iso)
     if (( EXISTING > 0 )); then
       archive_range 0 999999999
@@ -435,18 +435,18 @@ if (( RESUME )); then
     render_full "$STARTED"
     if (( ! DRY_RUN )); then
       echo ""
-      echo "✅ Selesai. $(count_existing) frame di $OUT_DIR"
+      echo "✅ Done. $(count_existing) frames in $OUT_DIR"
     fi
     exit 0
   fi
 
   if ! manifest_matches; then
     MH=$(manifest_get scene_sha256 || true)
-    echo "⚠️  --resume tidak bisa dipakai: manifest tidak cocok." >&2
+    echo "⚠️  --resume cannot be used: the manifest does not match." >&2
     echo "    manifest : sha=${MH:0:12} frames=$(manifest_get frames || true) fps=$(manifest_get fps || true) samples=$(manifest_get samples || true) partial=$(manifest_get partial || true)" >&2
-    echo "    sekarang : sha=${SCENE_SHA:0:12} frames=$FRAMES fps=$FPS samples=$SAMPLES" >&2
+    echo "    now      : sha=${SCENE_SHA:0:12} frames=$FRAMES fps=$FPS samples=$SAMPLES" >&2
     if [[ "$MH" != "$SCENE_SHA" ]]; then
-      confirm_or_die "Scene berubah (hash berbeda). Render penuh dan arsipkan frame sebelumnya?"
+      confirm_or_die "The scene changed (different hash). Full render and archive the previous frames?"
     fi
     STARTED=$(now_iso)
     if (( EXISTING > 0 )); then
@@ -455,7 +455,7 @@ if (( RESUME )); then
     render_full "$STARTED"
     if (( ! DRY_RUN )); then
       echo ""
-      echo "✅ Selesai. $(count_existing) frame di $OUT_DIR"
+      echo "✅ Done. $(count_existing) frames in $OUT_DIR"
     fi
     exit 0
   fi
@@ -471,15 +471,15 @@ if (( RESUME )); then
   fi
 
   if (( ${#MISSING[@]} == 0 )); then
-    echo "✅ Resume: semua $FRAMES frame sudah ada dan manifest cocok. Tidak ada yang dirender."
+    echo "✅ Resume: all $FRAMES frames exist and the manifest matches. Nothing rendered."
     if (( ! DRY_RUN )); then
-      # Segarkan finished_at supaya jelas kapan terakhir diperiksa.
+      # Refresh finished_at so it is clear when it was last checked.
       write_manifest "resume" "false" "$STARTED"
     fi
     exit 0
   fi
 
-  echo "→ Mode: resume — ${#MISSING[@]} frame hilang dari $FRAMES"
+  echo "→ Mode: resume — ${#MISSING[@]} missing of $FRAMES frames"
   RUNS=()
   i=0
   while (( i < ${#MISSING[@]} )); do
@@ -492,7 +492,7 @@ if (( RESUME )); then
     done
     RUNS+=("$run_start-$run_end")
   done
-  echo "   rentang yang dirender: ${RUNS[*]}"
+  echo "   ranges to render: ${RUNS[*]}"
 
   for run in "${RUNS[@]}"; do
     a=${run%-*}
@@ -503,7 +503,7 @@ if (( RESUME )); then
   if (( ! DRY_RUN )); then
     COUNT=$(count_existing)
     if (( COUNT < FRAMES )); then
-      echo "⚠️  Masih ada frame hilang: $COUNT/$FRAMES. Jalankan --resume lagi." >&2
+      echo "⚠️  Frames still missing: $COUNT/$FRAMES. Run --resume again." >&2
     fi
   fi
   write_manifest "resume" "false" "$STARTED"
@@ -515,32 +515,32 @@ if (( RESUME )); then
 fi
 
 # ---------------------------------------------------------------
-# Mode: render penuh
+# Mode: full render
 # ---------------------------------------------------------------
-echo "→ Mode: render penuh"
+echo "→ Mode: full render"
 if (( EXISTING > 0 )); then
   if (( CLEAN_OLD )) && (( ! FORCE )); then
     echo "ERROR: --clean-old butuh --force (supaya tidak ada penghapusan tak sengaja)." >&2
     exit 1
   fi
   if (( CLEAN_OLD )); then
-    AKSI_FRAME="dihapus (--clean-old --force)"
+    FRAME_ACTION="deleted (--clean-old --force)"
   else
-    AKSI_FRAME="diarsipkan ke 03-plate.old/ (tidak dihapus)"
+    FRAME_ACTION="archived to 03-plate.old/ (not deleted)"
   fi
   if [[ -f "$MANIFEST" ]]; then
     MH=$(manifest_get scene_sha256 || true)
     if [[ "$MH" != "$SCENE_SHA" ]]; then
-      echo "⚠️  scene.blend berubah sejak render terakhir." >&2
-      echo "    sebelumnya: ${MH:0:12}…  baru: ${SCENE_SHA:0:12}…" >&2
-      echo "    Frame sebelumnya akan $AKSI_FRAME." >&2
-      confirm_or_die "Render penuh ulang? $EXISTING frame sebelumnya akan $AKSI_FRAME."
+      echo "⚠️  scene.blend changed since the last render." >&2
+      echo "    previous: ${MH:0:12}…  new: ${SCENE_SHA:0:12}…" >&2
+      echo "    Previous frames will be $FRAME_ACTION." >&2
+      confirm_or_die "Full re-render? $EXISTING previous frames will be $FRAME_ACTION."
     else
-      echo "→ Hash scene sama dengan manifest; frame sebelumnya tetap diarsipkan sebelum render."
+      echo "→ Scene hash matches the manifest; previous frames are still archived before rendering."
     fi
   else
-    echo "⚠️  Manifest tidak ada; status frame sebelumnya tidak diketahui." >&2
-    echo "    Frame sebelumnya akan $AKSI_FRAME." >&2
+    echo "⚠️  No manifest; the state of the previous frames is unknown." >&2
+    echo "    Previous frames will be $FRAME_ACTION." >&2
   fi
 
   if (( CLEAN_OLD )); then
@@ -556,9 +556,9 @@ render_full "$STARTED"
 if (( ! DRY_RUN )); then
   COUNT=$(count_existing)
   echo ""
-  echo "✅ Selesai. $COUNT frame di $OUT_DIR"
+  echo "✅ Done. $COUNT frames in $OUT_DIR"
   echo ""
-  echo "Langkah berikutnya:"
+  echo "Next step:"
   echo "  .venv/bin/python ../../scripts/qa_frames.py --production ."
   echo "  bash ../../scripts/03_encode_plate.sh"
 fi

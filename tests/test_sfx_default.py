@@ -137,7 +137,7 @@ class SfxDefaultTest(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()) as err:
             cue = sfx_default.build_cues(root)
         self.assertIsNone(cue)
-        self.assertIn("tidak ada", err.getvalue())
+        self.assertIn("does not exist", err.getvalue())
 
     def test_without_words_skipped(self):
         (self.root / "04-audio" / "words.json").unlink()

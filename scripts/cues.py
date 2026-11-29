@@ -153,11 +153,11 @@ def _find_order(stream: list[tuple[str, int, int]],
 
 
 def _impor_align(production: Path):
-    """Impor align_captions tanpa mewajibkan cwd di folder produksi.
+    """Import align_captions without requiring cwd to be the production folder.
 
-    ``align_captions`` memanggil ``production_root()`` saat diimpor. Untuk
-    unit test / scene Blender, folder produksi mungkin tidak aktif; patch
-    sementara ini hanya menambal import, bukan membaca konfigurasi produksi.
+    ``align_captions`` calls ``production_root()`` at import time. For unit
+    tests / Blender scenes the production folder may not be active; this
+    temporary patch only shims the import, it does not read production config.
     """
     module = sys.modules.get("align_captions")
     if module is not None:
@@ -183,12 +183,12 @@ def _impor_align(production: Path):
 
 
 class Cues:
-    """Cue berbasis kata untuk satu produksi.
+    """Word-based cues for one production.
 
-    ``words`` boleh berupa path, objek ``{dur, sentences, words}``, atau list
-    kata schema saat ini yang masing-masing punya ``sid``. ``script`` boleh
-    path/dict ``script.json``; kalau tidak diberi, ``sentences`` di metadata
-    ``words.json`` dipakai.
+    ``words`` may be a path, an object ``{dur, sentences, words}``, or the
+    current word schema list where each word has ``sid``. ``script`` may be a
+    path/a ``script.json`` dict; when not given, the ``sentences`` metadata in
+    ``words.json`` is used.
     """
 
     def __init__(self, words=None, script=None, *, words_path=None,
@@ -197,7 +197,7 @@ class Cues:
             words = words_path
         if words is None:
             raise ValueError(
-                "Cues butuh words (list/objek/path) atau words_path=..."
+                "Cues needs words (list/object/path) or words_path=..."
             )
 
         if isinstance(words, (str, os.PathLike)):
@@ -208,7 +208,7 @@ class Cues:
             words, meta = align_data.load_words(path)
         elif isinstance(words, dict):
             if not isinstance(words.get("words"), list):
-                raise ValueError("objek words harus punya kunci 'words' (list)")
+                raise ValueError("the words object must have a 'words' key (list)")
             meta = {k: v for k, v in words.items() if k != "words"}
             words = [dict(w) for w in words["words"]]
             self.production = Path(production).resolve() if production else Path.cwd()
@@ -236,13 +236,13 @@ class Cues:
         self._prepare()
 
     # ------------------------------------------------------------
-    # Penyiapan
+    # Setup
     # ------------------------------------------------------------
     def _prepare(self) -> None:
         if any("sid" not in w for w in self.words):
             raise ValueError(
-                "words.json wajib punya 'sid' di setiap kata; "
-                "jalankan ulang tahap 2 untuk membuat schema saat ini."
+                "words.json must have 'sid' on every word; "
+                "rerun stage 2 to produce the current schema."
             )
 
         self._kata_per_sid: dict[str, list[dict]] = {}
@@ -274,8 +274,8 @@ class Cues:
                 "end": float(info.get("end", daftar[-1]["end"])),
             }
 
-        # SID yang ada di script tapi tidak punya kata (mis. kalimat kosong)
-        # tetap dikenali supaya pesan errornya jelas.
+        # SIDs present in the script but with no words (e.g. an empty sentence)
+        # are still recognised so the error message stays clear.
         for s in (self.script or {}).get("sentences", []):
             sid = str(s.get("sid", ""))
             if sid and sid not in self.sentences and "start" in s:
@@ -290,10 +290,10 @@ class Cues:
         )
 
     # ------------------------------------------------------------
-    # API publik
+    # Public API
     # ------------------------------------------------------------
     def T(self, sid: str, word: str, end: bool = False):
-        """Waktu kata ``kata`` di kalimat ``sid`` (mulai/akhir)."""
+        """Time of word ``word`` in sentence ``sid`` (start/end)."""
         sid = str(sid).strip().upper()
         daftar = self._kata_per_sid.get(sid)
         if daftar:
@@ -306,7 +306,7 @@ class Cues:
         return self._gagal(sid, word)
 
     def sentence(self, sid: str, end: bool = False):
-        """Waktu mulai/selesai kalimat ``sid``."""
+        """Start/end time of sentence ``sid``."""
         sid = str(sid).strip().upper()
         info = self.sentences.get(sid)
         if info is None:
@@ -314,10 +314,10 @@ class Cues:
         return float(info["end"] if end else info["start"])
 
     def phrase(self, text: str, end: bool = False):
-        """Waktu frasa, boleh melintasi batas SID."""
+        """Time of a phrase, allowed to cross SID boundaries."""
         target = _norm_tokens(text)
         if not target:
-            raise ValueError("frasa cue tidak boleh kosong")
+            raise ValueError("cue phrase must not be empty")
 
         rentang = _find_order(self._stream, target)
         if rentang:
@@ -326,13 +326,13 @@ class Cues:
                          else self.words[start]["start"])
 
         raise CueError(
-            f"cue frasa tidak ditemukan: {text!r} "
+            f"cue phrase not found: {text!r} "
             f"(word count {len(self.words)})"
         )
 
     @property
     def dur(self) -> float:
-        """Durasi audio: ``words.dur`` atau akhir kata terakhir."""
+        """Audio duration: ``words.dur`` or the end of the last word."""
         if "dur" in self.meta:
             return float(self.meta["dur"])
         if self.words:
@@ -349,15 +349,15 @@ class Cues:
         for s in (self.script or {}).get("sentences", []):
             if str(s.get("sid", "")).strip().upper() == sid:
                 return str(s.get("text", ""))
-        return "(kalimat tidak diketahui)"
+        return "(unknown sentence)"
 
     def _gagal(self, sid: str, word: str):
         message = (
-            f"cue tidak ditemukan: SID {sid}, kata {word!r}, "
-            f"kalimat {self._text_sentence(sid)!r}"
+            f"cue not found: SID {sid}, word {word!r}, "
+            f"sentence {self._text_sentence(sid)!r}"
         )
         raise CueError(message)
 
     def _gagal_sid(self, sid: str):
-        message = f"cue tidak ditemukan: SID {sid} tidak ada di words.json/script.json"
+        message = f"cue not found: SID {sid} is not in words.json/script.json"
         raise CueError(message)

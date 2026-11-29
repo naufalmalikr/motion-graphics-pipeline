@@ -266,7 +266,8 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
     checks.append(_check(
         "adegan_tabel", "Beat table", "ok",
         f"{len(rows)} rows; columns: " + ", ".join(
-            k.capitalize() for k in COLUMN_REQUIRED
+            k.upper() if k == "sid" else k.capitalize()
+            for k in COLUMN_REQUIRED
         ),
     ))
 

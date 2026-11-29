@@ -1,16 +1,16 @@
-# Riwayat versi produksi
+# Production version history
 
-Satu baris = satu finalisasi. Ditulis otomatis oleh
-`scripts/06_finalize.sh` lewat `scripts/history.py`; jangan menghapus baris
-lama. Versi dipatok lewat `VERSION` di `job.env` (finalisasi ulang
-memperbarui baris yang sama), atau naik otomatis dari versi terakhir + 1.
+One row = one finalization. Written automatically by
+`scripts/06_finalize.sh` via `scripts/history.py`; do not delete old rows.
+The version is pinned through `VERSION` in `job.env` (finalizing again
+updates the same row), or raised automatically from the last version + 1.
 
-- **Durasi** dan **Kata** diukur, bukan ditaksir.
-- **Skor juri** diisi dari `06-output/judge/judge-v<N>.json` terbaru
-  (rata-rata konten / teknis + putusan); kosong kalau belum dinilai.
-- **Output** adalah file di `06-output/` yang dihasilkan versi itu.
-- `RIWAYAT_CATATAN` mengisi kolom **Perubahan** saat finalisasi
-  (default: `finalisasi`).
+- **Duration** and **Words** are measured, not estimated.
+- **Judge score** is filled from the latest `06-output/judge/judge-v<N>.json`
+  (content / technical average + verdict); empty if not scored yet.
+- **Output** is the file in `06-output/` produced by that version.
+- `RIWAYAT_CATATAN` fills the **Changes** column at finalization
+  (default: `finalize`).
 
-| Versi | Tanggal | Durasi | Kata | Perubahan | Skor juri | Output | Catatan |
+| Version | Date | Duration | Words | Changes | Judge score | Output | Notes |
 |---:|---|---:|---:|---|---|---|---|

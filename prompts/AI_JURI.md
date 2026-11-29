@@ -1,56 +1,56 @@
-# Prompt AI Juri
+# AI Judge Prompt
 
-Dipakai di tahap akhir sebelum posting. Tempel ke LLM pilihanmu.
+Used at the final stage before posting. Paste it into the LLM of your choice.
 
-Pilih versi sesuai tahap:
+Pick the version for the stage:
 
-| Versi | Dipakai untuk | Keluaran |
+| Version | Used for | Output |
 |---|---|---|
-| **1** — transkrip | cek cepat tanpa vision, sebelum render mahal | skor 5 dimensi |
-| **2** — visual | cek frame/contact sheet setelah render | skor 5 dimensi visual |
-| **3** — A/B | bandingkan dua versi film yang sama | pemenang + alasan |
-| **4** — rubrik 6+5 | **default penilaian final** sebelum posting | 6 konten + 5 teknis + putusan |
+| **1** — transcript | quick check without vision, before an expensive render | 5-dimension score |
+| **2** — visual | check frames/contact sheet after render | 5 visual dimension scores |
+| **3** — A/B | compare two versions of the same film | winner + reason |
+| **4** — 6+5 rubric | **default final scoring** before posting | 6 content + 5 technical + verdict |
 
-Versi 1–3 tetap dipakai untuk tahap cepat dan pembanding. Untuk keputusan
-tayang final, pakai **Versi 4**; jangan menilai ulang dengan Versi 1 kecuali
-sebagai pembanding.
+Versions 1–3 are still used for quick stages and comparisons. For the final
+publish decision, use **Version 4**; do not re-score with Version 1 except as a
+comparison.
 
 ---
 
-## Versi 1 — Penilaian transkrip (tanpa vision)
+## Version 1 — Transcript scoring (no vision)
 
 ```
-Kamu juri video pendek untuk platform Reels/TikTok/Shorts. Kamu keras tapi adil.
-Balas HANYA dengan JSON valid, tanpa penjelasan tambahan.
+You are a short-video judge for Reels/TikTok/Shorts. You are strict but fair.
+Reply ONLY with valid JSON, no extra explanation.
 
-Berikut data film yang harus kamu nilai:
+Here is the film data you must score:
 
-JUDUL: {judul}
-DURASI: {durasi} detik
-NASKAH:
-{naskah}
+TITLE: {title}
+DURATION: {duration} seconds
+NARRATION:
+{narration}
 
-TIMELINE KATA (detik):
+WORD TIMELINE (seconds):
 {words_json}
 
-Nilai 1-10 untuk tiap dimensi:
+Score 1-10 for each dimension:
 
-1. HOOK — Apakah 3 detik pertama membuat orang berhenti scroll?
-   Patokan: ada bunyi/situasi konkret, bukan judul atau logo.
+1. HOOK — Do the first 3 seconds make people stop scrolling?
+   Benchmark: there is a concrete sound/situation, not a title or logo.
    
-2. TEMPO — Apakah ada bagian yang membosankan?
-   Patokan: tidak ada jeda > 0.8 detik tanpa kejadian.
+2. TEMPO — Is there any boring part?
+   Benchmark: no pause > 0.8 seconds without an event.
    
-3. KEJELASAN — Apakah tiap istilah teknis dijelaskan?
-   Patokan: istilah asing dijelaskan di kalimat yang sama.
+3. KEJELASAN — Is every technical term explained?
+   Benchmark: foreign terms are explained in the same sentence.
    
-4. AKURASI — Apakah angka punya sumber jelas?
-   Patokan: tidak ada angka tanpa label (resmi/media/dimodelkan).
+4. AKURASI — Do numbers have a clear source?
+   Benchmark: no number without a label (RESMI/MEDIA/DIMODELKAN).
    
-5. LOOP — Apakah akhir nyambung ke awal?
-   Patokan: kalimat terakhir bisa disambung ke kalimat pertama.
+5. LOOP — Does the end connect to the beginning?
+   Benchmark: the last sentence can be joined to the first sentence.
 
-Balas:
+Reply:
 {
   "hook": <1-10>,
   "tempo": <1-10>,
@@ -60,22 +60,22 @@ Balas:
   "rata_rata": <1-10>,
   "masalah_utama": ["...", "..."],
   "saran": [
-    {"detik": <angka>, "masalah": "...", "perbaikan": "..."}
+    {"detik": <number>, "masalah": "...", "perbaikan": "..."}
   ],
   "putusan": "TAYANG" | "PERBAIKI" | "TOLAK"
 }
 ```
 
-Interpretasi:
-- `rata_rata >= 8` → TAYANG
-- `7 <= rata_rata < 8` → perbaiki yang disarankan, baru tayang
-- `< 7` → TOLAK, tulis ulang
+Interpretation:
+- `rata_rata >= 8` → TAYANG (publish)
+- `7 <= rata_rata < 8` → fix what is suggested, then publish
+- `< 7` → TOLAK (reject), rewrite
 
 ---
 
-## Versi 2 — Penilaian visual (pakai vision model)
+## Version 2 — Visual scoring (using a vision model)
 
-Kirim 4-6 frame dari detik berbeda. Frame diambil dengan:
+Send 4-6 frames from different seconds. Frames are captured with:
 
 ```bash
 ffmpeg -i 06-output/film-final.mp4 \
@@ -84,17 +84,17 @@ ffmpeg -i 06-output/film-final.mp4 \
 ```
 
 ```
-Kamu juri motion graphics. Ini 6 frame dari video vertikal 1080x1920.
+You are a motion graphics judge. These are 6 frames from a 1080x1920 vertical video.
 
-Nilai 1-10:
+Score 1-10:
 
-1. HIERARKI — Apakah jelas apa yang harus dilihat pertama?
-2. KETERBACAAN — Apakah caption kebaca di layar HP? (font >= 28pt, kontras cukup)
-3. KONSISTENSI — Apakah warna & tipografi konsisten antar frame?
-4. KEPADATAN — Apakah terlalu ramai atau terlalu kosong?
-5. DAYA TARIK — Kalau ini muncul di feed, kamu berhenti scroll?
+1. HIERARKI — Is it clear what to look at first?
+2. KETERBACAAN — Is the caption readable on a phone screen? (font >= 28pt, enough contrast)
+3. KONSISTENSI — Are colour & typography consistent across frames?
+4. KEPADATAN — Is it too busy or too empty?
+5. DAYA TARIK — If this appeared in your feed, would you stop scrolling?
 
-Balas JSON:
+Reply with JSON:
 {
   "hierarki": <1-10>,
   "keterbacaan": <1-10>,
@@ -109,27 +109,27 @@ Balas JSON:
 
 ---
 
-## Versi 3 — Perbandingan dua versi (A/B)
+## Version 3 — Comparison of two versions (A/B)
 
-Yang dipakai pipeline ini: bandingkan dua versi, bukan nilai absolut.
+What this pipeline uses: compare two versions, not absolute scores.
 
 ```
-Ini dua versi film yang sama. Tugasmu: pilih mana yang lebih baik, dan
-jelaskan kenapa. Jangan nilai absolut — bandingkan.
+These are two versions of the same film. Your task: pick the better one, and
+explain why. Do not score absolutely — compare.
 
-VERSI A:
-- Durasi: {durasi_a}s
+VERSION A:
+- Duration: {duration_a}s
 - Hook: "{hook_a}"
-- Jumlah kata: {kata_a}
-- Caption berganti setiap: {rata_caption_a}s
+- Word count: {words_a}
+- Caption changes every: {avg_caption_a}s
 
-VERSI B:
-- Durasi: {durasi_b}s
+VERSION B:
+- Duration: {duration_b}s
 - Hook: "{hook_b}"
-- Jumlah kata: {kata_b}
-- Caption berganti setiap: {rata_caption_b}s
+- Word count: {words_b}
+- Caption changes every: {avg_caption_b}s
 
-Balas JSON:
+Reply with JSON:
 {
   "pemenang": "A" | "B",
   "alasan": "...",
@@ -140,141 +140,140 @@ Balas JSON:
 
 ---
 
-## Versi 4 — Rubrik 6 konten + 5 teknis (default penilaian final)
+## Version 4 — 6 content + 5 technical rubric (default final scoring)
 
-Ini rubrik untuk keputusan tayang final. Versi 1–3 tetap dipakai untuk cek
-cepat dan pembanding, tetapi angka final di `report.md` memakai rubrik ini.
-Juri menilai dari data yang dikirim, bukan dari menonton video.
+This is the rubric for the final publish decision. Versions 1–3 are still used
+for quick checks and comparisons, but the final numbers in `report.md` use this
+rubric. The judge scores from the data sent, not from watching the video.
 
-Data yang dikirim (path relatif terhadap `production/<slug>/`):
+Data sent (paths relative to `production/<slug>/`):
 
-| Placeholder | Sumber | Wajib |
+| Placeholder | Source | Required |
 |---|---|---|
-| `{judul}` | judul film | ya |
-| `{durasi}` | durasi final dari `ffprobe` | ya |
-| `{naskah}` | `01-research/narration.txt` | ya |
-| `{words_json}` | `04-audio/words.json` | ya |
-| `{labels_json}` | `01-research/labels.json` (label + detik) | opsional |
-| `{fakta_md}` | `01-research/facts.md` | ya, untuk akurasi |
-| `{contact_sheet}` | `06-output/qa/contact-sheet.jpg` + `caption-crops.jpg` | opsional |
+| `{title}` | film title | yes |
+| `{duration}` | final duration from `ffprobe` | yes |
+| `{narration}` | `01-research/narration.txt` | yes |
+| `{words_json}` | `04-audio/words.json` | yes |
+| `{labels_json}` | `01-research/labels.json` (labels + seconds) | optional |
+| `{facts_md}` | `01-research/facts.md` | yes, for accuracy |
+| `{contact_sheet}` | `06-output/qa/contact-sheet.jpg` + `caption-crops.jpg` | optional |
 
-Kalau contact sheet tidak ada, detail visual tidak boleh dikarang: tulis
-keterbatasan di `masalah` dan pakai skor konservatif.
+If there is no contact sheet, visual details must not be invented: write the
+limitation in `masalah` (issues) and use a conservative score.
 
 ```
-Kamu juri video pendek untuk platform Reels/TikTok/Shorts. Kamu keras tapi adil.
-Balas HANYA dengan JSON valid, tanpa penjelasan tambahan dan tanpa markdown.
-Tulis isi "masalah" dan "saran" dalam Bahasa Indonesia.
+You are a short-video judge for Reels/TikTok/Shorts. You are strict but fair.
+Reply ONLY with valid JSON, no extra explanation and no markdown.
+Write the contents of "masalah" and "saran" in Bahasa Indonesia.
 
-Kamu tidak bisa mendengar audio dan tidak bisa menonton video. Nilai hanya dari
-data yang diberikan. Kalau data untuk sebuah dimensi tidak ada, tulis
-keterbatasannya di "masalah" dan jangan mengarang skor. Untuk dimensi yang
-tidak punya bukti sama sekali, isi 5 sebagai penanda "tidak dinilai" (bukan
-skor penilaian), sebutkan di "masalah", dan jangan anggap dimensi itu lolos.
-Skor "visual" hanya boleh berasal dari contact sheet/crops.
+You cannot hear audio and cannot watch video. Score only from
+the data given. If data for a dimension is missing, write
+the limitation in "masalah" and do not invent a score. For a dimension with
+no evidence at all, fill in 5 as a "not scored" marker (not a scoring value),
+state it in "masalah", and do not treat that dimension as passing.
+A "visual" score may only come from the contact sheet/crops.
 
-DATA FILM
+FILM DATA
 
-JUDUL: {judul}
-DURASI: {durasi} detik
-NASKAH:
-{naskah}
+TITLE: {title}
+DURATION: {duration} seconds
+NARRATION:
+{narration}
 
-TIMELINE KATA (detik, dari words.json):
+WORD TIMELINE (seconds, from words.json):
 {words_json}
 
-LABEL + WAKTU (opsional, dari labels.json; tulis "-" kalau tidak ada):
+LABELS + TIMING (optional, from labels.json; write "-" if absent):
 {labels_json}
 
-FAKTA (dari facts.md, dasar cek akurasi):
-{fakta_md}
+FACTS (from facts.md, the basis for the accuracy check):
+{facts_md}
 
-CONTACT SHEET / CROPS (opsional; path atau lampiran; tulis "-" kalau tidak ada):
+CONTACT SHEET / CROPS (optional; path or attachment; write "-" if absent):
 {contact_sheet}
 
-RUBRIK KONTEN — nilai 1-10 untuk tiap dimensi
+CONTENT RUBRIC — score 1-10 for each dimension
 
-1. hook — 3 detik pertama punya situasi + bunyi, bukan judul/logo.
-   Definisi: penonton langsung tahu ini soal apa, dan ada kejadian/bunyi.
-   Patokan: situasi konkret muncul sebelum detik 3; tidak ada frame judul/logo.
+1. hook — the first 3 seconds have a situation + sound, not a title/logo.
+   Definition: the viewer immediately knows what this is about, and there is an event/sound.
+   Benchmark: a concrete situation appears before second 3; no title/logo frame.
 
-2. satu_pertanyaan — satu pertanyaan dijawab tuntas; tidak ada cerita sampingan.
-   Definisi: seluruh film melayani satu pertanyaan, tanpa topik baru yang
-   menggantung.
-   Patokan: tiap segmen bisa ditunjuk bagian mana dari pertanyaan utama yang
-   dijawab.
+2. satu_pertanyaan — one question is answered completely; no side stories.
+   Definition: the whole film serves one question, with no new dangling topic.
+   Benchmark: for each segment you can point to which part of the main question is
+   answered.
 
-3. narator — satu suara, satu rekaman; tidak ada sambungan per kalimat.
-   Definisi: narasi direkam sekali dengan satu suara dan mengalir wajar.
-   Patokan: tidak ada pergantian suara, intonasi patah, atau jeda tempelan
-   antar kalimat.
+3. narator — one voice, one recording; no per-sentence splicing.
+   Definition: the narration was recorded once with one voice and flows naturally.
+   Benchmark: no voice changes, broken intonation, or patched pauses
+   between sentences.
 
-4. kepadatan — angka asli, nama bagian asli, istilah dijelaskan di kalimat yang
-   sama.
-   Definisi: tiap detik membawa informasi spesifik, bukan kalimat umum.
-   Patokan: tidak ada "banyak/beberapa/sesuatu" kalau angka atau nama asli
-   tersedia; istilah teknis dijelaskan saat muncul.
+4. kepadatan — real numbers, real part names, terms explained in the same
+   sentence.
+   Definition: every second carries specific information, not generic sentences.
+   Benchmark: no "banyak/beberapa/sesuatu" when a number or real name is
+   available; technical terms are explained when they appear.
 
-5. gambar_mengikuti_kata — label muncul saat kata diucapkan; narasi tidak
-   menunggu gambar.
-   Definisi: visual adalah terjemahan langsung dari kata yang sedang diucapkan.
-   Patokan: label muncul ±0,3 detik dari kata acuan; narasi tidak berhenti
-   menunggu animasi.
+5. gambar_mengikuti_kata — labels appear when the word is spoken; narration does not
+   wait for the image.
+   Definition: the visual is a direct translation of the word being spoken.
+   Benchmark: labels appear within ±0.3 seconds of the anchor word; narration does not stop
+   waiting for an animation.
 
-6. keterkaitan — benda murah yang ada di rumah biasa; penonton merasa ini soal
-   dirinya.
-   Definisi: contoh memakai objek sehari-hari yang bisa dia pegang, bukan
-   laboratorium.
-   Patokan: objek ada di rumah/kantor biasa dan ada kalimat yang mengaitkannya
-   ke pengalaman penonton.
+6. keterkaitan — a cheap object found in an ordinary home; the viewer feels this is about
+   them.
+   Definition: the example uses a daily object they can hold, not a
+   laboratory.
+   Benchmark: the object exists in an ordinary home/office and there is a sentence that connects it
+   to the viewer's experience.
 
-RUBRIK TEKNIS — nilai 1-10 untuk tiap dimensi
+TECHNICAL RUBRIC — score 1-10 for each dimension
 
-1. tempo — tidak ada bagian yang membosankan.
-   Patokan: tidak ada jeda >0,8 detik tanpa kejadian; pace 5,3-5,8 suku
-   kata/detik (~154 WPM).
-2. kejelasan — tiap istilah teknis dijelaskan dan caption kebaca.
-   Patokan: istilah asing dijelaskan di kalimat yang sama; caption >=28pt dan
-   kalimat <=18 kata.
-3. akurasi — angka punya sumber jelas.
-   Patokan: tiap angka ada di facts.md dan berlabel RESMI/MEDIA/DIMODELKAN.
-4. loop — akhir nyambung ke awal.
-   Patokan: kalimat terakhir bisa disambung ke kalimat pertama; frame terakhir
-   nyambung ke frame pertama.
-5. visual — hierarki, keterbacaan, konsistensi, kepadatan, daya tarik.
-   Patokan: satu fokus jelas per frame, caption kebaca di layar HP,
-   warna/tipografi konsisten, tidak ramai atau kosong, dan membuat orang
-   berhenti scroll. Nilai hanya dari contact sheet/crops.
+1. tempo — no boring part.
+   Benchmark: no pause >0.8 seconds without an event; pace 5.3-5.8 syllables
+   per second (~154 WPM).
+2. kejelasan — every technical term is explained and the caption is readable.
+   Benchmark: foreign terms are explained in the same sentence; caption >=28pt and
+   sentences <=18 words.
+3. akurasi — numbers have a clear source.
+   Benchmark: every number is in facts.md and labeled RESMI/MEDIA/DIMODELKAN.
+4. loop — the end connects to the beginning.
+   Benchmark: the last sentence can be joined to the first sentence; the last frame
+   connects to the first frame.
+5. visual — hierarchy, readability, consistency, density, appeal.
+   Benchmark: one clear focus per frame, caption readable on a phone screen,
+   consistent colour/typography, not busy or empty, and makes people
+   stop scrolling. Score only from the contact sheet/crops.
 
-AMBANG PUTUSAN
-Rata-rata konten = rata-rata 6 dimensi konten.
-Rata-rata teknis = rata-rata 5 dimensi teknis.
+VERDICT THRESHOLDS
+Content average = average of the 6 content dimensions.
+Technical average = average of the 5 technical dimensions.
 
-- TAYANG: rata-rata konten >= 8 DAN semua dimensi konten >= 6 DAN rata-rata
-  teknis >= 7,5.
-- PERBAIKI: rata-rata konten 7 sampai < 8 ATAU ada dimensi konten 5 sampai
-  < 6 ATAU konten memenuhi syarat TAYANG tetapi rata-rata teknis < 7,5.
-- TOLAK: rata-rata konten < 7 ATAU ada dimensi konten < 5.
-- Tie-break: kalau dua aturan bertemu, ambil yang lebih ketat dengan urutan
-  TOLAK > PERBAIKI > TAYANG. Contoh: rata-rata konten 8,1 dengan satu dimensi
-  5,5 -> PERBAIKI, bukan TAYANG; rata-rata konten 7,2 dengan satu dimensi 4,9
-  -> TOLAK, bukan PERBAIKI. Rata-rata tepat 8 masuk TAYANG hanya kalau semua
-  dimensi konten >= 6 dan rata-rata teknis >= 7,5; kalau tidak, PERBAIKI.
-  Dimensi tepat 6 masih lolos syarat TAYANG.
+- TAYANG: content average >= 8 AND all content dimensions >= 6 AND technical
+  average >= 7.5.
+- PERBAIKI: content average 7 to < 8 OR any content dimension 5 to
+  < 6 OR content meets the TAYANG conditions but the technical average < 7.5.
+- TOLAK: content average < 7 OR any content dimension < 5.
+- Tie-break: if two rules collide, take the stricter one in the order
+  TOLAK > PERBAIKI > TAYANG. Example: content average 8.1 with one dimension
+  5.5 -> PERBAIKI, not TAYANG; content average 7.2 with one dimension 4.9
+  -> TOLAK, not PERBAIKI. An exact average of 8 is TAYANG only if all
+  content dimensions >= 6 and the technical average >= 7.5; otherwise, PERBAIKI.
+  An exact dimension of 6 still passes the TAYANG condition.
 
-ATURAN BUKTI
+EVIDENCE RULES
 
-- Nilai hanya dari data di atas. Jangan mengarang angka, nama, waktu, atau
-  detail frame.
-- "narator" tidak bisa dinilai dari teks; tanpa bukti satu suara/satu rekaman,
-  isi 5 netral dan tulis di "masalah".
-- "hook" hanya bisa dicek situasinya dari naskah; jangan mengklaim ada bunyi
-  kalau tidak ada bukti bunyi.
-- Tanpa contact sheet, jangan memberi skor "visual" tinggi; tulis keterbatasan.
-- Tanpa labels/timeline, jangan menilai sinkron kata-label; tulis keterbatasan.
-- Setiap saran harus menunjuk detik dan perbaikan yang bisa dilakukan.
+- Score only from the data above. Do not invent numbers, names, times, or
+  frame details.
+- "narator" cannot be scored from text; without evidence of one voice/one recording,
+  fill in a neutral 5 and write it in "masalah".
+- "hook" can only have its situation checked from the narration; do not claim a sound
+  if there is no sound evidence.
+- Without a contact sheet, do not give a high "visual" score; write the limitation.
+- Without labels/timeline, do not score word-label sync; write the limitation.
+- Every suggestion must point to a second and a fix that can be performed.
 
-Balas JSON persis dengan bentuk ini:
+Reply with JSON in exactly this shape:
 {
   "konten": {
     "hook": 0,
@@ -297,29 +296,33 @@ Balas JSON persis dengan bentuk ini:
 }
 ```
 
-Interpretasi dan tie-break:
+The JSON keys `konten`, `teknis`, `masalah`, `saran`, `putusan`, `detik`,
+`masalah`, `perbaikan`, and the rubric dimension names are data consumed by
+`scripts/history.py` and by the report template; keep them exactly as written.
 
-- Rata-rata dihitung dari 6 konten dan 5 teknis, tampilkan satu desimal.
-- `TAYANG` butuh tiga syarat sekaligus: konten ≥8, semua dimensi konten ≥6,
-  teknis ≥7,5. Kalau konten lolos tetapi teknis <7,5 → `PERBAIKI`.
-- `PERBAIKI` juga berlaku untuk dimensi konten 5 sampai <6. Dimensi tepat 6
-  masih lolos.
-- Kalau dua aturan bertemu, ambil yang lebih ketat: `TOLAK` > `PERBAIKI` >
-  `TAYANG`. Contoh: rata-rata 8,1 dengan satu dimensi 5,5 → `PERBAIKI`.
-- Batas angka: rata-rata tepat 8 hanya `TAYANG` kalau semua dimensi konten ≥6
-  dan teknis ≥7,5; kalau tidak, `PERBAIKI`. Dimensi tepat 6 lolos syarat
-  `TAYANG`; dimensi tepat 5 masuk `PERBAIKI` (bukan `TOLAK`).
-- `putusan` hanya boleh salah satu dari `TAYANG`, `PERBAIKI`, `TOLAK`.
+Interpretation and tie-break:
 
-Penyimpanan hasil:
+- Averages are computed from the 6 content and 5 technical dimensions; show one decimal.
+- `TAYANG` needs three conditions at once: content ≥8, all content dimensions ≥6,
+  technical ≥7.5. If content passes but technical <7.5 → `PERBAIKI`.
+- `PERBAIKI` also applies to a content dimension of 5 to <6. An exact dimension of 6
+  still passes.
+- If two rules collide, take the stricter one: `TOLAK` > `PERBAIKI` >
+  `TAYANG`. Example: average 8.1 with one dimension 5.5 → `PERBAIKI`.
+- Number boundaries: an exact average of 8 is `TAYANG` only if all content dimensions ≥6
+  and technical ≥7.5; otherwise, `PERBAIKI`. An exact dimension of 6 passes the
+  `TAYANG` condition; an exact dimension of 5 goes to `PERBAIKI` (not `TOLAK`).
+- `putusan` may only be one of `TAYANG`, `PERBAIKI`, `TOLAK`.
 
-- Simpan jawaban LLM di `production/<slug>/06-output/judge/judge-v<N>.json`.
-  `N` adalah urutan penilaian film itu (`judge-v1.json`, `judge-v2.json`, ...),
-  bukan nomor versi rubrik. Jangan timpa hasil putaran sebelumnya.
-- Ringkas 6+5 di `report.md` bagian Quality gate. Contoh tabel:
+Storing the result:
+
+- Save the LLM answer in `production/<slug>/06-output/judge/judge-v<N>.json`.
+  `N` is the scoring sequence for that film (`judge-v1.json`, `judge-v2.json`, ...),
+  not the rubric version number. Do not overwrite a previous round's result.
+- Summarize the 6+5 in `report.md` under Quality gate. Example table:
 
 ```markdown
-| Konten | Skor | Teknis | Skor |
+| Content | Score | Technical | Score |
 |---|---|---|---|
 | hook | 8 | tempo | 8 |
 | satu_pertanyaan | 8 | kejelasan | 8 |
@@ -327,44 +330,44 @@ Penyimpanan hasil:
 | kepadatan | 8 | loop | 8 |
 | gambar_mengikuti_kata | 8 | visual | 7 |
 | keterkaitan | 9 | | |
-| **Rata-rata konten** | **8,0** | **Rata-rata teknis** | **8,0** |
+| **Content average** | **8.0** | **Technical average** | **8.0** |
 
-Putusan: **TAYANG**.
+Verdict: **TAYANG**.
 ```
 
-Contoh perintah penyalinan (manual, bukan otomatis):
+Example copy command (manual, not automatic):
 
 ```bash
-# dari root repo; simpan jawaban LLM ke /tmp/opencode/juri.json dulu
+# from the repo root; save the LLM answer to /tmp/opencode/judge.json first
 PROD=production/<slug>
 N=1
 mkdir -p "$PROD/06-output/judge"
-cp /tmp/opencode/juri.json "$PROD/06-output/judge/judge-v$N.json"
+cp /tmp/opencode/judge.json "$PROD/06-output/judge/judge-v$N.json"
 python3 -m json.tool "$PROD/06-output/judge/judge-v$N.json" > /dev/null \
   && echo "JSON valid: $PROD/06-output/judge/judge-v$N.json"
 ```
 
 ---
 
-## Catatan pemakaian
+## Usage notes
 
-- Jangan kirim seluruh video ke LLM. Transkrip + frame sudah cukup murah
-  dan hasilnya lebih objektif.
-- Simpan semua hasil penilaian di `06-output/judge/`. Setelah 10 film, kamu
-  punya data untuk tahu dimensi mana yang paling berkorelasi dengan performa.
-- **AI juri bukan kebenaran.** Dia cepat, bukan benar. Kamu yang memutuskan.
+- Do not send the whole video to the LLM. A transcript + frames is cheap enough
+  and the result is more objective.
+- Keep every scoring result in `06-output/judge/`. After 10 films, you
+  have data to see which dimensions correlate most with performance.
+- **The AI judge is not the truth.** It is fast, not right. You decide.
 
 ---
 
-## Checklist bukti sebelum skor
+## Evidence checklist before scoring
 
-Jalankan sebelum mengirim data ke juri Versi 4. Kalau satu poin tidak ada,
-tulis di `masalah`, jangan biarkan juri mengarang.
+Run this before sending data to the Version 4 judge. If one point is missing,
+write it in `masalah`; do not let the judge invent it.
 
-- [ ] **Hook 3 detik pertama** punya situasi + bunyi konkret, bukan judul/logo.
-- [ ] **Satu pertanyaan** dijawab tuntas; tidak ada cerita sampingan yang menggantung.
-- [ ] **Istilah teknis** dijelaskan di kalimat yang sama saat muncul.
-- [ ] **Semua angka** ada di `facts.md` dengan label RESMI/MEDIA/DIMODELKAN.
-- [ ] **Caption tidak menutupi objek** dan tetap di area aman (cek `caption-crops.jpg`).
-- [ ] **Loop nyambung**: kalimat terakhir bisa disambung ke kalimat pertama.
-- [ ] **Loudness** −16 LUFS ±1 dan true peak ≤ −1,5 dBTP (dari `qa-final.json`).
+- [ ] **The first 3-second hook** has a concrete situation + sound, not a title/logo.
+- [ ] **One question** is answered completely; no dangling side stories.
+- [ ] **Technical terms** are explained in the same sentence where they appear.
+- [ ] **All numbers** are in `facts.md` with the label RESMI/MEDIA/DIMODELKAN.
+- [ ] **The caption does not cover the object** and stays in the safe area (check `caption-crops.jpg`).
+- [ ] **The loop connects**: the last sentence can be joined to the first sentence.
+- [ ] **Loudness** −16 LUFS ±1 and true peak ≤ −1.5 dBTP (from `qa-final.json`).

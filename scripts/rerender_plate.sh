@@ -1,32 +1,33 @@
 #!/usr/bin/env bash
-# rerender_plate.sh — render ulang sebagian frame + cek control frame
+# rerender_plate.sh — re-render part of the frames + check control frames
 #
-# Pakai (dari folder produksi):
+# Usage (from the production folder):
 #   bash ../../scripts/rerender_plate.sh --range 420-480
 #   bash ../../scripts/rerender_plate.sh --range 420-480 --range 900-930
 #   bash ../../scripts/rerender_plate.sh --range 420-480 --dry-run
 #
-# Untuk setiap rentang A–B:
-#   1. Salin frame A-1 dan B+1 (kalau ada) ke 03-plate.control/ sebagai
-#      baseline LAMA.
-#   2. Panggil 02_render_plate.sh --range A-B (frame di rentang diarsipkan
-#      dulu ke 03-plate.old/).
-#   3. Render ulang frame kontrol dengan scene yang sekarang, lalu bandingkan
-#      dengan baseline. Kalau mean absolute difference > ambang (default 6),
-#      scene berubah di luar rentang: frame lain di plate kemungkinan basi.
+# For each range A–B:
+#   1. Copy frames A-1 and B+1 (when present) to 03-plate.control/ as the OLD
+#      baseline.
+#   2. Call 02_render_plate.sh --range A-B (frames in the range are archived to
+#      03-plate.old/ first).
+#   3. Re-render the control frames with the current scene, then compare against
+#      the baseline. If the mean absolute difference > threshold (default 6),
+#      the scene changed outside the range: other frames in the plate are
+#      probably stale.
 #
-# Script ini TIDAK encode dan TIDAK menghapus frame kontrol. Control frame
-# yang berubah tetap ditulis ke 03-plate supaya bisa dilihat; baseline lama
-# ada di 03-plate.control/.
+# This script does NOT encode and does NOT delete control frames. A changed
+# control frame is still written to 03-plate so it can be inspected; the old
+# baseline lives in 03-plate.control/.
 #
-# Opsi:
-#   --range A-B      Rentang yang dirender ulang. Boleh diulang.
-#   --threshold N    Ambang MAD control frame, 0–255 (default 6).
-#   --dry-run        Cetak rencana dan teruskan --dry-run ke 02; tidak render.
-#   --force          Teruskan ke 02 (izinkan render penuh non-interaktif).
-#   -h, --help       Bantuan.
+# Options:
+#   --range A-B      Range to re-render. May be repeated.
+#   --threshold N    Control-frame MAD threshold, 0–255 (default 6).
+#   --dry-run        Print the plan and pass --dry-run to 02; no render.
+#   --force          Pass through to 02 (allow a non-interactive full render).
+#   -h, --help       Help.
 #
-# Exit: 0 control sama, 2 control berubah, 1 error input/render.
+# Exit: 0 controls equal, 2 a control changed, 1 input/render error.
 
 set -euo pipefail
 
@@ -39,33 +40,33 @@ FORCE=0
 RANGES=()
 
 usage() {
-  sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --range)
-      [[ $# -ge 2 ]] || { echo "ERROR: --range butuh nilai A-B." >&2; exit 1; }
+      [[ $# -ge 2 ]] || { echo "ERROR: --range needs an A-B value." >&2; exit 1; }
       RANGES+=("$2"); shift 2 ;;
     --range=*) RANGES+=("${1#--range=}"); shift ;;
     --threshold)
-      [[ $# -ge 2 ]] || { echo "ERROR: --threshold butuh angka." >&2; exit 1; }
+      [[ $# -ge 2 ]] || { echo "ERROR: --threshold needs a number." >&2; exit 1; }
       THRESHOLD="$2"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --force) FORCE=1; shift ;;
     -h|--help) usage; exit 0 ;;
-    -*) echo "ERROR: opsi tidak dikenal: $1" >&2; exit 1 ;;
-    *) echo "ERROR: argumen tidak dikenal: $1 (pakai --range A-B)" >&2; exit 1 ;;
+    -*) echo "ERROR: unknown option: $1" >&2; exit 1 ;;
+    *) echo "ERROR: unknown argument: $1 (use --range A-B)" >&2; exit 1 ;;
   esac
 done
 
 if [[ ${#RANGES[@]} -eq 0 ]]; then
-  echo "ERROR: butuh minimal satu --range A-B." >&2
-  echo "Contoh: bash ../../scripts/rerender_plate.sh --range 420-480" >&2
+  echo "ERROR: at least one --range A-B is required." >&2
+  echo "Example: bash ../../scripts/rerender_plate.sh --range 420-480" >&2
   exit 1
 fi
 if [[ ! "$THRESHOLD" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
-  echo "ERROR: --threshold harus angka (mis. 6 atau 4.5)." >&2
+  echo "ERROR: --threshold must be a number (e.g. 6 or 4.5)." >&2
   exit 1
 fi
 
@@ -74,7 +75,7 @@ OUT_DIR="$ROOT/03-plate"
 CONTROL_DIR="$ROOT/03-plate.control"
 
 if [[ ! -d "$OUT_DIR" ]]; then
-  echo "ERROR: $OUT_DIR tidak ada. Render plat dulu." >&2
+  echo "ERROR: $OUT_DIR is missing. Render the plate first." >&2
   exit 1
 fi
 
@@ -84,7 +85,7 @@ PY="$SCRIPT_DIR/../.venv/bin/python"
 frame_path() { printf '%s/f_%04d.png' "$OUT_DIR" "$1"; }
 control_path() { printf '%s/f_%04d.before.png' "$CONTROL_DIR" "$1"; }
 
-# Nomor frame minimum/maksimum yang ada di plate (untuk membatasi control).
+# Minimum/maximum frame number present in the plate (to bound the controls).
 FIRST_ON_DISK=""
 LAST_ON_DISK=""
 for f in "$OUT_DIR"/f_*.png; do
@@ -98,27 +99,27 @@ for f in "$OUT_DIR"/f_*.png; do
 done
 
 if [[ -z "$FIRST_ON_DISK" ]]; then
-  echo "ERROR: tidak ada frame f_*.png di $OUT_DIR" >&2
+  echo "ERROR: no f_*.png frames in $OUT_DIR" >&2
   exit 1
 fi
 
-# Validasi rentang dan kumpulkan control frame (unik, urut).
+# Validate the ranges and collect control frames (unique, ordered).
 declare -A CONTROL_SEEN=()
 CONTROL_FRAMES=()
 for range in "${RANGES[@]}"; do
   if [[ ! "$range" =~ ^([0-9]+)-([0-9]+)$ ]]; then
-    echo "ERROR: --range harus berbentuk A-B: $range" >&2
+    echo "ERROR: --range must be shaped A-B: $range" >&2
     exit 1
   fi
   a=$((10#${BASH_REMATCH[1]}))
   b=$((10#${BASH_REMATCH[2]}))
   if (( a < 1 || b < a )); then
-    echo "ERROR: rentang tidak valid: $range" >&2
+    echo "ERROR: invalid range: $range" >&2
     exit 1
   fi
   for candidate in $((a - 1)) $((b + 1)); do
     if (( candidate < FIRST_ON_DISK || candidate > LAST_ON_DISK )); then
-      echo "⚠️  Control f_$(printf '%04d' "$candidate") tidak ada (di luar plate $FIRST_ON_DISK–$LAST_ON_DISK), dilewati."
+      echo "⚠️  Control f_$(printf '%04d' "$candidate") is missing (outside the plate $FIRST_ON_DISK–$LAST_ON_DISK), skipped."
       continue
     fi
     if [[ -z "${CONTROL_SEEN[$candidate]:-}" ]]; then
@@ -131,12 +132,12 @@ done
 if (( DRY_RUN )); then
   echo "→ Mode: dry-run"
   for range in "${RANGES[@]}"; do
-    echo "  [dry-run] render ulang $range"
+    echo "  [dry-run] re-render $range"
   done
-  echo "  [dry-run] control: ${CONTROL_FRAMES[*]:-(tidak ada)}"
+  echo "  [dry-run] controls: ${CONTROL_FRAMES[*]:-(none)}"
   if (( ${#CONTROL_FRAMES[@]} > 0 )); then
-    echo "  [dry-run] salin baseline ke $CONTROL_DIR/f_XXXX.before.png"
-    echo "  [dry-run] setelah render, bandingkan MAD dengan ambang $THRESHOLD"
+    echo "  [dry-run] copy the baseline to $CONTROL_DIR/f_XXXX.before.png"
+    echo "  [dry-run] after rendering, compare MAD against threshold $THRESHOLD"
   fi
   for range in "${RANGES[@]}"; do
     MGP_PRODUCTION="$ROOT" bash "$SCRIPT_DIR/02_render_plate.sh" --range "$range" --dry-run
@@ -146,40 +147,40 @@ fi
 
 mkdir -p "$CONTROL_DIR"
 
-# 1. Simpan baseline lama sebelum 02 menyentuh apa pun.
+# 1. Save the old baseline before 02 touches anything.
 for num in "${CONTROL_FRAMES[@]}"; do
   src=$(frame_path "$num")
   if [[ ! -f "$src" ]]; then
-    echo "⚠️  Control f_$(printf '%04d' "$num") tidak ada, dilewati."
+    echo "⚠️  Control f_$(printf '%04d' "$num") is missing, skipped."
     continue
   fi
   cp -f "$src" "$(control_path "$num")"
-  echo "→ Baseline control: f_$(printf '%04d' "$num") → $(control_path "$num")"
+  echo "→ Control baseline: f_$(printf '%04d' "$num") → $(control_path "$num")"
 done
 
-# 2. Render rentang yang diminta.
+# 2. Render the requested ranges.
 for range in "${RANGES[@]}"; do
   echo ""
-  echo "→ Memanggil 02_render_plate.sh --range $range"
+  echo "→ Calling 02_render_plate.sh --range $range"
   EXTRA=()
   (( FORCE )) && EXTRA+=(--force)
   MGP_PRODUCTION="$ROOT" bash "$SCRIPT_DIR/02_render_plate.sh" --range "$range" "${EXTRA[@]+"${EXTRA[@]}"}"
 done
 
-# 3. Render ulang control dengan scene sekarang, lalu bandingkan.
+# 3. Re-render the controls with the current scene, then compare.
 if (( ${#CONTROL_FRAMES[@]} == 0 )); then
-  echo "→ Tidak ada control frame; tidak ada yang dibandingkan."
+  echo "→ No control frames; nothing to compare."
   exit 0
 fi
 
 BLEND="$ROOT/02-blender/scene.blend"
 if [[ ! -f "$BLEND" ]]; then
-  echo "ERROR: $BLEND tidak ada; tidak bisa render control." >&2
+  echo "ERROR: $BLEND is missing; cannot render the controls." >&2
   exit 1
 fi
 
 echo ""
-echo "→ Render control frame dengan scene sekarang"
+echo "→ Render control frames with the current scene"
 for num in "${CONTROL_FRAMES[@]}"; do
   blender -b "$BLEND" -o "$OUT_DIR/f_####" -F PNG --enable-autoexec -f "$num" >/dev/null
 done
@@ -189,7 +190,7 @@ for num in "${CONTROL_FRAMES[@]}"; do
   old=$(control_path "$num")
   new=$(frame_path "$num")
   if [[ ! -f "$old" || ! -f "$new" ]]; then
-    echo "⚠️  Control f_$(printf '%04d' "$num"): file lama/baru tidak lengkap (lama=$( [[ -f $old ]] && echo ada || echo tidak ), baru=$( [[ -f $new ]] && echo ada || echo tidak ))"
+    echo "⚠️  Control f_$(printf '%04d' "$num"): old/new file incomplete (old=$( [[ -f $old ]] && echo present || echo missing ), new=$( [[ -f $new ]] && echo present || echo missing ))"
     CHANGED=1
     continue
   fi
@@ -204,31 +205,31 @@ def load(path):
 try:
     diff = ImageChops.difference(load(sys.argv[1]), load(sys.argv[2]))
     print(f"{ImageStat.Stat(diff).mean[0]:.3f}")
-except Exception as exc:  # noqa: BLE001 - laporkan, jangan sembunyikan
+except Exception as exc:  # noqa: BLE001 - report it, never hide it
     print(f"ERROR: {exc}", file=sys.stderr)
     raise SystemExit(1)
 PY
   ) || {
-    echo "ERROR: gagal membandingkan f_$(printf '%04d' "$num")." >&2
+    echo "ERROR: failed to compare f_$(printf '%04d' "$num")." >&2
     exit 1
   }
-  verdict="sama"
+  verdict="same"
   if awk -v a="$mad" -v b="$THRESHOLD" 'BEGIN { exit !(a > b) }'; then
-    verdict="BERUBAH"
+    verdict="CHANGED"
     CHANGED=1
   fi
-  printf '   f_%04d  MAD %7s  (ambang %s)  %s\n' "$num" "$mad" "$THRESHOLD" "$verdict"
+  printf '   f_%04d  MAD %7s  (threshold %s)  %s\n' "$num" "$mad" "$THRESHOLD" "$verdict"
 done
 
 echo ""
 if (( CHANGED )); then
-  echo "PERINGATAN: control frame berubah." >&2
-  echo "Scene sekarang tidak menghasilkan frame lama yang sama di luar rentang." >&2
-  echo "Artinya frame lain di 03-plate kemungkinan basi — jangan encode sebelum" >&2
-  echo "memeriksa 03-plate.control/ dan memutuskan render penuh." >&2
+  echo "WARNING: control frames changed." >&2
+  echo "The current scene no longer produces the old frames outside the range." >&2
+  echo "That means other frames in 03-plate are probably stale — do not encode before" >&2
+  echo "checking 03-plate.control/ and deciding on a full render." >&2
   exit 2
 fi
 
-echo "✅ Control frame sama (MAD ≤ $THRESHOLD). Partial rerender aman dilanjutkan."
-echo "Langkah berikutnya: bash ../../scripts/03_encode_plate.sh"
+echo "✅ Control frames identical (MAD ≤ $THRESHOLD). The partial re-render is safe to continue."
+echo "Next step: bash ../../scripts/03_encode_plate.sh"
 exit 0

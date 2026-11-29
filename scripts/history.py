@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
-"""history.py — tulis satu baris `production/<slug>/history.md` (P2-1).
+"""history.py — write one `production/<slug>/history.md` row (P2-1).
 
-Dipanggil `scripts/06_finalize.sh` setelah semua output jadi. Skrip ini juga
-bisa dipakai manual kalau perlu mengoreksi catatan satu versi.
+Called by `scripts/06_finalize.sh` once every output is done. The script can
+also be used manually when a single version's record needs correcting.
 
-Yang diisi:
+What it fills in:
 
-- versi      : `--versi`, atau `jobcfg.versi_berikut()` (VERSION / riwayat);
-- tanggal    : lokal, `YYYY-MM-DD`;
-- durasi     : `--durasi` (detik, ditulis dengan koma Indonesia + " dtk");
-- kata       : `--kata`, atau jumlah kata `04-audio/words.json`;
-- perubahan  : `--perubahan` (default "finalisasi");
-- skor juri  : `--skor`, atau rata-rata konten/teknis dari
-               `06-output/judge/judge-v<N>.json` terbaru (kosong kalau tidak ada);
-- output     : `--output`, daftar file yang dibuat;
-- catatan    : `--catatan`.
+- version    : `--version`, or `jobcfg.next_version()` (VERSION / history);
+- date       : local, `YYYY-MM-DD`;
+- duration   : `--duration` (seconds, written with an Indonesian comma + " dtk");
+- words      : `--words`, or the word count from `04-audio/words.json`;
+- changes    : `--changes` (default "finalize");
+- judge score: `--score`, or the content/technical average from the latest
+               `06-output/judge/judge-v<N>.json` (empty when there is none);
+- output     : `--output`, the list of files created;
+- notes      : `--notes`.
 
-Baris dengan versi yang sama diperbarui, bukan diduplikasi.
+A row with the same version is updated, not duplicated.
 
-Pakai (dari root repo):
+Usage (from the repo root):
 
     python scripts/history.py --production production/<slug> \
-        --versi 1 --durasi 60.133 \
+        --version 1 --duration 60.133 \
         --output "film-final.mp4, <slug>-v1.mp4, cover.jpg" \
-        --catatan "I=-16,2 LUFS, TP=-1,9 dBTP"
+        --notes "I=-16,2 LUFS, TP=-1,9 dBTP"
 """
 
 import argparse
@@ -42,7 +42,7 @@ def _desimal_id(value: float, digit: int = 1) -> str:
 
 
 def _mean_number(data: dict | None) -> float | None:
-    """Rata-rata nilai numerik sebuah blok rubrik; None kalau tidak ada."""
+    """Average of the numeric values in one rubric block; None when empty."""
     if not isinstance(data, dict):
         return None
     number = []
@@ -59,27 +59,27 @@ def _mean_number(data: dict | None) -> float | None:
 
 
 def _number_judge(path: Path) -> int | None:
-    cocok = re.fullmatch(r"judge-v(\d+)\.json", path.name)
-    return int(cocok.group(1)) if cocok else None
+    match = re.fullmatch(r"judge-v(\d+)\.json", path.name)
+    return int(match.group(1)) if match else None
 
 
 def judge_score(production: Path) -> str:
-    """Ringkas judge-v<N>.json terbaru: `konten / teknis (PUTUSAN)`.
+    """Summarize the latest judge-v<N>.json: `content / technical (VERDICT)`.
 
-    Kosong kalau belum ada hasil juri. File yang bukan JSON valid dilewati;
-    kalau file terbaru rusak, file sebelumnya dipakai.
+    Empty when there is no judge result yet. Files that are not valid JSON
+    are skipped; if the newest file is broken, the previous one is used.
     """
     folder = Path(production) / "06-output" / "juri"
     if not folder.is_dir():
         return ""
 
-    kandidat = []
+    candidates = []
     for path in folder.glob("judge-v*.json"):
         number_2 = _number_judge(path)
         if number_2 is not None:
-            kandidat.append((number_2, path))
+            candidates.append((number_2, path))
 
-    for _, path in sorted(kandidat, reverse=True):
+    for _, path in sorted(candidates, reverse=True):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -101,7 +101,7 @@ def judge_score(production: Path) -> str:
 
 
 def format_duration(raw) -> str:
-    """Detik -> `60,13 dtk`; teks yang sudah berisi satuan dibiarkan."""
+    """Seconds -> `60,13 dtk`; text that already carries a unit is left alone."""
     if raw is None:
         return ""
     text = str(raw).strip()
@@ -119,7 +119,7 @@ def write(production: Path, version: int | None = None,
           words: int | None = None, changes: str = "finalize",
           score: str | None = None, output: str = "",
           notes: str = "", template: Path | None = None) -> tuple[Path, int]:
-    """Tulis/perbarui satu baris; return (path, versi)."""
+    """Write/update one row; return (path, version)."""
     root = Path(production).resolve()
     if version is None:
         version = jobcfg.next_version(root)
@@ -149,32 +149,32 @@ def write(production: Path, version: int | None = None,
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Tulis satu baris history.md untuk satu versi output.",
+        description="Write one history.md row for one output version.",
     )
     parser.add_argument("--production", metavar="DIR",
-                        help="folder produksi (default: MGP_PRODUCTION/cwd)")
+                        help="production folder (default: MGP_PRODUCTION/cwd)")
     parser.add_argument("--version", type=int, default=None,
-                        help="nomor versi (default: versi berikutnya)")
+                        help="version number (default: the next version)")
     parser.add_argument("--date", default=None,
-                        help="tanggal lokal YYYY-MM-DD (default: hari ini)")
+                        help="local date YYYY-MM-DD (default: today)")
     parser.add_argument("--duration", default=None,
-                        help="durasi terukur dalam detik")
+                        help="measured duration in seconds")
     parser.add_argument("--words", type=int, default=None,
-                        help="jumlah kata (default: dari words.json)")
+                        help="word count (default: from words.json)")
     parser.add_argument("--changes", default="finalize",
-                        help="ringkasan perubahan (default: finalisasi)")
+                        help="summary of the changes (default: finalize)")
     parser.add_argument("--score", default=None,
-                        help="skor juri; default: baca judge-v*.json terbaru")
+                        help="judge score; default: read the latest judge-v*.json")
     parser.add_argument("--output", default="",
-                        help="daftar file output yang dibuat")
+                        help="list of output files created")
     parser.add_argument("--notes", default="",
-                        help="catatan tambahan (mis. loudness)")
+                        help="extra notes (e.g. loudness)")
     parser.add_argument("--template", default=None,
-                        help="history.md.example untuk produksi baru")
+                        help="history.md.example for a new production")
     args = parser.parse_args()
 
     if args.version is not None and args.version < 1:
-        sys.exit(f"ERROR: --versi harus >= 1, bukan {args.version}.")
+        sys.exit(f"ERROR: --version must be >= 1, not {args.version}.")
 
     root = Path(args.production).resolve() if args.production \
         else jobcfg.production_root()
@@ -195,7 +195,7 @@ def main() -> None:
     except ValueError as e:
         sys.exit(f"ERROR: {e}")
 
-    print(f"→ riwayat v{version_2}: {path}")
+    print(f"→ history v{version_2}: {path}")
 
 
 if __name__ == "__main__":

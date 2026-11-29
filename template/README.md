@@ -1,23 +1,26 @@
-# Template produksi
+# Production template
 
-Folder ini adalah kerangka satu video. Jangan diedit langsung kalau hanya
-mau membuat video baru — pakai:
+This folder is the skeleton for one video. Do not edit it directly when you
+only want to make a new video — use:
 
 ```bash
-python run.py --new "judul video baru"
+python run.py --new "new video title"
 ```
 
-`run.py --new` menyalin `template/` ke `production/<slug>/`, mengganti akhiran
-`.example` menjadi nama file sebenarnya (kecuali `music.json.example`), lalu
-langsung menghasilkan file kontrak yang dipakai pipeline: `CHECKPOINTS.md`,
+`run.py --new` copies `template/` to `production/<slug>/`, renames the
+`.example` suffix to the real file name (except `music.json.example`), then
+immediately produces the contract files the pipeline uses: `CHECKPOINTS.md`,
 `report.md`, `job.env`, `02-blender/scene.py`, `05-overlay/build.py`,
 `01-research/labels.json`, `01-research/storyboard.md`, `01-research/spelling.json`,
-`01-research/models.json`, dan `history.md`. Isi naskah/fakta/adegan/caption/model
-dulu; jangan menjalankan tahap 2 sebelum Gate 0.
+`01-research/models.json`, and `history.md`. Fill in the narration, facts,
+storyboard, caption, and model first; do not run stage 2 before Gate 0.
 
-Kalau produksi sudah ada dan file kontraknya hilang atau rusak, salin ulang
-dari template sebagai **perbaikan manual** (bukan cara normal membuat produksi
-baru). Contoh dari folder produksi:
+The film content is written in Bahasa Indonesia (narration, labels, caption);
+this manual and the code comments are in English.
+
+If a production already exists and its contract files are missing or broken,
+copy them from the template again as a **manual repair** (not the normal way
+to create a production). Example from a production folder:
 
 ```bash
 cp ../../template/CHECKPOINTS.md.example CHECKPOINTS.md
@@ -27,115 +30,118 @@ cp ../../template/02-blender/scene.py.example 02-blender/scene.py
 cp ../../template/05-overlay/build.py.example 05-overlay/build.py
 ```
 
-Yang perlu diisi sebelum menjalankan pipeline:
+What must be filled in before running the pipeline:
 
-| File | Isi |
+| File | Content |
 |---|---|
-| `01-research/narration.txt` | naskah **150–158 kata** (hard fail >165) |
-| `01-research/facts.md` | fakta + sumber + label |
-| `01-research/storyboard.md` | rencana adegan per beat: SID, objek, aksi, peran; tiap beat wajib detail (benda, gerak, ilustrasi, bagian bergerak, kamera, objek sekitar) |
-| `01-research/models.json` | model 3D open source + lisensi + sumber |
-| `01-research/spelling.json` | istilah yang sering salah dibaca TTS |
-| `01-research/caption.txt` | caption + hashtag untuk posting |
+| `01-research/narration.txt` | narration, **150–158 words** (hard fail >165) |
+| `01-research/facts.md` | facts + sources + labels |
+| `01-research/storyboard.md` | beat-by-beat storyboard: SID, object, action, role; every beat must be detailed (objects, motion, illustration, moving part, camera, surroundings) |
+| `01-research/models.json` | open-source 3D model + license + source |
+| `01-research/spelling.json` | terms the TTS often mispronounces |
+| `01-research/caption.txt` | caption + hashtags for posting |
 
-## File kontrak produksi (dibuat `run.py --new`)
+## Production contract files (created by `run.py --new`)
 
-| File | Isi | Sumber |
+| File | Content | Source |
 |---|---|---|
-| `CHECKPOINTS.md` | checklist Gate 0–4 untuk produksi ini | `template/CHECKPOINTS.md.example` |
-| `report.md` | laporan produksi | `template/report.md.example` |
-| `job.env` | satu sumber angka: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `BRAND_GUARD`, `SFX_DEFAULT`, `SPP`; `FRAMES`/`RENDER_FRAMES` dihitung `jobcfg.py` | `template/job.env.example` |
-| `02-blender/scene.py` | scene minimal produksi | `template/02-blender/scene.py.example` |
-| `05-overlay/build.py` | konten overlay minimal | `template/05-overlay/build.py.example` |
-| `01-research/labels.json` | label + kata anchor | `template/01-research/labels.json.example` |
-| `01-research/storyboard.md` | rencana adegan per beat | `template/01-research/storyboard.md.example` |
+| `CHECKPOINTS.md` | Gate 0–4 checklist for this production | `template/CHECKPOINTS.md.example` |
+| `report.md` | production report | `template/report.md.example` |
+| `job.env` | single source of numbers: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `BRAND_GUARD`, `SFX_DEFAULT`, `SPP`; `FRAMES`/`RENDER_FRAMES` are computed by `jobcfg.py` | `template/job.env.example` |
+| `02-blender/scene.py` | minimal production scene | `template/02-blender/scene.py.example` |
+| `05-overlay/build.py` | minimal overlay content | `template/05-overlay/build.py.example` |
+| `01-research/labels.json` | labels + anchor words | `template/01-research/labels.json.example` |
+| `01-research/storyboard.md` | beat-by-beat storyboard | `template/01-research/storyboard.md.example` |
 
-`SFX_DEFAULT=1` berarti finalisasi menulis `05-overlay/music.json` berisi
-tick label + thump punchline kalau file itu belum ada. Aset SFX disalin dari
-`template/05-overlay/assets/sfx/` (lokal, gitignored); lisensi dan sumbernya
-ada di README folder itu.
+`SFX_DEFAULT=1` means finalization writes `05-overlay/music.json` containing a
+label tick + punchline thump when that file does not exist yet. SFX assets are
+copied from `template/05-overlay/assets/sfx/` (local, gitignored); the license
+and sources are in the README of that folder.
 
-`job.env` disalin dari `template/job.env.example` saat `python run.py --new`,
-lalu dibaca `scripts/jobcfg.py`. Ubah angka di file itu, bukan di kode tahap.
-`SCENE`/`OVERLAY` menunjuk file per produksi (lihat bawah). Selama file itu
-tidak ada, `run.py` memakai script bersama di `scripts/` sebagai fallback.
+`job.env` is copied from `template/job.env.example` by `python run.py --new`,
+then read by `scripts/jobcfg.py`. Change the numbers in that file, not in the
+stage code. `SCENE`/`OVERLAY` point at per-production files (see below). While
+those files do not exist, `run.py` uses the shared scripts in `scripts/` as a
+fallback.
 
-## Scene dan overlay per produksi (P1-2)
+## Scene and overlay per production (P1-2)
 
-Konten film tinggal di folder produksi; `scripts/` hanya menyimpan mesin dan
-entry point bersama.
+Film content lives in the production folder; `scripts/` only holds the engine
+and the shared entry points.
 
-| File produksi | Isi | Contoh |
+| Production file | Content | Example |
 |---|---|---|
-| `02-blender/scene.py` | scene Blender film ini (objek, kamera, light, marker) | `template/02-blender/scene.py.example` |
-| `05-overlay/build.py` | konten overlay: cue, label, teks, kartu, animasi | `template/05-overlay/build.py.example` |
+| `02-blender/scene.py` | Blender scene for this film (objects, camera, light, marker) | `template/02-blender/scene.py.example` |
+| `05-overlay/build.py` | overlay content: cues, labels, text, cards, animation | `template/05-overlay/build.py.example` |
 
-Salin manual hanya kalau produksi sudah ada (mis. mengambil ulang contoh):
+Copy manually only if the production already exists (e.g. restoring the
+example):
 
 ```bash
 cp ../../template/02-blender/scene.py.example 02-blender/scene.py
 cp ../../template/05-overlay/build.py.example 05-overlay/build.py
 ```
 
-`python run.py --new "judul"` sudah menyalin template dan mengganti akhiran
-`.example`, jadi produksi baru langsung punya `02-blender/scene.py` dan
-`05-overlay/build.py` versi minimal.
+`python run.py --new "title"` already copies the template and renames the
+`.example` suffix, so a new production immediately has the minimal
+`02-blender/scene.py` and `05-overlay/build.py`.
 
-Keduanya membaca `job.env` lewat `scripts/jobcfg.py` (`FPS`, `DUR`, `FRAMES`,
-`RENDER_FRAMES`, `SPP`) dan mencari root repo sendiri (naik ke atas sampai
-menemukan `scripts/`), jadi bisa dijalankan dari folder mana pun di dalam repo.
-`FRAMES` adalah jumlah frame video; scene merender `RENDER_FRAMES` = `FRAMES+1`
-karena frame guard terakhir harus sama dengan frame 1 dan tidak diencode.
+Both read `job.env` through `scripts/jobcfg.py` (`FPS`, `DUR`, `FRAMES`,
+`RENDER_FRAMES`, `SPP`) and find the repo root themselves (walking up until
+they find `scripts/`), so they can be run from any folder inside the repo.
+`FRAMES` is the number of video frames; the scene renders
+`RENDER_FRAMES` = `FRAMES+1` because the last guard frame must equal frame 1
+and is not encoded.
 
-## Model 3D open source
+## Open-source 3D models
 
-`01-research/models.json` sudah ada (kosong) di produksi baru. Isi dengan model
-open source sebelum menulis scene; file diunduh ke
-`02-blender/assets/models/<id>/` dan tidak di-commit.
+`01-research/models.json` already exists (empty) in a new production. Fill it
+with open-source models before writing the scene; files are downloaded to
+`02-blender/assets/models/<id>/` and are not committed.
 
 ```bash
 python scripts/model_kit.py -p production/<slug> \
-  tambah-polyhaven vintage_electric_kettle --id kettle
-python scripts/model_kit.py -p production/<slug> siapkan
+  add-polyhaven vintage_electric_kettle --id kettle
+python scripts/model_kit.py -p production/<slug> prepare
 ```
 
-Di `02-blender/scene.py`:
+In `02-blender/scene.py`:
 
 ```python
 ref = kit.model("kettle", location=(0, 0, 0), size=2.0)
 ```
 
-Lisensi yang diterima: CC0, CC BY, Public Domain. Caption final otomatis
-mendapat blok kredit. Detail: `docs/MODEL3D.md`. Jangan memakai kata brand
-terlarang di naskah, caption, label, dan cover; template baru memakai
-`BRAND_GUARD=1` untuk menolaknya.
+Accepted licenses: CC0, CC BY, Public Domain. The final caption automatically
+gets a credit block. Details: `docs/MODEL3D.md`. Do not use forbidden brand
+words in the narration, caption, labels, and cover; the new template uses
+`BRAND_GUARD=1` to reject them.
 
-Sejak **P2-7**, keduanya bertumpuk di kit bersama:
+Since **P2-7**, both share one kit:
 
-| Kit | Isi |
+| Kit | Content |
 |---|---|
-| `scripts/scene_kit.py` | material, primitif, kamera/tracking, lampu, visibilitas shot, setup render, mode scene (`build/blend/none/still/list/anim`), dump `qa_scene.py` |
-| `scripts/overlay_kit.py` | `safe_area`, `text_card` (title + description), `chip_row` metalik, `stat_counter`, `progress_bar` di atas `overlay_engine` |
+| `scripts/scene_kit.py` | materials, primitives, camera/tracking, lights, shot visibility, render setup, scene modes (`build/blend/none/still/list/anim`), `qa_scene.py` dump |
+| `scripts/overlay_kit.py` | `safe_area`, `text_card` (title + description), metallic `chip_row`, `stat_counter`, `progress_bar` on top of `overlay_engine` |
 
-Mesin overlay (`buat_chunks`, `caption_html`, `Timeline`, `label_clips`,
-`css_dasar`, `dokumen_html`) tetap di `scripts/overlay_engine.py`; kit tidak
-menyalin caption karaoke atau timeline. Caption tetap karaoke, maks **6 kata /
-34 karakter** per blok. Setiap produksi wajib punya `05-overlay/build.py`;
-kalau tidak ada, build gagal dengan pesan jelas.
+The overlay engine (`make_chunks`, `caption_clips`, `Timeline`, `label_clips`,
+`base_css`, `html_document`) stays in `scripts/overlay_engine.py`; the kit does
+not copy the karaoke caption or the timeline. The caption stays karaoke, max
+**6 words / 34 characters** per block. Every production must have
+`05-overlay/build.py`; if it is missing, the build fails with a clear message.
 
 
-Batas keras yang tidak boleh dilanggar: durasi final **58–62 detik**
-(hard fail >65 detik) dan naskah **150–158 kata** (hard fail >165 kata).
+Hard limits that must not be broken: final duration **58–62 s**
+(hard fail >65 s) and narration **150–158 words** (hard fail >165 words).
 
-File yang di-commit per produksi hanya sumber: naskah, riset, caption,
-`words.json`, `script.json`, scene (`02-blender/scene.py`), konten overlay
-(`05-overlay/build.py`), hasil `05-overlay/index.html`, `CHECKPOINTS.md`,
-dan laporan. Audio, frame, `.blend`, video, cover, dan `06-output/` di-ignore
-karena bisa dibuat ulang; `06-output/judge/*.json` tetap di-commit sebagai
-artefak keputusan kalau ada.
+Per production, only sources are committed: narration, research, caption,
+`words.json`, `script.json`, scene (`02-blender/scene.py`), overlay content
+(`05-overlay/build.py`), the generated `05-overlay/index.html`,
+`CHECKPOINTS.md`, and the report. Audio, frames, `.blend`, video, cover, and
+`06-output/` are ignored because they can be regenerated; `06-output/judge/*.json`
+is still committed as a decision artifact when it exists.
 
-`CHECKPOINTS.md` disalin dari template dan dipakai `run.py --pause` untuk
-menampilkan checklist Gate 0–4. Isi tanda tangan setelah manusia benar-benar
-memeriksa; jangan mengklaim gate lulus tanpa manusia.
+`CHECKPOINTS.md` is copied from the template and used by `run.py --pause` to
+show the Gate 0–4 checklist. Sign it after the human has really checked;
+never claim a gate passed without the human.
 
-Script pipeline bersama ada di `../../scripts/`, bukan di folder ini.
+The shared pipeline scripts are in `../../scripts/`, not in this folder.

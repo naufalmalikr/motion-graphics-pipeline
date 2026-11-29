@@ -1,186 +1,187 @@
-# Profil Gaya Naskah
+# Narration Style Profile
 
-Status: Diterima
-Dianalisa: 28 Nov 2026
-Sumber: 10 Shorts terpopuler dari salah satu channel eksplainer referensi
-(639 Shorts, diurutkan dari jumlah tayangan).
-Metode: metadata `yt-dlp` + auto-caption `id-orig` (VTT). Tidak ada kalimat
-referensi yang disalin ke dokumen ini.
-Batas: AI tidak menonton dan tidak mendengar. Semua temuan di bawah hanya
-dari teks auto-caption dan metadata; visual, audio, dan rasa **BELUM**.
-Auto-caption adalah transkrip mesin, bisa salah dengar dan salah tanda baca.
-
----
-
-## 1. Izin dan batas
-
-- Referensi pihak ketiga. Yang diambil hanya **grammar/format**: urutan
-  hook, panjang kalimat, jenis pembuka, jenis penutup, pace, kepadatan angka.
-- Tidak menyalin kalimat, judul, fakta, angka, nama merek, atau lelucon.
-- Popularitas bukan bukti kebenaran. Beberapa topik di daftar ini sensasional
-  dan perlu cek fakta ekstra. Fakta produksi baru tetap wajib punya sumber
-  primer dan label **RESMI / MEDIA / DIMODELKAN**.
-- Tidak ada footage/audio referensi yang diunduh ke repo.
+Status: Accepted
+Analyzed: 28 Nov 2026
+Source: the 10 most popular Shorts from one reference explainer channel
+(639 Shorts, sorted by view count).
+Method: `yt-dlp` metadata + `id-orig` auto-caption (VTT). No reference
+sentence is copied into this document.
+Limit: AI does not watch and does not listen. All findings below come only
+from auto-caption text and metadata; visuals, audio, and feel are **NOT** covered.
+Auto-caption is a machine transcript, it can mishear and mispunctuate.
 
 ---
 
-## 2. Sepuluh video terpopuler (per 28 Nov 2026)
+## 1. Permission and limits
 
-| # | Tayangan | Durasi | Kata | WPM | Kalimat | Rata-rata kata/kalimat | Kalimat ≤8 kata | Tanda tanya | Angka |
+- Third-party reference. Only **grammar/format** is taken: hook order,
+  sentence length, opening type, closing type, pace, number density.
+- Do not copy sentences, titles, facts, numbers, brand names, or jokes.
+- Popularity is not proof of truth. Some topics on this list are sensational
+  and need extra fact-checking. New production facts still require a primary
+  source and the labels **RESMI / MEDIA / DIMODELKAN**.
+- No reference footage/audio is downloaded into the repo.
+
+---
+
+## 2. Ten most popular videos (as of 28 Nov 2026)
+
+| # | Views | Duration | Words | WPM | Sentences | Avg words/sentence | Sentences ≤8 words | Question marks | Numbers |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 22.372.348 | 65 s | 170 | 157 | 10 | 16,7 | 20% | 1 | 4 |
-| 2 | 19.963.694 | 72 s | 158 | 132 | 1* | —* | —* | 0 | 3 |
-| 3 | 13.010.171 | 76 s | 197 | 156 | 14 | 14,1 | 36% | 2 | 3 |
-| 4 | 11.755.391 | 69 s | 201 | 175 | 11 | 18,1 | 9% | 0 | 2 |
-| 5 | 10.988.886 | 67 s | 157 | 141 | 9 | 17,3 | 0% | 0 | 5 |
-| 6 | 9.771.888 | 61 s | 160 | 157 | 12 | 13,2 | 42% | 1 | 5 |
-| 7 | 9.636.302 | 88 s | 213 | 145 | 19 | 11,2 | 53% | 2 | 1 |
-| 8 | 9.333.365 | 66 s | 186 | 169 | 10 | 18,5 | 10% | 1 | 1 |
-| 9 | 8.657.916 | 59 s | 156 | 159 | 9 | 17,3 | 11% | 1 | 0 |
-| 10 | 8.136.483 | 72 s | 180 | 150 | 18 | 10,0 | 39% | 2 | 0 |
+| 1 | 22,372,348 | 65 s | 170 | 157 | 10 | 16.7 | 20% | 1 | 4 |
+| 2 | 19,963,694 | 72 s | 158 | 132 | 1* | —* | —* | 0 | 3 |
+| 3 | 13,010,171 | 76 s | 197 | 156 | 14 | 14.1 | 36% | 2 | 3 |
+| 4 | 11,755,391 | 69 s | 201 | 175 | 11 | 18.1 | 9% | 0 | 2 |
+| 5 | 10,988,886 | 67 s | 157 | 141 | 9 | 17.3 | 0% | 0 | 5 |
+| 6 | 9,771,888 | 61 s | 160 | 157 | 12 | 13.2 | 42% | 1 | 5 |
+| 7 | 9,636,302 | 88 s | 213 | 145 | 19 | 11.2 | 53% | 2 | 1 |
+| 8 | 9,333,365 | 66 s | 186 | 169 | 10 | 18.5 | 10% | 1 | 1 |
+| 9 | 8,657,916 | 59 s | 156 | 159 | 9 | 17.3 | 11% | 1 | 0 |
+| 10 | 8,136,483 | 72 s | 180 | 150 | 18 | 10.0 | 39% | 2 | 0 |
 
-\* Auto-caption video #2 hampir tanpa tanda baca, jadi hitungan kalimat tidak
-valid. Video ini dikeluarkan dari rata-rata panjang kalimat.
+\* The auto-caption for video #2 has almost no punctuation, so the sentence count is not
+valid. This video is excluded from the average sentence length.
 
-**Rata-rata 9 video yang valid:** 14,4 kata/kalimat (median 13, maks 39);
-29% kalimat ≤8 kata; 9% kalimat >25 kata.
+**Average of the 9 valid videos:** 14.4 words/sentence (median 13, max 39);
+29% of sentences ≤8 words; 9% of sentences >25 words.
 
-**Rata-rata 10 video:** 69,5 detik; 177,8 kata; **153,5 WPM** (rentang
-132–175). Total 1.778 kata, 10 tanda tanya, 24 angka.
+**Average of all 10 videos:** 69.5 seconds; 177.8 words; **153.5 WPM** (range
+132–175). Total 1,778 words, 10 question marks, 24 numbers.
 
 ---
 
-## 3. Grammar yang terbaca
+## 3. Observable grammar
 
-### 3.1 Hook (3 detik pertama)
+### 3.1 Hook (first 3 seconds)
 
-Rata-rata **6,7 kata** terucap sebelum detik ke-3. Tidak ada sapaan, logo,
-atau "hai guys". Enam dari sepuluh membuka dengan pertanyaan; sisanya momen
-yang pernah dialami, skenario "bayangkan", atau klaim mengejutkan.
+On average **6.7 words** are spoken before the 3rd second. No greeting, logo,
+or "hai guys". Six of ten open with a question; the rest are an experienced
+moment, a "bayangkan" scenario, or a surprising claim.
 
-Tiga pola yang paling sering:
+The three most common patterns:
 
-1. **Pertanyaan rasa penasaran** — "kok bisa", "kenapa", "gimana caranya".
-   Pertanyaannya tentang benda konkret, bukan topik abstrak.
-2. **Pengalaman langsung** — pembuka yang memanggil memori penonton
-   ("pernah lihat/pegang/dengar ..."). Cocok dengan hook 3 detik pipeline.
-3. **Skenario/klaim** — "bayangkan jika ..." atau satu fakta aneh di kalimat
-   pertama, lalu pertanyaan menyusul.
+1. **Curiosity question** — "kok bisa", "kenapa", "gimana caranya".
+   The question is about a concrete object, not an abstract topic.
+2. **Direct experience** — an opening that calls up the viewer's memory
+   ("pernah lihat/pegang/dengar ..."). Fits the 3-second hook of the pipeline.
+3. **Scenario/claim** — "bayangkan jika ..." or one strange fact in the first
+   sentence, then the question follows.
 
-Yang tidak dilakukan: menjelaskan topik, menyebut nama channel, meminta
-follow, atau membuka dengan angka statistik.
+What it does not do: explain the topic, name the channel, ask for a follow, or
+open with a statistical number.
 
-### 3.2 Badan: satu mekanisme, rantai sebab
+### 3.2 Body: one mechanism, a chain of cause
 
-- Satu objek, satu pertanyaan. Tidak ada daftar "5 fakta".
-- Mekanisme dijelaskan sebagai urutan: kondisi awal → bagian yang bekerja →
-  akibat. Kata sambung yang dominan: **karena, ketika/saat, sehingga, tapi**.
-- Nama bagian asli sering disebut (jenis logam, lapisan, serat, suhu), bukan
-  hanya "bahan khusus" atau "teknologi canggih".
-- Ritme kalimat bervariasi: ada kalimat pendek 4–8 kata sebagai pukulan,
-  lalu kalimat 16–24 kata yang merangkai sebab-akibat. Bukan semua kalimat
-  panjang, bukan semua kalimat pendek.
-- Kata ganti orang jarang: "kita" 4 kali dan "kamu/kalian" 5 kali di 1.778
-  kata. Narasi terasa impersonal dan faktual, bukan guru yang menasihati.
+- One object, one question. No "5 facts" list.
+- The mechanism is explained as a sequence: initial condition → the part that
+  works → effect. Dominant connectives: **karena, ketika/saat, sehingga, tapi**.
+- Real part names are often named (metal type, coating, fiber, temperature), not
+  just "special material" or "advanced technology".
+- Sentence rhythm varies: there is a short 4–8 word sentence as a punch, then a
+  16–24 word sentence that strings cause and effect together. Not every sentence
+  is long, not every sentence is short.
+- Personal pronouns are rare: "kita" 4 times and "kamu/kalian" 5 times in 1,778
+  words. The narration feels impersonal and factual, not a teacher lecturing.
 
-### 3.3 Penutup
+### 3.3 Closing
 
-Penutup yang kuat biasanya **reframe**, bukan ringkasan:
+A strong closing is usually a **reframe**, not a summary:
 
 - "jadi bukan X-nya, tapi cara Y..."
 - "dan itulah alasan kenapa..."
 - "jadi saat kamu lihat X, ingat Y..."
 
-Beberapa video berakhir dengan detail spesifikasi atau nama material; ini
-terasa menggantung dan bukan pola yang perlu ditiru. Referensi ini juga
-**tidak** membangun loop literal ke kalimat pertama.
-**Pipeline tetap memakai loop**; loop-nya harus dibangun di atas reframe,
-bukan menggantikan payoff.
+Some videos end with a specification detail or material name; this feels like a
+dangling ending and is not a pattern to imitate. This reference also does
+**not** build a literal loop back to the first sentence.
+**The pipeline still uses a loop**; the loop must be built on top of the reframe,
+not replace the payoff.
 
-### 3.4 Angka
+### 3.4 Numbers
 
-Hanya **24 angka di 1.778 kata** (≈1,3 per 100 kata); dua video tanpa angka
-sama sekali. Angka yang muncul biasanya spesifikasi material (suhu, persen,
-tahun), bukan statistik pembuka. Ini berbeda dari dorongan "pakai angka" di
-`NASKAH.md`: di referensi, **nama bagian dan mekanisme** lebih penting
-daripada kepadatan angka.
+Only **24 numbers in 1,778 words** (≈1.3 per 100 words); two videos have no
+numbers at all. The numbers that appear are usually material specifications
+(temperature, percent, year), not opening statistics. This differs from the
+"use numbers" push in `NASKAH.md`: in the reference, **part names and mechanism**
+matter more than number density.
 
-### 3.5 Judul dan tone
+### 3.5 Title and tone
 
-- Judul 4–8 kata: benda konkret + kata rasa penasaran. Bukan pertanyaan
-  panjang.
-- Tone: penasaran, percaya diri, sedikit dramatis. Tanpa "sangat", "banget",
-  "sekali"; drama datang dari fakta dan kontras, bukan kata penguat.
-- Hashtag konsisten; bukan bagian naskah.
+- Title 4–8 words: concrete object + a word that creates curiosity. Not a long
+  question.
+- Tone: curious, confident, slightly dramatic. No "sangat", "banget",
+  "sekali"; drama comes from facts and contrast, not intensifier words.
+- Consistent hashtags; not part of the narration.
 
 ---
 
-## 4. Yang diambil dan yang tidak
+## 4. What is taken and what is not
 
-| Diambil | Tidak diambil |
+| Taken | Not taken |
 |---|---|
-| Hook 3 detik dengan pengalaman/pertanyaan konkret | Kalimat, judul, dan lelucon referensi |
-| Satu objek, satu mekanisme, rantai sebab | Klaim sensasional/medis tanpa sumber |
-| Nama bagian asli | Angka dan fakta referensi tanpa cek ulang |
-| Ritme pendek–panjang–pendek | Durasi 65–88 detik |
-| Penutup reframe "bukan X, tapi Y" | Ending yang menggantung pada spesifikasi |
-| Pace 145–160 WPM | Pace 175 WPM (terlalu cepat untuk istilah teknis) |
-| Judul benda + rasa penasaran | Clickbait yang menjanjikan hal palsu |
+| 3-second hook with a concrete experience/question | Reference sentences, titles, and jokes |
+| One object, one mechanism, a chain of cause | Sensational/medical claims without a source |
+| Real part names | Reference numbers and facts without re-checking |
+| Short–long–short rhythm | 65–88 second duration |
+| "bukan X, tapi Y" reframe closing | Endings that dangle on a specification |
+| Pace 145–160 WPM | Pace 175 WPM (too fast for technical terms) |
+| Object title + curiosity | Clickbait that promises something false |
 
 ---
 
-## 5. Adaptasi ke film 58–62 detik
+## 5. Adaptation to a 58–62 second film
 
-- 150–158 kata untuk 58–62 detik; pace **2,57 kata/detik** (154 WPM).
-- Diukur dengan edge-tts `id-ID-ArdiNeural --rate +15%`: naskah contoh
-  150 kata menjadi **58,34 detik**. 158 kata sekitar 61,4 detik.
-- `NASKAH.md`, `check_narration.py`, `AGENTS.md`, dan `04_tts_align.py` sudah
-  disesuaikan.
-- Risiko: istilah teknis lebih sulit dicerna; Gate 1 wajib dengar di HP.
+- 150–158 words for 58–62 seconds; pace **2.57 words/second** (154 WPM).
+- Measured with edge-tts `id-ID-ArdiNeural --rate +15%`: the 150-word sample
+  narration becomes **58.34 seconds**. 158 words is about 61.4 seconds.
+- `NASKAH.md`, `check_narration.py`, `AGENTS.md`, and `04_tts_align.py` have
+  been adjusted.
+- Risk: technical terms are harder to digest; Gate 1 requires listening on a phone.
 
-Rencana evaluasi: setelah 2–3 produksi, bandingkan retensi dan average watch
-antar produksi. Kalau istilah teknis sering tidak masuk, turunkan pace
-ke +10% sebelum mengubah struktur naskah.
+Evaluation plan: after 2–3 productions, compare retention and average watch
+between productions. If technical terms often fail to land, lower the pace
+to +10% before changing the narration structure.
 
 ---
 
-## 6. Prompt sisipan untuk `NASKAH.md`
+## 6. Insert prompt for `NASKAH.md`
 
-Blok yang sudah ditambahkan ke `NASKAH.md` (bagian GAYA), tanpa mengubah
-aturan fakta/CTA/brand:
+The block already added to `NASKAH.md` (the STYLE section), without changing the
+facts/CTA/brand rules:
 
 ```
-GAYA NASKAH (referensi gramatikal, bukan teks untuk disalin):
+NARRATION STYLE (grammatical reference, not text to copy; narration is written
+in Bahasa Indonesia):
 
-- HOOK 3 DETIK. Maksimal 8 kata pertama harus langsung memuat satu dari:
-  (a) pengalaman yang pernah dialami penonton, (b) pertanyaan "kok bisa /
-  kenapa / gimana caranya" tentang benda konkret, (c) skenario "bayangkan".
-  Tanpa sapaan, tanpa nama channel.
-- SATU OBJEK, SATU MEKANISME. Jangan membuat daftar fakta. Jelaskan urutan
-  kondisi -> bagian yang bekerja -> akibat.
-- RITME. Setiap 2-3 kalimat penjelas, sisipkan satu kalimat pendek (<=8 kata)
-  sebagai pukulan. Kalimat penjelas umumnya 10-15 kata; maksimal 18 kata,
-  dan maksimal dua koma. Jangan membuat semua kalimat panjang.
-- NAMA BAGIAN ASLI. Sebut nama material/bagian yang benar (contoh: stainless
-  316L, titanium nitrida, bakelit), bukan "bahan khusus".
-- ANGKA. Maksimal 1-2 angka per naskah, dan hanya kalau angka itu mengejutkan
-  atau menjelaskan skala. Angka tetap wajib ada di facts.md. Nama bagian dan
-  mekanisme lebih penting daripada banyak angka.
-- PENUTUP. Tutup dengan reframe "bukan X, tapi Y" atau "itu sebabnya...",
-  lalu satu kalimat yang menunjuk kembali ke objek di hook. Jangan
-  mengulang kalimat pertama secara harfiah.
-- TONE. Impersonal, percaya diri, tanpa "sangat/banget/sekali", tanpa CTA.
+- 3-SECOND HOOK. The first 8 words at most must directly contain one of:
+  (a) an experience the viewer has had, (b) a "kok bisa /
+  kenapa / gimana caranya" question about a concrete object, (c) a "bayangkan"
+  scenario. No greeting, no channel name.
+- ONE OBJECT, ONE MECHANISM. Do not make a list of facts. Explain the sequence
+  condition -> the part that works -> effect.
+- RHYTHM. Every 2-3 explanatory sentences, insert one short sentence (<=8 words)
+  as a punch. Explanatory sentences are usually 10-15 words; 18 words max,
+  and at most two commas. Do not make every sentence long.
+- REAL PART NAMES. Name the correct material/part (example: stainless
+  316L, titanium nitride, bakelite), not "special material".
+- NUMBERS. At most 1-2 numbers per narration, and only if the number is surprising
+  or explains scale. Numbers are still required in facts.md. Part names and
+  mechanism matter more than many numbers.
+- CLOSING. Close with a "bukan X, tapi Y" reframe or "itu sebabnya...",
+  then one sentence that points back to the object in the hook. Do not
+  repeat the first sentence literally.
+- TONE. Impersonal, confident, no "sangat/banget/sekali", no CTA.
 ```
 
 ---
 
-## 7. Contoh naskah orisinal (bukan naskah produksi)
+## 7. Original narration sample (not production narration)
 
-Topik contoh: **kenapa gagang panci logam ikut panas**. Fakta belum
-diverifikasi untuk produksi; ini hanya demonstrasi ritme. Tidak ada kalimat
-dari referensi.
+Sample topic: **kenapa gagang panci logam ikut panas** (why a metal pan handle
+gets hot too). The facts have not been verified for production; this is only a
+rhythm demonstration. No sentence is from the reference.
 
-### Contoh — 150 kata (target kontrak)
+### Sample — 150 words (contract target)
 
 > Pernah pegang gagang panci stainless yang ikut panas? Awalnya dingin, lalu
 > ujung jari terasa perih. Panas dari api tidak melompat ke gagang. Ia
@@ -197,31 +198,31 @@ dari referensi.
 > yang menjalar ke tanganmu, tapi rantai tumbukan di dalam logam. Dan saat
 > kamu memegang gagang stainless, tanganmu sedang merasakan rantai itu.
 
-Jumlah kata: **150** (target 150–158 untuk 60 detik pada ~154 WPM).
+Word count: **150** (target 150–158 for 60 seconds at ~154 WPM).
 
 ---
 
-## 8. Keputusan yang sudah diambil
+## 8. Decisions already made
 
-1. **Pace/kata:** 150–158 kata, pace ~154 WPM, edge-tts `+15%`.
-2. **Hook:** tiga pola — pengalaman, pertanyaan murni, atau "bayangkan".
-3. **Loop:** reframe "bukan X, tapi Y" + callback ke objek hook; loop tetap
-   wajib, tapi tidak harus mengulang kalimat pertama.
-4. **Angka:** maksimal 1–2 angka per naskah; semua angka tetap wajib ada di
-   `facts.md` dengan label sumber.
-5. **Kalimat panjang:** batas `check_narration.py` dinaikkan dari 15 ke **18 kata**;
-   di atas 18 tetap WARN.
+1. **Pace/words:** 150–158 words, pace ~154 WPM, edge-tts `+15%`.
+2. **Hook:** three patterns — experience, pure question, or "bayangkan".
+3. **Loop:** "bukan X, tapi Y" reframe + callback to the hook object; the loop is
+   still required, but it does not have to repeat the first sentence.
+4. **Numbers:** at most 1–2 numbers per narration; all numbers are still required in
+   `facts.md` with a source label.
+5. **Long sentences:** the `check_narration.py` limit was raised from 15 to **18
+   words**; above 18 is still a WARN.
 
-Perubahan yang sudah diterapkan:
+Changes already applied:
 
-- `prompts/NASKAH.md`: target 150–158, hard fail >165, blok GAYA baru.
-- `scripts/check_narration.py`: target/warn/fail, pace 2,57, durasi 58–62/65,
-  suku kata 345, kalimat 18.
+- `prompts/NASKAH.md`: target 150–158, hard fail >165, new STYLE block.
+- `scripts/check_narration.py`: target/warn/fail, pace 2.57, duration 58–62/65,
+  syllables 345, sentence length 18.
 - `scripts/04_tts_align.py`: target 150–158, hard fail 165, edge rate +15%,
   Google `speaking_rate=1.15`.
 - `AGENTS.md`, `README.md`, `TUTORIAL.md`, `docs/RUNBOOK.md`,
-  `template/README.md`: angka kontrak disamakan.
-- Test batas kata diperbarui.
+  `template/README.md`: contract numbers aligned.
+- Word-limit tests updated.
 
-Yang belum diukur: apakah pace 154 WPM tetap enak didengar untuk istilah
-teknis. Itu keputusan telinga manusia di Gate 1, bukan klaim AI.
+Not yet measured: whether a 154 WPM pace still sounds pleasant for technical
+terms. That is a human ear decision at Gate 1, not an AI claim.

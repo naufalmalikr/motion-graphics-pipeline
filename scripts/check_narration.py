@@ -596,7 +596,7 @@ def lint_text(
                 "Source labels",
                 "ok",
                 f"{line_label} labelled lines "
-                f"({line_table_label} table rows) in facts.md",
+                f"({line_table_label} in a table) in facts.md",
             )
         )
     else:

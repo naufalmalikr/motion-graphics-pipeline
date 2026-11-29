@@ -113,7 +113,7 @@ class ChecklistTest(unittest.TestCase):
             # Gate 0 uses the phrase "sebelum tahap 2"; make sure it is not
             # picked up as the checklist after stage 2 (Gate 1).
             gate_2 = run.read_gate_checklist(production, 2)
-            self.assertTrue(any("Dengarkan narasi di HP" in b for b in gate_2))
+            self.assertTrue(any("Listen to the narration on a phone" in b for b in gate_2))
             self.assertFalse(any("Naskah 115" in b for b in gate_2))
 
     def test_missing_file_uses_default(self):
