@@ -1,10 +1,10 @@
-"""Unit test untuk scripts/check_labels.py (P1-5).
+"""Unit tests for scripts/check_labels.py (P1-5).
 
-Jalankan dari akar repo:
-    .venv/bin/python -m unittest tests.test_cek_label -v
+Run from the repo root:
+    .venv/bin/python -m unittest tests.test_check_labels -v
 
-Fixture kecil: dua kalimat, satu fakta angka. Setiap test menulis
-`01-research/labels.json` sendiri ke folder sementara.
+Small fixture: two sentences, one numeric fact. Each test writes its own
+`01-research/labels.json` into a temporary folder.
 """
 
 import json
@@ -64,13 +64,13 @@ def label(**change):
     return data
 
 
-class TestCekLabel(unittest.TestCase):
+class TestLabelCheck(unittest.TestCase):
     def _lint(self, labels, facts=FACTS_TEXT, strict=False):
         with tempfile.TemporaryDirectory() as tmp:
             prod = create_production(tmp, labels, facts=facts)
             return check_labels.lint_labels(prod, strict=strict)
 
-    def test_anchor_ditemukan_pass(self):
+    def test_anchor_found_pass(self):
         report = self._lint([label()])
         self.assertEqual(report["verdict"], "PASS", report["checks"])
         self.assertEqual(report["exit_code"], 0)
@@ -78,12 +78,12 @@ class TestCekLabel(unittest.TestCase):
             c["id"] == "label_0_anchor" and c["status"] == "ok"
             for c in report["checks"]))
 
-    def test_anchor_hilang_fail(self):
+    def test_anchor_missing_fail(self):
         report = self._lint([label(anchor="S01 ungu")])
         self.assertEqual(report["verdict"], "FAIL")
         self.assertEqual(report["exit_code"], 1)
-        gagal = [c for c in report["checks"] if c["status"] == "fail"]
-        self.assertTrue(any("ungu" in c["detail"] for c in gagal))
+        failed = [c for c in report["checks"] if c["status"] == "fail"]
+        self.assertTrue(any("ungu" in c["detail"] for c in failed))
 
     def test_duration_too_short_fail(self):
         report = self._lint([label(duration=0.2)])
@@ -92,14 +92,14 @@ class TestCekLabel(unittest.TestCase):
             c["id"] == "label_0_durasi" and c["status"] == "fail"
             for c in report["checks"]))
 
-    def test_label_menutupi_cue_berikutnya_fail(self):
+    def test_label_covers_next_cue_fail(self):
         report = self._lint([
             label(anchor="S01", anchor_end="S02", duration=5.0),
         ])
         self.assertEqual(report["verdict"], "FAIL")
-        gagal = [c for c in report["checks"] if c["status"] == "fail"]
+        failed = [c for c in report["checks"] if c["status"] == "fail"]
         self.assertTrue(any("melewati cue berikutnya" in c["detail"]
-                            for c in gagal))
+                            for c in failed))
 
     def test_overlap_style_same_fail(self):
         report = self._lint([
@@ -111,7 +111,7 @@ class TestCekLabel(unittest.TestCase):
             c["id"] == "overlap" and c["status"] == "fail"
             for c in report["checks"]))
 
-    def test_overlap_style_diff_tidak_fail(self):
+    def test_overlap_style_diff_not_fail(self):
         report = self._lint([
             label(text="A", anchor="S01 printer", duration=1.0),
             label(text="B", anchor="S01 sekarang", duration=1.0,
@@ -119,7 +119,7 @@ class TestCekLabel(unittest.TestCase):
         ])
         self.assertEqual(report["verdict"], "PASS", report["checks"])
 
-    def test_overlap_style_diff_area_same_fail(self):
+    def test_overlap_style_diff_same_area_fail(self):
         report = self._lint([
             label(text="A", anchor="S01 printer", duration=1.0,
                   style="chip", area="kanan-atas"),
@@ -131,7 +131,7 @@ class TestCekLabel(unittest.TestCase):
             c["id"] == "overlap" and c["status"] == "fail"
             for c in report["checks"]))
 
-    def test_overlap_style_diff_area_diff_tidak_fail(self):
+    def test_overlap_style_diff_area_diff_not_fail(self):
         report = self._lint([
             label(text="A", anchor="S01 printer", duration=1.0,
                   style="chip", area="kanan-atas"),
@@ -145,20 +145,20 @@ class TestCekLabel(unittest.TestCase):
             label(text="6220800 SUBPIKSEL", duration=0.6),
         ])
         self.assertEqual(report["verdict"], "FAIL")
-        gagal = [c for c in report["checks"] if c["status"] == "fail"]
-        self.assertTrue(any("6220800" in c["detail"] for c in gagal))
+        failed = [c for c in report["checks"] if c["status"] == "fail"]
+        self.assertTrue(any("6220800" in c["detail"] for c in failed))
 
-    def test_number_ada_at_facts_pass(self):
+    def test_number_present_in_facts_pass(self):
         report = self._lint([
             label(text="3 SUBPIKSEL", duration=0.6),
         ])
         self.assertEqual(report["verdict"], "PASS", report["checks"])
 
-    def test_number_start_required_ada_at_facts(self):
+    def test_number_start_required_present_in_facts(self):
         report = self._lint([label(text="01 LAYAR", duration=0.6)])
         self.assertEqual(report["verdict"], "FAIL")
-        gagal = [c for c in report["checks"] if c["status"] == "fail"]
-        self.assertTrue(any("01" in c["detail"] for c in gagal))
+        failed = [c for c in report["checks"] if c["status"] == "fail"]
+        self.assertTrue(any("01" in c["detail"] for c in failed))
 
     def test_offset_at_outer_tolerance_fail(self):
         report = self._lint([label(offset=0.4)])
@@ -167,15 +167,15 @@ class TestCekLabel(unittest.TestCase):
             c["id"] == "label_0_offset" and c["status"] == "fail"
             for c in report["checks"]))
 
-    def test_labels_json_hilang_warn_then_fail_strict(self):
+    def test_labels_json_missing_warn_then_fail_strict(self):
         with tempfile.TemporaryDirectory() as tmp:
             prod = create_production(tmp, [label()])
             (prod / "01-research" / "labels.json").unlink()
             normal = check_labels.lint_labels(prod)
-            ketat = check_labels.lint_labels(prod, strict=True)
+            strict_report = check_labels.lint_labels(prod, strict=True)
         self.assertEqual(normal["verdict"], "PASS")
         self.assertEqual(normal["ringkasan"]["warn"], 1)
-        self.assertEqual(ketat["verdict"], "FAIL")
+        self.assertEqual(strict_report["verdict"], "FAIL")
 
 
 if __name__ == "__main__":

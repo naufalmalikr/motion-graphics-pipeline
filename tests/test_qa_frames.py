@@ -155,7 +155,7 @@ class QaFramesTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 1)
-        self.assertIn("tidak ada frame", proc.stderr)
+        self.assertIn("no f_*.png frames", proc.stderr)
 
 
 if __name__ == "__main__":

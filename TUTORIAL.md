@@ -77,9 +77,9 @@ Flags:
 | `--from N` | Start at stage N; default 2. |
 | `--only N` | Only stage N. |
 | `--skip-tts` | Skip TTS, still realign. |
-| `--skip-cek-naskah` | Skip Gate 0 (narration lint). |
-| `--skip-cek-adegan` | Skip Gate 0 (storyboard check). |
-| `--skip-qa` / `--skip-qa-scene` / `--skip-cek-label` | Skip the related QA; do not use for a new production. |
+| `--skip-check-narration` | Skip Gate 0 (narration lint). |
+| `--skip-check-storyboard` | Skip Gate 0 (storyboard check). |
+| `--skip-qa` / `--skip-qa-scene` / `--skip-check-labels` | Skip the related QA; do not use for a new production. |
 | `--strict-qa-scene` | Treat a `qa_scene` warning as a failure. |
 | `--pause 2,3,6,8` | Stop at the gates; TTY default. |
 | `--yes` | Non-interactive; the human gates still apply. |

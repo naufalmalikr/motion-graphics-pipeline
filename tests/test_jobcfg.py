@@ -1,6 +1,6 @@
-"""Unit test untuk scripts/jobcfg.py (tanpa dependensi baru).
+"""Unit tests for scripts/jobcfg.py (no new dependencies).
 
-Jalankan dari akar repo:
+Run from the repo root:
     .venv/bin/python -m unittest tests.test_jobcfg -v
 """
 
@@ -22,13 +22,13 @@ from scripts import jobcfg  # noqa: E402
 SCRIPT_PATH = ROOT / "scripts" / "jobcfg.py"
 
 
-class BasisJobCfg(unittest.TestCase):
+class JobCfgBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         (self.dir / "04-audio").mkdir()
 
-        # Jangan biarkan environment mesin mengubah hasil tes.
+        # Do not let the machine environment change the test result.
         self.patch_env = mock.patch.dict(os.environ, {}, clear=False)
         self.patch_env.start()
         for key in jobcfg.JOB_KEYS:
@@ -52,8 +52,8 @@ class BasisJobCfg(unittest.TestCase):
         return path
 
 
-class TestPrioritas(BasisJobCfg):
-    def test_environment_menang_top_file(self):
+class TestPriority(JobCfgBase):
+    def test_environment_wins_over_file(self):
         self.write_job_env(FPS=30, TAIL="0.4", OFFSET="0.0")
         os.environ["FPS"] = "24"
         os.environ["TAIL"] = "1.25"
@@ -64,7 +64,7 @@ class TestPrioritas(BasisJobCfg):
         self.assertEqual(cfg["TAIL"], 1.25)
         self.assertEqual(cfg["OFFSET"], 0.0)
 
-    def test_file_menang_top_default(self):
+    def test_file_wins_over_default(self):
         self.write_job_env(FPS=25, SPP=32, CAPTION_MAX_WORDS=7)
 
         cfg = jobcfg.load(self.dir)
@@ -72,7 +72,7 @@ class TestPrioritas(BasisJobCfg):
         self.assertEqual(cfg["FPS"], 25)
         self.assertEqual(cfg["SPP"], 32)
         self.assertEqual(cfg["CAPTION_MAX_WORDS"], 7)
-        # Yang tidak ada di file tetap default.
+        # Values not in the file stay at the default.
         self.assertEqual(cfg["CAPTION_MAX_CHARS"], 34)
 
     def test_brand_guard_and_sfx_default_active(self):
@@ -81,17 +81,17 @@ class TestPrioritas(BasisJobCfg):
         self.assertIn("SFX_DEFAULT", jobcfg.JOB_KEYS)
         self.assertEqual(jobcfg.DEFAULTS["SFX_DEFAULT"], "1")
 
-    def test_audio_prep_ada_at_order_and_default_active(self):
+    def test_audio_prep_in_order_and_default_active(self):
         self.assertIn("AUDIO_PREP", jobcfg.JOB_KEYS)
         self.assertEqual(jobcfg.DEFAULTS["AUDIO_PREP"], "1")
 
-        # Temp production tanpa job.env: default harus tetap aktif.
+        # Temp production without job.env: the default must stay active.
         cfg = jobcfg.load(self.dir)
 
         self.assertEqual(cfg["AUDIO_PREP"], "1")
         self.assertIsInstance(cfg["AUDIO_PREP"], str)
 
-    def test_comment_and_kutip_ignored(self):
+    def test_comment_and_quotes_ignored(self):
         (self.dir / "job.env").write_text(
             "# komentar\n"
             "\n"
@@ -108,8 +108,8 @@ class TestPrioritas(BasisJobCfg):
         self.assertEqual(cfg["SPP"], 8)
 
 
-class TestShell(BasisJobCfg):
-    def test_shell_safe_at_quote(self):
+class TestShell(JobCfgBase):
+    def test_shell_safe_with_quotes(self):
         name = "judul 'aneh' $HOME ; rm -rf /"
         self.write_job_env(NAME=name, FPS=30)
 
@@ -153,8 +153,8 @@ class TestShell(BasisJobCfg):
         self.assertEqual(key_dur, "45.0")
 
 
-class TestSchemaWords(BasisJobCfg):
-    def test_schema_new_dur_from_meta(self):
+class TestWordsSchema(JobCfgBase):
+    def test_new_schema_dur_from_meta(self):
         self.write_job_env(TAIL="0.4")
         self.write_words({
             "dur": 10.0,
@@ -182,7 +182,7 @@ class TestSchemaWords(BasisJobCfg):
         self.assertEqual(cfg["FRAMES"], 1350)
         self.assertIsNone(cfg["words"])
 
-    def test_frames_pembulatan(self):
+    def test_frames_rounding(self):
         self.write_job_env(FPS=30, OFFSET="0.0", TAIL="0.0")
         self.write_words({
             "dur": 2.517,
@@ -195,12 +195,12 @@ class TestSchemaWords(BasisJobCfg):
         cfg = jobcfg.load(self.dir)
 
         self.assertAlmostEqual(cfg["DUR"], 2.517)
-        # 2.517 * 30 = 75.51 → 76
+        # 2.517 * 30 = 75.51 -> 76
         self.assertEqual(cfg["FRAMES"], 76)
 
 
-class TestNilaiCaptionDisetujui(unittest.TestCase):
-    """Selftest dan template harus memakai 300 yang disetujui manusia."""
+class TestApprovedCaptionValue(unittest.TestCase):
+    """The selftest and template must use the human-approved 300."""
 
     def test_caption_bottom_300(self):
         file = (

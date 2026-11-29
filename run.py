@@ -13,10 +13,10 @@ Pakai:
     python run.py <slug> --from 3            # mulai dari model 3D
     python run.py <slug> --only 6            # cuma build overlay
     python run.py <slug> --skip-tts          # narasi sudah ada, cuma realign
-    python run.py <slug> --skip-cek-naskah   # lewati lint naskah (Gate 0)
-    python run.py <slug> --skip-cek-adegan   # lewati cek rencana adegan (Gate 0)
+    python run.py <slug> --skip-check-narration  # skip narration lint (Gate 0)
+    python run.py <slug> --skip-check-storyboard # skip storyboard check (Gate 0)
     python run.py <slug> --skip-qa           # lewati QA frame sebelum encode
-    python run.py <slug> --skip-cek-label    # lewati cek labels.json
+    python run.py <slug> --skip-check-labels  # skip the labels.json check
     python run.py <slug> --skip-qa-scene     # lewati QA scene (Gate 2)
     python run.py <slug> --only 4 --range 100-200   # render sebagian frame
     python run.py <slug> --tts-engine openrouter
@@ -464,7 +464,7 @@ def resolve_production(target: str) -> Path:
 
 
 def select_production(args: argparse.Namespace) -> Path:
-    target = args.production or args.produksi
+    target = args.production or args.slug
     if target:
         return resolve_production(target)
 
@@ -777,7 +777,7 @@ def run_check_narration(production: Path, py: str) -> None:
     if result.returncode != 0:
         print("")
         print("❌ Gate 0 gagal: naskah belum lolos lint.")
-        print("   Perbaiki naskah, atau pakai --skip-cek-naskah.")
+        print("   Fix the narration, or use --skip-check-narration.")
         sys.exit(result.returncode)
 
 
@@ -816,7 +816,7 @@ def check_production_storyboard(production: Path, py: str) -> None:
     )
     if result.returncode != 0:
         print("❌ cek_adegan gagal: perbaiki rencana adegan, "
-              "atau pakai --skip-cek-adegan.")
+              "or use --skip-check-storyboard.")
         sys.exit(result.returncode)
 
 
@@ -943,7 +943,7 @@ def check_overlay_labels(production: Path, py: str) -> None:
     )
     if result.returncode != 0:
         print("❌ cek_label gagal: perbaiki labels.json/anchor, "
-              "atau pakai --skip-cek-label.")
+              "or use --skip-check-labels.")
         sys.exit(result.returncode)
 
 
@@ -987,72 +987,72 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
-        "produksi", nargs="?", metavar="SLUG",
-        help="slug produksi (mis. video-baru)",
+        "slug", nargs="?", metavar="SLUG",
+        help="production slug (e.g. video-baru)",
     )
     parser.add_argument(
         "-p", "--production", dest="production", metavar="SLUG",
         help="sama dengan argumen posisional SLUG",
     )
     parser.add_argument(
-        "--new", metavar="JUDUL",
-        help="buat production/<slug> baru dari template, lalu keluar",
+        "--new", metavar="TITLE",
+        help="create a new production/<slug> from the template, then exit",
     )
     parser.add_argument(
         "--list", action="store_true",
-        help="tampilkan daftar produksi",
+        help="list productions",
     )
-    parser.add_argument("--from", dest="dari", type=int, default=2,
+    parser.add_argument("--from", dest="start", type=int, default=2,
                         choices=range(1, 9), metavar="N",
-                        help="mulai dari tahap N (default: 2)")
+                        help="start from stage N (default: 2)")
     parser.add_argument("--only", type=int, default=None,
                         choices=range(2, 9), metavar="N",
-                        help="jalankan hanya tahap N")
+                        help="run only stage N")
     parser.add_argument("--skip-tts", action="store_true",
-                        help="lewati TTS (narasi sudah ada), tetap realign")
+                        help="skip TTS (narration already exists), still realign")
     parser.add_argument(
-        "--skip-cek-naskah", action="store_true",
-        help="lewati Gate 0 (lint naskah) sebelum tahap 2",
+        "--skip-check-narration", action="store_true",
+        help="skip Gate 0 (narration lint) before stage 2",
     )
     parser.add_argument(
-        "--skip-cek-adegan", action="store_true",
-        help="lewati Gate 0 (cek rencana adegan) sebelum tahap 2",
+        "--skip-check-storyboard", action="store_true",
+        help="skip Gate 0 (storyboard check) before stage 2",
     )
     parser.add_argument(
         "--skip-qa", action="store_true",
-        help="lewati QA frame sebelum encode (tahap 5)",
+        help="skip frame QA before encoding (stage 5)",
     )
     parser.add_argument(
-        "--skip-cek-label", action="store_true",
-        help="lewati cek labels.json sebelum build overlay (tahap 6)",
+        "--skip-check-labels", action="store_true",
+        help="skip the labels.json check before the overlay build (stage 6)",
     )
     parser.add_argument(
         "--skip-qa-scene", action="store_true",
-        help="lewati QA scene + preview setelah tahap 3 (Gate 2)",
+        help="skip scene QA + preview after stage 3 (Gate 2)",
     )
     parser.add_argument(
         "--strict-qa-scene", action="store_true",
-        help="jadikan warning QA scene sebagai kegagalan",
+        help="treat a scene QA warning as a failure",
     )
     parser.add_argument(
-        "--range", dest="rentang", metavar="A-B", default=None,
-        help="render hanya rentang frame A-B (dipakai dengan --only 4)",
+        "--range", dest="frame_range", metavar="A-B", default=None,
+        help="render only the frame range A-B (used with --only 4)",
     )
     parser.add_argument(
         "--pause", dest="pause", metavar="N,N,...", default=None,
-        help="berhenti di titik periksa setelah tahap N "
-             "(contoh: 2,3,6,8; all = semua tahap 2–8; none = tanpa pause). "
+        help="stop at the checkpoint after stage N "
+             "(e.g. 2,3,6,8; all = every stage 2-8; none = no pause). "
              "Default: 2,3,6,8 kalau stdin TTY, none kalau bukan TTY",
     )
     parser.add_argument(
         "-y", "--yes", action="store_true",
-        help="lewati semua titik periksa (mode non-interaktif)",
+        help="skip all checkpoints (non-interactive mode)",
     )
     parser.add_argument("--tts-engine", default="edge",
                         choices=["edge", "google", "piper", "openrouter"])
     parser.add_argument("--openrouter-model",
                         default="heygen/heygen-voice-1-turbo",
-                        help="model OpenRouter (default: HeyGen free)")
+                        help="OpenRouter model (default: HeyGen free)")
     parser.add_argument("--openrouter-voice", default="bram")
     parser.add_argument("--openrouter-key",
                         default=str(ROOT / "tts" / "openrouter" / "api-key"))
@@ -1094,7 +1094,7 @@ def main():
     if args.only:
         order = [args.only]
     else:
-        order = list(range(max(2, args.dari), 9))
+        order = list(range(max(2, args.start), 9))
 
     if list_pause:
         tidak_jalan = sorted(list_pause - set(order))
@@ -1104,9 +1104,9 @@ def main():
                 f"{', '.join(map(str, tidak_jalan))}"
             )
 
-    if args.rentang and args.only != 4:
+    if args.frame_range and args.only != 4:
         print("⚠️  --range hanya dipakai dengan --only 4; diabaikan.")
-        args.rentang = None
+        args.frame_range = None
 
     recording = Recording(production, slug)
 
@@ -1120,9 +1120,9 @@ def main():
         py = str(VENV_PY) if VENV_PY.exists() else sys.executable
 
         if 2 in order:
-            if not args.skip_cek_naskah:
+            if not args.skip_check_narration:
                 run_check_narration(production, py)
-            if not args.skip_cek_adegan:
+            if not args.skip_check_storyboard:
                 check_production_storyboard(production, py)
 
         if 3 in order:
@@ -1173,8 +1173,8 @@ def main():
             ]),
         }
 
-        if args.rentang:
-            stage[4][1].extend(["--range", args.rentang])
+        if args.frame_range:
+            stage[4][1].extend(["--range", args.frame_range])
 
         (production / "02-blender").mkdir(exist_ok=True)
 
@@ -1212,7 +1212,7 @@ def main():
                 prepare_default_sfx(production, cfg)
             if number == 5 and not args.skip_qa:
                 check_qa_frames(production, py)
-            if number == 6 and not args.skip_cek_label:
+            if number == 6 and not args.skip_check_labels:
                 check_overlay_labels(production, py)
             name, cmd = stage[number]
             cwd = production / "05-overlay" if number == 7 else production

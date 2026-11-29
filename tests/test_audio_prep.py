@@ -1,8 +1,8 @@
-"""Unit test helper AUDIO_PREP di scripts/04_tts_align.py.
+"""Unit tests for the AUDIO_PREP helper in scripts/04_tts_align.py.
 
-Nama file diawali angka, jadi modul tidak bisa diimpor dengan `import`
-biasa; gunakan importlib.util.spec_from_file_location. Tes ini tidak
-menjalankan ffmpeg/TTS.
+The file name starts with a digit, so the module cannot be imported with a
+plain `import`; use importlib.util.spec_from_file_location. These tests do not
+run ffmpeg/TTS.
 """
 
 import importlib.util
@@ -26,13 +26,13 @@ def load_tts_module():
 class TestAudioPrep(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # 04_tts_align.py memanggil production_root() saat diimpor; arahkan
-        # ke fixture selftest supaya import tidak berhenti.
+        # 04_tts_align.py calls production_root() at import time; point it at
+        # the selftest fixture so the import does not stop.
         cls.patch_mgp = mock.patch.dict(
             os.environ, {"MGP_PRODUCTION": str(FIXTURE)}, clear=False
         )
         cls.patch_mgp.start()
-        cls.modul = load_tts_module()
+        cls.module = load_tts_module()
 
     @classmethod
     def tearDownClass(cls):
@@ -41,19 +41,19 @@ class TestAudioPrep(unittest.TestCase):
     def test_value_active(self):
         for value in ("1", "true", "yes", "on", ""):
             with self.subTest(value=value):
-                self.assertTrue(self.modul.prep_enabled(value))
+                self.assertTrue(self.module.prep_enabled(value))
 
     def test_value_off(self):
         for value in ("0", "false", "no", "off"):
             with self.subTest(value=value):
-                self.assertFalse(self.modul.prep_enabled(value))
+                self.assertFalse(self.module.prep_enabled(value))
 
-    def test_value_tidak_peka_huruf_large_small(self):
-        self.assertTrue(self.modul.prep_enabled(" TRUE "))
-        self.assertFalse(self.modul.prep_enabled(" Off "))
+    def test_value_case_insensitive(self):
+        self.assertTrue(self.module.prep_enabled(" TRUE "))
+        self.assertFalse(self.module.prep_enabled(" Off "))
 
     def test_message_count_word(self):
-        message = self.modul.word_count_message
+        message = self.module.word_count_message
 
         level, text = message(149)
         self.assertEqual(level, "warn")
@@ -74,21 +74,21 @@ class TestAudioPrep(unittest.TestCase):
         self.assertIn("persetujuan manusia", text)
 
     def test_default_read_job_env(self):
-        # Tanpa override environment, AUDIO_PREP=1 di job.env fixture
-        # yang dipakai lewat jobcfg.
+        # Without an environment override, AUDIO_PREP=1 in the fixture job.env
+        # is used through jobcfg.
         with mock.patch.dict(os.environ, {"AUDIO_PREP": ""}, clear=False):
-            self.assertTrue(self.modul.audio_prep_enabled())
+            self.assertTrue(self.module.audio_prep_enabled())
 
-    def test_environment_menang_top_job_env(self):
+    def test_environment_wins_over_job_env(self):
         with mock.patch.dict(os.environ, {"AUDIO_PREP": "0"}, clear=False):
-            self.assertFalse(self.modul.audio_prep_enabled())
+            self.assertFalse(self.module.audio_prep_enabled())
 
-    def test_jobcfg_gagal_keep_default_active(self):
+    def test_jobcfg_failure_keeps_default_active(self):
         with mock.patch.object(
-            self.modul, "load_jobcfg", side_effect=SystemExit("rusak")
+            self.module, "load_jobcfg", side_effect=SystemExit("rusak")
         ):
             with mock.patch.dict(os.environ, {"AUDIO_PREP": ""}, clear=False):
-                self.assertTrue(self.modul.audio_prep_enabled())
+                self.assertTrue(self.module.audio_prep_enabled())
 
 
 if __name__ == "__main__":

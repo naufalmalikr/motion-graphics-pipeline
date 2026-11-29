@@ -1,4 +1,4 @@
-"""Unit test untuk scripts/model_kit.py (tanpa Blender/jaringan)."""
+"""Unit tests for scripts/model_kit.py (without Blender/network)."""
 
 from __future__ import annotations
 
@@ -20,25 +20,25 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-class BasisModel(unittest.TestCase):
+class ModelBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         (self.root / "01-research").mkdir()
         (self.root / "02-blender").mkdir()
-        self.sumber = self.root / "sumber"
-        (self.sumber / "textures").mkdir(parents=True)
-        self.model = self.sumber / "cube.gltf"
+        self.source = self.root / "sumber"
+        (self.source / "textures").mkdir(parents=True)
+        self.model = self.source / "cube.gltf"
         self.model.write_text('{"asset":{"version":"2.0"}}', encoding="utf-8")
-        self.tekstur = self.sumber / "textures" / "tex.txt"
-        self.tekstur.write_text("tekstur contoh", encoding="utf-8")
+        self.texture = self.source / "textures" / "tex.txt"
+        self.texture.write_text("tekstur contoh", encoding="utf-8")
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def write_manifest(self, models=None, **tambahan):
+    def write_manifest(self, models=None, **extra):
         data = {"schema": 1, "models": models if models is not None else []}
-        data.update(tambahan)
+        data.update(extra)
         path = self.root / "01-research" / "models.json"
         path.write_text(json.dumps(data), encoding="utf-8")
         return path
@@ -53,7 +53,7 @@ class BasisModel(unittest.TestCase):
             "url": self.model.as_uri(),
             "file": "cube.gltf",
             "sha256": sha256(self.model),
-            "includes": {"textures/tex.txt": self.tekstur.as_uri()},
+            "includes": {"textures/tex.txt": self.texture.as_uri()},
             "changes": "Diskalakan untuk uji.",
             "usage": "Benda utama.",
         }
@@ -61,7 +61,7 @@ class BasisModel(unittest.TestCase):
         return data
 
 
-class TestManifest(BasisModel):
+class TestManifest(ModelBase):
     def test_without_manifest_empty(self):
         self.assertEqual(mk.load(self.root), [])
 
@@ -82,30 +82,30 @@ class TestManifest(BasisModel):
         with self.assertRaises(mk.ModelError):
             mk.load(self.root)
 
-    def test_cc_by_tidak_allowed_credit_false(self):
+    def test_cc_by_without_credit_not_allowed(self):
         self.write_manifest([self.entri(license="CC-BY-4.0", credit=False)])
         with self.assertRaises(mk.ModelError):
             mk.load(self.root)
 
-    def test_id_duplicate_rejected(self):
+    def test_duplicate_id_rejected(self):
         self.write_manifest([self.entri(), self.entri()])
         with self.assertRaises(mk.ModelError):
             mk.load(self.root)
 
     def test_include_path_traversal_rejected(self):
         self.write_manifest([
-            self.entri(includes={"../keluar.bin": self.tekstur.as_uri()})
+            self.entri(includes={"../keluar.bin": self.texture.as_uri()})
         ])
         with self.assertRaises(mk.ModelError):
             mk.load(self.root)
 
-    def test_schema_foreign_rejected(self):
+    def test_foreign_schema_rejected(self):
         self.write_manifest([], schema=2)
         with self.assertRaises(mk.ModelError):
             mk.load(self.root)
 
 
-class TestSiapkan(BasisModel):
+class TestPrepare(ModelBase):
     def test_download_to_cache_and_lock(self):
         self.write_manifest([self.entri()])
         models = mk.prepare(self.root)
@@ -113,24 +113,24 @@ class TestSiapkan(BasisModel):
         cache = self.root / "02-blender" / "assets" / "models" / "kubus"
         self.assertEqual((cache / "cube.gltf").read_text(), self.model.read_text())
         self.assertEqual((cache / "textures" / "tex.txt").read_text(),
-                         self.tekstur.read_text())
+                         self.texture.read_text())
         lock = json.loads((cache.parent / "manifest.lock.json").read_text())
         self.assertEqual(lock["models"][0]["id"], "kubus")
         self.assertEqual(lock["models"][0]["file"], "cube.gltf")
 
-    def test_offline_gagal_if_cache_not_yet_ada(self):
+    def test_offline_fails_if_cache_not_yet_present(self):
         self.write_manifest([self.entri()])
         with self.assertRaises(mk.ModelError):
             mk.prepare(self.root, offline=True)
 
-    def test_checksum_diff_gagal(self):
+    def test_checksum_mismatch_fails(self):
         self.write_manifest([self.entri(sha256="0" * 64)])
         with self.assertRaises(mk.ModelError):
             mk.prepare(self.root)
 
 
-class TestKredit(BasisModel):
-    def test_credit_memuat_license_source_and_changes(self):
+class TestCredit(ModelBase):
+    def test_credit_contains_license_source_and_changes(self):
         self.write_manifest([self.entri()])
         text = mk.credit_text(self.root)
         self.assertIn("Kredit model 3D:", text)
@@ -140,7 +140,7 @@ class TestKredit(BasisModel):
         self.assertIn("Diskalakan untuk uji", text)
         self.assertNotIn("bedah", text.casefold())
 
-    def test_insert_before_hashtag_and_tidak_duplicate(self):
+    def test_insert_before_hashtag_and_no_duplicate(self):
         self.write_manifest([self.entri()])
         caption = self.root / "caption.txt"
         caption.write_text(
@@ -156,15 +156,15 @@ class TestKredit(BasisModel):
         self.assertFalse(mk.insert_credit(self.root, caption))
         self.assertEqual(text.count("Kredit model 3D:"), 1)
 
-    def test_without_model_tidak_change_caption(self):
+    def test_without_model_does_not_change_caption(self):
         caption = self.root / "caption.txt"
-        asli = "Hook?\n\n#fyp\n"
-        caption.write_text(asli, encoding="utf-8")
+        original = "Hook?\n\n#fyp\n"
+        caption.write_text(original, encoding="utf-8")
         self.assertFalse(mk.insert_credit(self.root, caption))
-        self.assertEqual(caption.read_text(encoding="utf-8"), asli)
+        self.assertEqual(caption.read_text(encoding="utf-8"), original)
 
 
-class TestPolyHaven(BasisModel):
+class TestPolyHaven(ModelBase):
     def test_add_polyhaven_from_api_mock(self):
         info = {
             "name": "Kettle Uji",

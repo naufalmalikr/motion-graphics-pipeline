@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""qa_final.py — QA otomatis film final (06-output/film-final.mp4).
+"""qa_final.py — automated QA for the final film (06-output/film-final.mp4).
 
-Yang diperiksa angka, bukan rasa. Script ini tidak bisa mendengar atau
-menonton film; ia hanya mengukur kontainer, loudness, frame, dan (opsional)
-sinkron kata hasil transkripsi ulang. Manusia tetap yang memutuskan tayang.
+It checks numbers, not feel. This script cannot hear or watch the film; it
+only measures the container, loudness, frames, and (optionally) word sync
+from a fresh transcript. The human still decides whether to publish.
 
-Pakai (dari root repo):
+Usage (from the repo root):
 
     python scripts/qa_final.py --production production/<slug>
     python scripts/qa_final.py --production production/<slug> --colour
@@ -16,12 +16,12 @@ Pakai (dari root repo):
 Output:
     06-output/qa/qa-final.json
     06-output/qa/contact-sheet.jpg
-    06-output/qa/caption-crops.jpg   (+ caption-suspect-*.jpg bila ada)
+    06-output/qa/caption-crops.jpg   (+ caption-suspect-*.jpg when present)
 
-Exit code 1 kalau ada FAIL, 0 kalau PASS/PASS (partial)/WARN. Verdict
-``PASS (partial)`` berarti tidak ada FAIL/WARN tetapi ada check yang
-``skipped`` (mis. ``--colour``/``--sync`` tidak diminta); nama check yang
-dilewati ada di field ``checks_skipped``.
+Exit code 1 on any FAIL, 0 on PASS/PASS (partial)/WARN. The verdict
+``PASS (partial)`` means there is no FAIL/WARN but some check was
+``skipped`` (e.g. ``--colour``/``--sync`` not requested); the names of the
+skipped checks are in the ``checks_skipped`` field.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prodpaths import REPO_ROOT, production_root  # noqa: E402
 
 # ---------------------------------------------------------------
-# Kontrak film
+# Film contract
 # ---------------------------------------------------------------
 WIDTH, HEIGHT = 1080, 1920
 FPS = 30
@@ -59,12 +59,12 @@ DUR_HARD_MAX = 65.0
 FRAME_TOL = 2
 
 CAPTION_BAND = (60, 1440, 1020, 1760)   # x1, y1, x2, y2 (1080x1920)
-CAPTION_FONT = 50                        # px, sama dengan CSS overlay
+CAPTION_FONT = 50                        # px, same as the overlay CSS
 CONTACT_FRAMES = 16
 COLOUR_SAMPLES = 12
-COLOUR_BAND = (20, 175, 250, 250)        # x1, y1, x2, y2 di 270x480
+COLOUR_BAND = (20, 175, 250, 250)        # x1, y1, x2, y2 in 270x480
 COLOUR_WARN = 18.0
-SYNC_P95_MAX = 0.15                      # detik
+SYNC_P95_MAX = 0.15                      # seconds
 
 FONT_CANDIDATES = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -73,7 +73,7 @@ FONT_CANDIDATES = (
 
 
 # ---------------------------------------------------------------
-# Util
+# Utils
 # ---------------------------------------------------------------
 def rel(path: Path) -> str:
     try:
@@ -92,7 +92,7 @@ def ffprobe_json(path: Path) -> dict:
         "-show_streams", "-show_format", str(path),
     ])
     if result.returncode != 0:
-        raise RuntimeError(f"ffprobe gagal: {result.stderr.strip()}")
+        raise RuntimeError(f"ffprobe failed: {result.stderr.strip()}")
     return json.loads(result.stdout)
 
 
@@ -117,7 +117,7 @@ def frame_number(seconds: float, fps: float = FPS) -> int:
 def extract_frames(video: Path, frame_nos: list[int], outdir: Path,
                    prefix: str, scale: str | None = None,
                    ext: str = "png", quality: int = 2) -> list[Path]:
-    """Ambil frame berdasarkan nomor frame, satu panggilan ffmpeg."""
+    """Extract frames by frame number in a single ffmpeg call."""
     number_2 = sorted(set(frame_nos))
     if not number_2:
         return []
@@ -137,7 +137,7 @@ def extract_frames(video: Path, frame_nos: list[int], outdir: Path,
     result = run(cmd)
     if result.returncode != 0:
         raise RuntimeError(
-            f"ffmpeg gagal mengambil frame: {result.stderr.strip()[:400]}")
+            f"ffmpeg failed to extract frames: {result.stderr.strip()[:400]}")
 
     file = sorted(outdir.glob(f"{prefix}_*.{ext}"))
     return file[:len(number_2)]
@@ -162,7 +162,7 @@ def label_box(draw, xy, text: str, size_2: int = 22,
 
 
 # ---------------------------------------------------------------
-# 1. Format kontainer
+# 1. Container format
 # ---------------------------------------------------------------
 def check_format(video: Path) -> dict:
     probe = ffprobe_json(video)
@@ -173,8 +173,8 @@ def check_format(video: Path) -> dict:
     if v is None:
         return {
             "status": "fail",
-            "detail": {"error": "tidak ada stream video"},
-            "_fail": ["format: file tidak punya stream video"],
+            "detail": {"error": "no video stream"},
+            "_fail": ["format: file has no video stream"],
         }
 
     duration = number(fmt.get("duration")) or number(v.get("duration"))
@@ -206,53 +206,53 @@ def check_format(video: Path) -> dict:
 
     fail, warn = [], []
     if detail["codec"] != "h264":
-        fail.append(f"format: codec {detail['codec']} bukan h264")
+        fail.append(f"format: codec {detail['codec']} is not h264")
     if (detail["width"], detail["height"]) != (WIDTH, HEIGHT):
         fail.append(
-            f"format: ukuran {detail['width']}x{detail['height']} "
-            f"bukan {WIDTH}x{HEIGHT}")
+            f"format: size {detail['width']}x{detail['height']} "
+            f"is not {WIDTH}x{HEIGHT}")
     if abs(fps - FPS) > 0.01:
-        fail.append(f"format: fps {fps_pecahan} bukan {FPS}/1")
+        fail.append(f"format: fps {fps_pecahan} is not {FPS}/1")
     if detail["pix_fmt"] != PIX_FMT:
-        fail.append(f"format: pix_fmt {detail['pix_fmt']} bukan {PIX_FMT}")
+        fail.append(f"format: pix_fmt {detail['pix_fmt']} is not {PIX_FMT}")
     for name, value in zip(
             ("color_space", "color_transfer", "color_primaries"), COLOUR_TAGS):
         if detail[name] != value:
-            fail.append(f"format: {name} {detail[name]} bukan {value}")
+            fail.append(f"format: {name} {detail[name]} is not {value}")
 
     if duration is None:
-        warn.append("format: durasi tidak terbaca")
+        warn.append("format: duration unreadable")
     elif duration > DUR_HARD_MAX:
         fail.append(
-            f"format: durasi {duration:.2f}s > {DUR_HARD_MAX:.0f}s (hard fail)")
+            f"format: duration {duration:.2f}s > {DUR_HARD_MAX:.0f}s (hard fail)")
     elif not (DUR_MIN <= duration <= DUR_MAX_OK):
         warn.append(
-            f"format: durasi {duration:.2f}s di luar {DUR_MIN:.0f}-"
-            f"{DUR_MAX_OK:.0f}s (masih di bawah {DUR_HARD_MAX:.0f}s)")
+            f"format: duration {duration:.2f}s outside {DUR_MIN:.0f}-"
+            f"{DUR_MAX_OK:.0f}s (still under {DUR_HARD_MAX:.0f}s)")
 
     if frame_harap is not None:
         if not frame_aktual:
-            warn.append("format: nb_frames tidak dilaporkan")
+            warn.append("format: nb_frames not reported")
         elif abs(frame_aktual - frame_harap) > FRAME_TOL:
             warn.append(
-                f"format: nb_frames {frame_aktual} beda "
-                f"{abs(frame_aktual - frame_harap)} dari harapan {frame_harap} "
-                f"(toleransi ±{FRAME_TOL})")
+                f"format: nb_frames {frame_aktual} differs "
+                f"by {abs(frame_aktual - frame_harap)} from expected {frame_harap} "
+                f"(tolerance ±{FRAME_TOL})")
 
     if a is None:
-        fail.append("format: tidak ada stream audio")
+        fail.append("format: no audio stream")
     else:
         if detail["audio_codec"] != AUDIO_CODEC:
             fail.append(
-                f"format: audio {detail['audio_codec']} bukan {AUDIO_CODEC}")
+                f"format: audio {detail['audio_codec']} is not {AUDIO_CODEC}")
         if detail["audio_sample_rate"] != AUDIO_RATE:
             fail.append(
                 f"format: sample rate {detail['audio_sample_rate']} "
-                f"bukan {AUDIO_RATE}")
+                f"is not {AUDIO_RATE}")
         if detail["audio_channels"] != AUDIO_CHANNELS:
             warn.append(
-                f"format: audio {detail['audio_channels']} channel, "
-                f"kontrak {AUDIO_CHANNELS} (mono)")
+                f"format: audio {detail['audio_channels']} channels, "
+                f"contract {AUDIO_CHANNELS} (mono)")
 
     status = "fail" if fail else ("warn" if warn else "ok")
     return {"status": status, "detail": detail,
@@ -271,7 +271,7 @@ def check_loudness(video: Path) -> dict:
         return {
             "status": "warn",
             "detail": {"error": result.stderr.strip()[-400:]},
-            "_warn": ["loudness: pengukuran ebur128 gagal"],
+            "_warn": ["loudness: ebur128 measurement failed"],
         }
 
     text = result.stderr
@@ -281,8 +281,8 @@ def check_loudness(video: Path) -> dict:
     if not cocok_i or not cocok_tp:
         return {
             "status": "warn",
-            "detail": {"error": "I/Peak tidak ditemukan di output ebur128"},
-            "_warn": ["loudness: angka I/Peak tidak terbaca"],
+            "detail": {"error": "I/Peak not found in ebur128 output"},
+            "_warn": ["loudness: I/Peak values unreadable"],
         }
 
     terpadu = float(cocok_i[-1])
@@ -299,7 +299,7 @@ def check_loudness(video: Path) -> dict:
     fail, warn = [], []
     if abs(terpadu - LOUDNESS_TARGET) > LOUDNESS_TOL:
         fail.append(
-            f"loudness: integrated {terpadu:.1f} LUFS di luar "
+            f"loudness: integrated {terpadu:.1f} LUFS outside "
             f"{LOUDNESS_TARGET:.0f}±{LOUDNESS_TOL:.0f} LU")
     if true_peak is not None and true_peak > TRUE_PEAK_MAX:
         fail.append(
@@ -320,8 +320,8 @@ def check_contact_sheet(video: Path, duration: float, qa_dir: Path,
     count = max(12, min(16, count))
     if duration <= 0:
         return {
-            "status": "warn", "detail": {"error": "durasi tidak valid"},
-            "_warn": ["contact_sheet: durasi tidak valid"],
+            "status": "warn", "detail": {"error": "invalid duration"},
+            "_warn": ["contact_sheet: invalid duration"],
         }
 
     time = [0.5 + i * (duration - 1.0) / (count - 1) for i in range(count)]
@@ -334,13 +334,13 @@ def check_contact_sheet(video: Path, duration: float, qa_dir: Path,
         except RuntimeError as e:
             return {
                 "status": "warn", "detail": {"error": str(e)},
-                "_warn": ["contact_sheet: frame tidak bisa diambil"],
+                "_warn": ["contact_sheet: frames could not be extracted"],
             }
 
         if not file:
             return {
-                "status": "warn", "detail": {"error": "0 frame"},
-                "_warn": ["contact_sheet: 0 frame diambil"],
+                "status": "warn", "detail": {"error": "0 frames"},
+                "_warn": ["contact_sheet: 0 frames extracted"],
             }
 
         column = 4
@@ -361,7 +361,7 @@ def check_contact_sheet(video: Path, duration: float, qa_dir: Path,
             sheet.paste(thumb, (x, y))
             seconds = time[i] if i < len(time) else i
             label_box(image, (x + 6, y + 6), f"{seconds:.1f}s",
-                        ukuran=20)
+                        size_2=20)
 
         out = qa_dir / "contact-sheet.jpg"
         qa_dir.mkdir(parents=True, exist_ok=True)
@@ -385,11 +385,11 @@ def check_contact_sheet(video: Path, duration: float, qa_dir: Path,
 # 4. Caption crops
 # ---------------------------------------------------------------
 def _box_caption(arr) -> list[int] | None:
-    """Bounding box kotak caption (gelap netral) relatif terhadap band.
+    """Bounding box of the caption box (neutral dark) relative to the band.
 
-    Latar film bisa gelap dan berwarna; kotak caption punya isi hampir
-    hitam netral (rgba(18,18,20,.94)). Jadi yang dicari bukan "gelap"
-    saja, tapi gelap DAN netral, dengan luas minimum.
+    The film background can be dark and coloured; the caption box has a
+    nearly black neutral fill (rgba(18,18,20,.94)). So what we look for is
+    not just "dark", but dark AND neutral, with a minimum area.
     """
     import numpy as np
     if arr.ndim == 3:
@@ -416,8 +416,8 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
 
     if duration <= 0:
         return {
-            "status": "warn", "detail": {"error": "durasi tidak valid"},
-            "_warn": ["caption_crops: durasi tidak valid"],
+            "status": "warn", "detail": {"error": "invalid duration"},
+            "_warn": ["caption_crops: invalid duration"],
         }
 
     random_2 = random.Random(20261126)
@@ -425,11 +425,11 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
     kandidat_random = [random_2.uniform(1.5, limit) for _ in range(2)]
     point = [
         ("hook", 1.0, True),
-        ("tengah", duration / 2, True),
-        ("akhir", max(1.0, duration - 5.2), True),
-        ("acak-1", kandidat_random[0], True),
-        ("acak-2", kandidat_random[1], True),
-        ("setelah-hilang", max(0.5, duration - 2.8), False),
+        ("middle", duration / 2, True),
+        ("end", max(1.0, duration - 5.2), True),
+        ("random-1", kandidat_random[0], True),
+        ("random-2", kandidat_random[1], True),
+        ("after-disappear", max(0.5, duration - 2.8), False),
     ]
 
     number_2 = [frame_number(t) for _, t, _ in point]
@@ -441,18 +441,18 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
         except RuntimeError as e:
             return {
                 "status": "warn", "detail": {"error": str(e)},
-                "_warn": ["caption_crops: frame tidak bisa diambil"],
+                "_warn": ["caption_crops: frames could not be extracted"],
             }
 
         if not file:
             return {
-                "status": "warn", "detail": {"error": "0 frame"},
-                "_warn": ["caption_crops: 0 frame diambil"],
+                "status": "warn", "detail": {"error": "0 frames"},
+                "_warn": ["caption_crops: 0 frames extracted"],
             }
 
-        # extract_frames mengembalikan file terurut nomor frame, sedangkan
-        # `titik` tidak selalu urut (ada titik acak). Petakan ulang supaya
-        # label waktu tidak tertukar dengan frame.
+        # extract_frames returns files ordered by frame number, while
+        # `point` is not always ordered (it has random points). Remap it so
+        # the time labels are not swapped between frames.
         peta = dict(zip(sorted(set(number_2)), file))
         file = [peta[n] for n in number_2 if n in peta]
 
@@ -472,15 +472,15 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
             ada = bbox is not None
             reason = []
             if must_ada and not ada:
-                reason.append("caption tidak terdeteksi")
+                reason.append("caption not detected")
             if bbox is not None:
                 bx1, by1, bx2, by2 = bbox
                 if by1 <= 1 or by2 >= height - 1:
-                    reason.append("caption menyentuh tepi band")
+                    reason.append("caption touches the band edge")
                 if bx1 <= 1 or bx2 >= width - 1:
-                    reason.append("caption menyentuh tepi horizontal")
+                    reason.append("caption touches the horizontal edge")
             if not must_ada and ada:
-                reason.append("caption masih terlihat setelah seharusnya hilang")
+                reason.append("caption still visible after it should have disappeared")
 
             if reason:
                 name = f"caption-suspect-{label}.jpg"
@@ -494,7 +494,7 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
                 "t": round(seconds, 2),
                 "expect_caption": must_ada,
                 "has_caption": ada,
-                # bbox relatif band, lalu absolut di frame 1080x1920
+                # bbox relative to the band, then absolute in the 1080x1920 frame
                 "bbox_band": bbox,
                 "bbox_frame": (
                     [x1 + bbox[0], y1 + bbox[1],
@@ -505,7 +505,7 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
             y = gap + i * (height + gap)
             strip.paste(crop, (0, y))
             text = f"{label} {seconds:.1f}s"
-            label_box(image, (6, y + 6), text, ukuran=22,
+            label_box(image, (6, y + 6), text, size_2=22,
                         fg=(255, 255, 255), bg=(0, 0, 0))
             if bbox:
                 image.rectangle(
@@ -530,7 +530,7 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
 
 
 # ---------------------------------------------------------------
-# 5. Sinkron kata (opsional, --sync)
+# 5. Word sync (optional, --sync)
 # ---------------------------------------------------------------
 _WHISPER: dict = {}
 
@@ -587,8 +587,8 @@ def check_sync(video: Path, root: Path) -> dict:
     if not words_path.is_file():
         return {
             "status": "skipped",
-            "detail": {"reason": f"{rel(words_path)} tidak ada"},
-            "_warn": ["sync: words.json tidak ada — dilewati"],
+            "detail": {"reason": f"{rel(words_path)} does not exist"},
+            "_warn": ["sync: words.json missing — skipped"],
         }
 
     try:
@@ -596,42 +596,42 @@ def check_sync(video: Path, root: Path) -> dict:
     except ImportError:
         return {
             "status": "skipped",
-            "detail": {"reason": "faster-whisper tidak terpasang"},
-            "_warn": ["sync: faster-whisper tidak terpasang — dilewati"],
+            "detail": {"reason": "faster-whisper not installed"},
+            "_warn": ["sync: faster-whisper not installed — skipped"],
         }
 
     if not narration_path.is_file():
         return {
             "status": "skipped",
-            "detail": {"reason": f"{rel(narration_path)} tidak ada"},
-            "_warn": ["sync: narration.txt tidak ada — dilewati"],
+            "detail": {"reason": f"{rel(narration_path)} does not exist"},
+            "_warn": ["sync: narration.txt missing — skipped"],
         }
 
-    # align_captions menghitung production_root() saat diimpor; arahkan dulu.
+    # align_captions computes production_root() at import time; point it first.
     os.environ.setdefault("MGP_PRODUCTION", str(root))
     from align_captions import (  # noqa: E402
         load_words, normalize, align_pairs, align, narration_tokens,
     )
 
     narration = narration_path.read_text(encoding="utf-8").strip()
-    # Schema baru (dict) harus dinormalkan ke list dulu; selaraskan() dan
-    # token_transkrip() hanya menerima list kata.
+    # The new schema (dict) must be normalized to a list first; align() and
+    # narration_tokens() only accept a word list.
     words_json, _ = load_words(words_path)
     asr_words, meta = _transkrip(video)
 
     if not asr_words:
         return {
             "status": "warn",
-            "detail": {"reason": "ASR tidak menghasilkan kata", **meta},
-            "_warn": ["sync: ASR tidak menghasilkan kata"],
+            "detail": {"reason": "ASR produced no words", **meta},
+            "_warn": ["sync: ASR produced no words"],
         }
 
     word_contract = align(narration, words_json)
     word_asr = align(narration, asr_words)
     asli = narration_tokens(narration)
 
-    # Hanya bandingkan kata yang benar-benar cocok di kedua sisi, supaya
-    # kata hasil interpolasi tidak menambah derau.
+    # Only compare words that actually match on both sides, so interpolated
+    # words do not add noise.
     def index_cocok(word: list[dict]) -> set[int]:
         a = [normalize(w) for w in asli]
         b = [normalize(w.get("word", "")) for w in word]
@@ -658,8 +658,8 @@ def check_sync(video: Path, root: Path) -> dict:
     if not diff:
         return {
             "status": "warn",
-            "detail": {"reason": "tidak ada kata yang bisa dibandingkan"},
-            "_warn": ["sync: tidak ada kata yang bisa dibandingkan"],
+            "detail": {"reason": "no words could be compared"},
+            "_warn": ["sync: no words could be compared"],
         }
 
     value = sorted(d["abs"] for d in diff)
@@ -671,7 +671,7 @@ def check_sync(video: Path, root: Path) -> dict:
     fail = []
     if p95 > SYNC_P95_MAX:
         fail.append(
-            f"sync: p95 selisih {p95:.3f}s > {SYNC_P95_MAX:.2f}s")
+            f"sync: p95 difference {p95:.3f}s > {SYNC_P95_MAX:.2f}s")
 
     detail = {
         "words_compared": len(diff),
@@ -691,7 +691,7 @@ def check_sync(video: Path, root: Path) -> dict:
 
 
 # ---------------------------------------------------------------
-# 6. Warna final vs plat (opsional, --colour)
+# 6. Final vs plate colour (optional, --colour)
 # ---------------------------------------------------------------
 def check_colour(video: Path, root: Path, duration: float) -> dict:
     import numpy as np
@@ -701,13 +701,13 @@ def check_colour(video: Path, root: Path, duration: float) -> dict:
     if not plate.is_file():
         return {
             "status": "skipped",
-            "detail": {"reason": f"{rel(plate)} tidak ada"},
-            "_warn": ["colour: plate.mp4 tidak ada — dilewati"],
+            "detail": {"reason": f"{rel(plate)} does not exist"},
+            "_warn": ["colour: plate.mp4 missing — skipped"],
         }
     if duration <= 0:
         return {
-            "status": "skipped", "detail": {"reason": "durasi tidak valid"},
-            "_warn": ["colour: durasi tidak valid — dilewati"],
+            "status": "skipped", "detail": {"reason": "invalid duration"},
+            "_warn": ["colour: invalid duration — skipped"],
         }
 
     time = [duration * (i + 0.5) / COLOUR_SAMPLES
@@ -727,14 +727,14 @@ def check_colour(video: Path, root: Path, duration: float) -> dict:
         except RuntimeError as e:
             return {
                 "status": "warn", "detail": {"error": str(e)},
-                "_warn": ["colour: frame tidak bisa diambil"],
+                "_warn": ["colour: frames could not be extracted"],
             }
 
         count = min(len(file_final), len(file_plate))
         if count == 0:
             return {
-                "status": "warn", "detail": {"error": "0 frame"},
-                "_warn": ["colour: 0 frame diambil"],
+                "status": "warn", "detail": {"error": "0 frames"},
+                "_warn": ["colour: 0 frames extracted"],
             }
 
         sample = []
@@ -757,7 +757,7 @@ def check_colour(video: Path, root: Path, duration: float) -> dict:
         "plate": rel(plate),
         "samples": len(sample),
         "band": [x1, y1, x2, y2],
-        "band_note": "koordinat di frame 270x480 (downscale)",
+        "band_note": "coordinates in the 270x480 frame (downscaled)",
         "mean_abs_diff": round(mean, 2),
         "median_abs_diff": round(median, 2),
         "min_abs_diff": value[0],
@@ -769,8 +769,8 @@ def check_colour(video: Path, root: Path, duration: float) -> dict:
     if mean > COLOUR_WARN:
         warn.append(
             f"colour: mean diff {mean:.1f} > {COLOUR_WARN:.0f} "
-            f"(0-255) di band tengah; median {median:.1f}, "
-            f"min {value[0]:.1f} (selisih tinggi biasanya karena overlay)")
+            f"(0-255) in the centre band; median {median:.1f}, "
+            f"min {value[0]:.1f} (a high difference is usually the overlay)")
     return {
         "status": "warn" if warn else "ok",
         "detail": detail, "_fail": [], "_warn": warn,
@@ -781,18 +781,18 @@ def check_colour(video: Path, root: Path, duration: float) -> dict:
 # Verdict
 # ---------------------------------------------------------------
 def skipped_checks(checks: dict) -> list[str]:
-    """Nama check yang statusnya ``skipped`` (mis. colour/sync tidak diminta)."""
+    """Names of checks whose status is ``skipped`` (e.g. colour/sync not requested)."""
     return [name for name, cek in checks.items()
             if cek.get("status") == "skipped"]
 
 
 def compute_verdict(checks: dict) -> str:
-    """Verdict murni dari status/_fail/_warn tiap check.
+    """Verdict purely from each check's status/_fail/_warn.
 
-    - ``FAIL`` kalau ada check fail atau pesan ``_fail``.
-    - ``WARN`` kalau ada check warn atau pesan ``_warn``.
-    - ``PASS (partial)`` kalau ada check ``skipped`` tetapi sisanya ok.
-    - ``PASS`` kalau semua check ok.
+    - ``FAIL`` if any check failed or there is a ``_fail`` message.
+    - ``WARN`` if any check warned or there is a ``_warn`` message.
+    - ``PASS (partial)`` if a check is ``skipped`` but the rest are ok.
+    - ``PASS`` if every check is ok.
     """
     fail = [message for cek in checks.values() for message in cek.get("_fail", [])]
     warn = [message for cek in checks.values() for message in cek.get("_warn", [])]
@@ -814,31 +814,31 @@ def select_video(root: Path) -> Path:
     if final.is_file():
         return final
     raise SystemExit(
-        "ERROR: video final tidak ditemukan.\n"
-        f"  dicari: {rel(final)}\n"
-        "Render & mux dulu: python run.py --only 7 && python run.py --only 8"
+        "ERROR: final video not found.\n"
+        f"  looked for: {rel(final)}\n"
+        "Render & mux first: python run.py --only 7 && python run.py --only 8"
     )
 
 
 def main() -> int:
     p = argparse.ArgumentParser(
-        description="QA film final: format, loudness, contact sheet, "
-                    "caption, sinkron, warna.")
-    p.add_argument("--production", help="folder production/<slug>")
+        description="QA the final film: format, loudness, contact sheet, "
+                    "caption, sync, colour.")
+    p.add_argument("--production", help="production/<slug> folder")
     p.add_argument("--sync", action="store_true",
-                   help="transkripsi ulang audio final, bandingkan words.json")
+                   help="re-transcribe the final audio, compare words.json")
     p.add_argument("--colour", action="store_true",
-                   help="bandingkan frame final dengan frame plat")
+                   help="compare final frames with plate frames")
     p.add_argument("--json", action="store_true",
-                   help="cetak JSON ke stdout (tetap menulis file)")
+                   help="print JSON to stdout (still writes the file)")
     p.add_argument("--skip", action="append", default=[],
-                   help="lewati check: heavy, sync, colour "
-                        "(boleh diulang / dipisah koma)")
+                   help="skip checks: heavy, sync, colour "
+                        "(repeatable / comma-separated)")
     p.add_argument("--frames", type=int, default=CONTACT_FRAMES,
-                   help="jumlah frame contact sheet (12-16, default 16)")
+                   help="number of contact sheet frames (12-16, default 16)")
     args = p.parse_args()
 
-    # production_root() membaca --production dari sys.argv; aman di sini.
+    # production_root() reads --production from sys.argv; safe here.
     root = production_root()
     skip = {s.strip().lower() for item in args.skip
               for s in item.split(",") if s.strip()}
@@ -859,7 +859,7 @@ def main() -> int:
     if "sync" in skip or "heavy" in skip:
         checks["sync"] = {
             "status": "skipped",
-            "detail": {"reason": "dilewati (--skip)"},
+            "detail": {"reason": "skipped (--skip)"},
             "_fail": [], "_warn": [],
         }
     elif args.sync:
@@ -867,14 +867,14 @@ def main() -> int:
     else:
         checks["sync"] = {
             "status": "skipped",
-            "detail": {"reason": "tidak diminta (pakai --sync)"},
+            "detail": {"reason": "not requested (use --sync)"},
             "_fail": [], "_warn": [],
         }
 
     if "colour" in skip or "heavy" in skip:
         checks["colour"] = {
             "status": "skipped",
-            "detail": {"reason": "dilewati (--skip)"},
+            "detail": {"reason": "skipped (--skip)"},
             "_fail": [], "_warn": [],
         }
     elif args.colour:
@@ -882,7 +882,7 @@ def main() -> int:
     else:
         checks["colour"] = {
             "status": "skipped",
-            "detail": {"reason": "tidak diminta (pakai --colour)"},
+            "detail": {"reason": "not requested (use --colour)"},
             "_fail": [], "_warn": [],
         }
 
@@ -916,7 +916,7 @@ def main() -> int:
         return 1 if verdict == "FAIL" else 0
 
     # -----------------------------------------------------------
-    # Tabel ringkas
+    # Summary table
     # -----------------------------------------------------------
     tanda = {"ok": "[ok]  ", "warn": "[warn]", "fail": "[fail]",
              "skipped": "[skip]"}
@@ -933,20 +933,20 @@ def main() -> int:
             f"I={d.get('integrated_lufs')} LUFS "
             f"(target {LOUDNESS_TARGET:.0f}±{LOUDNESS_TOL:.0f}), "
             f"TP={d.get('true_peak_dbtp')} dBTP "
-            f"(maks {TRUE_PEAK_MAX:.1f})"),
+            f"(max {TRUE_PEAK_MAX:.1f})"),
         "contact_sheet": lambda d: (
-            f"{d.get('frames', 0)} frame -> {d.get('file')}"),
+            f"{d.get('frames', 0)} frames -> {d.get('file')}"),
         "caption_crops": lambda d: (
             f"band {d.get('band')} -> {d.get('file')}"
             + (f", {len(d.get('suspects', []))} suspect"
-               if d.get("suspects") else ", tidak ada suspect")),
+               if d.get("suspects") else ", no suspects")),
         "sync": lambda d: (
-            f"{d.get('words_compared', 0)} kata, "
+            f"{d.get('words_compared', 0)} words, "
             f"median {d.get('median_abs')}s, p95 {d.get('p95_abs')}s "
             f"(maks {SYNC_P95_MAX:.2f})"
             if "p95_abs" in d else d.get("reason", "")),
         "colour": lambda d: (
-            f"mean diff {d.get('mean_abs_diff')} / maks "
+            f"mean diff {d.get('mean_abs_diff')} / max "
             f"{d.get('max_abs_diff')} (0-255)"
             if "mean_abs_diff" in d else d.get("reason", "")),
     }

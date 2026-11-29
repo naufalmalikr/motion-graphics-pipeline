@@ -1,4 +1,4 @@
-"""Unit test untuk scripts/check_narration.py (tanpa dependensi baru)."""
+"""Unit tests for scripts/check_narration.py (no new dependencies)."""
 
 import json
 import os
@@ -14,11 +14,11 @@ sys.path.insert(0, str(ROOT))
 from scripts import check_narration  # noqa: E402
 
 
-def check(report, cek_id):
-    return next(c for c in report["checks"] if c["id"] == cek_id)
+def check(report, check_id):
+    return next(c for c in report["checks"] if c["id"] == check_id)
 
 
-class TestCekNaskah(unittest.TestCase):
+class TestNarrationCheck(unittest.TestCase):
     def test_narration_150_word_not_fail(self):
         text = " ".join(["word"] * 150)
         report = check_narration.lint_text(text, mode="normal")
@@ -74,7 +74,7 @@ class TestCekNaskah(unittest.TestCase):
         self.assertEqual(check(report, "cta")["status"], "warn")
         self.assertEqual(check(report, "pembuka")["status"], "warn")
 
-    def test_pemecahan_sentence_tidak_memecah_singkatan(self):
+    def test_sentence_split_does_not_split_abbreviations(self):
         text = (
             "Beli kertas, tinta, dll. lalu cetak. "
             "No. 5 ada di rak. Ini kalimat."
@@ -86,7 +86,7 @@ class TestCekNaskah(unittest.TestCase):
         self.assertTrue(sentence[1].startswith("No. 5"))
         self.assertEqual(sentence[2], "Ini kalimat")
 
-    def test_ekstraksi_number_find_1920_and_60(self):
+    def test_number_extraction_finds_1920_and_60(self):
         number = check_narration.extract_numbers("Layar 1.920 piksel dan 60 detik.")
         token = [n["teks"] for n in number]
 
@@ -98,13 +98,13 @@ class TestCekNaskah(unittest.TestCase):
         unit_60 = next(n for n in number if n["teks"] == "60")["satuan"]
         self.assertEqual(unit_60, "detik")
 
-    def test_number_bersatuan_without_source_fail_at_strict(self):
+    def test_number_with_unit_without_source_fail_at_strict(self):
         text = "Daya lampu ini 500 watt."
         report = check_narration.lint_text(text, facts="Tidak ada angka.", mode="strict")
 
         self.assertEqual(check(report, "number")["status"], "fail")
 
-    def test_prefix_s01_ignored_when_count_word(self):
+    def test_prefix_s01_ignored_when_counting_words(self):
         text, prefix = check_narration.parse_narration(
             "S01|Satu dua tiga.\nS02|Empat lima."
         )
@@ -145,7 +145,7 @@ class TestCekNaskah(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["metrik"]["tail_detik"], 0.134)
 
-    def test_word_bilangan_without_unit_not_warning(self):
+    def test_number_word_without_unit_not_warning(self):
         report = check_narration.lint_text(
             "Satu piksel berisi tiga subpiksel.",
             facts="Tidak ada angka di fakta ini.",
@@ -168,7 +168,7 @@ class TestCekNaskah(unittest.TestCase):
         self.assertEqual(report["verdict"], "FAIL")
         self.assertEqual(report["exit_code"], 1)
 
-    def test_warning_only_mention_number_important(self):
+    def test_warning_only_mentions_important_number(self):
         report = check_narration.lint_text(
             "Satu piksel, daya 500 watt.",
             facts="Tidak ada angka.",

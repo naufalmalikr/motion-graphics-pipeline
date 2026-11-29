@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""test_music.py — schema music.json, mixer, dan perilaku `-nomusic` (P2-3).
+"""test_music.py — music.json schema, mixer, and `-nomusic` behavior (P2-3).
 
-Tidak butuh ffmpeg/file audio sungguhan: aset diganti file kosong, dan
-filter graph diperiksa sebagai string. Uji ffmpeg nyata ada di verifikasi
-manual (dan tests/selftest.sh tetap tidak diubah).
+No real ffmpeg/audio files needed: assets are replaced by empty files, and the
+filter graph is checked as a string. Real ffmpeg tests live in manual
+verification (and tests/selftest.sh stays unchanged).
 """
 
 import contextlib
@@ -28,7 +28,7 @@ def _write(path: Path, text: str = "") -> Path:
 
 
 def _production(tmp: Path, *, bed: bool = True, sfx: bool = True) -> Path:
-    """Folder produksi minimal: 05-overlay/assets/music|sfx berisi file kosong."""
+    """Minimal production folder: 05-overlay/assets/music|sfx with empty files."""
     overlay = tmp / "05-overlay"
     if bed:
         (overlay / "assets" / "music").mkdir(parents=True, exist_ok=True)
@@ -41,7 +41,7 @@ def _production(tmp: Path, *, bed: bool = True, sfx: bool = True) -> Path:
 
 
 def _cues():
-    """Cues kecil: 2 kalimat, kata 'printer' di 0.5s."""
+    """Small cues: 2 sentences, word 'printer' at 0.5s."""
     sys.path.insert(0, str(REPO / "scripts"))
     from cues import Cues
 
@@ -77,7 +77,7 @@ class TestSchema(unittest.TestCase):
     def test_without_file_none(self):
         self.assertIsNone(music.load(self.root / "05-overlay" / "music.json"))
 
-    def test_json_broken_gagal_clear(self):
+    def test_broken_json_fails_clearly(self):
         path = _write(self.root / "05-overlay" / "music.json", "{rusak")
         with self.assertRaises(music.MusikError):
             music.load(path)
@@ -98,27 +98,27 @@ class TestSchema(unittest.TestCase):
         self.assertEqual(norm["sfx"][0]["gain_db"], -6.0)
         self.assertEqual(norm["sfx"][0]["at"], 0.4)
 
-    def test_music_gain_too_hard_rejected(self):
+    def test_music_gain_too_loud_rejected(self):
         with self.assertRaises(music.MusikError) as ctx:
             music.validate(self.load({
                 "music": {"file": "assets/music/bed.mp3", "gain_db": -12},
             }), self.root)
         self.assertIn("gain_db", str(ctx.exception))
 
-    def test_file_hilang_gagal_without_allow_missing(self):
+    def test_missing_file_fails_without_allow_missing(self):
         with self.assertRaises(music.MusikError) as ctx:
             music.validate(self.load({
                 "music": {"file": "assets/music/tidak-ada.mp3"},
             }), self.root)
         self.assertIn("tidak ditemukan", str(ctx.exception))
 
-    def test_file_hilang_allow_missing(self):
+    def test_missing_file_allow_missing(self):
         data = self.load({"music": {"file": "assets/music/tidak-ada.mp3"}})
         with contextlib.redirect_stderr(io.StringIO()):
             norm = music.validate(data, self.root, allow_missing=True)
         self.assertEqual(norm["music"]["file"], "assets/music/tidak-ada.mp3")
 
-    def test_sfx_at_and_anchor_keduanya_rejected(self):
+    def test_sfx_at_and_anchor_both_rejected(self):
         with self.assertRaises(music.MusikError) as ctx:
             music.validate(self.load({
                 "sfx": [{"file": "assets/sfx/klik.wav",
@@ -132,7 +132,7 @@ class TestSchema(unittest.TestCase):
                 "sfx": [{"file": "assets/sfx/klik.wav"}],
             }), self.root)
 
-    def test_anchor_format_wrong_rejected(self):
+    def test_wrong_anchor_format_rejected(self):
         with self.assertRaises(music.MusikError):
             music.validate(self.load({
                 "sfx": [{"file": "assets/sfx/klik.wav", "anchor": "printer"}],
@@ -145,19 +145,19 @@ class TestSchema(unittest.TestCase):
             }), self.root)
         self.assertIn("tidak dikenal", str(ctx.exception))
 
-    def test_path_absolut_and_dotdot_rejected(self):
-        for buruk in ("/etc/passwd.mp3", "../rahasia.mp3"):
-            with self.subTest(file=buruk):
+    def test_absolute_and_dotdot_path_rejected(self):
+        for bad in ("/etc/passwd.mp3", "../rahasia.mp3"):
+            with self.subTest(file=bad):
                 with self.assertRaises(music.MusikError):
                     music.validate(self.load({
-                        "music": {"file": buruk},
+                        "music": {"file": bad},
                     }), self.root)
 
     def test_empty_rejected(self):
         with self.assertRaises(music.MusikError):
             music.validate(self.load({"sfx": []}), self.root)
 
-    def test_key_note_ignored(self):
+    def test_note_key_ignored(self):
         norm = music.validate(self.load({
             "_catatan": "lisensi: contoh",
             "music": {"file": "assets/music/bed.mp3", "_catatan": "x"},
@@ -165,7 +165,7 @@ class TestSchema(unittest.TestCase):
         self.assertIsNotNone(norm["music"])
 
 
-class TestResolusiSfx(unittest.TestCase):
+class TestSfxResolution(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = _production(Path(self._tmp.name))
@@ -187,25 +187,26 @@ class TestResolusiSfx(unittest.TestCase):
         self.assertAlmostEqual(result[1]["start"], 0.75)  # 0.5 + offset 0.25
 
     def test_anchor_sid_sentence(self):
-        # Anchor tanpa kata memakai awal kalimat; dipakai SFX label default.
+        # An anchor without a word uses the start of the sentence; used by the
+        # default label SFX.
         data = music.validate({
             "sfx": [{"file": "assets/sfx/klik.wav", "anchor": "S02"}],
         }, self.root)
         result = music.resolve_sfx(data, _cues())
         self.assertAlmostEqual(result[0]["start"], 2.2)
 
-    def test_anchor_hilang_gagal_hard(self):
+    def test_missing_anchor_fails_hard(self):
         data = music.validate({
             "sfx": [{"file": "assets/sfx/klik.wav", "anchor": "S09 hantu"}],
         }, self.root)
         with self.assertRaises(KeyError):
             music.resolve_sfx(data, _cues())
 
-    def test_anchor_without_cues_gagal(self):
+    def test_anchor_without_cues_fails(self):
         with self.assertRaises(music.MusikError):
             music.resolve_sfx(self.data, None)
 
-    def test_at_negatif_gagal(self):
+    def test_negative_at_fails(self):
         data = music.validate({
             "sfx": [{"file": "assets/sfx/klik.wav", "at": 0.2,
                      "offset": -1.0}],
@@ -213,11 +214,11 @@ class TestResolusiSfx(unittest.TestCase):
         with self.assertRaises(music.MusikError):
             music.resolve_sfx(data, _cues())
 
-    def test_interval_speech_menggabung_pause_short(self):
-        # Jeda 0.7s (1.5 → 2.2) lebih besar dari gabung 0.2 → dua interval.
+    def test_speech_intervals_merge_short_pause(self):
+        # A 0.7s pause (1.5 -> 2.2) is larger than the 0.2 join -> two intervals.
         iv = music.speech_intervals(_cues(), 4.0)
         self.assertEqual(len(iv), 2)
-        # Jeda 0.2s dilebur jadi satu interval.
+        # A 0.2s pause is merged into one interval.
         cues = _cues()
         cues.sentences["S02"]["start"] = 1.6
         iv = music.speech_intervals(cues, 4.0, padding=0.0, join=0.2)
@@ -248,7 +249,7 @@ class TestFilterGraph(unittest.TestCase):
     def test_without_music_and_sfx_none(self):
         self.assertIsNone(music.filter_graph(None, [], 4.0))
 
-    def test_graph_berisi_atrim_fade_adelay_amix(self):
+    def test_graph_has_atrim_fade_adelay_amix(self):
         g = self.graph()
         f = g["filter_complex"]
         self.assertIn("atrim=duration=4.000", f)
@@ -259,12 +260,12 @@ class TestFilterGraph(unittest.TestCase):
         self.assertEqual(g["label"], "mix")
         self.assertEqual(g["inputs"][0][:2], ["-stream_loop", "-1"])
 
-    def test_ducking_use_volume_ekspresi(self):
+    def test_ducking_uses_volume_expression(self):
         f = self.graph()["filter_complex"]
         self.assertIn("volume=eval=frame:volume='pow(10,", f)
         self.assertIn("(-8.0000)", f)      # ducking_db
-        self.assertIn("(-18.0000", f)      # gain dasar
-        # ducking ikut turun lagi setelah interval selesai
+        self.assertIn("(-18.0000", f)      # base gain
+        # ducking drops again after the interval ends
         self.assertIn("max(0,(3.750-t)/0.150)", f)
 
     def test_gain_statistics_without_interval(self):
@@ -273,14 +274,14 @@ class TestFilterGraph(unittest.TestCase):
         self.assertIn("volume=eval=frame:volume='pow(10,-18.0000/20)'", f)
         self.assertNotIn("max(", f)
 
-    def test_nomusic_membuang_bed(self):
+    def test_nomusic_drops_bed(self):
         g = self.graph(music_spec=None)
         f = g["filter_complex"]
         self.assertNotIn("[musik]", f)
         self.assertNotIn("-stream_loop", (g["inputs"][0] or [""])[0])
         self.assertIn("[sfx0]", f)
 
-    def test_nomusic_without_sfx_tidak_ada_graph(self):
+    def test_nomusic_without_sfx_no_graph(self):
         self.assertIsNone(self.graph(music_spec=None, sfx=[]))
 
     def test_loop_false_without_stream_loop(self):
@@ -295,7 +296,7 @@ class TestFilterGraph(unittest.TestCase):
         self.assertIn("[mix]loudnorm,alimiter,apad[out]", g["filter_complex"])
 
 
-class TestMusikAda(unittest.TestCase):
+class TestMusicPresent(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
@@ -316,13 +317,13 @@ class TestMusikAda(unittest.TestCase):
         self.assertFalse(music.music_present(self.root))
         self.assertEqual(music.mode(self.root), "sfx")
 
-    def test_ada_music_bed(self):
+    def test_music_bed_present(self):
         _production(self.root)
         self.write({"music": {"file": "assets/music/bed.mp3"}})
         self.assertTrue(music.music_present(self.root))
         self.assertEqual(music.mode(self.root), "music")
 
-    def test_cli_ada_konsisten(self):
+    def test_cli_present_consistent(self):
         _production(self.root)
         self.write({"music": {"file": "assets/music/bed.mp3"}})
         out = subprocess.run(
@@ -333,8 +334,8 @@ class TestMusikAda(unittest.TestCase):
         self.assertEqual(out.stdout.strip(),
                          "1" if music.music_present(self.root) else "0")
 
-    def test_finalize_use_definisi_python(self):
-        """06_finalize.sh tidak boleh punya salinan musik_ada() sendiri."""
+    def test_finalize_uses_python_definition(self):
+        """06_finalize.sh must not keep its own copy of musik_ada()."""
         text = (REPO / "scripts" / "06_finalize.sh").read_text(encoding="utf-8")
         self.assertNotIn("musik_ada() {", text)
         self.assertIn("music.py\" mode", text)
@@ -344,7 +345,7 @@ class TestOverlayAudio(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = _production(Path(self._tmp.name), bed=False, sfx=False)
-        # words.json schema baru, cukup untuk Cues.
+        # New words.json schema, enough for Cues.
         _write(self.root / "04-audio" / "words.json", json.dumps({
             "dur": 4.0,
             "offset": 0.0,
@@ -369,14 +370,14 @@ class TestOverlayAudio(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def test_without_music_json_tidak_change_html(self):
+    def test_without_music_json_does_not_change_html(self):
         import overlay_engine as oe
 
         self.assertIsNone(oe.audio_overlay(self.root / "05-overlay", 4.0))
         html = "muted playsinline></video>\nwindow.__timelines"
         self.assertEqual(oe.insert_audio(html, "", ""), html)
 
-    def test_with_music_menambah_audio_and_ducking(self):
+    def test_with_music_adds_audio_and_ducking(self):
         import overlay_engine as oe
 
         _write(self.root / "05-overlay" / "music.json", json.dumps({
@@ -393,10 +394,10 @@ class TestOverlayAudio(unittest.TestCase):
         self.assertIn("bed.volume", audio_js)
         self.assertIn("tl.to(bed", audio_js)
 
-        dokumen = ("<video class=\"plate clip\" id=\"plate\" "
-                   "muted playsinline></video>\n"
-                   '      window.__timelines["main"] = tl;\n')
-        result = oe.insert_audio(dokumen, audio_html, audio_js)
+        document = ("<video class=\"plate clip\" id=\"plate\" "
+                    "muted playsinline></video>\n"
+                    '      window.__timelines["main"] = tl;\n')
+        result = oe.insert_audio(document, audio_html, audio_js)
         self.assertIn('id="musik-bed"', result)
         self.assertLess(result.index("musik-bed"),
                         result.index("window.__timelines"))

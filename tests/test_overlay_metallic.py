@@ -1,6 +1,6 @@
-"""Unit test untuk revamp UI metalik (palette, caption, kartu, chip, seam).
+"""Unit tests for the metallic UI revamp (palette, caption, card, chip, seam).
 
-Jalankan dari akar repo:
+Run from the repo root:
     .venv/bin/python -m unittest tests.test_overlay_metallic -v
 """
 
@@ -17,22 +17,22 @@ import overlay_kit as ok  # noqa: E402
 TEMPLATE_BUILD = ROOT / "template" / "05-overlay" / "build.py.example"
 
 
-class TestPaletteMetalik(unittest.TestCase):
-    def test_token_utama(self):
+class TestMetallicPalette(unittest.TestCase):
+    def test_main_tokens(self):
         self.assertEqual(oe.SILVER, "#e9ebee")
         self.assertEqual(oe.OBSIDIAN, "#17181c")
         self.assertEqual(oe.GOLD, "#e8b923")
         self.assertEqual(oe.GOLD_BRIGHT, "#ffd75e")
         self.assertEqual(oe.BRONZE, "#a97142")
 
-    def test_alias_token_color(self):
+    def test_color_token_aliases(self):
         self.assertEqual(oe.GROUND, oe.SILVER)
         self.assertEqual(oe.INK, oe.OBSIDIAN)
         self.assertEqual(oe.HL, oe.GOLD_BRIGHT)
         self.assertEqual(oe.HOT, oe.BRONZE)
 
 
-class TestCSSMetalik(unittest.TestCase):
+class TestMetallicCSS(unittest.TestCase):
     def setUp(self):
         self.css = oe.base_css()
 
@@ -54,7 +54,7 @@ class TestCSSMetalik(unittest.TestCase):
         block = block[:block.index("}")]
         self.assertIn("var(--bronze", block)
 
-    def test_card_tema_silver_and_obsidian(self):
+    def test_card_silver_and_obsidian_theme(self):
         self.assertIn(".card.paper", self.css)
         self.assertIn(".card.dark", self.css)
         self.assertIn(".card.steel", self.css)
@@ -62,11 +62,11 @@ class TestCSSMetalik(unittest.TestCase):
         self.assertIn("--obsidian-2", self.css)
 
 
-class TestProgressBarBaru(unittest.TestCase):
+class TestNewProgressBar(unittest.TestCase):
     def test_markup_progress_only(self):
         self.assertEqual(ok.progress_bar(3.0), oe.progress())
 
-    def test_tween_keep_ada(self):
+    def test_tween_kept_present(self):
         tl = oe.Timeline()
         ok.progress_bar(3.0, tl)
         self.assertEqual(len(tl), 1)
@@ -74,7 +74,7 @@ class TestProgressBarBaru(unittest.TestCase):
         self.assertIn("duration:3.00", tl.lines[0])
 
 
-class TestKartuBaru(unittest.TestCase):
+class TestNewCard(unittest.TestCase):
     def test_title_description_without_note(self):
         html = ok.text_card(
             "card-x", 0.0, 1.0, "paper", 320, 340,
@@ -85,7 +85,7 @@ class TestKartuBaru(unittest.TestCase):
         self.assertNotIn('class="note"', html)
         self.assertNotIn('class="kicker"', html)
 
-    def test_kicker_opsional(self):
+    def test_kicker_optional(self):
         html = ok.text_card(
             "card-y", 0.0, 1.0, "dark", 320, 340,
             kicker="KICKER", title="Judul", description="Isi.",
@@ -93,8 +93,8 @@ class TestKartuBaru(unittest.TestCase):
         self.assertIn('<div class="kicker">KICKER</div>', html)
 
 
-class TestChipMetalik(unittest.TestCase):
-    def test_chip_use_variabel_metal(self):
+class TestMetallicChip(unittest.TestCase):
+    def test_chip_uses_metal_variables(self):
         html = oe.chip("Au", "GOLD", oe.GOLD, oe.OBSIDIAN)
         self.assertIn("--chip:#e8b923", html)
         self.assertIn("--chip-ink:#17181c", html)

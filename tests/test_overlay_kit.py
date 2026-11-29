@@ -1,6 +1,6 @@
-"""Unit test untuk `scripts/overlay_kit.py` dan build produksi (P2-7).
+"""Unit tests for `scripts/overlay_kit.py` and the production build (P2-7).
 
-Jalankan dari akar repo (tanpa Blender):
+Run from the repo root (without Blender):
     .venv/bin/python -m unittest tests.test_overlay_kit -v
 """
 
@@ -34,14 +34,14 @@ class TestSafeArea(unittest.TestCase):
     def test_inner_safe(self):
         area = ok.safe_area()
         self.assertTrue(area.within_safe(300, 200))
-        self.assertFalse(area.within_safe(100, 200))     # masuk area UI atas
-        self.assertFalse(area.within_safe(1400, 200))    # masuk caption
+        self.assertFalse(area.within_safe(100, 200))     # inside the top UI area
+        self.assertFalse(area.within_safe(1400, 200))    # inside the caption
         self.assertTrue(area.within_safe(1336, 200))
         self.assertFalse(area.within_safe(1337, 200))
 
 
-class TestFormatAngka(unittest.TestCase):
-    def test_pemisah_ribuan_indonesia(self):
+class TestNumberFormat(unittest.TestCase):
+    def test_indonesian_thousands_separator(self):
         self.assertEqual(ok.format_number(6220800), "6.220.800")
         self.assertEqual(ok.format_number(0), "0")
         self.assertEqual(ok.format_number(1080), "1.080")
@@ -121,15 +121,15 @@ class TestProgressBar(unittest.TestCase):
         self.assertTrue(tl.lines[0].rstrip().endswith(", 0);"))
 
 
-class TestTemplateMemakaiKit(unittest.TestCase):
-    def test_template_build_impor_kit(self):
+class TestTemplateUsesKit(unittest.TestCase):
+    def test_template_build_imports_kit(self):
         source = BUILD_TPL.read_text(encoding="utf-8")
         self.assertIn("import overlay_kit as ok", source)
         self.assertIn("ok.chip_row(", source)
         self.assertIn("ok.text_card(", source)
         self.assertIn("ok.progress_bar(", source)
 
-    def test_template_build_tidak_copy_primitif(self):
+    def test_template_build_does_not_copy_primitives(self):
         source = BUILD_TPL.read_text(encoding="utf-8")
         self.assertNotIn('class="chip-wrap"', source)
         self.assertNotIn("tl.to(hitung", source)

@@ -1,6 +1,6 @@
-"""Unit test untuk scripts/cues.py (P1-4).
+"""Unit tests for scripts/cues.py (P1-4).
 
-Jalankan dari akar repo:
+Run from the repo root:
     .venv/bin/python -m unittest tests.test_cues -v
 """
 
@@ -69,7 +69,7 @@ WORDS_NEW = {
 }
 
 
-class TestNormalisasiAngka(unittest.TestCase):
+class TestNumberNormalization(unittest.TestCase):
     def setUp(self):
         self.C = Cues(WORDS_NEW, SCRIPT)
 
@@ -77,18 +77,18 @@ class TestNormalisasiAngka(unittest.TestCase):
         self.assertAlmostEqual(self.C.T("S02", "3"), 1.6)
         self.assertAlmostEqual(self.C.T("S02", "tiga"), 1.6)
 
-    def test_six_million_dicari_with_6_million(self):
+    def test_six_million_found_with_6_million(self):
         self.assertAlmostEqual(self.C.phrase("6 juta"), 5.0)
         self.assertAlmostEqual(self.C.T("S04", "6"), 5.0)
 
-    def test_number_normal_keep_didukung(self):
+    def test_plain_number_supported(self):
         self.assertAlmostEqual(self.C.T("S03", "1920"), 4.0)
 
-    def test_two_puluh_so_20(self):
+    def test_two_puluh_means_20(self):
         self.assertAlmostEqual(self.C.T("S05", "20"), 6.1)
 
 
-class TestCueKataDanKalimat(unittest.TestCase):
+class TestWordAndSentenceCue(unittest.TestCase):
     def setUp(self):
         self.C = Cues(WORDS_NEW, SCRIPT)
 
@@ -96,7 +96,7 @@ class TestCueKataDanKalimat(unittest.TestCase):
         self.assertAlmostEqual(self.C.T("S01", "printer"), 0.4)
         self.assertAlmostEqual(self.C.T("S01", "printer", end=True), 0.9)
 
-    def test_tanda_read_ignored(self):
+    def test_punctuation_ignored(self):
         self.assertAlmostEqual(self.C.T("S01", "PRINTER"), 0.4)
 
     def test_sentence_start_and_end(self):
@@ -106,18 +106,18 @@ class TestCueKataDanKalimat(unittest.TestCase):
     def test_dur_from_metadata(self):
         self.assertAlmostEqual(self.C.dur, 7.0)
 
-    def test_dur_from_word_last_without_meta(self):
+    def test_dur_from_last_word_without_meta(self):
         C = Cues({"words": [
             {"sid": "S01", "word": "a", "start": 0.0, "end": 2.5},
         ]}, {"sentences": [{"sid": "S01", "text": "a"}]})
         self.assertAlmostEqual(C.dur, 2.5)
 
 
-class TestAnchorHilang(unittest.TestCase):
+class TestMissingAnchor(unittest.TestCase):
     def setUp(self):
         self.C = Cues(WORDS_NEW, SCRIPT)
 
-    def test_anchor_hilang_gagal_hard(self):
+    def test_missing_anchor_fails_hard(self):
         with self.assertRaises(KeyError) as ctx:
             self.C.T("S02", "ungu")
         message = str(ctx.exception)
@@ -125,35 +125,35 @@ class TestAnchorHilang(unittest.TestCase):
         self.assertIn("ungu", message)
         self.assertIn("Tiga juta titik warna.", message)
 
-    def test_anchor_hilang_adalah_systemexit(self):
+    def test_missing_anchor_is_systemexit(self):
         with self.assertRaises(SystemExit):
             self.C.T("S02", "ungu")
 
-    def test_sid_hilang_gagal_hard(self):
+    def test_missing_sid_fails_hard(self):
         with self.assertRaises(KeyError):
             self.C.sentence("S99")
 
-    def test_phrase_hilang_gagal_hard(self):
+    def test_missing_phrase_fails_hard(self):
         with self.assertRaises(KeyError):
             self.C.phrase("kalimat yang tidak ada")
 
 
-class TestFrasaLintasSid(unittest.TestCase):
+class TestCrossSidPhrase(unittest.TestCase):
     def setUp(self):
         self.C = Cues(WORDS_NEW, SCRIPT)
 
-    def test_phrase_lintas_sid(self):
-        # "sekarang" = kata terakhir S01, "Tiga" = kata pertama S02.
+    def test_phrase_across_sid(self):
+        # "sekarang" = last word of S01, "Tiga" = first word of S02.
         self.assertAlmostEqual(self.C.phrase("sekarang tiga"), 0.9)
         self.assertAlmostEqual(self.C.phrase("sekarang tiga", end=True), 1.9)
 
 
-class TestSchemaWajibSid(unittest.TestCase):
+class TestRequiredSidSchema(unittest.TestCase):
     def test_word_without_sid_rejected(self):
         with self.assertRaises(ValueError):
             Cues([{"word": "a", "start": 0.0, "end": 0.5}],
                  {"sentences": [{"sid": "S01", "text": "a"}]})
-class TestMuatDariBerkas(unittest.TestCase):
+class TestLoadFromFile(unittest.TestCase):
     def test_words_path_and_script_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             prod = Path(tmp) / "produksi"

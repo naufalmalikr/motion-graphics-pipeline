@@ -1,45 +1,47 @@
 #!/usr/bin/env python3
-"""qa_frames.py — cari frame plat near-black dan yang menyimpang dari tetangganya.
+"""qa_frames.py — find near-black plate frames and frames that deviate from their neighbours.
 
-Alat ukur, bukan gate otomatis: script ini tidak pernah memutuskan film layak.
-Ia hanya menandai frame yang perlu dilihat manusia sebelum encode. Exit code
-tetap 0 walau ada suspect; `run.py` yang memutuskan gate-nya.
+A measuring tool, not an automatic gate: this script never decides the film is
+good. It only flags frames the human should look at before encoding. The exit
+code stays 0 even when there are suspects; `run.py` decides the gate.
 
-Cara kerja:
+How it works:
 1. Scan ``03-plate/f_*.png``.
-2. Untuk setiap frame, hitung rata-rata kecerahan (grayscale, downscale
-   135×240) dan rasio piksel gelap.
-3. Tandai suspect dengan dua tingkat severity:
+2. For each frame, compute mean brightness (grayscale, downscaled to
+   135×240) and the dark pixel ratio.
+3. Flag suspects with two severity levels:
 
-   - **critical / near_black**: frame hampir hitam total (``dark_ratio >=
-     0.98`` dan ``mean <= 16``). Diperiksa untuk SETIAP frame, termasuk frame
-     pertama dan terakhir, jadi rangkaian frame hitam yang seragam dengan
-     tetangganya tetap tertangkap. Ini yang memblokir gate di `run.py`.
-   - **advisory / delta**: frame yang menonjol dari KEDUA tetangganya
-     (selisih rata-rata > ``--threshold``). Bisa animasi/flash yang sah, jadi
-     hanya peringatan; frame tepi tidak dinilai dengan cara ini karena hanya
-     punya satu tetangga.
+   - **critical / near_black**: a frame that is almost entirely black
+     (``dark_ratio >= 0.98`` and ``mean <= 16``). Checked for EVERY frame,
+     including the first and last, so a uniform run of black frames that
+     matches its neighbours is still caught. This is what blocks the gate in
+     `run.py`.
+   - **advisory / delta**: a frame that stands out from BOTH neighbours (mean
+     difference > ``--threshold``). This can be legitimate animation/flash, so
+     it is only a warning; edge frames are not judged this way because they
+     only have one neighbour.
 
-   Satu frame hanya muncul sekali di daftar; near_black (critical) menang.
-   Daftar diurutkan critical dulu, lalu skor menurun.
-4. Simpan hasil per frame di ``03-plate/.qa-cache.json`` dengan kunci
-   ``mtime`` + ``size``, jadi frame yang tidak berubah tidak dihitung ulang.
+   Each frame appears only once in the list; near_black (critical) wins.
+   The list is sorted critical first, then by descending score.
+4. Store per-frame results in ``03-plate/.qa-cache.json`` keyed by
+   ``mtime`` + ``size``, so unchanged frames are not recomputed.
 
 Output:
-   06-output/qa/scan.json              ringkasan + daftar suspect
-   06-output/qa/frame-suspect-*.jpg    crop 3 suspect terkuat (kalau ada)
+   06-output/qa/scan.json              summary + suspect list
+   06-output/qa/frame-suspect-*.jpg    crop of the 3 strongest suspects (if any)
 
-``scan.json`` memuat ``suspect_count``, ``critical_count``, dan
-``advisory_count``. Tiap suspect punya ``kind`` (``near_black``/``delta``) dan
-``severity`` (``critical``/``advisory``). Skor near_black = ``255 - mean``
-(makin gelap makin tinggi); skor delta = selisih minimum dari kedua tetangga.
+``scan.json`` contains ``suspect_count``, ``critical_count``, and
+``advisory_count``. Each suspect has a ``kind`` (``near_black``/``delta``) and
+``severity`` (``critical``/``advisory``). Near-black score = ``255 - mean``
+(the darker, the higher); delta score = the minimum difference from both
+neighbours.
 
-Pakai dari folder produksi:
+Usage from the production folder:
     ../../.venv/bin/python ../../scripts/qa_frames.py
     ../../.venv/bin/python ../../scripts/qa_frames.py --threshold 8 --json
     ../../.venv/bin/python ../../scripts/qa_frames.py --production production/<slug>
 
-Exit code: 0 selalu (walau ada suspect), kecuali input tidak ada (1).
+Exit code: 0 always (even with suspects), except when the input is missing (1).
 """
 
 from __future__ import annotations
@@ -91,7 +93,7 @@ def cache_key(path: Path) -> str:
 
 
 def compute_stats(path: Path) -> dict:
-    """Rata-rata grayscale 0–255 dan rasio piksel < 16 pada thumbnail."""
+    """Mean grayscale 0–255 and the ratio of pixels < 16 in the thumbnail."""
     with Image.open(path) as image:
         thumb = image.convert("L").resize(THUMB, Image.Resampling.BOX)
     histogram = thumb.histogram()
@@ -124,7 +126,7 @@ def save_json(path: Path, data: dict) -> None:
 
 
 def is_near_black(row: dict) -> bool:
-    """True kalau thumbnail frame hampir hitam total."""
+    """True if the frame thumbnail is almost entirely black."""
     dark = row.get("dark_ratio")
     mean = row.get("mean")
     return (
@@ -143,12 +145,12 @@ def _neighbours(rows: list[dict],
 
 
 def build_suspects(rows: list[dict], threshold: float) -> list[dict]:
-    """Suspect critical (near-black) + advisory (delta tetangga).
+    """Critical (near-black) + advisory (neighbour delta) suspects.
 
-    Near-black diperiksa untuk setiap frame, termasuk frame tepi, supaya
-    rangkaian frame hitam yang seragam tetap tertangkap. Delta tetangga hanya
-    untuk frame yang punya dua tetangga. Satu frame hanya muncul sekali;
-    near-black menang atas delta.
+    Near-black is checked for every frame, including edge frames, so a
+    uniform run of black frames is still caught. The neighbour delta only
+    applies to frames with two neighbours. Each frame appears once;
+    near-black wins over delta.
     """
     suspects: list[dict] = []
     already: set[str] = set()
@@ -217,14 +219,14 @@ def _reference_image(paths: list[Path], size: tuple[int, int]) -> Image.Image:
         with Image.open(path) as image:
             refs.append(image.convert("L").resize(size, Image.Resampling.BOX))
     if not refs:
-        raise ValueError("tidak ada frame referensi")
+        raise ValueError("no reference frames")
     if len(refs) == 1:
         return refs[0]
     return ImageChops.blend(refs[0], refs[1], 0.5)
 
 
 def make_crop(frame: Path, neighbours: list[Path], dest: Path) -> dict | None:
-    """Crop area yang paling berbeda dari rata-rata tetangga."""
+    """Crop the area that differs most from the neighbours' average."""
     try:
         with Image.open(frame) as image:
             image = image.convert("RGB")
@@ -268,24 +270,24 @@ def make_crop(frame: Path, neighbours: list[Path], dest: Path) -> dict | None:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Cari frame near-black dan frame yang menyimpang dari "
-                    "kedua tetangganya.",
-        epilog="near-black (critical) diperiksa untuk semua frame, termasuk "
-               "frame tepi; delta tetangga hanya advisory.",
+        description="Find near-black frames and frames that deviate from "
+                    "both neighbours.",
+        epilog="near-black (critical) is checked for every frame, including "
+               "edge frames; the neighbour delta is advisory only.",
     )
     parser.add_argument(
         "--production", default=".",
-        help="folder produksi (default: folder kerja sekarang)",
+        help="production folder (default: current working folder)",
     )
     parser.add_argument(
         "--threshold", type=float, default=12.0,
-        help="selisih rata-rata grayscale minimum dari kedua tetangga (default: 12)",
+        help="minimum mean grayscale difference from both neighbours (default: 12)",
     )
     parser.add_argument(
         "--limit", type=int, default=20,
-        help="jumlah suspect maksimum yang dicetak/disimpan di scan.json (default: 20)",
+        help="maximum number of suspects printed/stored in scan.json (default: 20)",
     )
-    parser.add_argument("--json", action="store_true", help="cetak scan.json ke stdout")
+    parser.add_argument("--json", action="store_true", help="print scan.json to stdout")
     return parser.parse_args(argv)
 
 
@@ -296,12 +298,12 @@ def main(argv: list[str] | None = None) -> int:
     qa_dir = production / "06-output" / "qa"
 
     if not plate_dir.is_dir():
-        print(f"ERROR: folder {plate_dir} tidak ada.", file=sys.stderr)
+        print(f"ERROR: folder {plate_dir} does not exist.", file=sys.stderr)
         return 1
 
     frames = list_frames(plate_dir)
     if not frames:
-        print(f"ERROR: tidak ada frame f_*.png di {plate_dir}", file=sys.stderr)
+        print(f"ERROR: no f_*.png frames in {plate_dir}", file=sys.stderr)
         return 1
 
     cache_path = plate_dir / ".qa-cache.json"
@@ -329,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
             cache[path.name] = {"key": key, **stats}
         rows.append({"number": number_data, "frame": path.name, **stats, "path": path})
 
-    # Buang entri cache untuk frame yang sudah tidak ada.
+    # Drop cache entries for frames that no longer exist.
     names = {path.name for _, path in frames}
     pruned = [name for name in cache if name not in names]
     for name in pruned:
@@ -355,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             info = make_crop(readable[index]["path"], neighbours, dest)
         except ValueError:
-            # Plate satu frame: tidak ada pembanding untuk crop.
+            # Single-frame plate: there is no reference for the crop.
             info = None
         if info:
             crops.append({
@@ -410,22 +412,22 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write("\n")
         return 0
 
-    print(f"→ {len(rows)} frame di {plate_dir} "
+    print(f"→ {len(rows)} frames in {plate_dir} "
           f"({video_frames} video + guard {guard_frame})")
     if not guard_present:
-        print(f"⚠️  Guard {guard_frame} tidak ada; encode akan menolak.")
-    print(f"→ cache: {reused} dipakai ulang, {computed} dihitung, {len(pruned)} dibuang")
+        print(f"⚠️  Guard {guard_frame} missing; encode will refuse.")
+    print(f"→ cache: {reused} reused, {computed} computed, {len(pruned)} pruned")
     if errors:
-        print(f"⚠️  {len(errors)} frame tidak bisa dibaca (lihat \"errors\" di scan.json).")
+        print(f"⚠️  {len(errors)} frames could not be read (see \"errors\" in scan.json).")
     if not suspects:
-        print(f"✅ Tidak ada frame near-black atau yang menonjol dari kedua "
-              f"tetangga (ambang {args.threshold:g}).")
+        print(f"✅ No near-black frames and nothing standing out from both "
+              f"neighbours (threshold {args.threshold:g}).")
     else:
-        print(f"⚠️  {len(suspects)} suspect: {len(critical)} critical "
+        print(f"⚠️  {len(suspects)} suspects: {len(critical)} critical "
               f"(near-black), {len(advisory)} advisory (delta); "
-              f"ambang {args.threshold:g}, menampilkan {len(limited)}:")
-        print(f"   {'frame':<12} {'jenis':<11} {'mean':>8} {'gelap':>7} "
-              f"{'Δkiri':>8} {'Δkanan':>8} {'skor':>8}")
+              f"threshold {args.threshold:g}, showing {len(limited)}:")
+        print(f"   {'frame':<12} {'kind':<11} {'mean':>8} {'dark':>7} "
+              f"{'Δleft':>8} {'Δright':>8} {'score':>8}")
         for item in limited:
             diff_left = item.get("diff_left")
             diff_right = item.get("diff_right")
@@ -435,7 +437,7 @@ def main(argv: list[str] | None = None) -> int:
                   f"{item['mean']:>8.1f} {item['dark_ratio']:>7.2f} "
                   f"{left_2} {right_2} {item['score']:>8.1f}")
         if len(suspects) > len(limited):
-            print(f"   … {len(suspects) - len(limited)} lagi tidak ditampilkan (--limit)")
+            print(f"   … {len(suspects) - len(limited)} more not shown (--limit)")
         for crop in crops:
             print(f"   crop: {crop['path']}")
     print(f"→ scan: {qa_dir / 'scan.json'}")

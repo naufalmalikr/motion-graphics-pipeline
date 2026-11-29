@@ -1,26 +1,28 @@
 #!/usr/bin/env python3
-"""check_narration.py — lint naskah sebelum TTS (Gate 0).
+"""check_narration.py — lint the narration before TTS (Gate 0).
 
-Memeriksa naskah produksi terhadap aturan di AGENTS.md: jumlah kata, estimasi
-durasi, suku kata, CTA, pembuka, kalimat panjang, angka vs facts.md, pertanyaan,
-label sumber, dan kata brand terlarang. Caption ikut diperiksa kalau
-`BRAND_GUARD=1`. Loop TIDAK diperiksa otomatis; itu tugas manusia di Gate 4.
+Checks the production narration against the rules in AGENTS.md: word count,
+duration estimate, syllables, CTA, opening, long sentences, numbers vs
+facts.md, questions, source labels, and the forbidden brand word. The caption
+is checked too when `BRAND_GUARD=1`. Loop is NOT checked automatically; that is
+the human's job at Gate 4.
 
-Contoh:
+Examples:
     python scripts/check_narration.py --production production/<slug>
     python scripts/check_narration.py --production production/<slug> --strict
     python scripts/check_narration.py --production production/<slug> --json
 
-Exit 1 kalau ada FAIL, 0 kalau PASS (termasuk WARN).
+Exit 1 if there is a FAIL, 0 if PASS (including WARN).
 
-TAIL estimasi durasi dibaca dari `production/<slug>/job.env` lewat
-`scripts/jobcfg.py` kalau `--tail` tidak diberikan, supaya angka di sini sama
-dengan yang dipakai TTS/render. `--tail` eksplisit tetap menang.
+The TAIL for the duration estimate is read from `production/<slug>/job.env`
+via `scripts/jobcfg.py` when `--tail` is not given, so the number here matches
+the one used by TTS/render. An explicit `--tail` still wins.
 
-Untuk angka: kata bilangan tanpa satuan (mis. "Satu", "Dua") dan digit
-kecil/tahun tanpa satuan hanya dilaporkan sebagai info. Yang bisa jadi WARN
-(dan FAIL di `--strict`) adalah angka bersatuan/kuantitatif atau digit yang
-bukan angka kecil/tahun — itulah klaim fakta yang harus ada di `facts.md`.
+For numbers: number words without a unit (e.g. "Satu", "Dua") and small
+digits/years without a unit are only reported as info. What can become a WARN
+(and FAIL in `--strict`) is a number with a unit/quantitative context or a
+digit that is not a small number/year — those are fact claims that must exist
+in `facts.md`.
 """
 
 from __future__ import annotations
@@ -31,14 +33,14 @@ import re
 import sys
 from pathlib import Path
 
-try:  # diimpor sebagai `scripts.cek_naskah` (unit test)
+try:  # imported as `scripts.check_narration` (unit tests)
     from scripts import brand_guard, jobcfg, prodpaths
-except ImportError:  # dijalankan langsung: python scripts/check_narration.py
+except ImportError:  # run directly: python scripts/check_narration.py
     import brand_guard
     import jobcfg
     import prodpaths
 
-# --- Batas aturan (satu tempat, gampang dicek) -----------------------------
+# --- Rule limits (one place, easy to check) --------------------------------
 
 TARGET_MIN_WORD = 150
 TARGET_MAX_WORD = 158
@@ -46,11 +48,11 @@ WARN_MIN_WORD = 140
 WARN_MAX_WORD = 165
 FAIL_MAX_WORD = 165
 
-# 2,57 kata/dtk = 154 WPM. Diukur dari edge-tts id-ID-ArdiNeural --rate +15%
-# pada naskah contoh 150 kata: 58,34 dtk. Lihat
+# 2.57 words/s = 154 WPM. Measured from edge-tts id-ID-ArdiNeural --rate +15%
+# on a 150-word sample narration: 58.34 s. See
 # prompts/GAYA_NASKAH.md.
-DEFAULT_PACE = 2.57  # kata/detik
-DEFAULT_TAIL = 0.4  # detik
+DEFAULT_PACE = 2.57  # words/second
+DEFAULT_TAIL = 0.4  # seconds
 DURATION_WARN_MIN = 58.0
 DURATION_WARN_MAX = 62.0
 DURATION_FAIL_MAX = 65.0
@@ -59,9 +61,9 @@ SYLLABLE_WORD_WARN = 345
 MAX_WORD_SENTENCE = 18
 OPENING_WORD = 12
 
-# --- Pola -----------------------------------------------------------------
+# --- Patterns -------------------------------------------------------------
 
-# Prefix baris baru: "S01|Teks..." atau "S01: Teks..."
+# Line prefix: "S01|Text..." or "S01: Text..."
 PREFIX_RE = re.compile(r"^\s*S\d{1,3}\s*[|:]\s*", re.IGNORECASE)
 
 WORD_RE = re.compile(r"[\w’'-]+", re.UNICODE)
@@ -94,10 +96,10 @@ OPENING_PATTERNS = (
     (re.compile(r"\bselamat\s+datang\b", re.IGNORECASE), "selamat datang"),
 )
 
-# Singkatan yang titiknya bukan akhir kalimat.
+# Abbreviations whose period is not a sentence end.
 ABBREVIATIONS = ("dll", "dsb", "No", "Dr", "vs", "dkk", "hlm", "Prof", "Sdr")
 
-# Satuan yang dihitung "bersatuan" di mode strict.
+# Units counted as "with a unit" in strict mode.
 UNIT_SUFFIX_RE = re.compile(
     r"^\s*(%|°|derajat\b|mm\b|cm\b|kg\b|g\b|dpi\b|ppi\b|kHz\b|Hz\b|"
     r"LUFS\b|dBTP\b|dB\b|nm\b|watt\b|W\b|V\b|fps\b|detik\b|menit\b|"
@@ -109,16 +111,16 @@ UNIT_PREFIX_RE = re.compile(r"(?:\bRp\.?|\brupiah)\s*$", re.IGNORECASE)
 LABEL_RE = re.compile(r"\b(RESMI|MEDIA|DIMODELKAN)\b", re.IGNORECASE)
 
 
-# --- Baca dan hitung ------------------------------------------------------
+# --- Read and count -------------------------------------------------------
 
 
 def read_narration(path: Path) -> tuple[str, bool]:
-    """Baca naskah dari file."""
+    """Read the narration from a file."""
     return parse_narration(path.read_text(encoding="utf-8-sig"))
 
 
 def parse_narration(raw: str) -> tuple[str, bool]:
-    """Parse naskah. Dukung paragraf tanpa ID dan prefix `S01|...` per baris."""
+    """Parse the narration. Supports ID-less paragraphs and `S01|...` line prefixes."""
     baris: list[str] = []
     use_prefix = False
     for line in raw.splitlines():
@@ -139,12 +141,12 @@ def word_list(text: str) -> list[str]:
 
 
 def count_syllables(text: str) -> int:
-    """Hitung grup vokal berturut-turut; angka tidak menghasilkan vokal."""
+    """Count consecutive vowel groups; digits produce no vowels."""
     return len(VOWEL_GROUP_RE.findall(text.casefold()))
 
 
 def split_sentences(text: str) -> list[str]:
-    """Pecah per .?! tanpa memecah singkatan dan angka desimal/ribuan."""
+    """Split on .?! without breaking abbreviations and decimal/thousand numbers."""
     dilindungi = text
     for singkatan in ABBREVIATIONS:
         dilindungi = re.sub(
@@ -153,7 +155,7 @@ def split_sentences(text: str) -> list[str]:
             dilindungi,
             flags=re.IGNORECASE,
         )
-    # 1.920 dan 2,05 bukan akhir kalimat.
+    # 1.920 and 2.05 are not sentence ends.
     dilindungi = re.sub(r"(?<=\d)\.(?=\d)", "<DOT>", dilindungi)
     cut = re.split(r"[.!?]+", dilindungi)
     result = []
@@ -165,7 +167,7 @@ def split_sentences(text: str) -> list[str]:
 
 
 def extract_numbers(text: str) -> list[dict]:
-    """Ambil angka digit dan kata bilangan beserta posisi dan satuannya."""
+    """Collect digit numbers and number words with their position and unit."""
     result: list[dict] = []
     for m in DIGIT_RE.finditer(text):
         token = m.group(0)
@@ -241,12 +243,12 @@ def _number_ada_at_facts(token: str, facts: str, kind: str) -> bool:
 
 
 def _number_important(n: dict) -> bool:
-    """True kalau angka yang hilang layak jadi peringatan/fail.
+    """True if the missing number deserves a warning/fail.
 
-    Kata bilangan tanpa satuan ("Satu piksel") sering bukan klaim fakta,
-    begitu juga digit kecil/tahun tanpa satuan. Yang penting: angka dengan
-    satuan/konteks kuantitatif ("500 watt", "60 detik") atau digit yang bukan
-    angka kecil/tahun.
+    Number words without a unit ("Satu piksel") are often not fact claims, and
+    so are small digits/years without a unit. What matters: a number with a
+    unit/quantitative context ("500 watt", "60 detik") or a digit that is not a
+    small number/year.
     """
     if n["satuan"]:
         return True
@@ -271,7 +273,7 @@ def find_opening(text: str) -> list[str]:
     return ketemu
 
 
-# --- Pemeriksaan ----------------------------------------------------------
+# --- Checks ---------------------------------------------------------------
 
 
 def _check(cek_id: str, name: str, status: str, detail: str) -> dict:
@@ -292,7 +294,7 @@ def _cut_list(items: list[str], maks: int = 8) -> str:
 
 
 def _fmt_number(value: float, digit: int = 1) -> str:
-    return f"{value:.{digit}f}".replace(".", ",")
+    return f"{value:.{digit}f}"
 
 
 def lint_text(
@@ -303,11 +305,11 @@ def lint_text(
     tail: float = DEFAULT_TAIL,
     use_prefix: bool = False,
 ) -> dict:
-    """Periksa teks naskah. Tidak membaca file; dipakai juga oleh unit test."""
+    """Check the narration text. Does not read files; also used by unit tests."""
     if mode not in ("normal", "strict"):
-        raise ValueError(f"mode tidak dikenal: {mode}")
+        raise ValueError(f"unknown mode: {mode}")
     if pace <= 0:
-        raise ValueError("pace harus > 0")
+        raise ValueError("pace must be > 0")
 
     word = word_list(text)
     word_count = len(word)
@@ -318,67 +320,67 @@ def lint_text(
 
     checks: list[dict] = []
 
-    # 1. Jumlah kata
+    # 1. Word count
     if word_count > FAIL_MAX_WORD:
         status = "fail"
         detail = (
-            f"{word_count} kata; hard fail >{FAIL_MAX_WORD} "
+            f"{word_count} words; hard fail >{FAIL_MAX_WORD} "
             f"(target {TARGET_MIN_WORD}-{TARGET_MAX_WORD})"
         )
     elif word_count < WARN_MIN_WORD or word_count > WARN_MAX_WORD:
         status = "warn"
         detail = (
-            f"{word_count} kata; di luar toleransi "
+            f"{word_count} words; outside tolerance "
             f"{WARN_MIN_WORD}-{WARN_MAX_WORD} "
             f"(target {TARGET_MIN_WORD}-{TARGET_MAX_WORD})"
         )
     elif TARGET_MIN_WORD <= word_count <= TARGET_MAX_WORD:
         status = "ok"
-        detail = f"{word_count} kata (target {TARGET_MIN_WORD}-{TARGET_MAX_WORD})"
+        detail = f"{word_count} words (target {TARGET_MIN_WORD}-{TARGET_MAX_WORD})"
     else:
         status = "warn"
         detail = (
-            f"{word_count} kata; di luar target "
-            f"{TARGET_MIN_WORD}-{TARGET_MAX_WORD}, masih di bawah hard fail "
+            f"{word_count} words; outside target "
+            f"{TARGET_MIN_WORD}-{TARGET_MAX_WORD}, still below hard fail "
             f"{FAIL_MAX_WORD}"
         )
-    checks.append(_check("word_count", "Jumlah kata", status, detail))
+    checks.append(_check("word_count", "Word count", status, detail))
 
-    # 2. Estimasi durasi
+    # 2. Duration estimate
     if duration > DURATION_FAIL_MAX:
         status = "fail"
         detail = (
-            f"{_fmt_number(duration)} dtk (estimasi); hard fail "
-            f">{_fmt_number(DURATION_FAIL_MAX)} dtk"
+            f"{_fmt_number(duration)} s (estimate); hard fail "
+            f">{_fmt_number(DURATION_FAIL_MAX)} s"
         )
     elif duration < DURATION_WARN_MIN or duration > DURATION_WARN_MAX:
         status = "warn"
         detail = (
-            f"{_fmt_number(duration)} dtk (estimasi); di luar "
-            f"{_fmt_number(DURATION_WARN_MIN)}-{_fmt_number(DURATION_WARN_MAX)} dtk"
+            f"{_fmt_number(duration)} s (estimate); outside "
+            f"{_fmt_number(DURATION_WARN_MIN)}-{_fmt_number(DURATION_WARN_MAX)} s"
         )
     else:
         status = "ok"
         detail = (
-            f"{_fmt_number(duration)} dtk (estimasi, bukan hasil render); "
-            f"{_fmt_number(pace, 2)} kata/dtk + tail {_fmt_number(tail)} dtk"
+            f"{_fmt_number(duration)} s (estimate, not a render result); "
+            f"{_fmt_number(pace, 2)} words/s + tail {_fmt_number(tail)} s"
         )
-    checks.append(_check("estimasi_durasi", "Estimasi durasi", status, detail))
+    checks.append(_check("estimasi_durasi", "Duration estimate", status, detail))
 
-    # 3. Suku kata
+    # 3. Syllables
     if syllable_word > SYLLABLE_WORD_WARN:
         checks.append(
             _check(
                 "suku_kata",
-                "Suku kata",
+                "Syllables",
                 "warn",
-                f"{syllable_word} suku kata; di atas {SYLLABLE_WORD_WARN} "
-                f"(kepadatan tinggi untuk ~60 dtk)",
+                f"{syllable_word} syllables; above {SYLLABLE_WORD_WARN} "
+                f"(high density for ~60 s)",
             )
         )
     else:
         checks.append(
-            _check("suku_kata", "Suku kata", "ok", f"{syllable_word} suku kata")
+            _check("suku_kata", "Syllables", "ok", f"{syllable_word} syllables")
         )
 
     # 4. CTA
@@ -386,59 +388,59 @@ def lint_text(
     if cta:
         if mode == "strict":
             status = "fail"
-            detail = f"CTA ditemukan: {_cut_list(cta)}"
+            detail = f"CTA found: {_cut_list(cta)}"
         else:
             status = "warn"
-            detail = f"CTA ditemukan: {_cut_list(cta)}"
+            detail = f"CTA found: {_cut_list(cta)}"
     else:
         status = "ok"
-        detail = "tidak ada CTA (follow/like/subscribe/share/komen/link)"
+        detail = "no CTA (follow/like/subscribe/share/komen/link)"
     checks.append(_check("cta", "CTA", status, detail))
 
-    # 4b. Kata brand terlarang selalu FAIL.
+    # 4b. The forbidden brand word is always a FAIL.
     brand = brand_guard.temukan(text)
     if brand:
         checks.append(
             _check(
-                "brand", "Kata brand terlarang", "fail",
-                f"kata terlarang: {_cut_list(brand)}. "
-                "Ganti dengan kata netral (mis. dibongkar, dibuka).",
+                "brand", "Forbidden brand word", "fail",
+                f"forbidden word: {_cut_list(brand)}. "
+                "Replace it with a neutral word (e.g. dibongkar, dibuka).",
             )
         )
     else:
         checks.append(
-            _check("brand", "Kata brand terlarang", "ok",
-                   "tidak ada kata 'bedah'")
+            _check("brand", "Forbidden brand word", "ok",
+                   "no 'bedah' word")
         )
 
-    # 5. Pembuka bukan hook
+    # 5. Opening is not a hook
     opening = find_opening(text)
     if opening:
         if mode == "strict":
             status = "fail"
-            detail = f"pembuka bukan hook: {_cut_list(opening)}"
+            detail = f"opening is not a hook: {_cut_list(opening)}"
         else:
             status = "warn"
-            detail = f"pembuka bukan hook: {_cut_list(opening)}"
+            detail = f"opening is not a hook: {_cut_list(opening)}"
     else:
         status = "ok"
-        detail = f"{OPENING_WORD} kata pertama langsung, tanpa sapaan/pengisi"
-    checks.append(_check("pembuka", "Pembuka bukan hook", status, detail))
+        detail = f"first {OPENING_WORD} words go straight in, no greeting/filler"
+    checks.append(_check("pembuka", "Opening is not a hook", status, detail))
 
-    # 6. Kalimat panjang
+    # 6. Long sentences
     length = []
     for kal in sentence:
         n = len(word_list(kal))
         if n > MAX_WORD_SENTENCE:
             cut = kal if len(kal) <= 70 else kal[:67] + "..."
-            length.append(f"'{cut}' ({n} kata)")
+            length.append(f"'{cut}' ({n} words)")
     if length:
         checks.append(
             _check(
                 "kalimat_panjang",
-                "Kalimat panjang",
+                "Long sentences",
                 "warn",
-                f"{len(length)} kalimat >{MAX_WORD_SENTENCE} kata: "
+                f"{len(length)} sentences >{MAX_WORD_SENTENCE} words: "
                 f"{_cut_list(length, 3)}",
             )
         )
@@ -446,13 +448,13 @@ def lint_text(
         checks.append(
             _check(
                 "kalimat_panjang",
-                "Kalimat panjang",
+                "Long sentences",
                 "ok",
-                f"tidak ada kalimat >{MAX_WORD_SENTENCE} kata",
+                f"no sentences >{MAX_WORD_SENTENCE} words",
             )
         )
 
-    # 7. Angka vs facts.md
+    # 7. Numbers vs facts.md
     number = extract_numbers(text)
     hilang: list[dict] = []
     visible: set[tuple[str, str]] = set()
@@ -479,41 +481,41 @@ def lint_text(
             checks.append(
                 _check(
                     "number",
-                    "Angka & fakta",
+                    "Numbers & facts",
                     "fail",
-                    "facts.md tidak ditemukan; angka yang perlu sumber "
-                    "tidak bisa diverifikasi: " + _cut_list(text_important),
+                    "facts.md not found; numbers that need a source "
+                    "cannot be verified: " + _cut_list(text_important),
                 )
             )
         else:
             checks.append(
                 _check(
                     "number",
-                    "Angka & fakta",
+                    "Numbers & facts",
                     "warn",
-                    "facts.md tidak ditemukan; angka tidak bisa dicek",
+                    "facts.md not found; numbers cannot be checked",
                 )
             )
     elif not number:
         checks.append(
-            _check("number", "Angka & fakta", "ok", "tidak ada angka di naskah")
+            _check("number", "Numbers & facts", "ok", "no numbers in the narration")
         )
     elif not hilang:
         checks.append(
             _check(
                 "number",
-                "Angka & fakta",
+                "Numbers & facts",
                 "ok",
-                f"{len(visible)} angka unik, semua ditemukan di facts.md",
+                f"{len(visible)} unique numbers, all found in facts.md",
             )
         )
     elif mode == "strict" and hilang_important:
         checks.append(
             _check(
                 "number",
-                "Angka & fakta",
+                "Numbers & facts",
                 "fail",
-                "angka bersatuan/kuantitatif tidak ada di facts.md: "
+                "numbers with a unit/quantitative context missing from facts.md: "
                 + _cut_list(text_important),
             )
         )
@@ -521,50 +523,50 @@ def lint_text(
         checks.append(
             _check(
                 "number",
-                "Angka & fakta",
+                "Numbers & facts",
                 "info",
-                "angka tanpa satuan/konteks kuantitatif tidak dicek: "
+                "numbers without a unit/quantitative context are not checked: "
                 + _cut_list(text_ignored),
             )
         )
     else:
         detail = (
-            "angka tidak ditemukan di facts.md: "
+            "numbers not found in facts.md: "
             + _cut_list(text_important)
         )
         if text_ignored:
             detail += (
-                f" ({len(text_ignored)} kata bilangan/angka kecil tanpa "
-                "satuan diabaikan)"
+                f" ({len(text_ignored)} number words/small numbers without "
+                "a unit ignored)"
             )
-        checks.append(_check("number", "Angka & fakta", "warn", detail))
+        checks.append(_check("number", "Numbers & facts", "warn", detail))
 
-    # 8. Pertanyaan
+    # 8. Questions
     if question == 0:
         checks.append(
-            _check("pertanyaan", "Pertanyaan", "warn", "tidak ada tanda '?'")
+            _check("pertanyaan", "Questions", "warn", "no '?' mark")
         )
     else:
         checks.append(
             _check(
                 "pertanyaan",
-                "Pertanyaan",
+                "Questions",
                 "ok",
-                f"{question} pertanyaan; minimal satu terpenuhi",
+                f"{question} questions; at least one is met",
             )
         )
 
-    # 9. Loop — sengaja tidak otomatis
+    # 9. Loop — deliberately not automatic
     checks.append(
         _check(
             "loop",
             "Loop",
             "info",
-            "loop dicek manusia di Gate 4 (tidak dinilai otomatis)",
+            "loop is checked by a human at Gate 4 (not scored automatically)",
         )
     )
 
-    # 10. Label sumber di facts.md
+    # 10. Source labels in facts.md
     line_label = 0
     line_table_label = 0
     for line in facts.splitlines():
@@ -575,35 +577,35 @@ def lint_text(
     ada_number_facts = bool(DIGIT_RE.search(facts))
     if not facts:
         checks.append(
-            _check("label_sumber", "Label sumber", "warn", "facts.md tidak ada")
+            _check("label_sumber", "Source labels", "warn", "facts.md missing")
         )
     elif ada_number_facts and line_label == 0:
         checks.append(
             _check(
                 "label_sumber",
-                "Label sumber",
+                "Source labels",
                 "warn",
-                "facts.md berisi angka tetapi tidak ada label "
-                "RESMI/MEDIA/DIMODELKAN",
+                "facts.md contains numbers but no "
+                "RESMI/MEDIA/DIMODELKAN label",
             )
         )
     elif line_label:
         checks.append(
             _check(
                 "label_sumber",
-                "Label sumber",
+                "Source labels",
                 "ok",
-                f"{line_label} baris berlabel "
-                f"({line_table_label} baris tabel) di facts.md",
+                f"{line_label} labelled lines "
+                f"({line_table_label} table rows) in facts.md",
             )
         )
     else:
         checks.append(
             _check(
                 "label_sumber",
-                "Label sumber",
+                "Source labels",
                 "ok",
-                "facts.md tidak berisi angka yang perlu label",
+                "facts.md has no numbers that need a label",
             )
         )
 
@@ -641,11 +643,11 @@ def lint_text(
     }
 
 
-# --- Produksi -------------------------------------------------------------
+# --- Production -----------------------------------------------------------
 
 
 def resolve_production(explicit: str | None) -> Path:
-    """Cari folder produksi lewat prodpaths, fallback ke --production."""
+    """Find the production folder via prodpaths, falling back to --production."""
     eksplisit: Path | None = None
     if explicit:
         p = Path(explicit).expanduser()
@@ -659,25 +661,25 @@ def resolve_production(explicit: str | None) -> Path:
             return eksplisit
         if eksplisit is not None:
             raise SystemExit(
-                f"ERROR: folder produksi tidak ditemukan: {eksplisit}\n"
-                "Cek --production production/<slug>."
+                f"ERROR: production folder not found: {eksplisit}\n"
+                "Check --production production/<slug>."
             )
         raise
 
 
 def tail_from_jobcfg(production: Path) -> float:
-    """TAIL dari job.env lewat jobcfg; fallback DEFAULT_TAIL kalau gagal.
+    """TAIL from job.env via jobcfg; fall back to DEFAULT_TAIL on failure.
 
-    Dipakai hanya kalau `--tail` tidak diberikan. Environment tetap menang
-    atas file karena jobcfg membaca environment lebih dulu.
+    Used only when `--tail` is not given. The environment still wins over the
+    file because jobcfg reads the environment first.
     """
     try:
         return float(jobcfg.load(production)["TAIL"])
     except (Exception, SystemExit) as exc:
         message = str(exc).strip() or exc.__class__.__name__
         print(
-            f"⚠️  jobcfg gagal membaca TAIL ({message}); memakai default "
-            f"{_fmt_number(DEFAULT_TAIL)} dtk.",
+            f"⚠️  jobcfg failed to read TAIL ({message}); using default "
+            f"{_fmt_number(DEFAULT_TAIL)} s.",
             file=sys.stderr,
         )
         return DEFAULT_TAIL
@@ -692,9 +694,9 @@ def analyze(
     narration_path = production / "01-research" / "narration.txt"
     if not narration_path.is_file():
         raise SystemExit(
-            f"ERROR: naskah tidak ditemukan: {narration_path}\n"
-            "Tahap 1 manual: buat 01-research/narration.txt (dan facts.md) dulu, "
-            "atau cek --production production/<slug>."
+            f"ERROR: narration not found: {narration_path}\n"
+            "Stage 1 is manual: create 01-research/narration.txt (and facts.md) "
+            "first, or check --production production/<slug>."
         )
     facts_path = production / "01-research" / "facts.md"
     facts = ""
@@ -713,7 +715,7 @@ def analyze(
     report["naskah_path"] = str(narration_path)
     report["fakta_path"] = str(facts_path) if facts_path.is_file() else None
 
-    # Caption posting ikut diperiksa saat BRAND_GUARD=1.
+    # The posting caption is checked too when BRAND_GUARD=1.
     try:
         brand_guard_active = jobcfg.load(production).get("BRAND_GUARD", "1")
     except (Exception, SystemExit):
@@ -725,10 +727,10 @@ def analyze(
         report["checks"].append(
             _check(
                 "brand_caption",
-                "Kata brand di caption",
+                "Brand word in caption",
                 "fail" if brand else "ok",
-                ("kata terlarang: " + _cut_list(brand))
-                if brand else "tidak ada kata 'bedah'",
+                ("forbidden word: " + _cut_list(brand))
+                if brand else "no 'bedah' word",
             )
         )
         report["caption_path"] = str(caption_path)

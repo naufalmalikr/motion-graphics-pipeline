@@ -1,4 +1,4 @@
-"""Unit test check_loop.py dengan frame sintetis (tanpa Blender)."""
+"""Unit tests for check_loop.py with synthetic frames (without Blender)."""
 
 import contextlib
 import io
@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import check_loop  # noqa: E402
 
 
-class TestCekLoop(unittest.TestCase):
+class TestLoopCheck(unittest.TestCase):
     def _production(self, tmp: str, guard_same=True) -> Path:
         prod = Path(tmp)
         (prod / "03-plate").mkdir(parents=True)
@@ -32,37 +32,37 @@ class TestCekLoop(unittest.TestCase):
             Image.fromarray(arr).save(prod / "03-plate" / f"f_{n:04d}.png")
         return prod
 
-    def _jalan(self, prod: Path, *args):
+    def _run(self, prod: Path, *args):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             code = check_loop.main(["--production", str(prod), *args])
         return code, buf.getvalue()
 
-    def test_guard_identik_lulus(self):
+    def test_identical_guard_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             prod = self._production(tmp)
-            code, _ = self._jalan(prod)
+            code, _ = self._run(prod)
             report = json.loads(
                 (prod / "06-output" / "qa" / "seam.json").read_text())
         self.assertEqual(code, 0)
         self.assertTrue(report["ok"])
         self.assertEqual(report["identity"]["max"], 0)
 
-    def test_guard_diff_gagal(self):
+    def test_different_guard_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
             prod = self._production(tmp, guard_same=False)
-            code, _ = self._jalan(prod)
+            code, _ = self._run(prod)
             report = json.loads(
                 (prod / "06-output" / "qa" / "seam.json").read_text())
         self.assertEqual(code, 1)
         self.assertFalse(report["ok"])
         self.assertEqual(report["defects"][0]["code"], "guard_beda")
 
-    def test_guard_hilang_gagal(self):
+    def test_missing_guard_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
             prod = self._production(tmp)
             (prod / "03-plate" / "f_0121.png").unlink()
-            code, _ = self._jalan(prod)
+            code, _ = self._run(prod)
         self.assertEqual(code, 1)
 
 
