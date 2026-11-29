@@ -138,8 +138,8 @@ contains `Kredit model 3D:`, the block is not duplicated.
 
 | Symptom | Cause / fix |
 |---|---|
-| `Model ... tidak ada di ...` (model not in the manifest) | Wrong `id` or `models.json` not filled in. |
-| `belum ada di cache` (not in the cache yet) | Run `model_kit.py ... prepare` (needs internet). |
+| `Model ... is not in the manifest` | Wrong `id` or `models.json` not filled in. |
+| Cache entry missing | Run `model_kit.py ... prepare` (needs internet). |
 | Pink/black textures | glTF `includes` is incomplete; add `textures/*` and `.bin`. |
 | Model too large/small | `size` is the longest side, not a raw scale. |
 | Tilted model | The importer already handles glTF Y-up rotation; check manual `rotation`. |

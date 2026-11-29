@@ -125,7 +125,7 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 ### 6.1 `words.json` schema
 
 - `words.json` is always an object `{dur, offset, tail, sentences, words}`; every word has a `sid`.
-- `align_captions.load_words()` returns `(words, meta)`; `token_transkrip()` needs a **word list**, not an object.
+- `align_captions.load_words()` returns `(words, meta)`; `transcript_tokens()` needs a **word list**, not an object.
 - `cues.Cues` uses `sentences` from `words.json` or `script.json`; a missing anchor is a hard failure.
 - Do not hand-edit `words.json`; rerun TTS/alignment.
 
@@ -258,7 +258,7 @@ There is no other loop mode. Every production uses a cyclic scene:
 | Overlay totally black | `tl.seek(0)`, `paused: true`, `hyperframes lint`. |
 | HyperFrames not found | `node --version`, `npx --no-install hyperframes --version`, PATH. |
 | Film has no sound | Open `film-final.mp4`, not `film-silent.mp4`. |
-| Word sync fails | `qa_final.py --sync`; `words.json` schema; do not pass a dict to `token_transkrip`. |
+| Word sync fails | `qa_final.py --sync`; `words.json` schema; do not pass a dict to `transcript_tokens`. |
 | Label does not appear | `check_labels.py --strict`; SID/word anchor; `labels.json`. |
 | Version overwritten | `VERSION` in `job.env`/env; `history.md`. |
 | Phone version not made | `06_finalize.sh` log; ffmpeg `scale=720:1280`; disk space. |

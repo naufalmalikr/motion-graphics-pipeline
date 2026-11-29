@@ -40,7 +40,7 @@
 | Narration target | 150–158 words | `AGENTS.md` |
 | Duration target | 58–62 s | `AGENTS.md` |
 
-Note: `check_narration.py` gives an **estimate** of duration from a pace of 2.05 words/s + tail; the final number still comes from `ffprobe`. The judge rubric uses the 4.0–4.6 syllables/s benchmark, but that is not a hard fail.
+Note: `check_narration.py` gives an **estimate** of duration from a pace of 2.57 words/s + tail; the final number still comes from `ffprobe`. The judge rubric uses the 4.0–4.6 syllables/s benchmark, but that is not a hard fail.
 
 ## 3. Machine time vs human time
 

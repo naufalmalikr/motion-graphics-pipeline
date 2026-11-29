@@ -509,7 +509,7 @@ if (( RESUME )); then
   write_manifest "resume" "false" "$STARTED"
   if (( ! DRY_RUN )); then
     echo ""
-    echo "✅ Selesai. $(count_existing) frame di $OUT_DIR"
+    echo "✅ Done. $(count_existing) frames in $OUT_DIR"
   fi
   exit 0
 fi

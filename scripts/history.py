@@ -8,7 +8,7 @@ What it fills in:
 
 - version    : `--version`, or `jobcfg.next_version()` (VERSION / history);
 - date       : local, `YYYY-MM-DD`;
-- duration   : `--duration` (seconds, written with an Indonesian comma + " dtk");
+- duration   : `--duration` (seconds, written as `60.13 s`);
 - words      : `--words`, or the word count from `04-audio/words.json`;
 - changes    : `--changes` (default "finalize");
 - judge score: `--score`, or the content/technical average from the latest
@@ -37,8 +37,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jobcfg  # noqa: E402
 
 
-def _desimal_id(value: float, digit: int = 1) -> str:
-    return f"{value:.{digit}f}".replace(".", ",")
+def _decimal(value: float, digit: int = 1) -> str:
+    return f"{value:.{digit}f}"
 
 
 def _mean_number(data: dict | None) -> float | None:
@@ -69,7 +69,7 @@ def judge_score(production: Path) -> str:
     Empty when there is no judge result yet. Files that are not valid JSON
     are skipped; if the newest file is broken, the previous one is used.
     """
-    folder = Path(production) / "06-output" / "juri"
+    folder = Path(production) / "06-output" / "judge"
     if not folder.is_dir():
         return ""
 
@@ -90,8 +90,8 @@ def judge_score(production: Path) -> str:
         if content is None and technical is None:
             continue
 
-        left = _desimal_id(content) if content is not None else "-"
-        right = _desimal_id(technical) if technical is not None else "-"
+        left = _decimal(content) if content is not None else "-"
+        right = _decimal(technical) if technical is not None else "-"
         text = f"{left} / {right}"
         verdict = str(data.get("putusan", "")).strip()
         if verdict:
@@ -101,7 +101,7 @@ def judge_score(production: Path) -> str:
 
 
 def format_duration(raw) -> str:
-    """Seconds -> `60,13 dtk`; text that already carries a unit is left alone."""
+    """Seconds -> `60.13 s`; text that already carries a unit is left alone."""
     if raw is None:
         return ""
     text = str(raw).strip()
@@ -111,7 +111,7 @@ def format_duration(raw) -> str:
         seconds = float(text)
     except ValueError:
         return text
-    return f"{_desimal_id(seconds, 2)} dtk"
+    return f"{_decimal(seconds, 2)} s"
 
 
 def write(production: Path, version: int | None = None,

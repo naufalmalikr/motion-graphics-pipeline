@@ -64,11 +64,11 @@ class TestNextVersion(Base):
 
     def test_auto_increment_from_highest_version(self):
         self.write_history(
-            "# Riwayat\n\n"
-            "| Versi | Tanggal | Durasi | Kata | Perubahan | Skor juri | Output | Catatan |\n"
+            "# Version history\n\n"
+            "| Version | Date | Duration | Words | Changes | Judge score | Output | Notes |\n"
             "|---:|---|---:|---:|---|---|---|---|\n"
-            "| 1 | 2026-11-27 | 60,13 dtk | 124 | finalisasi | | film-final.mp4 | |\n"
-            "| 3 | 2026-11-28 | 60,10 dtk | 125 | ganti caption | | film-final.mp4 | |\n"
+            "| 1 | 2026-11-27 | 60.13 s | 124 | finalize | | film-final.mp4 | |\n"
+            "| 3 | 2026-11-28 | 60.10 s | 125 | caption change | | film-final.mp4 | |\n"
         )
         self.assertEqual(jobcfg.last_version(self.root), 3)
         self.assertEqual(jobcfg.next_version(self.root), 4)
@@ -104,54 +104,54 @@ class TestNextVersion(Base):
 class TestParseHistory(Base):
     def test_parse_one_line(self):
         line = (
-            "| 2 | 2026-11-27 | 60,13 dtk | 124 | finalisasi | "
-            "8,0 / 7,9 (TAYANG) | film-final.mp4, x-v2.mp4 | I=-16,2 |"
+            "| 2 | 2026-11-27 | 60.13 s | 124 | finalize | "
+            "8.0 / 7.9 (TAYANG) | film-final.mp4, x-v2.mp4 | I=-16.2 |"
         )
         data = jobcfg.parse_history_row(line)
         self.assertIsNotNone(data)
         self.assertEqual(data["version"], 2)
         self.assertEqual(data["date"], "2026-11-27")
-        self.assertEqual(data["duration"], "60,13 dtk")
+        self.assertEqual(data["duration"], "60.13 s")
         self.assertEqual(data["words"], "124")
-        self.assertEqual(data["score"], "8,0 / 7,9 (TAYANG)")
+        self.assertEqual(data["score"], "8.0 / 7.9 (TAYANG)")
         self.assertEqual(data["output"], "film-final.mp4, x-v2.mp4")
-        self.assertEqual(data["notes"], "I=-16,2")
+        self.assertEqual(data["notes"], "I=-16.2")
 
     def test_header_and_separator_ignored(self):
         for line in (
-            "| Versi | Tanggal | Durasi | Kata | Perubahan | Skor juri | Output | Catatan |",
+            "| Version | Date | Duration | Words | Changes | Judge score | Output | Notes |",
             "|---:|---|---:|---:|---|---|---|---|",
             "| - | 2026-11-27 | | | | | | |",
             "| 0 | 2026-11-27 | | | | | | |",
-            "| 1 | cuma | empat | kolom |",
-            "bukan tabel",
+            "| 1 | only | four | columns |",
+            "not a table",
         ):
             with self.subTest(line=line):
                 self.assertIsNone(jobcfg.parse_history_row(line))
 
     def test_read_history_only_data_lines(self):
         self.write_history(
-            "# Riwayat\n\n"
-            "| Versi | Tanggal | Durasi | Kata | Perubahan | Skor juri | Output | Catatan |\n"
+            "# Version history\n\n"
+            "| Version | Date | Duration | Words | Changes | Judge score | Output | Notes |\n"
             "|---:|---|---:|---:|---|---|---|---|\n"
-            "| 1 | 2026-11-27 | 60,13 dtk | 124 | finalisasi | | a | |\n"
+            "| 1 | 2026-11-27 | 60.13 s | 124 | finalize | | a | |\n"
             "\n"
-            "| 2 | 2026-11-28 | 60,10 dtk | 125 | perbaikan | | b | |\n"
+            "| 2 | 2026-11-28 | 60.10 s | 125 | fix | | b | |\n"
         )
         data = jobcfg.read_history(self.root)
         self.assertEqual([d["version"] for d in data], [1, 2])
-        self.assertEqual(data[1]["changes"], "perbaikan")
+        self.assertEqual(data[1]["changes"], "fix")
 
 
 class TestWriteHistory(Base):
     def test_idempotent_same_version_updated(self):
         jobcfg.write_history_row(self.root, {
-            "version": 1, "date": "2026-11-27", "duration": "60,13 dtk",
-            "words": 124, "changes": "finalisasi", "score": "",
+            "version": 1, "date": "2026-11-27", "duration": "60.13 s",
+            "words": 124, "changes": "finalize", "score": "",
             "output": "film-final.mp4", "notes": "awal",
         })
         jobcfg.write_history_row(self.root, {
-            "version": 1, "date": "2026-11-27", "duration": "60,13 dtk",
+            "version": 1, "date": "2026-11-27", "duration": "60.13 s",
             "words": 124, "changes": "ganti caption", "score": "",
             "output": "film-final.mp4, x-v1.mp4", "notes": "revisi",
         })
@@ -166,7 +166,7 @@ class TestWriteHistory(Base):
         for version_2 in (1, 2, 1):
             jobcfg.write_history_row(self.root, {
                 "version": version_2, "date": "2026-11-27",
-                "duration": "60,00 dtk", "words": 120,
+                "duration": "60.00 s", "words": 120,
                 "changes": f"v{version_2}", "score": "", "output": "",
                 "notes": "",
             })
@@ -177,25 +177,25 @@ class TestWriteHistory(Base):
     def test_uses_new_template(self):
         template = self.root / "riwayat.example"
         template.write_text(
-            "# Riwayat khusus\n\n"
-            "| Versi | Tanggal | Durasi | Kata | Perubahan | Skor juri | Output | Catatan |\n"
+            "# Custom version history\n\n"
+            "| Version | Date | Duration | Words | Changes | Judge score | Output | Notes |\n"
             "|---:|---|---:|---:|---|---|---|---|\n",
             encoding="utf-8",
         )
         jobcfg.write_history_row(
             self.root,
-            {"version": 1, "date": "2026-11-27", "duration": "1,00 dtk",
+            {"version": 1, "date": "2026-11-27", "duration": "60.13 s",
              "words": 1, "changes": "tes", "score": "", "output": "",
              "notes": ""},
             template=template,
         )
         text = (self.root / "history.md").read_text(encoding="utf-8")
-        self.assertIn("# Riwayat khusus", text)
+        self.assertIn("# Custom version history", text)
         self.assertEqual(len(self.data_lines()), 1)
 
     def test_pipe_and_newline_cleaned(self):
         line = jobcfg.format_history_row({
-            "version": 1, "date": "2026-11-27", "duration": "1,00 dtk",
+            "version": 1, "date": "2026-11-27", "duration": "1.00 s",
             "words": 1, "changes": "a | b", "score": "",
             "output": "x\ny", "notes": "",
         })
@@ -206,7 +206,7 @@ class TestWriteHistory(Base):
 
 class TestJudgeScore(Base):
     def write_judge_score(self, number: int, content, technical, verdict):
-        folder = self.root / "06-output" / "juri"
+        folder = self.root / "06-output" / "judge"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"judge-v{number}.json").write_text(json.dumps({
             "konten": {f"d{i}": v for i, v in enumerate(content)},
@@ -218,21 +218,21 @@ class TestJudgeScore(Base):
         self.write_judge_score(2, [8] * 6, [8] * 5, "TAYANG")
         self.write_judge_score(10, [7] * 6, [6] * 5, "PERBAIKI")
         self.assertEqual(
-            history.judge_score(self.root), "7,0 / 6,0 (PERBAIKI)")
+            history.judge_score(self.root), "7.0 / 6.0 (PERBAIKI)")
 
     def test_empty_if_no_judge_yet(self):
         self.assertEqual(history.judge_score(self.root), "")
 
     def test_broken_file_skipped(self):
         self.write_judge_score(1, [8] * 6, [8] * 5, "TAYANG")
-        folder = self.root / "06-output" / "juri"
-        (folder / "judge-v2.json").write_text("{rusak", encoding="utf-8")
+        folder = self.root / "06-output" / "judge"
+        (folder / "judge-v2.json").write_text("{broken", encoding="utf-8")
         self.assertEqual(
-            history.judge_score(self.root), "8,0 / 8,0 (TAYANG)")
+            history.judge_score(self.root), "8.0 / 8.0 (TAYANG)")
 
     def test_duration_formatted_with_comma(self):
-        self.assertEqual(history.format_duration("60.1333"), "60,13 dtk")
-        self.assertEqual(history.format_duration("sudah teks"), "sudah teks")
+        self.assertEqual(history.format_duration("60.1333"), "60.13 s")
+        self.assertEqual(history.format_duration("already text"), "already text")
         self.assertEqual(history.format_duration(None), "")
 
     def test_write_history_complete(self):
@@ -240,15 +240,15 @@ class TestJudgeScore(Base):
         path, version = history.write(
             self.root, version=1, date="2026-11-27", duration="60.1333",
             words=124, changes="finalize", output="film-final.mp4",
-            notes="I=-16,2 LUFS",
+            notes="I=-16.2 LUFS",
         )
         self.assertEqual(version, 1)
         self.assertTrue(path.exists())
         data = jobcfg.parse_history_row(self.data_lines()[0])
-        self.assertEqual(data["duration"], "60,13 dtk")
+        self.assertEqual(data["duration"], "60.13 s")
         self.assertEqual(data["words"], "124")
-        self.assertEqual(data["score"], "8,0 / 9,0 (TAYANG)")
-        self.assertEqual(data["notes"], "I=-16,2 LUFS")
+        self.assertEqual(data["score"], "8.0 / 9.0 (TAYANG)")
+        self.assertEqual(data["notes"], "I=-16.2 LUFS")
 
 
 if __name__ == "__main__":

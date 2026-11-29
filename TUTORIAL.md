@@ -225,7 +225,7 @@ if __name__ == "__main__":
     run(build, __file__)  # need_cues=True if you use cues
 ```
 
-The kit provides `world`, `material`, `emission`, `cube`, `plane`, `cylinder`, `torus`, `sphere`, `text`, `empty`, `model`, `has_model`, `list_models`, `camera`, `lamp`, `marker`, `visibility`, `scale_key`, `fade`, `pop`, `repeat_shift`, `setup_render`, `write_dump`, `save_blend`, `render_frame`. Duration, FPS, SPP come from `job.env` via `jobcfg.py`; do not hardcode 60/30/16.
+The kit provides `world`, `material`, `emission`, `cube`, `plane`, `cylinder`, `torus`, `sphere`, `text`, `empty`, `model`, `has_model`, `list_models`, `camera`, `lamp`, `marker`, `visibility`, `scale_key`, `fade`, `pop`, `shift_repeated`, `setup_render`, `write_dump`, `save_blend`, `render_frame`. Duration, FPS, SPP come from `job.env` via `jobcfg.py`; do not hardcode 60/30/16.
 
 Modes (arguments after `--`):
 
@@ -491,7 +491,7 @@ AI cannot judge pace, feel, spelling, composition, label timing, or loop. Contac
 | `--resume` refuses | Scene hash changed; check the stills then `--force` (archive) or `--range`. |
 | `--resume` skips a broken frame | The manifest only checks existence; `qa_frames.py` + re-render the range. |
 | Film has no sound | Open `film-final.mp4`, not `film-silent.mp4`. |
-| Word sync fails | `qa_final.py --sync`; `words.json` schema; do not pass a dict to `token_transkrip`. |
+| Word sync fails | `qa_final.py --sync`; `words.json` schema; do not pass a dict to `transcript_tokens`. |
 | Version output overwritten | `VERSION` in `job.env`/env; `history.md`. |
 | `?? .venv` | Worktree symlink; do not commit. |
 | `check_secrets.sh` finding | Remove the key from tracked files; move it to `tts/openrouter/api-key`/env. |
