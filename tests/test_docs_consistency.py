@@ -58,14 +58,16 @@ class DocsConsistencyTest(unittest.TestCase):
         self.assertIn(
             "!04-audio/script.json",
             self._read(name),
-            "script.json harus dikecualikan dari pola ignore audio",
+            "script.json must be excluded from the audio ignore patterns",
         )
 
     def test_template_storyboard_requires_detail(self) -> None:
         text = self._read(ROOT / "template" / "01-research" / "storyboard.md.example")
-        for word in ("kamera", "ilustrasi", "bergerak", "sekitarnya"):
-            with self.subTest(word=word):
-                self.assertIn(word, text)
+        # The prose is English; the beat-table headers stay Indonesian because
+        # check_storyboard.py matches them literally.
+        for phrase in ("camera", "illustration", "moves", "around it"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, text.lower())
 
     def test_checkpoints_demand_storyboard_detail(self) -> None:
         for path in CHECKPOINT_FILES:
