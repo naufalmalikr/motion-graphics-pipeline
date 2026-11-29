@@ -175,7 +175,7 @@ class TestWriteHistory(Base):
         self.assertEqual(data[0]["changes"], "v1")
 
     def test_uses_new_template(self):
-        template = self.root / "riwayat.example"
+        template = self.root / "history.example"
         template.write_text(
             "# Custom version history\n\n"
             "| Version | Date | Duration | Words | Changes | Judge score | Output | Notes |\n"
