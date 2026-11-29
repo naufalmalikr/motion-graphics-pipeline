@@ -127,7 +127,7 @@ AI prepares the material and measurements; the human approves. AI must not skip 
 
 | Command | Function |
 |---|---|
-| `python run.py --new "judul"` | Create `production/<slug>/` from the template. |
+| `python run.py --new "Kenapa kompas selalu menunjuk utara?"` | Create `production/<slug>/` from the template. |
 | `python run.py <slug>` | Run stages 2–8. |
 | `python run.py <slug> --from N` / `--only N` | Start from / only stage N. |
 | `python run.py <slug> --skip-tts` | Narration exists; realign anyway. |

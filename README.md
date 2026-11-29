@@ -37,7 +37,7 @@ Prerequisites: Blender 4.5 LTS (5.3 is also supported), Python 3.11+, Node 22+, 
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-.venv/bin/python run.py --new "judul video"
+.venv/bin/python run.py --new "Kenapa kompas selalu menunjuk utara?"
 # fill production/<slug>/01-research/narration.txt, facts.md, caption.txt, spelling.json
 .venv/bin/python run.py <slug>
 ```
@@ -48,7 +48,7 @@ python3 -m venv .venv
 
 | Purpose | Command |
 |---|---|
-| Create a production | `.venv/bin/python run.py --new "judul"` |
+| Create a production | `.venv/bin/python run.py --new "Kenapa kompas selalu menunjuk utara?"` |
 | Run all stages | `.venv/bin/python run.py <slug>` |
 | Start at stage N | `... <slug> --from N` |
 | Only one stage | `... <slug> --only N` |

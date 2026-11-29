@@ -61,7 +61,7 @@ OpenRouter voices: `nadine`, `tabitha`, `bram`, `gareth`, `noelle`, `meredith`, 
 ## 3. Starting a production
 
 ```bash
-python run.py --new "judul video"
+python run.py --new "Kenapa kompas selalu menunjuk utara?"
 # fill production/<slug>/01-research/narration.txt, facts.md, storyboard.md, caption.txt, spelling.json, labels.json
 python scripts/check_narration.py --production production/<slug> --strict
 python scripts/check_storyboard.py --production production/<slug> --strict

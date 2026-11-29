@@ -6,7 +6,7 @@ One video = one folder in production/<slug>/. Shared pipeline scripts live in
 scripts/, the new-video skeleton lives in template/.
 
 Usage:
-    python run.py --new "judul video baru"   # create production/<slug> from template
+    python run.py --new "video title"        # create production/<slug> from template
     python run.py --list                     # list productions
     python run.py                            # run the single production
     python run.py --production <slug>        # select a production
@@ -480,7 +480,7 @@ def select_production(args: argparse.Namespace) -> Path:
     if not available:
         sys.exit(
             "ERROR: no production yet.\n"
-            'Create one first: python run.py --new "judul video"'
+            'Create one first: python run.py --new "<video title>"'
         )
 
     listing = "\n".join(f"  - {p.name}" for p in available)
@@ -1061,7 +1061,7 @@ def main():
     if args.list:
         ada = list_productions()
         if not ada:
-            print("No production yet. Create one: python run.py --new \"judul\"")
+            print("No production yet. Create one: python run.py --new \"<video title>\"")
         else:
             for p in ada:
                 status, version, output = summarize_output(p)

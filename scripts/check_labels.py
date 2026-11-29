@@ -65,10 +65,10 @@ import overlay_engine as oe  # noqa: E402
 from cues import Cues  # noqa: E402
 from jobcfg import load as load_jobcfg  # noqa: E402
 
-OFFSET_TOLERAN = 0.3
+OFFSET_TOLERANCE = 0.3
 DURATION_MIN = 0.3
-OVERLAP_TOLERAN = 0.05
-LIMIT_TOLERAN = 0.05
+OVERLAP_TOLERANCE = 0.05
+LIMIT_TOLERANCE = 0.05
 
 # Every digit in a label is a claim that must exist in facts.md.
 DIGIT_RE = re.compile(r"\d+(?:[.,]\d+)*")
@@ -246,17 +246,17 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
             checks.append(_check(f"label_{i}_offset", name, "fail",
                                  "offset is not a number"))
             continue
-        if abs(offset) > OFFSET_TOLERAN + 1e-9:
+        if abs(offset) > OFFSET_TOLERANCE + 1e-9:
             checks.append(_check(
                 f"label_{i}_offset", name, "fail",
-                f"offset {offset:+.2f} s is outside ±{OFFSET_TOLERAN} s "
+                f"offset {offset:+.2f} s is outside ±{OFFSET_TOLERANCE} s "
                 "from the anchor word",
             ))
         else:
             checks.append(_check(
                 f"label_{i}_offset", name, "ok",
                 f"starts {_fmt(anchor_time + offset)} s "
-                f"(offset {offset:+.2f}, tolerance ±{OFFSET_TOLERAN})",
+                f"(offset {offset:+.2f}, tolerance ±{OFFSET_TOLERANCE})",
             ))
 
         # --- end / duration ---
@@ -283,7 +283,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
 
         if end_cue is not None and duration_field is not None:
             end = start + duration_field
-            limit = end_cue + LIMIT_TOLERAN
+            limit = end_cue + LIMIT_TOLERANCE
             if end > limit:
                 checks.append(_check(
                     f"label_{i}_durasi", name, "fail",
@@ -309,7 +309,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
                 f"duration {_fmt(duration)} s <= {DURATION_MIN} s",
             ))
             continue
-        if end > total + LIMIT_TOLERAN:
+        if end > total + LIMIT_TOLERANCE:
             checks.append(_check(
                 f"label_{i}_durasi", name, "fail",
                 f"ends {_fmt(end)} s, past the film duration "
@@ -360,7 +360,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
                 continue
             width = min(left["end"], right["end"]) - max(left["start"],
                                                          right["start"])
-            if width > OVERLAP_TOLERAN:
+            if width > OVERLAP_TOLERANCE:
                 tumpang.append(
                     f"{left['teks']!r} vs {right['teks']!r} "
                     f"({_fmt(width)} s, area {left['area']})"
@@ -375,7 +375,7 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
         else:
             checks.append(_check(
                 "overlap", "Label overlap", "ok",
-                f"no overlap >{OVERLAP_TOLERAN:g} s in the same "
+                f"no overlap >{OVERLAP_TOLERANCE:g} s in the same "
                 "area",
             ))
 
