@@ -268,6 +268,10 @@ for i in "${!LABELS[@]}"; do
       if [[ ! $tok =~ [0-9] ]]; then
         [[ $tok =~ ^[a-z]+$ ]] || continue
       fi
+      # A bare checksum (32/40/64 hex chars) is an integrity value, not a
+      # credential. models.json and the SFX manifest store these on purpose.
+      [[ $tok =~ ^[0-9a-f]{32}$ || $tok =~ ^[0-9a-f]{40}$ \
+         || $tok =~ ^[0-9a-f]{64}$ ]] && continue
     fi
 
     is_placeholder "$tok" && continue

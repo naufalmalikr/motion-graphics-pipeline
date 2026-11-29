@@ -63,6 +63,7 @@ import hashlib
 import json
 import os
 import shutil
+import string
 import sys
 import urllib.parse
 import urllib.request
@@ -337,9 +338,8 @@ def _load_one(raw: Any, index: int) -> Model:
     if not isinstance(raw, dict):
         raise ModelError(f"models[{index}] must be an object.")
     model_id = str(raw.get("id", "")).strip()
-    if not model_id or any(c not in "abcdefghijklmnopqrstuvwxyz"
-                           "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
-                           for c in model_id):
+    allowed = set(string.ascii_letters + string.digits + "._-")
+    if not model_id or any(c not in allowed for c in model_id):
         raise ModelError(
             f"models[{index}].id must be unique and contain only "
             "letters/digits/._-."
