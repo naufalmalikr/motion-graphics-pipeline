@@ -32,8 +32,8 @@ Example manifest:
             "vintage_electric_kettle.bin": "https://dl.polyhaven.org/.../vintage_electric_kettle.bin",
             "textures/vintage_electric_kettle_diff_1k.jpg": "https://.../diff.jpg"
           },
-          "changes": "Scaled and placed for the film composition.",
-          "usage": "Kettle body in shots 1-3."
+          "changes": "Diskalakan dan ditempatkan untuk komposisi film.",
+          "usage": "Badan ketel di shot 1-3."
         }
       ]
     }
@@ -207,7 +207,7 @@ def _md5_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def _cek_checksum(path: Path, sha256: str | None, md5: str | None) -> bool:
+def _check_checksum(path: Path, sha256: str | None, md5: str | None) -> bool:
     if sha256 and _sha256_file(path).lower() != sha256.lower():
         return False
     if md5 and _md5_file(path).lower() != md5.lower():
@@ -215,7 +215,7 @@ def _cek_checksum(path: Path, sha256: str | None, md5: str | None) -> bool:
     return True
 
 
-def _salin_url(url: str, target: Path, production: Path) -> None:
+def _copy_url(url: str, target: Path, production: Path) -> None:
     """Download `url` to `target`; supports https, file://, and local:."""
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(target.name + ".part")
@@ -288,7 +288,7 @@ def _normalize_license(raw_2: str) -> str:
     return key
 
 
-def _normalize_url(raw_2: str, konteks: str,
+def _normalize_url(raw_2: str, context: str,
                      allow_local: bool = False,
                      https_only: bool = False) -> str:
     url = str(raw_2).strip()
@@ -337,7 +337,8 @@ def _load_one(raw: Any, index: int) -> Model:
                            "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
                            for c in model_id):
         raise ModelError(
-            f"models[{index}].id harus unik dan hanya berisi huruf/angka/._-."
+            f"models[{index}].id must be unique and contain only "
+            "letters/digits/._-."
         )
     title = str(raw.get("title", "")).strip()
     author = str(raw.get("author", "")).strip()
@@ -511,11 +512,13 @@ def credit_text(production: Path, models: list[Model] | None = None) -> str:
     for model in models:
         if not model.credit:
             continue
-        changes_2 = model.changes or "Scaled and placed for the film composition."
+        # The credit block is pasted into the Indonesian posting caption, so
+        # it stays Indonesian (see docs/MODEL3D.md).
+        changes_2 = model.changes or "Diskalakan dan ditempatkan untuk komposisi film."
         line_2.append(
-            f'- "{model.title}" by {model.author}. '
-            f"License: {model.license_name} ({model.license_url}). "
-            f"Source: {model.source}. Changed: {changes_2}"
+            f'- "{model.title}" oleh {model.author}. '
+            f"Lisensi: {model.license_name} ({model.license_url}). "
+            f"Sumber: {model.source}. Diubah: {changes_2}"
         )
     if not line_2:
         return ""
@@ -625,7 +628,7 @@ def add_polyhaven(production: Path, slug: str, *,
             _path_safe(rel, "includes Poly Haven"): item["url"]
             for rel, item in (data.get("include") or {}).items()
         },
-        "changes": changes or "Scaled and placed for the film composition.",
+        "changes": changes or "Diskalakan dan ditempatkan untuk komposisi film.",
         "usage": usage,
         "credit": True,
     }

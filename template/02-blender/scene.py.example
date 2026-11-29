@@ -40,7 +40,7 @@ for _induk in [FILE.parent, *FILE.parent.parents]:
         sys.path.insert(0, str(_induk / "scripts"))
         break
 else:
-    raise SystemExit("ERROR: scripts/scene_kit.py not found.")
+    raise SystemExit("ERROR: scripts/scene_kit.py tidak ditemukan.")
 
 from scene_kit import run  # noqa: E402
 
@@ -65,9 +65,9 @@ def bangun(kit, ktx):
     model_id = "benda"  # replace with an id from 01-research/models.json
     if kit.has_model(model_id):
         ref = kit.model(model_id, location=(0, 0, 0), size=1.8)
-        print(f"[OK] 3D model: {ref.model.title} ({ref.model.license_name})")
+        print(f"[OK] model 3D: {ref.model.title} ({ref.model.license_name})")
     else:
-        print("[!] models.json empty: using the fallback cube for the example.")
+        print("[!] models.json kosong: memakai kubus fallback untuk contoh.")
         kit.cube((1.4, 1.4, 1.6), (0, 0, 0.8),
                  kit.material("benda", (0.065, 0.070, 0.085), 0.30,
                               metallic=0.65))

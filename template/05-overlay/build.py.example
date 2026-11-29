@@ -28,7 +28,7 @@ def _cari_repo(mulai: Path) -> Path:
     for p in [mulai, *mulai.parents]:
         if (p / "scripts" / "overlay_engine.py").is_file():
             return p
-    raise SystemExit("ERROR: scripts/overlay_engine.py not found.")
+    raise SystemExit("ERROR: scripts/overlay_engine.py tidak ditemukan.")
 
 
 REPO_ROOT = _cari_repo(Path(__file__).resolve().parent)
@@ -79,7 +79,7 @@ def bangun(konteks: "oe.Konteks") -> "oe.Hasil":
     kartu = ok.text_card(
         "card-contoh", konten_mulai + 0.3, total, "paper", 600, 260,
         title="Judul kartu.",
-        description="Replace title and description with the narration content.",
+        description="Ganti title dan description dengan isi naskah.",
     )
     tl.slide_in("#card-contoh", konten_mulai + 0.3, dur=0.5, scale=0.96)
 

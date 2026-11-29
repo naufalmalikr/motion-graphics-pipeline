@@ -520,7 +520,7 @@ fi
 echo "→ Mode: full render"
 if (( EXISTING > 0 )); then
   if (( CLEAN_OLD )) && (( ! FORCE )); then
-    echo "ERROR: --clean-old butuh --force (supaya tidak ada penghapusan tak sengaja)." >&2
+    echo "ERROR: --clean-old needs --force (so nothing is deleted by accident)." >&2
     exit 1
   fi
   if (( CLEAN_OLD )); then
