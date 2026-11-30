@@ -141,11 +141,11 @@ No "hai guys", "jadi gini", "oke", "nah"; no "sangat", "sekali", "banget"; short
 | Narration | **150–158 words**. **>165 words = fail**. |
 | Brand word | **The word "bedah" and its derivatives are forbidden** in the narration, caption, overlay labels, cover, and 3D text for productions (`BRAND_GUARD=1`). Use neutral words: dibongkar, dibuka, dijelaskan. |
 | 3D model | The main object must come from an open-source model (CC0/CC BY/Public Domain) when available; primitives only for sets, text, and graphics. Metadata in `01-research/models.json`; credit is added to the caption automatically. |
-| Karaoke caption | Max **6 words / 34 characters per block**. Do not change the style (`cards`/`phrases` are forbidden). |
+| Karaoke caption | Max **6 words / 34 characters per block**. Do not change the style (`cards`/`phrases` are forbidden). A block never crosses a sentence. Unspoken word gold `#e8b923`, spoken word bronze `#a97142`, 6 px obsidian outline. |
 | Narrator | **One narrator, one TTS request**. Max **2 takes** without human approval. |
 | CTA | No follow/like/subscribe in the narration and film; no logo card at the end. |
 | On-screen numbers | All are in `facts.md` with the label **RESMI / MEDIA / DIMODELKAN**. DIMODELKAN only as a computed result with a visible formula. |
-| On-screen labels | Appear only when the anchor word is spoken; not earlier or later. |
+| On-screen labels | Appear only when the anchor word is spoken; not earlier or later. A chip writes the whole word (`EVAPORATOR`), never an invented abbreviation (`EV`, `KO`). Cards are title + description only, no kicker. |
 | Storyboard | `01-research/storyboard.md` is mandatory: one row per beat (SID, object, action, role). Beats must be detailed — objects, motion, illustration, moving part, camera, and surrounding objects — so Gate 0 can picture the frame. The hook object must appear again in the last beat; the last beat must also mention the camera/pose returning to the first frame. Checked by `check_storyboard.py --strict`. |
 | Loudness | **−16 LUFS ±1**; true peak **≤ −1.5 dBTP**. |
 | Safe area | Top 10% and bottom 20% are not places for critical text. |

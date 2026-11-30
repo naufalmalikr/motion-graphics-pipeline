@@ -176,8 +176,22 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 - Labels come from `01-research/labels.json` + word anchors; not hardcoded seconds.
 - A missing anchor = FAIL; `check_labels.py --strict` before stage 6.
-- Caption from `words.json` + `overlay_engine.make_chunks` (6 words/34 characters); `qa_final.py` checks position/presence in the band, not the word count.
+- Caption from `words.json` + `overlay_engine.make_chunks` (6 words/34 characters). Blocks never cross a sentence and never end on a conjunction/preposition. `qa_final.py` checks position/presence in the band, not the word count.
 - `overlay_engine.report_safe_area()` is info only, not a gate.
+
+### 6.8.1 House style: silver plate, bronze spoken word, full-word chips
+
+Changed after the first film (v2 AC window). A production created before this
+change must be updated before stage 6; the failures are deliberate, not bugs.
+
+| Surface | Rule | If an old production still has the old value |
+|---|---|---|
+| Plate | Bright silver `#e9ebee` (`scene_kit.COL_BG`, linear `(0.8148, 0.8308, 0.8549)`, world strength 1.0). Floor `(0.947, 0.965, 0.982)`, key light 70 W. | Re-render the plate (stage 3–5). The overlay alone cannot change it. |
+| Caption colour | Unspoken word gold `#e8b923`, spoken word bronze `#a97142`, 6 px obsidian stroke. | Overlay only (stage 6–7), no Blender. |
+| Caption blocks | Never cross a sentence, never end on a conjunction/preposition. | Overlay only; rebuild `index.html`. |
+| Card | `ok.text_card(...)` is title + description. `kicker=`/`kicker_style=` raise `TypeError`. | Delete the `kicker=` argument and, if useful, move the words into `title`/`description`. |
+| Chip | Whole word in `text`; `oe.chip(text, color, ink, size=None)` auto-sizes. `letter`, `chip-wrap`, `chip-lg` are gone. | `check_labels.py` now FAILs any chip carrying `letter` (exit 1 even without `--strict`). Delete the field, keep `text`, make `name` equal `text` or drop it. |
+
 
 ### 6.9 Music and SFX
 

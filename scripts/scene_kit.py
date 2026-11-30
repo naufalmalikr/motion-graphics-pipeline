@@ -16,10 +16,10 @@ The kit holds what every film shares:
 
 Film content lives in `production/<slug>/02-blender/scene.py`:
 
-    from scene_kit import run
+    from scene_kit import COL_BG, run
 
     def build(kit, ctx):
-        kit.world((0.925, 0.905, 0.855), 0.55)
+        kit.world(COL_BG, 1.0)
         ...
 
     if __name__ == "__main__":
@@ -49,8 +49,10 @@ except ImportError:  # pragma: no cover - non-Blender path only
 
 MODE_SCENE = ("build", "blend", "none", "still", "list", "anim")
 
-# Neutral palette for the template; a production may have its own palette.
-COL_BG = (0.925, 0.905, 0.855)
+# Bright silver studio plate (#e9ebee). Blender world/BSDF colours are linear:
+# sRGB 233/235/238 -> 0.8148/0.8308/0.8549. At strength 1.0 with
+# view_transform='Standard' the rendered plate measures #e9ebee exactly.
+COL_BG = (0.8148, 0.8308, 0.8549)
 
 
 # ============================================================

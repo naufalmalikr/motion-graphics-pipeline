@@ -51,19 +51,21 @@ class TestNumberFormat(unittest.TestCase):
 class TestChipRow(unittest.TestCase):
     def test_html_chip_row(self):
         html = ok.chip_row("hook-chips", 1.5, 4.0, [
-            {"id": "hook-r", "letter": "R", "name": "MERAH",
-             "color": oe.BRONZE, "large": True},
-            {"id": "hook-g", "letter": "G", "name": "HIJAU",
-             "color": oe.GOLD},
+            {"id": "hook-r", "text": "MERAH", "color": oe.BRONZE},
+            {"id": "hook-g", "text": "HIJAU", "color": oe.GOLD},
         ])
         self.assertIn('<div id="hook-chips" class="clip chips-row"', html)
         self.assertIn('data-start="1.50"', html)
         self.assertIn('data-duration="4.00" data-track-index="4"', html)
-        self.assertEqual(html.count('class="chip-wrap"'), 2)
-        self.assertIn('<div class="chip chip-lg"', html)
+        self.assertEqual(html.count('class="chip"'), 2)
+        self.assertNotIn("chip-wrap", html)
         self.assertIn("--chip:#e8b923", html)
         self.assertIn("--chip-ink:#ffffff", html)
+        # Full words, each keeping its own id for animation.
+        self.assertIn('id="hook-r"', html)
+        self.assertIn(">MERAH</div>", html)
         self.assertNotIn("caption", html)
+
 
     def test_duration_minimum(self):
         html = ok.chip_row("x", 0.0, 0.0, [])
@@ -71,36 +73,41 @@ class TestChipRow(unittest.TestCase):
 
 
 class TestTextCard(unittest.TestCase):
-    def test_structure_kicker_title_body(self):
+    def test_structure_title_description_body(self):
         html = ok.text_card("card-x", 2.0, 5.0, "paper", 320, 600,
-                            kicker="KICKER", title="Judul",
+                            title="Judul",
+                            description="Isi kartu.",
                             body='<div class="note">isi</div>')
         self.assertIn('class="clip card paper"', html)
         self.assertIn('style="top:320px;height:600px;"', html)
-        self.assertIn('<div class="kicker">KICKER</div>', html)
         self.assertIn('<div class="title">Judul</div>', html)
+        self.assertIn('<div class="description">Isi kartu.</div>', html)
         self.assertIn('<div class="note">isi</div>', html)
+        self.assertNotIn('class="kicker"', html)
 
-    def test_kicker_style_and_without_title(self):
+    def test_without_title(self):
         html = ok.text_card("card-y", 0.0, 1.0, "paper", 320, 600,
-                            kicker="K", kicker_style="opacity:.5",
+                            description="Isi.",
                             body="<div>x</div>")
-        self.assertIn('<div class="kicker" style="opacity:.5">K</div>', html)
         self.assertNotIn('class="title"', html)
+        self.assertIn('<div class="description">Isi.</div>', html)
 
 
 class TestStatCounter(unittest.TestCase):
     def test_html_counter(self):
         html = ok.stat_counter(
             "counter", 10.0, 5.0,
-            kicker="HITUNGAN", formula="1920 × 1080 × 3",
+            label="HITUNGAN", formula="1920 × 1080 × 3",
             note="SUBPIKSEL", id_number="counter-number",
         )
         self.assertIn('class="clip counter"', html)
         self.assertIn('data-start="10.00"', html)
         self.assertIn('data-duration="5.00" data-track-index="4"', html)
+        self.assertIn('<div class="counter-label">HITUNGAN</div>', html)
+        self.assertNotIn('class="kicker"', html)
         self.assertIn('<div class="formula">1920 × 1080 × 3</div>', html)
         self.assertIn('<div class="number" id="counter-number">0</div>', html)
+
 
     def test_js_counter(self):
         js = ok.stat_counter_js("counter-number", 6220800, 10.5, 4.25)

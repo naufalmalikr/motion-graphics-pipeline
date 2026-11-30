@@ -5,8 +5,11 @@ The engine holds what every film shares:
 
 - the base metallic CSS: silver/bronze/gold palette, metal cards, metal chips,
   karaoke caption, and progress bar;
-- the karaoke caption: `make_chunks` (max words/characters), `caption_clips`,
-  and `caption_html`, which writes the fade + per-word highlight;
+- the karaoke caption: gold glyphs with an obsidian outline; a spoken word
+  turns bronze. `make_chunks` (max words/characters, sentence-safe),
+  `caption_clips`, and `caption_html` write the fade + per-word highlight;
+- chips write the full word (no invented abbreviation); the type auto-sizes to
+  fit on one line (`chip_font_size`);
 - labels from data: `load_labels`, `anchor_time`, and `label_clips` read
   `01-research/labels.json` (text, anchor, offset, duration, style). There is
   no hardcoded label mapping in `build.py`; a missing `labels.json` fails hard;
@@ -66,11 +69,11 @@ OBSIDIAN = "#17181c"      # primary text, caption outline
 OBSIDIAN_2 = "#24262c"    # base of dark card
 OBSIDIAN_3 = "#0d0e11"    # dark end of card
 STEEL = "#8a9099"         # mid metallic grey
-BRONZE = "#a97142"        # progress bar base
+BRONZE = "#a97142"        # progress bar base / spoken caption word
 BRONZE_DEEP = "#7a4e2b"   # dark end of progress / bronze chip
 BRONZE_LIGHT = "#d0a06a"  # progress bar sheen
-GOLD = "#e8b923"          # gold sheen base
-GOLD_BRIGHT = "#ffd75e"   # active karaoke word / bright gold
+GOLD = "#e8b923"          # gold sheen base / caption base text
+GOLD_BRIGHT = "#ffd75e"   # `.headline .hl` / `.stamp` only (bright gold)
 GOLD_DEEP = "#b8860b"     # dark end of the gold gradient
 MUTED = "#5b5f67"         # secondary text when allowed
 
@@ -81,7 +84,7 @@ GROUND = SILVER
 PAPER = SILVER_2
 DARK = OBSIDIAN_2
 HOT = BRONZE
-HL = GOLD_BRIGHT
+HL = BRONZE  # spoken-caption alias (GOLD_BRIGHT: .hl/.stamp only)
 GREEN = "#128a4e"
 BLUE = "#1a4fd6"
 
@@ -187,28 +190,126 @@ def load_content(production: Path) -> tuple[list[dict], str]:
 # ------------------------------------------------------------
 # Karaoke caption
 # ------------------------------------------------------------
-def make_chunks(word, max_word=6, max_char=34):
-    """Split words into caption blocks: max `max_word` words / `max_char`
-    characters, and break at punctuation once a block is long enough."""
-    chunks, cur = [], []
-    for w in word:
-        candidate = cur + [w]
-        text_2 = " ".join(x["word"] for x in candidate)
-        if cur and (len(candidate) > max_word or len(text_2) > max_char):
-            chunks.append(cur)
-            cur = [w]
-        else:
-            cur = candidate
+SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*$")
+# Words that must not END a caption block: the reader would hang on them.
+CONJ = {"dan", "tapi", "jadi", "sehingga", "karena", "sementara", "lalu",
+        "atau", "padahal", "justru"}
+PREP = {"di", "ke", "dari", "pada", "dalam", "untuk", "dengan", "oleh",
+        "sebagai", "tanpa", "sampai", "seperti", "antara", "setelah",
+        "sebelum"}
 
-        if w["word"].endswith((".", "!", "?")) and len(cur) >= 3:
-            chunks.append(cur)
-            cur = []
-        elif w["word"].endswith(",") and len(cur) >= 5:
-            chunks.append(cur)
+
+def _word_core(word: str) -> str:
+    """Lower-case word without trailing punctuation."""
+    return re.sub(r"[^\w]+$", "", word).lower()
+
+
+def _block_text(segment) -> str:
+    return " ".join(w["word"] for w in segment)
+
+
+def _fits(segment, max_word, max_char) -> bool:
+    return len(segment) <= max_word and len(_block_text(segment)) <= max_char
+
+
+def split_sentences(word):
+    """Split the word list at . ! ? … (tolerant of trailing quotes)."""
+    out, cur = [], []
+    for w in word:
+        cur.append(w)
+        if SENTENCE_END.search(w["word"]):
+            out.append(cur)
             cur = []
     if cur:
-        chunks.append(cur)
-    return chunks
+        out.append(cur)
+    return out
+
+
+def _may_end(segment) -> bool:
+    """A block may not end on a conjunction or preposition."""
+    if len(segment) == 1:
+        return True
+    return _word_core(segment[-1]["word"]) not in CONJ | PREP
+
+
+def _pause_before(words, j) -> float:
+    """Silence before words[j] in seconds (0.0 at a sentence start)."""
+    if j <= 0 or j >= len(words):
+        return 0.0
+    return max(0.0, words[j]["start"] - words[j - 1]["end"])
+
+
+def _block_cost(words, i, j, target) -> float:
+    """Lower is better: balanced length, real pauses, natural openers."""
+    segment = words[i:j]
+    cost = (len(_block_text(segment)) - target) ** 2
+    cost -= 90 * min(0.5, _pause_before(words, j))
+    if j < len(words) and words[j - 1]["word"].endswith(","):
+        cost -= 26
+    first = _word_core(segment[0]["word"])
+    if first in CONJ:
+        cost -= 18
+    elif first in PREP:
+        cost += 8
+    return cost
+
+
+def _split_sentence(sentence, max_word, max_char):
+    """Balanced split of one sentence; never crosses a sentence boundary."""
+    if _fits(sentence, max_word, max_char):
+        return [sentence]
+    n = len(sentence)
+    inf = float("inf")
+
+    # Fewest blocks that respect the limits and the "no dangling word" rule.
+    fewest = [inf] * (n + 1)
+    fewest[0] = 0
+    for j in range(1, n + 1):
+        for i in range(j):
+            if fewest[i] < inf and _fits(sentence[i:j], max_word, max_char) \
+                    and _may_end(sentence[i:j]):
+                fewest[j] = min(fewest[j], fewest[i] + 1)
+    blocks = fewest[n]
+    if blocks == inf:                 # a single word is longer than max_char
+        return [[w] for w in sentence]
+
+    target = len(_block_text(sentence)) / blocks
+    cost = [[inf] * (blocks + 1) for _ in range(n + 1)]
+    back = [[None] * (blocks + 1) for _ in range(n + 1)]
+    cost[0][0] = 0
+    for b in range(1, blocks + 1):
+        for j in range(1, n + 1):
+            for i in range(j):
+                if cost[i][b - 1] == inf:
+                    continue
+                segment = sentence[i:j]
+                if not _fits(segment, max_word, max_char) \
+                        or not _may_end(segment):
+                    continue
+                candidate = cost[i][b - 1] + _block_cost(sentence, i, j, target)
+                if candidate < cost[j][b]:
+                    cost[j][b] = candidate
+                    back[j][b] = i
+    out, j = [], n
+    for b in range(blocks, 0, -1):
+        i = back[j][b]
+        if i is None:
+            return [[w] for w in sentence]
+        out.append(sentence[i:j])
+        j = i
+    return list(reversed(out))
+
+
+def make_chunks(word, max_word=6, max_char=34):
+    """Split the narration into caption blocks.
+
+    One sentence is never merged into the next, and a block never ends on a
+    conjunction or preposition, so the caption cannot read as "...AC di" /
+    "jendela". Within a sentence the split is balanced by character count and
+    prefers a real pause in `words.json` or a comma.
+    """
+    return [block for sentence in split_sentences(word)
+            for block in _split_sentence(sentence, max_word, max_char)]
 
 
 def caption_clips(chunks, total_duration):
@@ -230,11 +331,13 @@ def caption_clips(chunks, total_duration):
     return blocks
 
 
-def caption_html(caps, tl, highlight_color=GOLD_BRIGHT) -> str:
+def caption_html(caps, tl, spoken_color=BRONZE) -> str:
     """Caption block HTML + fade animation and per-word karaoke highlight.
 
-    The base caption text is `GOLD` (see `base_css`); a spoken word changes to
-    `highlight_color` (default `GOLD_BRIGHT`) via GSAP.
+    The base caption text is `GOLD` (see `base_css`); a word changes to
+    `spoken_color` (default `BRONZE`) once it has been spoken. Bronze is
+    DARKER than gold on purpose: what has been read recedes, what is coming
+    is gold.
     """
     part = []
     for i, start, end, spans, ch in caps:
@@ -257,7 +360,7 @@ def caption_html(caps, tl, highlight_color=GOLD_BRIGHT) -> str:
         const offset = parseFloat(el.dataset.t);
         const clip = el.closest(".clip");
         const mulai = parseFloat(clip.dataset.start);
-        tl.to(el, {{color: "{highlight_color}", duration: 0.01}}, mulai + offset);
+        tl.to(el, {{color: "{spoken_color}", duration: 0.01}}, mulai + offset);
       }});
     ''')
     return "".join(part)
@@ -307,18 +410,31 @@ class Timeline:
 # ------------------------------------------------------------
 # HTML: pieces shared by every film
 # ------------------------------------------------------------
-def chip(letter, name, color, ink="#ffffff", large=False):
-    """One metal chip: base color `color` + gradient sheen from the CSS.
+# Chip label sizes by character count: full words, one line, no abbreviation.
+CHIP_SIZES = ((6, 46), (9, 38), (12, 31), (15, 26))
+CHIP_MIN_SIZE = 22
 
-    Color and ink come in as custom properties so `.chip` in the base CSS
-    owns the gradient, the bright edge, and the dark edge.
+
+def chip_font_size(text_2: str) -> int:
+    """Font px for a chip label: shorter word, bigger type."""
+    n = len(text_2)
+    for limit, size in CHIP_SIZES:
+        if n <= limit:
+            return size
+    return CHIP_MIN_SIZE
+
+
+def chip(text_2, color, ink="#ffffff", *, size=None):
+    """One metal chip: one full word, auto-sized to fit on one line.
+
+    There is no letter/sub pair any more: an invented abbreviation such as
+    "EV" teaches the viewer nothing. Write the whole word and let the type
+    shrink to fit.
     """
-    cls = "chip chip-lg" if large else "chip"
+    px = int(size) if size is not None else chip_font_size(text_2)
     return (
-        f'<div class="{cls}" style="--chip:{color};--chip-ink:{ink}">'
-        f'<div class="big">{letter}</div>'
-        f'<div class="sub">{name}</div>'
-        f"</div>"
+        f'<div class="chip" style="--chip:{color};--chip-ink:{ink};'
+        f'font-size:{px}px">{esc(text_2)}</div>'
     )
 
 
@@ -463,15 +579,17 @@ def _label_html(clip: LabelClip, data: dict) -> str:
         ink = data.get("ink", "#ffffff")
         left_2 = int(data.get("left", 70))
         top_2 = int(data.get("top", 318))
-        letter = str(data.get("letter") or (clip.text[:1].upper() or "?"))
+        # `size` in a chip label is the font px; a headline keeps its old
+        # meaning (the headline font size).
         name_2 = str(data.get("name") or clip.text)
+        size_2 = data.get("size")
         return (
             f'<div id="{clip.id}" class="clip label-chip" '
             f'data-start="{clip.start:.2f}" '
             f'data-duration="{max(0.2, clip.end - clip.start):.2f}" '
             f'data-track-index="6" style="position:absolute;left:{left_2}px;'
             f'top:{top_2}px;z-index:36;">'
-            f"{chip(letter, esc(name_2), color_2, ink)}</div>"
+            f"{chip(name_2, color_2, ink, size=size_2)}</div>"
         )
     raise ValueError(
         f"unsupported label style: {clip.style!r} "
@@ -795,18 +913,17 @@ def base_css(caption_bottom=CAPTION_BOTTOM, extra=""):
       .card.paper {{ background:linear-gradient(180deg, rgba(255,255,255,.92) 0%, rgba(255,255,255,0) 24%), linear-gradient(160deg, var(--silver-2) 0%, var(--silver) 56%, var(--silver-3) 100%); color:var(--obsidian); border:1px solid rgba(23,24,28,.18); box-shadow:inset 0 3px 0 rgba(255,255,255,.92), inset 0 -4px 0 rgba(23,24,28,.10), 0 34px 80px rgba(23,24,28,.18); }}
       .card.steel {{ background:linear-gradient(180deg, rgba(255,255,255,.45) 0%, rgba(255,255,255,0) 24%), linear-gradient(160deg, #aab0b8 0%, var(--steel) 52%, #626973 100%); color:var(--silver-2); border:1px solid rgba(255,255,255,.32); box-shadow:inset 0 3px 0 rgba(255,255,255,.55), inset 0 -4px 0 rgba(0,0,0,.30), 0 34px 80px rgba(23,24,28,.24); }}
       .card.dark {{ background:linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 18%), linear-gradient(160deg, var(--obsidian-2) 0%, var(--obsidian) 56%, var(--obsidian-3) 100%); color:var(--silver); border:1px solid rgba(255,255,255,.14); box-shadow:inset 0 2px 0 rgba(255,255,255,.20), inset 0 -4px 0 rgba(0,0,0,.50), 0 34px 90px rgba(0,0,0,.36); }}
-      .kicker {{ font-family:var(--mono); font-size:20px; letter-spacing:3px; opacity:.62; margin-bottom:8px; }}
+      .counter-label {{ font-family:var(--mono); font-size:20px; letter-spacing:3px; opacity:.62; margin-bottom:8px; }}
       .title {{ font-size:42px; font-weight:900; letter-spacing:-1px; line-height:1.02; }}
-      .description {{ margin-top:12px; font-size:26px; font-weight:500; line-height:1.35; opacity:.82; max-width:820px; }}
+      .description {{ margin-top:14px; font-size:32px; font-weight:500; line-height:1.3; opacity:.86; max-width:820px; }}
       .note {{ font-family:var(--mono); font-size:20px; letter-spacing:.5px; opacity:.68; line-height:1.4; }}
-      .chips-row {{ position:absolute; left:70px; top:340px; width:940px; display:flex; justify-content:center; gap:18px; padding:14px 16px; border-radius:34px; background:linear-gradient(180deg, var(--silver-2) 0%, var(--silver) 55%, var(--silver-3) 100%); border:1px solid rgba(23,24,28,.16); box-shadow:inset 0 3px 0 rgba(255,255,255,.9), inset 0 -4px 0 rgba(23,24,28,.12), 0 24px 50px rgba(23,24,28,.14); z-index:14; }}
-      .chip-wrap {{ display:flex; border-radius:24px; background:transparent; }}
-      .chip {{ --chip:{STEEL}; --chip-ink:#ffffff; min-width:150px; height:165px; border-radius:24px; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--chip-ink); background:linear-gradient(180deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.14) 20%, rgba(0,0,0,.08) 56%, rgba(0,0,0,.34) 100%), var(--chip); border:1px solid rgba(255,255,255,.24); box-shadow:inset 0 3px 0 rgba(255,255,255,.65), inset 0 -5px 0 rgba(0,0,0,.35), 0 18px 36px rgba(23,24,28,.18); text-shadow:0 1px 2px rgba(0,0,0,.22); }}
-      .chip .big {{ font-size:54px; font-weight:900; line-height:1; }}
-      .chip .sub {{ font-family:var(--mono); font-size:15px; letter-spacing:2px; margin-top:8px; opacity:.85; }}
-      .chip.chip-lg {{ min-width:150px; height:165px; }}
+      .chips-row {{ position:absolute; left:70px; top:340px; width:940px; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:14px; padding:14px 16px; border-radius:34px; background:linear-gradient(180deg, var(--silver-2) 0%, var(--silver) 55%, var(--silver-3) 100%); border:1px solid rgba(23,24,28,.16); box-shadow:inset 0 3px 0 rgba(255,255,255,.9), inset 0 -4px 0 rgba(23,24,28,.12), 0 24px 50px rgba(23,24,28,.14); z-index:14; }}
+      .chip {{ --chip:{STEEL}; --chip-ink:#ffffff; display:inline-flex; align-items:center; justify-content:center; height:96px; padding:0 28px; border-radius:22px; white-space:nowrap; color:var(--chip-ink); font-weight:900; line-height:1; letter-spacing:-.5px; background:linear-gradient(180deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.14) 20%, rgba(0,0,0,.08) 56%, rgba(0,0,0,.34) 100%), var(--chip); border:1px solid rgba(255,255,255,.24); box-shadow:inset 0 3px 0 rgba(255,255,255,.65), inset 0 -5px 0 rgba(0,0,0,.35), 0 18px 36px rgba(23,24,28,.18); text-shadow:0 1px 2px rgba(0,0,0,.22); }}
+      .label-chip .chip {{ height:110px; padding:0 34px; border-radius:26px; }}
       .stamp {{ position:absolute; left:50%; top:760px; transform:translateX(-50%) rotate(-7deg); background:linear-gradient(180deg, var(--gold-bright) 0%, var(--gold) 58%, var(--gold-deep) 100%); color:var(--obsidian); font-size:56px; font-weight:900; letter-spacing:-1px; padding:16px 30px; border-radius:18px; z-index:16; box-shadow:inset 0 2px 0 rgba(255,255,255,.55), inset 0 -3px 0 rgba(0,0,0,.18), 0 14px 34px rgba(0,0,0,.2); }}
-''' + extra + f'''      .caption {{ position:absolute; left:80px; right:80px; bottom:{caption_bottom}px; background:none; border:0; padding:0; color:var(--gold); font-size:50px; font-weight:700; line-height:1.26; text-align:center; z-index:30; -webkit-text-stroke: 3px var(--obsidian); paint-order: stroke fill; text-shadow:0 4px 16px rgba(23,24,28,.45); }}
+''' + extra + f'''      /* 6px total stroke = 3px outside the glyph: the bright-silver plate
+         needs the heavier obsidian outline for the caption to stay readable. */
+      .caption {{ position:absolute; left:80px; right:80px; bottom:{caption_bottom}px; background:none; border:0; padding:0; color:var(--gold); font-size:50px; font-weight:700; line-height:1.26; text-align:center; z-index:30; -webkit-text-stroke: 6px var(--obsidian); paint-order: stroke fill; text-shadow:0 4px 16px rgba(23,24,28,.45); }}
       .caption span {{ display:inline-block; margin:0 5px; }}
     '''
 

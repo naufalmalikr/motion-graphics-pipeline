@@ -390,30 +390,38 @@ def _box_caption(arr) -> list[int] | None:
     Two approved styles must both register:
 
     - **boxed**: a nearly black neutral fill (rgba(18,18,20,.94)) — old films;
-    - **outline** (current house style): gold glyphs (#e8b923 / #ffd75e) with
-      an obsidian stroke and no background box. Looking only for the dark box
-      made every caption of an outline film read as "not detected", which is a
-      false warning, not a missing caption.
+    - **outline** (current house style): gold #e8b923 glyphs for unspoken
+      words and bronze #a97142 for spoken ones, with a 6 px obsidian stroke
+      and no background box. Looking only for the dark box made every caption
+      of an outline film read as "not detected", which is a false warning,
+      not a missing caption.
 
-    So: count a pixel when it is dark-neutral OR gold. Both are distinctive
-    against the cream plate.
+    So: count a pixel when it is dark-neutral OR warm (gold/bronze). Both are
+    distinctive against the bright-silver plate (#e9ebee).
     """
     import numpy as np
     if arr.ndim == 3:
         mx = arr.max(axis=2)
         mn = arr.min(axis=2)
         dark_neutral = (mx < 60) & ((mx - mn) < 14)
-        gold = (arr[:, :, 0] > 170) & (arr[:, :, 1] > 130) \
-            & (arr[:, :, 2] < 130)
-        mask = dark_neutral | gold
+        # Warm ink: gold (unspoken) and bronze (spoken) are both much warmer
+        # than the silver plate, so R-B separates them cleanly. Bronze #a97142
+        # has R=169, which the old R>170 gold test wrongly rejected.
+        warm = (
+            (arr[:, :, 0] > 150)
+            & ((arr[:, :, 0] - arr[:, :, 2]) > 70)
+            & (arr[:, :, 1] > 90)
+            & (arr[:, :, 2] < 160)
+        )
+        mask = dark_neutral | warm
         # The two styles need separate tests. Glyph-only captions are a small
-        # gold minority. A dark caption is an *island* of dark neutral pixels:
+        # warm minority. A dark caption is an *island* of dark neutral pixels:
         # if the whole band is dark, that is the film background, not a caption
         # box, and must not count (otherwise a dark film passes with no caption
         # at all).
-        gold_enough = gold.mean() >= 0.01
+        warm_enough = warm.mean() >= 0.01
         dark_enough = 0.05 <= dark_neutral.mean() <= 0.75
-        if not (gold_enough or dark_enough):
+        if not (warm_enough or dark_enough):
             return None
     else:
         mask = arr < 60

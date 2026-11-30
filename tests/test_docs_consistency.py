@@ -126,6 +126,27 @@ class DocsConsistencyTest(unittest.TestCase):
                 self.assertIn("N+1", text)
                 self.assertIn("guard", text.lower())
 
+    def test_docs_use_silver_plate_not_cream(self) -> None:
+        """The house background moved from cream to bright silver (#e9ebee)."""
+        for name in ("TUTORIAL.md", "README.md", "AGENTS.md", "template/README.md"):
+            text = self._read(ROOT / name)
+            with self.subTest(doc=name):
+                self.assertNotIn("cream", text.lower())
+        tutorial = self._read(ROOT / "TUTORIAL.md")
+        self.assertIn("#e9ebee", tutorial)
+        self.assertIn("COL_BG", tutorial)
+
+    def test_docs_state_caption_colour_and_chip_rules(self) -> None:
+        """Caption colour contract and the no-abbreviation chip rule are documented."""
+        tutorial = self._read(ROOT / "TUTORIAL.md")
+        self.assertIn("#a97142", tutorial)          # spoken word = bronze
+        self.assertIn("#e8b923", tutorial)          # unspoken word = gold
+        self.assertIn("6 px obsidian stroke", tutorial)
+        self.assertIn("never an invented abbreviation", tutorial)
+        agents = self._read(ROOT / "AGENTS.md")
+        self.assertIn("#a97142", agents)
+        self.assertIn("never an invented abbreviation", agents)
+
     def test_docs_mention_check_loop(self) -> None:
         for name in ("README.md", "TUTORIAL.md", "AGENTS.md", "docs/RUNBOOK.md"):
             text = self._read(ROOT / name)

@@ -67,15 +67,46 @@ class TestCaption(unittest.TestCase):
             self.assertLessEqual(len(ch), 6, text)
             self.assertLessEqual(len(text), 34, text)
 
+    def test_blocks_never_cross_a_sentence(self):
+        """A block may not merge two sentences or end on a dangling word."""
+        words = [
+            {"word": "Pegang", "start": 0.0, "end": 0.40},
+            {"word": "belakang", "start": 0.40, "end": 0.90},
+            {"word": "AC.", "start": 0.90, "end": 1.30},
+            {"word": "Padahal", "start": 1.60, "end": 2.00},
+            {"word": "dingin.", "start": 2.00, "end": 2.50},
+        ]
+        blocks = oe.make_chunks(words, max_word=6, max_char=34)
+        text = [" ".join(w["word"] for w in b) for b in blocks]
+        self.assertEqual(text, ["Pegang belakang AC.", "Padahal dingin."])
+
+    def test_no_block_ends_on_a_function_word(self):
+        words = [
+            {"word": "Pegang", "start": 0.0, "end": 0.40},
+            {"word": "bagian", "start": 0.40, "end": 0.80},
+            {"word": "belakang", "start": 0.80, "end": 1.20},
+            {"word": "AC", "start": 1.20, "end": 1.50},
+            {"word": "di", "start": 1.50, "end": 1.65},
+            {"word": "jendela.", "start": 1.65, "end": 2.10},
+        ]
+        blocks = oe.make_chunks(words, max_word=3, max_char=34)
+        for block in blocks[:-1]:
+            with self.subTest(block=block):
+                self.assertNotIn(oe._word_core(block[-1]["word"]),
+                                 oe.CONJ | oe.PREP)
+
     def test_caption_html_karaoke_per_word(self):
         chunks = oe.make_chunks(test_words(9), max_word=6, max_char=34)
         caps = oe.caption_clips(chunks, 4.0)
         tl = oe.Timeline()
-        html = oe.caption_html(caps, tl, highlight_color=oe.HL)
+        html = oe.caption_html(caps, tl)
         self.assertIn('class="clip caption"', html)
         self.assertIn('data-t="', html)
         self.assertTrue(any("querySelectorAll" in line for line in tl.lines))
-        self.assertTrue(any(oe.HL in line for line in tl.lines))
+        # A spoken word turns bronze (darker than gold), not bright yellow.
+        self.assertTrue(any(oe.BRONZE in line for line in tl.lines))
+        self.assertFalse(any(oe.GOLD_BRIGHT in line for line in tl.lines))
+
 
 
 class TestLabels(unittest.TestCase):

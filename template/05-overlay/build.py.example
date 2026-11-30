@@ -8,9 +8,10 @@ narration. The caption engine, metallic CSS, GSAP timeline, seam closing, and
 primitives live in `scripts/overlay_kit.py`.
 
 Example content: only a progress bar at the top of the frame, one headline,
-one silver card (title + description), one metallic chip row, a 6-word /
-34-character karaoke caption, and seam closing (`loop_out`). There is no loop
-still frame: the scene renders N+1 and the video only uses N frames.
+one silver card (title + description), one metallic chip row with full-word
+chips, a 6-word / 34-character karaoke caption, and seam closing
+(`loop_out`). There is no loop still frame: the scene renders N+1 and the
+video only uses N frames.
 
 This example uses `scripts/cues.py`: `words.json` must exist and the `S01`
 anchor must match. The build stops with a clear message when the data is not
@@ -88,14 +89,14 @@ def build(context: "oe.Context") -> "oe.Result":
         "chips-example", content_start + 0.2,
         max(0.2, total - (content_start + 0.2)),
         [
-            {"id": "chip-gold", "letter": "Au", "name": "GOLD",
-             "color": oe.GOLD, "ink": oe.OBSIDIAN, "large": True},
-            {"id": "chip-bronze", "letter": "Br", "name": "BRONZE",
-             "color": oe.BRONZE_DEEP, "ink": oe.SILVER_2, "large": True},
-            {"id": "chip-silver", "letter": "Ag", "name": "SILVER",
-             "color": oe.SILVER_3, "ink": oe.OBSIDIAN, "large": True},
-            {"id": "chip-steel", "letter": "Fe", "name": "STEEL",
-             "color": oe.STEEL, "ink": oe.OBSIDIAN_3, "large": True},
+            {"id": "chip-gold", "text": "GOLD", "color": oe.GOLD,
+             "ink": oe.OBSIDIAN},
+            {"id": "chip-bronze", "text": "BRONZE", "color": oe.BRONZE_DEEP,
+             "ink": oe.SILVER_2},
+            {"id": "chip-silver", "text": "SILVER", "color": oe.SILVER_3,
+             "ink": oe.OBSIDIAN},
+            {"id": "chip-steel", "text": "STEEL", "color": oe.STEEL,
+             "ink": oe.OBSIDIAN_3},
         ],
     )
     tl.slide_in("#chips-example", content_start + 0.2, dur=0.4)

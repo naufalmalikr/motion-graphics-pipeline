@@ -178,5 +178,47 @@ class TestLabelCheck(unittest.TestCase):
         self.assertEqual(strict_report["verdict"], "FAIL")
 
 
+class TestChipWholeWord(unittest.TestCase):
+    """A chip shows the whole word; an invented abbreviation is a failure."""
+
+    def _lint(self, labels, strict=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            prod = create_production(tmp, labels)
+            return check_labels.lint_labels(prod, strict=strict)
+
+    def test_letter_is_rejected(self):
+        report = self._lint([label(letter="PR")])
+        self.assertEqual(report["verdict"], "FAIL")
+        self.assertTrue(any(
+            c["id"] == "label_0_letter" and c["status"] == "fail"
+            for c in report["checks"]), report["checks"])
+
+    def test_name_must_equal_text(self):
+        report = self._lint([label(name="PRINTER X")])
+        self.assertEqual(report["verdict"], "FAIL")
+        self.assertTrue(any(
+            c["id"] == "label_0_name" and c["status"] == "fail"
+            for c in report["checks"]), report["checks"])
+
+    def test_name_equal_text_passes(self):
+        report = self._lint([label(name="PRINTER")])
+        self.assertEqual(report["verdict"], "PASS", report["checks"])
+
+    def test_production_style_chip_passes(self):
+        # The fixed AC-window shape: text/name/color/ink, no letter.
+        report = self._lint([label(
+            text="KATUP EKSPANSI", anchor="S01 printer",
+            name="KATUP EKSPANSI", color="#5aa8e0", ink="#10202e",
+        )])
+        self.assertEqual(report["verdict"], "PASS", report["checks"])
+
+    def test_size_must_be_positive_int(self):
+        report = self._lint([label(size="big")])
+        self.assertEqual(report["verdict"], "FAIL")
+        self.assertTrue(any(
+            c["id"] == "label_0_size" and c["status"] == "fail"
+            for c in report["checks"]), report["checks"])
+
+
 if __name__ == "__main__":
     unittest.main()

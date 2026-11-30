@@ -28,8 +28,12 @@ class TestMetallicPalette(unittest.TestCase):
     def test_color_token_aliases(self):
         self.assertEqual(oe.GROUND, oe.SILVER)
         self.assertEqual(oe.INK, oe.OBSIDIAN)
-        self.assertEqual(oe.HL, oe.GOLD_BRIGHT)
+        # The karaoke spoken-word alias is bronze: read words recede, they do
+        # not get brighter. GOLD_BRIGHT is only for .headline .hl / .stamp.
+        self.assertEqual(oe.HL, oe.BRONZE)
+        self.assertEqual(oe.HL, "#a97142")
         self.assertEqual(oe.HOT, oe.BRONZE)
+
 
 
 class TestMetallicCSS(unittest.TestCase):
@@ -85,20 +89,36 @@ class TestNewCard(unittest.TestCase):
         self.assertNotIn('class="note"', html)
         self.assertNotIn('class="kicker"', html)
 
-    def test_kicker_optional(self):
-        html = ok.text_card(
-            "card-y", 0.0, 1.0, "dark", 320, 340,
-            kicker="KICKER", title="Judul", description="Isi.",
-        )
-        self.assertIn('<div class="kicker">KICKER</div>', html)
+    def test_kicker_is_gone(self):
+        """A card is title + description only; the kicker was removed."""
+        with self.assertRaises(TypeError):
+            ok.text_card(
+                "card-y", 0.0, 1.0, "dark", 320, 340,
+                kicker="KICKER", title="Judul", description="Isi.",
+            )
 
 
 class TestMetallicChip(unittest.TestCase):
     def test_chip_uses_metal_variables(self):
-        html = oe.chip("Au", "GOLD", oe.GOLD, oe.OBSIDIAN)
+        html = oe.chip("GOLD", oe.GOLD, oe.OBSIDIAN)
         self.assertIn("--chip:#e8b923", html)
         self.assertIn("--chip-ink:#17181c", html)
         self.assertIn("class=\"chip\"", html)
+
+    def test_chip_is_one_full_word_never_an_abbreviation(self):
+        """EVAPORATOR, not "EV" + a smaller name underneath."""
+        html = oe.chip("EVAPORATOR", oe.BLUE)
+        self.assertIn(">EVAPORATOR</div>", html)
+        self.assertNotIn('class="big"', html)
+        self.assertNotIn('class="sub"', html)
+        self.assertIn("font-size:31px", html)
+
+    def test_chip_font_size_shrinks_with_length(self):
+        self.assertEqual(oe.chip_font_size("GOLD"), 46)
+        self.assertEqual(oe.chip_font_size("KOMPRESOR"), 38)
+        self.assertEqual(oe.chip_font_size("KATUP EKSPANSI"), 26)
+        self.assertEqual(oe.chip_font_size("A" * 30), oe.CHIP_MIN_SIZE)
+
 
 
 class TestSeamOut(unittest.TestCase):

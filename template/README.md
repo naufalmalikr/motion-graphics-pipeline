@@ -121,7 +121,7 @@ Since **P2-7**, both share one kit:
 | Kit | Content |
 |---|---|
 | `scripts/scene_kit.py` | materials, primitives, camera/tracking, lights, shot visibility, render setup, scene modes (`build/blend/none/still/list/anim`), `qa_scene.py` dump |
-| `scripts/overlay_kit.py` | `safe_area`, `text_card` (title + description), metallic `chip_row`, `stat_counter`, `progress_bar` on top of `overlay_engine` |
+| `scripts/overlay_kit.py` | `safe_area`, `text_card` (title + description), metallic `chip_row` (full words, no abbreviation), `stat_counter`, `progress_bar` on top of `overlay_engine` |
 
 The overlay engine (`make_chunks`, `caption_clips`, `Timeline`, `label_clips`,
 `base_css`, `html_document`) stays in `scripts/overlay_engine.py`; the kit does

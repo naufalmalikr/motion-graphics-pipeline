@@ -42,7 +42,7 @@ for _parent in [FILE.parent, *FILE.parent.parents]:
 else:
     raise SystemExit("ERROR: scripts/scene_kit.py not found.")
 
-from scene_kit import run  # noqa: E402
+from scene_kit import COL_BG, run  # noqa: E402
 
 
 def build(kit, ktx):
@@ -56,11 +56,13 @@ def build(kit, ktx):
     """
     scene = ktx.scene
 
-    # Neutral silver studio: background and floor use metallic grey, not cream.
-    kit.world((0.60, 0.62, 0.66), 0.62)
+    # Bright silver studio: the plate is #e9ebee, a cool silver rather than a
+    # warm off-white. The world is the flat backdrop; the floor is a shade
+    # lighter so the subject keeps a contact shadow without clipping to white.
+    kit.world(COL_BG, 1.0)
 
     kit.plane(20, (0, 0, 0),
-              kit.material("floor", (0.72, 0.74, 0.78), 0.48, metallic=0.12))
+              kit.material("floor", (0.947, 0.965, 0.982), 0.60, metallic=0.0))
 
     model_id = "benda"  # replace with an id from 01-research/models.json
     if kit.has_model(model_id):
@@ -78,7 +80,7 @@ def build(kit, ktx):
 
     cam, target = kit.camera("cam_utama", (4.5, -5.5, 3.8),
                              (0, 0, 0.8), 6.0)
-    kit.lamp((3.0, -4.0, 6.0), 400, 5.0, (1.0, 0.98, 0.95), target)
+    kit.lamp((3.0, -4.0, 6.0), 70, 5.0, (1.0, 0.98, 0.95), target)
     scene.camera = cam
 
     # Cyclic camera: frame 1 and frame N+1 (guard) have the same value AND the

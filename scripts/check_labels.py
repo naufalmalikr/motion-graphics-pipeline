@@ -18,6 +18,10 @@ What is checked:
    show at the same time, but two different styles in the same `area` may not.
 6. Every digit in the label text is in `01-research/facts.md`; no number is
    exempted.
+7. Chip labels show the whole word: `text` is the only rendered word, a
+   deprecated `letter` field (invented abbreviations such as EV/KO/KN/KE)
+   fails, `name` must equal `text`, and `size` must be an integer >= 12 px
+   when set.
 
 Examples:
 
@@ -33,6 +37,12 @@ Schema of one label:
 
     {"text": "SUBPIKSEL", "anchor": "S12 tiga subpiksel",
      "offset": 0.0, "duration": 1.5, "style": "headline", "area": "headline"}
+
+A chip label shows the whole word — no `letter` abbreviation:
+
+    {"text": "KATUP EKSPANSI", "anchor": "S12 Katup ekspansi",
+     "duration": 2.2, "style": "chip", "area": "chip",
+     "color": "#5aa8e0", "ink": "#10202e"}
 
 `anchor` may be a sentence SID (`S12`), a `SID word/phrase` (`S12 tiga
 subpiksel`), a phrase spanning SIDs, or `END` (end of film). `anchor_end` is
@@ -69,6 +79,11 @@ OFFSET_TOLERANCE = 0.3
 DURATION_MIN = 0.3
 OVERLAP_TOLERANCE = 0.05
 LIMIT_TOLERANCE = 0.05
+
+# A chip shows the whole word. The old "letter" field was an invented
+# abbreviation (EV, KO, KN, KE); it is no longer rendered, so keeping it in
+# labels.json is either dead data or a silent mistake.
+DEPRECATED_CHIP_KEYS = ("letter",)
 
 # Every digit in a label is a claim that must exist in facts.md.
 DIGIT_RE = re.compile(r"\d+(?:[.,]\d+)*")
@@ -224,6 +239,39 @@ def lint_labels(production: Path, strict: bool = False) -> dict:
                 f"(choose {', '.join(oe.LABEL_STYLES)})",
             ))
             continue
+
+        # --- chip shows the whole word ---
+        # The engine renders `text` (and prefers `name` over it), so an
+        # invented abbreviation in `letter` is dead data and a silent mistake.
+        if style == "chip":
+            for key in DEPRECATED_CHIP_KEYS:
+                if key in lab:
+                    checks.append(_check(
+                        f"label_{i}_{key}", name, "fail",
+                        f"chip labels must not use {key!r} "
+                        f"({lab.get(key)!r}); write the whole word in 'text' "
+                        "so the chip renders no invented abbreviation",
+                    ))
+            name_field = lab.get("name")
+            if name_field is not None and str(name_field).strip() and \
+                    str(name_field).strip() != text:
+                checks.append(_check(
+                    f"label_{i}_name", name, "fail",
+                    f"'name' {str(name_field)!r} differs from 'text' {text!r}; "
+                    "a chip must show exactly the word in 'text'",
+                ))
+            size_field = lab.get("size")
+            if size_field is not None:
+                try:
+                    ok_size = int(size_field) >= 12
+                except (TypeError, ValueError):
+                    ok_size = False
+                if not ok_size:
+                    checks.append(_check(
+                        f"label_{i}_size", name, "fail",
+                        f"chip 'size' must be an integer >= 12 px, got "
+                        f"{size_field!r}",
+                    ))
 
         # --- anchor ---
         try:

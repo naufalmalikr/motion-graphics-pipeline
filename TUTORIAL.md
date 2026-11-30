@@ -266,13 +266,14 @@ for parent in [FILE.parent, *FILE.parent.parents]:
     if (parent / "scripts" / "scene_kit.py").is_file():
         sys.path.insert(0, str(parent / "scripts"))
         break
-from scene_kit import run
+from scene_kit import COL_BG, run
 
 def build(kit, ktx):
-    kit.world((0.925, 0.905, 0.855), 0.55)
-    kit.plane(20, (0, 0, 0), kit.material("floor", (0.885, 0.865, 0.820)))
+    kit.world(COL_BG, 1.0)
+    kit.plane(20, (0, 0, 0),
+              kit.material("floor", (0.947, 0.965, 0.982), 0.60, metallic=0.0))
     cam, target = kit.camera("cam_utama", (4.5, -5.5, 3.8), (0, 0, 0.8), 6.0)
-    kit.lamp((3.0, -4.0, 6.0), 400, 5.0, (1, 1, 1), target)
+    kit.lamp((3.0, -4.0, 6.0), 70, 5.0, (1, 1, 1), target)
     ktx.scene.camera = cam
     kit.setup_render(ktx.frame_end)
 
@@ -307,7 +308,7 @@ Visual:
 |---|---|
 | Camera | Orthographic (`ORTHO`), not perspective. |
 | Light | 3 areas: strong key, cool fill, warm rim. |
-| Background | Cream `(0.94, 0.92, 0.87)`; `view_transform='Standard'`, not AgX/Filmic. |
+| Background | Bright silver `#e9ebee` = linear `(0.8148, 0.8308, 0.8549)` via `scene_kit.COL_BG`, world strength `1.0`; `view_transform='Standard'`, not AgX/Filmic. The floor is one shade lighter (`(0.947, 0.965, 0.982)`, 70 W key) so it does not clip to white. |
 | Cutaway | Boolean `DIFFERENCE`, solver `EXACT`, cut 1/4 near the camera. |
 | Color | Consistent across films; use the codes below. |
 | Motion | Calm camera; one slow move. |
@@ -391,8 +392,8 @@ Produces `05-overlay/assets/plate.mp4` (H.264, CRF 18, yuv420p, exactly N frames
 
 | Module | Contents |
 |---|---|
-| `overlay_engine.py` | karaoke caption, labels from `labels.json`, GSAP Timeline, metallic CSS (silver/obsidian/gold/bronze), `html_document`, CLI. |
-| `overlay_kit.py` | `safe_area`, `text_card` (title + description), metallic `chip_row`, `stat_counter`, `progress_bar`. |
+| `overlay_engine.py` | karaoke caption (sentence-safe chunker, gold unspoken / bronze spoken), labels from `labels.json`, GSAP Timeline, metallic CSS (silver/obsidian/gold/bronze), `html_document`, CLI. |
+| `overlay_kit.py` | `safe_area`, `text_card` (title + description only), metallic `chip_row` (full words), `stat_counter`, `progress_bar`. |
 
 Do not copy the caption/timeline into the kit; the caption stays `make_chunks`/`caption_clips`/`caption_html`, labels stay `label_clips`.
 
@@ -420,8 +421,15 @@ Caption:
 
 - Karaoke, max 6 words / 34 characters per block; do not change the style.
 - Time source `words.json`; split with `oe.make_chunks(words, 6, 34)`.
-- Default revamp CSS: metallic palette (silver ground `#e9ebee`, obsidian text `#17181c`, gold highlight `#e8b923`, bronze progress `#a97142`), caption `bottom: 300px` without a background with an obsidian outline, and only a progress bar at the top. `CAPTION_BOTTOM=300` is still in the bottom 20% (needs ≥384 px); this is a human-approved exception, not a full safe area. Do not change it without approval + a still review.
+- **Blocks never cross a sentence.** A sentence is split on its own; a block never ends on a conjunction or preposition, so the caption cannot read as "...belakang AC di" or "panas. Padahal dinginnya keluar". Inside a sentence the split is balanced by character count and prefers a real pause in `words.json` (or a comma).
+- **Colour contract:** a word that has not been spoken is gold `#e8b923`; once spoken it turns bronze `#a97142` (darker, not brighter — what has been read recedes). The outline is a 6 px obsidian stroke, `paint-order: stroke fill`, no background box.
+- Default revamp CSS: metallic palette (silver ground `#e9ebee`, obsidian text `#17181c`, gold unspoken `#e8b923`, bronze spoken `#a97142`, bronze progress `#a97142`), caption `bottom: 300px` without a background with an obsidian outline, and only a progress bar at the top. `CAPTION_BOTTOM=300` is still in the bottom 20% (needs ≥384 px); this is a human-approved exception, not a full safe area. Do not change it without approval + a still review.
 - 3-second test render at Gate 3.
+
+Cards and chips:
+
+- `text_card` is **title + description only**. There is no kicker: a mono eyebrow above the title added noise without meaning. Description is 32 px.
+- A chip shows the **whole word** (`EVAPORATOR`), never an invented abbreviation (`EV`, `KO`, `KN`, `KE`). `oe.chip()` auto-sizes the type from the word length; the row wraps rather than shrinking past legibility. `check_labels.py` fails a chip that carries the old `letter` field or a `name` that differs from `text`.
 
 Labels: `check_labels.py --strict` before the build; a missing anchor = FAIL, not a silently dropped label.
 

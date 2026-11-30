@@ -4,7 +4,7 @@
     "anchor: sentence SID ('S12'), 'SID word/phrase' ('S12 three subpixels'), a phrase across SIDs, or 'END' (end of film).",
     "anchor_end: optional, the next cue marker. If present, the label ends there; if not, fill in duration.",
     "offset: time shift (seconds) from the anchor. Keep |offset| <= 0.3 so check_labels PASSes.",
-    "style: chip | headline. chip/headline may have optional display fields (top, size, color, letter, name, left, ink).",
+    "style: chip | headline. A chip shows the whole word in 'text' (never an invented abbreviation); optional chip display fields are color, ink, size, top, left. 'letter' is rejected and 'name' must equal 'text'.",
     "area: optional, default = style. Two labels only count as overlapping when their area is the same.",
     "A label text that contains a number must be in 01-research/facts.md."
   ],
@@ -24,6 +24,16 @@
       "offset": 0.0,
       "style": "headline",
       "area": "headline"
+    },
+    {
+      "text": "EVAPORATOR",
+      "anchor": "S02",
+      "duration": 2.0,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "color": "#1a5ce6",
+      "ink": "#ffffff"
     }
   ]
 }

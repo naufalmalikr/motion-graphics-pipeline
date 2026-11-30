@@ -6,8 +6,8 @@ timeline, the base metal CSS, the progress bar, and document assembly. This
 kit only adds content primitives that were often copied between films:
 
 - `safe_area()` — safe area bounds (top 10%, bottom 20%) as numbers;
-- `text_card()` — metal card with title + description (kicker/body optional);
-- `chip_row()` — a row of metal chips on top of `oe.chip`, optional `top`;
+- `text_card()` — metal card with title + description (body optional);
+- `chip_row()` — a wrapping row of full-word metal chips on top of `oe.chip`;
 - `stat_counter()` + `stat_counter_js()` + `format_number()` — a large
   count card and its animation;
 - `progress_bar()` — the metal progress bar only.
@@ -23,8 +23,8 @@ engine for caption/labels:
     card = ok.text_card("card-x", start, end, "paper", 320, 340,
                         title="Title", description="Card body.")
     chips = ok.chip_row("hook-chips", start, duration, [
-        {"id": "hook-au", "letter": "Au", "name": "GOLD",
-         "color": oe.GOLD, "ink": oe.OBSIDIAN, "large": True},
+        {"id": "hook-gold", "text": "GOLD", "color": oe.GOLD,
+         "ink": oe.OBSIDIAN},
     ], top=500)
 """
 
@@ -88,22 +88,15 @@ def safe_area(width: int = WIDTH, height: int = HEIGHT,
 # Card + chip
 # ------------------------------------------------------------
 def text_card(id_, start, end, theme, top, height, *, title=None,
-              description="", body="", kicker=None, kicker_style=None,
-              indent=8):
-    """An `oe.card` with the default title + description content.
+              description="", body="", indent=8):
+    """An `oe.card` with a title and a description.
 
-    `title` and `description` are the default card content. `kicker` and
-    `body` are optional: a small kicker above the title, and free HTML body
-    pasted as-is. Both are only written when filled in; there is no default
-    `.note`.
+    There is no kicker: a small mono eyebrow above the title added noise
+    without adding meaning. `body` is still free HTML pasted as-is, after the
+    description (used for a formula or a note).
     """
     pad = " " * indent
     content = ""
-    if kicker is not None:
-        content += f'\n{pad}<div class="kicker"'
-        if kicker_style:
-            content += f' style="{kicker_style}"'
-        content += f">{kicker}</div>"
     if title:
         content += f'\n{pad}<div class="title">{title}</div>'
     if description:
@@ -112,23 +105,29 @@ def text_card(id_, start, end, theme, top, height, *, title=None,
     return oe.card(id_, start, end, theme, top, height, content)
 
 
-def chip_row(id_, start, duration, chips, *, top=None, track=4, indent=6, large=False):
-    """A row of metal chips inside one clip block.
+def chip_row(id_, start, duration, chips, *, top=None, track=4, indent=6):
+    """A wrapping row of full-word metal chips inside one clip block.
 
-    `chips` is a list of dicts: `id`, `letter`, `name`, `color`, optional
-    `ink` (default white) and `large` (default False). `top` optionally
-    shifts the chip row from its default CSS position (px), for example so
-    it does not collide with a multi-line headline; by default no inline
-    top is written.
+    `chips` is a list of dicts: `id`, `text` (the full word), `color`, and
+    optional `ink` (default white) and `size` (font px override). A legacy
+    `name` key is accepted as the text when `text` is absent. Chips are full
+    words, never invented abbreviations; the row wraps to a second line
+    rather than shrinking past legibility. `top` optionally shifts the row
+    from its default CSS position (px); by default no inline top is written.
     """
+
     def _chip(c):
-        return oe.chip(c["letter"], c["name"], c["color"],
-                       c.get("ink", "#ffffff"),
-                       large=bool(c.get("large", False)))
+        chip_html = oe.chip(c.get("text") or c.get("name"),
+                            c["color"], c.get("ink", "#ffffff"),
+                            size=c.get("size"))
+        return chip_html.replace(
+            '<div class="chip"',
+            f'<div class="chip" id="{c["id"]}"',
+            1,
+        )
 
     content = "".join(
-        f'\n{" " * (indent + 2)}<div class="chip-wrap" id="{c["id"]}">'
-        f'{_chip(c)}</div>'
+        f'\n{" " * (indent + 2)}{_chip(c)}'
         for c in chips
     )
     style = "" if top is None else f' style="top:{int(top)}px"'
@@ -148,16 +147,16 @@ def format_number(value) -> str:
     return f"{int(round(float(value))):,}".replace(",", ".")
 
 
-def stat_counter(id_, start, duration, *, kicker, formula, note,
+def stat_counter(id_, start, duration, *, label, formula, note,
                  id_number, value=0, cls="counter", track=4, indent=6):
-    """Count card: kicker, formula, large number, note."""
+    """Count card: label, formula, large number, note."""
     pad = " " * indent
     pad2 = " " * (indent + 2)
     return (
         f'<div id="{id_}" class="clip {cls}" data-start="{start:.2f}"\n'
         f'{" " * (indent + 5)}data-duration="{max(0.2, duration):.2f}" '
         f'data-track-index="{track}">\n'
-        f'{pad2}<div class="kicker">{kicker}</div>\n'
+        f'{pad2}<div class="counter-label">{label}</div>\n'
         f'{pad2}<div class="formula">{formula}</div>\n'
         f'{pad2}<div class="number" id="{id_number}">{value}</div>\n'
         f'{pad2}<div class="note">{note}</div>\n'
