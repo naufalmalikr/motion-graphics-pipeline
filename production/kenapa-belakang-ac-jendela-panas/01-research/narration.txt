@@ -1,0 +1,15 @@
+S01|Pegang bagian belakang AC di jendela, dan tanganmu akan terasa panas.
+S02|Padahal dinginnya keluar dari sisi yang sama sekali berbeda.
+S03|Kok bisa alat yang mendinginkan kamar justru mengeluarkan panas?
+S04|AC window dipasang menembus jendela, jadi sisinya ada di dua ruang berbeda.
+S05|Sebab AC tidak pernah membuat dingin.
+S06|Ia memindahkan panas dari dalam kamar ke luar jendela.
+S07|Di dalamnya ada refrigeran yang mengalir dalam lingkaran tertutup.
+S08|Evaporator, kisi di depan, menyerap panas udara kamar sampai refrigeran mendidih jadi gas.
+S09|Gas itu disedot kompresor, lalu diperas sampai tekanannya naik.
+S10|Suhunya ikut naik, jadi lebih panas daripada udara di luar.
+S11|Di kondensor, kisi di belakang, refrigeran melepas kalornya dan mengembun jadi cairan.
+S12|Katup ekspansi menurunkan tekanannya, sehingga cairan itu kembali dingin.
+S13|Dingin yang kamu rasakan bukan tambahan. Ia hanya panas yang sudah pergi.
+S14|Itu sebabnya kamar terasa dingin, sementara belakang AC selalu tetap panas.
+S15|Bukan mesin pembuat dingin, tapi pompa panas di jendela rumahmu.

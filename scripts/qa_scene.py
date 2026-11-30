@@ -81,10 +81,20 @@ def _step_camera(locs: list[list[float]]) -> list[float]:
 
 
 def _quat_angle(a, b) -> float:
-    """Angle between two quaternions (radians), tolerant of the q/-q sign."""
+    """Angle between two quaternions (radians), tolerant of the q/-q sign.
+
+    The quaternions are normalised first. `dump()` writes float32 values, so a
+    raw dot product of two identical rotations can be 1 - 1e-7; `acos` turns
+    that rounding into ~4e-4 rad, which used to read as a loop defect even
+    though the rendered frames are pixel-identical.
+    """
     if len(a) != 4 or len(b) != 4:
         return 0.0
-    dot = abs(sum(float(x) * float(y) for x, y in zip(a, b)))
+    na = math.sqrt(sum(float(x) * float(x) for x in a))
+    nb = math.sqrt(sum(float(y) * float(y) for y in b))
+    if na == 0.0 or nb == 0.0:
+        return 0.0
+    dot = abs(sum(float(x) * float(y) for x, y in zip(a, b)) / (na * nb))
     dot = min(1.0, max(-1.0, dot))
     return 2.0 * math.acos(dot)
 

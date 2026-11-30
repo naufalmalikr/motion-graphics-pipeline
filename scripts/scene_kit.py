@@ -1005,9 +1005,12 @@ def write_dump(path, scene, *, duration: float, frame_end: int, fps: int,
             item["location"].append([round(loc.x, 6), round(loc.y, 6),
                                      round(loc.z, 6)])
             item["ortho"].append(round(float(cam.data.ortho_scale), 6))
+            # Quaternions are compared as an angle by qa_scene: rounding to 6
+            # decimals turns an identical pose into ~0.0014 rad, which reads as
+            # a loop defect. Keep full precision; JSON stays compact enough.
             quat = cam.matrix_world.to_quaternion()
-            item["rotation"].append([round(quat.w, 6), round(quat.x, 6),
-                                     round(quat.y, 6), round(quat.z, 6)])
+            item["rotation"].append([float(quat.w), float(quat.x),
+                                     float(quat.y), float(quat.z)])
         for obj in vis_objs:
             data_vis[obj.name].append(not bool(obj.hide_render))
         for obj in scale_objs:

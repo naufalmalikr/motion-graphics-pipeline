@@ -389,15 +389,21 @@ master_audio() {
   # ---- Pass 2: apply ----
   build_filter() {
     local limiter="$1" vol_db="${2:-}"
-    local ln
+    # Downmix to the mono contract BEFORE loudnorm. With `-ac 1` on the encoder
+    # only, loudnorm measured stereo and the later downmix pushed true peak up
+    # by ~3 dB, which read as a loudness failure.
+    local ln="aformat=sample_rates=48000:channel_layouts=mono"
+    local sep=","
+    local ln_body
     if [[ -n "$MEASURED_I" ]]; then
-      ln="loudnorm=I=${TARGET_I}:TP=${TARGET_TP}:LRA=${TARGET_LRA}"
-      ln+=":measured_I=${MEASURED_I}:measured_TP=${MEASURED_TP}"
-      ln+=":measured_LRA=${MEASURED_LRA}:measured_thresh=${MEASURED_THRESH}"
-      ln+=":offset=${OFFSET}:linear=true:print_format=summary"
+      ln_body="loudnorm=I=${TARGET_I}:TP=${TARGET_TP}:LRA=${TARGET_LRA}"
+      ln_body+=":measured_I=${MEASURED_I}:measured_TP=${MEASURED_TP}"
+      ln_body+=":measured_LRA=${MEASURED_LRA}:measured_thresh=${MEASURED_THRESH}"
+      ln_body+=":offset=${OFFSET}:linear=true:print_format=summary"
     else
-      ln="loudnorm=I=${TARGET_I}:TP=${TARGET_TP}:LRA=${TARGET_LRA}:print_format=summary"
+      ln_body="loudnorm=I=${TARGET_I}:TP=${TARGET_TP}:LRA=${TARGET_LRA}:print_format=summary"
     fi
+    ln+="${sep}${ln_body}"
     if [[ -n "$vol_db" ]]; then
       ln+=",volume=${vol_db}dB"
     fi
@@ -413,7 +419,7 @@ master_audio() {
       -i "$src" \
       -map 0:v:0 -map 1:a:0 \
       -c:v copy \
-      -c:a aac -b:a 192k -ar 48000 \
+      -c:a aac -b:a 192k -ar 48000 -ac 1 \
       -af "$filter" \
       -shortest \
       "$dest" 2>"$TMP_MUXLOG"; then
@@ -618,7 +624,7 @@ if ! ffmpeg -y -v error -nostdin \
   -vf "scale=720:1280:flags=lanczos" \
   -c:v libx264 -preset medium -crf 23 -profile:v high -pix_fmt yuv420p \
   -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
-  -c:a aac -b:a 128k \
+  -c:a aac -b:a 128k -ac 1 \
   -movflags +faststart \
   "$TMP_PHONE"; then
   echo "ERROR: phone transcode failed." >&2

@@ -51,7 +51,21 @@ def normalize(word: str) -> str:
 
 
 def narration_tokens(text: str) -> list[str]:
-    return [w for w in text.split() if w.strip()]
+    """Narration words, without the `S01|` line prefixes or `#` comments.
+
+    `narration.txt` may prefix each sentence with `S01|`. Stage 2 strips the
+    prefix before counting, but `load()` reads the raw file, so without this
+    the prefix would leak into the karaoke caption as a spoken word.
+    """
+    tokens = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        stripped = re.sub(r"^S\d{1,3}\s*[|:]\s*", "", stripped,
+                          flags=re.IGNORECASE)
+        tokens.extend(w for w in stripped.split() if w.strip())
+    return tokens
 
 
 def transcript_tokens(words: list[dict]) -> list[dict]:

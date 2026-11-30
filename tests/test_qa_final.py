@@ -68,5 +68,37 @@ class ComputeVerdictTest(unittest.TestCase):
         self.assertEqual(qa_final.compute_verdict(checks), "WARN")
 
 
+class BoxCaptionTest(unittest.TestCase):
+    """The caption detector must accept the house style and stay honest.
+
+    Regression: the detector only knew the old boxed style, so every caption
+    of an outline (gold glyphs, no box) film read as "not detected".
+    """
+
+    def _band(self, fill):
+        import numpy as np
+        return np.full((320, 960, 3), fill, dtype=np.uint8)
+
+    def test_blank_cream_has_no_caption(self):
+        self.assertIsNone(qa_final._box_caption(self._band(235)))
+
+    def test_dark_background_is_not_a_caption(self):
+        # A dark film band must not pass as a caption box: the whole band is
+        # dark, so there is no island of text.
+        self.assertIsNone(qa_final._box_caption(self._band(28)))
+
+    def test_gold_text_is_detected(self):
+        import numpy as np
+        band = self._band(235)
+        band[120:200, 300:660] = np.array([232, 185, 35], dtype=np.uint8)
+        self.assertEqual(qa_final._box_caption(band), [300, 120, 660, 200])
+
+    def test_boxed_caption_is_detected(self):
+        import numpy as np
+        band = self._band(235)
+        band[100:250, 200:760] = np.array([18, 18, 20], dtype=np.uint8)
+        self.assertEqual(qa_final._box_caption(band), [200, 100, 760, 250])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -385,29 +385,80 @@ def check_contact_sheet(video: Path, duration: float, qa_dir: Path,
 # 4. Caption crops
 # ---------------------------------------------------------------
 def _box_caption(arr) -> list[int] | None:
-    """Bounding box of the caption box (neutral dark) relative to the band.
+    """Bounding box of the caption text relative to the band.
 
-    The film background can be dark and coloured; the caption box has a
-    nearly black neutral fill (rgba(18,18,20,.94)). So what we look for is
-    not just "dark", but dark AND neutral, with a minimum area.
+    Two approved styles must both register:
+
+    - **boxed**: a nearly black neutral fill (rgba(18,18,20,.94)) — old films;
+    - **outline** (current house style): gold glyphs (#e8b923 / #ffd75e) with
+      an obsidian stroke and no background box. Looking only for the dark box
+      made every caption of an outline film read as "not detected", which is a
+      false warning, not a missing caption.
+
+    So: count a pixel when it is dark-neutral OR gold. Both are distinctive
+    against the cream plate.
     """
     import numpy as np
     if arr.ndim == 3:
         mx = arr.max(axis=2)
         mn = arr.min(axis=2)
-        mask = (mx < 60) & ((mx - mn) < 14)
+        dark_neutral = (mx < 60) & ((mx - mn) < 14)
+        gold = (arr[:, :, 0] > 170) & (arr[:, :, 1] > 130) \
+            & (arr[:, :, 2] < 130)
+        mask = dark_neutral | gold
+        # The two styles need separate tests. Glyph-only captions are a small
+        # gold minority. A dark caption is an *island* of dark neutral pixels:
+        # if the whole band is dark, that is the film background, not a caption
+        # box, and must not count (otherwise a dark film passes with no caption
+        # at all).
+        gold_enough = gold.mean() >= 0.01
+        dark_enough = 0.05 <= dark_neutral.mean() <= 0.75
+        if not (gold_enough or dark_enough):
+            return None
     else:
         mask = arr < 60
-    if mask.mean() < 0.05:
+        share = float(mask.mean())
+        if not 0.05 <= share <= 0.75:
+            return None
+    # A boxed caption is a solid slab, so a 50-pixel run works. The outline
+    # style is glyphs only: a column through a letter stroke holds far fewer
+    # pixels, so the threshold has to follow the text height. Tying it to the
+    # detected row count keeps the box tight for both styles.
+    row_counts = mask.sum(axis=1)
+    rows = np.where(row_counts > 50)[0]
+    if not len(rows):
         return None
-    rows = np.where(mask.sum(axis=1) > 50)[0]
-    cols = np.where(mask.sum(axis=0) > 50)[0]
-    if not len(rows) or not len(cols):
+    min_col = max(4, min(12, int((rows[-1] - rows[0] + 1) * 0.08)))
+    cols = np.where(mask.sum(axis=0) > min_col)[0]
+    if not len(cols):
         return None
     return [int(cols[0]), int(rows[0]), int(cols[-1]) + 1, int(rows[-1]) + 1]
 
 
-def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
+def _spoken_times(words_path: Path) -> list[float]:
+    """Midpoint of every spoken word: probe points where a caption must exist.
+
+    Fixed probes (duration/2, duration-5.2, ...) can land in a pause between
+    two caption blocks — the narration has 0.3–0.4 s gaps between sentences —
+    and that reads as "caption not detected" although the caption was simply
+    not due yet.
+    """
+    import json
+    try:
+        data = json.loads(words_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    result = []
+    for w in data.get("words") or []:
+        try:
+            result.append((float(w["start"]) + float(w["end"])) / 2.0)
+        except (KeyError, TypeError, ValueError):
+            continue
+    return result
+
+
+def check_caption_crops(video: Path, duration: float, qa_dir: Path,
+                        words_path: Path | None = None) -> dict:
     from PIL import Image, ImageDraw
     import numpy as np
 
@@ -423,16 +474,47 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
     random_2 = random.Random(20261126)
     limit = max(1.0, duration - 5.5)
     kandidat_random = [random_2.uniform(1.5, limit) for _ in range(2)]
+
+    spoken = _spoken_times(words_path) if words_path else []
+
+    def near_spoken(t: float) -> float:
+        """Snap a probe to the nearest spoken word, so it is not in a pause."""
+        if not spoken:
+            return t
+        return min(spoken, key=lambda x: abs(x - t))
+
     point = [
-        ("hook", 1.0, True),
-        ("middle", duration / 2, True),
-        ("end", max(1.0, duration - 5.2), True),
-        ("random-1", kandidat_random[0], True),
-        ("random-2", kandidat_random[1], True),
-        ("after-disappear", max(0.5, duration - 2.8), False),
+        ("hook", near_spoken(1.0), True),
+        ("middle", near_spoken(duration / 2), True),
+        ("end", near_spoken(max(1.0, duration - 5.2)), True),
+        ("random-1", near_spoken(kandidat_random[0]), True),
+        ("random-2", near_spoken(kandidat_random[1]), True),
     ]
 
+    # Negative control: a probe where NO caption may appear. It is what keeps
+    # the detector honest — one that always answers "caption present" would
+    # pass every positive probe. It needs a window before the first word or
+    # after the last one; when the narration runs from 0.0 s to the end (the
+    # last block is the loop line and stays visible), there is no such window
+    # and the control is skipped with a note instead of a fake failure.
+    lead = spoken[0] if spoken else None
+    tail = spoken[-1] if spoken else None
+    blank_at = None
+    if lead is not None and lead > 0.7:
+        blank_at = lead / 2.0
+    elif tail is not None and duration - tail > 0.7:
+        blank_at = (tail + duration) / 2.0
+    elif not spoken:
+        blank_at = max(0.5, duration - 2.8)
+    if blank_at is not None:
+        point.append(("silence", blank_at, False))
+
     number_2 = [frame_number(t) for _, t, _ in point]
+    # Each probe also samples ±2 frames. A caption block is separated from the
+    # next by a ~0.2 s fade, so a single frame can legitimately catch the
+    # moment the previous block is gone and the next has not faded in yet.
+    # "Caption present" means present at one of the three samples.
+    number_2 = sorted({n + d for n in number_2 for d in (-2, 0, 2)})
 
     with tempfile.TemporaryDirectory(prefix="qa-caption-") as tmp:
         try:
@@ -450,24 +532,34 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
                 "_warn": ["caption_crops: 0 frames extracted"],
             }
 
-        # extract_frames returns files ordered by frame number, while
-        # `point` is not always ordered (it has random points). Remap it so
-        # the time labels are not swapped between frames.
-        mapping = dict(zip(sorted(set(number_2)), file))
-        file = [mapping[n] for n in number_2 if n in mapping]
+        # extract_frames returns files ordered by frame number; keep a lookup
+        # from frame number to path so the ±2 samples of one probe can be
+        # grouped back together.
+        by_number = dict(zip(sorted(set(number_2)), file))
 
         info_frame, note, suspect = [], [], []
         gap = 8
         strip = Image.new(
-            "RGB", (width, len(file) * (height + gap) + gap), (18, 18, 20))
+            "RGB", (width, len(point) * (height + gap) + gap), (18, 18, 20))
         image = ImageDraw.Draw(strip)
 
-        for i, path in enumerate(file):
-            with Image.open(path) as im:
-                crop = im.convert("RGB").crop(CAPTION_BAND)
-            arr = np.asarray(crop)
-            bbox = _box_caption(arr)
-            label, seconds, must_ada = point[i]
+        for index_2, (label, seconds, must_ada) in enumerate(point):
+            base = frame_number(seconds)
+            samples = [by_number[n] for n in
+                       (base - 2, base, base + 2) if n in by_number]
+            if not samples:
+                continue
+            crop_box = None
+            bbox = None
+            for path in samples:
+                with Image.open(path) as im:
+                    crop = im.convert("RGB").crop(CAPTION_BAND)
+                found = _box_caption(np.asarray(crop))
+                if crop_box is None:
+                    crop_box = crop          # representative crop for the strip
+                if found is not None:
+                    bbox = found
+                    break
 
             ada = bbox is not None
             reason = []
@@ -484,7 +576,10 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
 
             if reason:
                 name = f"caption-suspect-{label}.jpg"
-                crop.save(qa_dir / name, quality=90)
+                if crop_box is None:
+                    with Image.open(samples[0]) as im:
+                        crop_box = im.convert("RGB").crop(CAPTION_BAND)
+                crop_box.save(qa_dir / name, quality=90)
                 suspect.append({"frame": label, "file": name,
                                 "alasan": reason})
                 note.append(f"caption_crops: {label} — {', '.join(reason)}")
@@ -502,8 +597,8 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path) -> dict:
                 "suspect": bool(reason),
             })
 
-            y = gap + i * (height + gap)
-            strip.paste(crop, (0, y))
+            y = gap + index_2 * (height + gap)
+            strip.paste(crop_box, (0, y))
             text = f"{label} {seconds:.1f}s"
             label_box(image, (6, y + 6), text, size_2=22,
                         fg=(255, 255, 255), bg=(0, 0, 0))
@@ -854,7 +949,8 @@ def main() -> int:
     checks["loudness"] = check_loudness(video)
     checks["contact_sheet"] = check_contact_sheet(
         video, duration, qa_dir, args.frames)
-    checks["caption_crops"] = check_caption_crops(video, duration, qa_dir)
+    checks["caption_crops"] = check_caption_crops(
+        video, duration, qa_dir, root / "04-audio" / "words.json")
 
     if "sync" in skip or "heavy" in skip:
         checks["sync"] = {
