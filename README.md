@@ -154,7 +154,7 @@ The default is `--tts-engine openrouter` (HeyGen Voice Turbo); the key goes in `
 
 ## Agent documentation
 
-Operating rules: `AGENTS.md`. Technical steps: `TUTORIAL.md`. Numeric limits and pitfalls: `docs/RUNBOOK.md`.
+Operating rules: `AGENTS.md` (main agent = orchestrator, delegation map, background jobs). Technical steps: `TUTORIAL.md`. Numeric limits and pitfalls: `docs/RUNBOOK.md`.
 
 ## License
 

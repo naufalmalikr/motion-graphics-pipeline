@@ -132,6 +132,31 @@ class DocsConsistencyTest(unittest.TestCase):
             with self.subTest(doc=name):
                 self.assertIn("check_loop.py", text)
 
+    def test_agents_define_orchestrator_and_delegation(self) -> None:
+        """The main agent is the orchestrator; subagent scopes stay documented."""
+        text = self._read(ROOT / "AGENTS.md")
+        for phrase in (
+            "Main agent = orchestrator",
+            "Delegation map",
+            "Slow jobs run in the background",
+            "One owner per file per wave",
+            "Never delegate Gate",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, text)
+
+    def test_tutorial_explains_orchestrator_and_background(self) -> None:
+        text = self._read(ROOT / "TUTORIAL.md")
+        for phrase in (
+            "Orchestrator loop",
+            "Subagent brief template",
+            "Background jobs",
+            "06-output/logs/",
+            "always background",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 # TUTORIAL — step-by-step production
 
-For the AI operator. Hard rules: `AGENTS.md`. Numeric limits and pitfalls: `docs/RUNBOOK.md`. The human is still the decider at every gate; AI cannot skip Gate 1 and Gate 4.
+For the AI operator (main agent = orchestrator) and its subagents. Hard rules: `AGENTS.md`. Numeric limits and pitfalls: `docs/RUNBOOK.md`. The human is still the decider at every gate; AI cannot skip Gate 1 and Gate 4.
 
 `python` = `.venv/bin/python` from the repo root. Production folder = `production/<slug>/`. Paths below are relative to the production folder unless marked otherwise.
 
@@ -10,6 +10,7 @@ For the AI operator. Hard rules: `AGENTS.md`. Numeric limits and pitfalls: `docs
 - Audio first: stage 2 before 3–4; scene/plate duration comes from `words.json`.
 - Plate and overlay are separate: wrong caption → re-render the overlay only.
 - One render process on a GTX 1050 Ti; EEVEE, not Cycles.
+- Main agent orchestrates; subagents do bounded work; long renders run in the background.
 
 ```mermaid
 flowchart TD
@@ -25,6 +26,56 @@ flowchart TD
   H --> F["8 · film-final.mp4"]
   W --> F
 ```
+
+### 1.1 Orchestrator loop
+
+The main agent keeps the human conversation, the plan, the gates, and the long jobs. Staff work goes to a subagent with a written brief; the main agent verifies the result with a real command.
+
+| Step | Main agent | Evidence to keep |
+|---|---|---|
+| Scope | Read `job.env`, `01-research/`, `CHECKPOINTS.md`; pick one deliverable | the file list + acceptance check |
+| Dispatch | Write a brief per deliverable (see 1.2); one subagent = one file scope | the brief |
+| Verify | Re-run the deciding command: `git diff --stat`, `check_*`, `qa_*`, `ffprobe`, frame count | command + exit code |
+| Integrate | Run stages 2–8; merge drafts into `report.md`/`history.md` | `timing.json`, `qa/`, gate record |
+| Gate | Present evidence; human approves | `CHECKPOINTS.md` row + date |
+
+Never run two `run.py` processes at once (`06-output/timing.json` is shared). Report a subagent's claim as **claimed, not verified** until a command confirms it.
+
+### 1.2 Subagent brief template
+
+```text
+Repo: /home/malik/Projects/motion-graphics-pipeline
+Production: production/<slug>/          # read job.env via scripts/jobcfg.py
+Task: <one bounded deliverable>
+Read first: AGENTS.md, TUTORIAL.md §<n>, <input files>
+You may write: <exact files>            # nothing else
+Do not run: run.py, blender, hyperframes render, TTS, encode, finalize
+Do not change: facts/numbers, labels, caption style, fonts, colors, thresholds
+Return: <format> + what you checked + open questions
+```
+
+Rules: one owner per file per wave; a subagent that is blocked returns the blocker (it does not loosen a rule to finish); the main agent re-checks every deliverable before it lands in a gate.
+
+### 1.3 Background jobs
+
+Anything that can take minutes runs in the harness background mode (it returns immediately), logged to `06-output/logs/` (ignored by git). Use `--yes`/`--pause none` for backgrounded `run.py`; a background job cannot answer a gate prompt.
+
+```bash
+# from the repo root; start it with the harness background mode
+mkdir -p production/<slug>/06-output/logs
+python run.py <slug> --only 4 --yes > production/<slug>/06-output/logs/stage4.log 2>&1
+# plain shell instead of the harness: append & and record the PID
+# then check once, not in a poll loop
+tail -n 20 production/<slug>/06-output/logs/stage4.log
+```
+
+| Stage | Mode |
+|---|---|
+| 4 plate render (60–90 min) | always background; one Blender process only |
+| 2 TTS, 3 scene, 7 HyperFrames | background if the harness timeout is shorter than the job |
+| 5 encode, 6 overlay, 8 finalize | foreground (short) |
+
+While stage 4 runs, the main agent can dispatch read-only work (QA triage, report draft, docs/tests) and review them. Do not start stage 5 before the render exits and `qa_frames.py` + `check_loop.py` pass.
 
 ## 2. Prerequisites & installation
 
@@ -150,6 +201,8 @@ Beats must be detailed, not placeholders. For each beat write: what object appea
 
 Gate 0: the human approves the topic, facts, storyboard, labels, caption, spelling. Tools: `check_narration.py --strict` + `check_storyboard.py --strict`; the label plan is reviewed by the human, and `check_labels.py --strict` runs later before stage 6.
 
+Orchestration at stage 1: after the human approves the question, a writing subagent may draft the narration, facts audit, storyboard, or caption. The main agent re-runs the checks and merges; the subagent never approves a number and never invents a source. If a number has no source, stop and ask — do not let a subagent fill the gap.
+
 ## 6. Stage 2 — TTS + alignment
 
 ```bash
@@ -179,6 +232,8 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 04-audio/narration-cl
 ```
 
 A difference between the last word's `end` and the audio duration >0.3 s = alignment problem; do not continue. Do not hand-edit `words.json`; rerun TTS/alignment. One narrator, one request; max 2 takes without approval.
+
+Main agent: run stage 2 and the checks above. A subagent may audit `words.json` structure or word count, but never re-run TTS or edit `words.json`. Gate 1 belongs to the human.
 
 Gate 1: the human listens on a phone and approves `words.json`.
 
@@ -282,6 +337,8 @@ C.phrase("Buka panel")             # phrase across SIDs
 
 An anchor that is not found = hard failure. The scene uses cues for shot boundaries, markers, visibility.
 
+Orchestration at stage 3: a coding subagent may write `02-blender/scene.py` from the approved storyboard and the kit API. Give it the SIDs, the cue list, the camera path, the visual rules, and the exact file scope. The main agent builds (`blender -b --python 02-blender/scene.py`), runs `qa_scene.py`/`preview_cues.py`, and reviews the stills before Gate 2. A build failure and its log go back to the subagent with the error — the subagent does not loosen the rules (no AgX, no perspective camera, no hardcoded FPS/duration) to make it build.
+
 Gate 2: `qa_scene.py` checks camera jumps, camera-child HUD, unregistered flashes, and the loop seam (`frame_end` = N+1 must equal frame 1; reversed velocity = warning); `preview_cues.py` makes a contact sheet/motion strip. The human opens `preview.png` + 3–5 stills.
 
 ## 8. Stage 4 — render plate
@@ -289,11 +346,13 @@ Gate 2: `qa_scene.py` checks camera jumps, camera-child HUD, unregistered flashe
 Settings from `scene_kit.setup_render`: EEVEE (`BLENDER_EEVEE_NEXT` or `BLENDER_EEVEE`), 1080×1920, 30 fps, PNG, 16 samples, `Standard`. Not Cycles.
 
 ```bash
-# from the repo root
-python run.py <slug> --only 4
+# from the repo root, in background mode (non-TTY → --yes)
+python run.py <slug> --only 4 --yes
 # or from the production folder:
 bash ../../scripts/02_render_plate.sh --resume
 ```
+
+**Always run the full render in the background.** It takes 60–90 minutes; the main agent uses the wait to dispatch read-only work (QA triage, report draft, docs/tests). Do not poll in a sleep loop: wait for the completion notification, or check the log once at a decision point. Only one Blender process at a time.
 
 The scene renders **N+1 frames**: `1..N` go into the video, frame `N+1` is a guard that must equal frame 1 and is not encoded. `FRAMES` (from `jobcfg.py`) stays N = duration × fps; `RENDER_FRAMES` = N+1. Do not change `scene.frame_end` to N — if the guard is missing, encoding refuses.
 
@@ -366,6 +425,8 @@ Caption:
 
 Labels: `check_labels.py --strict` before the build; a missing anchor = FAIL, not a silently dropped label.
 
+Orchestration at stage 6: a coding subagent may write `05-overlay/build.py` (timeline, labels, cards) against `scripts/overlay_engine.py` + `overlay_kit.py`. Do not let it copy the caption/timeline into the kit or change the metallic CSS/`CAPTION_BOTTOM`. The main agent runs `check_labels.py`, the build, and lint; a wrong label time goes back to the subagent with the anchor evidence, not patched at build time.
+
 Production default: **no music, with SFX** (`SFX_DEFAULT=1` in `job.env`). `06_finalize.sh` calls `scripts/sfx_default.py` when `music.json` does not exist yet; that script writes a soft tick at every label and a low thump on the last sentence. Cues can be edited/removed in `music.json`. Set `SFX_DEFAULT=0` to prevent default cues from being created; delete `music.json` if you want narration only. Assets are not committed; the local kit + license are in `template/05-overlay/assets/sfx/README.md`, and the license used must be recorded in `report.md`.
 
 ```json
@@ -408,6 +469,8 @@ npx hyperframes render -o ../06-output/film-silent.mp4
 ```
 
 Render from the `05-overlay/` folder, not the root, so `assets/plate.mp4` and `assets/vendor/gsap.min.js` resolve. Record the HyperFrames version in the report; `npx` may use a different version. Lint warnings are advisory; errors are still fixed.
+
+This render takes 2–4 minutes: run it in the background when the harness timeout is shorter, and wait for the completion notification before finalization. A coding subagent may write `build.py`; only the main agent renders.
 
 Output `06-output/film-silent.mp4` without audio; deleted after mux (unless `KEEP_SILENT=1`).
 

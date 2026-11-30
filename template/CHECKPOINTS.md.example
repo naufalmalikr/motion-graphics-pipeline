@@ -8,6 +8,12 @@ the matching Gate checklist, waits for the human decision, then writes
 Gate 1 and Gate 4 must be checked by the human. Never claim a gate passed
 without a human who really listened/watched.
 
+The AI main agent is the orchestrator: it dispatches bounded work to subagents,
+re-runs the deciding check itself, and runs long stages (render plate,
+HyperFrames) in the background. See `AGENTS.md` §1.1–1.3. A backgrounded
+`run.py` cannot answer a checkpoint prompt: use `--yes` or `--pause none`, then
+let the human decide at the gate.
+
 | Pause | Gate | When |
 |---|---|---|
 | — | Gate 0 | Before stage 2 (narration/facts/storyboard contract) |

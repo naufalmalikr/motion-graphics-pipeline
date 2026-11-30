@@ -10,10 +10,64 @@ Every `python` below = `.venv/bin/python` from the repo root. Production path = 
 
 | Side | Task |
 |---|---|
-| **AI** | Operator: prepares the production, writes/runs stage scripts, measures output, renders, reports. May propose; does not decide. |
+| **AI** | Orchestrator + operator: plans the run, delegates bounded work to subagents, runs stage scripts and long jobs, measures output, verifies every claim, reports. May propose; does not decide. |
 | **Human** | (1) picks the topic and approves the core question; (2) approves facts/numbers and source labels; (3) listens to the narration, watches the film, decides to publish. |
 
 **AI cannot hear audio and cannot watch video.** What AI can check: numbers (`ffprobe`, `ebur128`, `words.json`), still frames, lint, and logs. Pace, spelling, pauses, feel, composition, label timing, and loop belong to the human. Never write "it sounds good" or "it looks good".
+
+### 1.1 Main agent = orchestrator
+
+The main agent owns the plan, the human dialogue, the gates, the long jobs, and final verification. It writes briefs and verifies results; it does not write every file itself.
+
+Loop: **scope → dispatch → verify → integrate → gate.**
+
+- **Scope** — read `job.env`, `01-research/`, `CHECKPOINTS.md`; name the next deliverable and its acceptance check.
+- **Dispatch** — one subagent per bounded deliverable, with a written brief (repo, slug, files to read, write scope, forbidden commands, return format). Template in `TUTORIAL.md` §1.2.
+- **Verify** — re-run the deciding command yourself (`git diff`, `check_*`, `qa_*`, `ffprobe`, frame count). A subagent report is a claim, not evidence.
+- **Integrate** — only the main agent runs stages 2–8 and finalizes `report.md`, `history.md`, and the gate record. A subagent may draft in a scratch file; the main agent merges.
+- **Gate** — the main agent presents the evidence; the human decides. Never delegate Gate 0–4.
+
+### 1.2 Delegation map
+
+| Work | Delegate to | Write scope | Main agent still does |
+|---|---|---|---|
+| Repo/stage reconnaissance | read-only explorer | none | chooses the next step |
+| Narration draft/rewrite (after the question is approved) | writing subagent | `01-research/narration.txt` | `check_narration.py --strict`; asks the human |
+| Facts/source audit | research subagent | none or a scratch note | verifies every number + RESMI/MEDIA/DIMODELKAN; asks the human |
+| Storyboard draft | writing subagent | `01-research/storyboard.md` | `check_storyboard.py --strict`; Gate 0 |
+| `scene.py` implementation | coding subagent | `02-blender/scene.py` | build, `qa_scene.py`, stills, Gate 2 |
+| `build.py` overlay implementation | coding subagent | `05-overlay/build.py` | `check_labels.py`, build, Gate 3 |
+| 3D model/license search | research subagent | a scratch note | `model_kit.py validate`; license decision with the human |
+| QA/log triage | read-only analyst | none | re-runs the deciding tool |
+| `report.md` draft | doc subagent | `06-output/report-draft.md` | measured numbers, merge, final report |
+| Tests/docs maintenance | coding/doc subagent | assigned files only | runs the suite, reviews the diff |
+
+Rules:
+
+- One owner per file per wave. Parallel subagents may read anything, but never write the same file.
+- Subagents never run `run.py`, Blender, HyperFrames render, TTS, encode, or finalization. They may run text/JSON checks and tests that do not launch those tools.
+- A blocked subagent returns the blocker. It does not change facts, thresholds, labels, caption style, or the render architecture to get unblocked.
+- Do not delegate gate decisions, fact/number approval, license/attribution decisions, the font/color/caption contract, secrets, or publishing.
+
+### 1.3 Slow jobs run in the background
+
+Long commands must not hold the main agent. Run them with the harness background mode; if there is none, redirect to a log and record the PID.
+
+| Stage | Typical (GTX 1050 Ti) | Mode |
+|---|---|---|
+| 2 TTS + align | 3–5 min | foreground; background if the harness timeout is shorter |
+| 3 scene + preview | 2–10 min | background when it renders preview/stills |
+| 4 plate render | 60–90 min | **always background** |
+| 5 encode plate | ~1 min | foreground |
+| 6 build overlay | <10 s | foreground |
+| 7 HyperFrames render | 2–4 min | background if the harness timeout is shorter |
+| 8 finalize | <1 min | foreground, after stage 7 is confirmed |
+
+- A background job is non-TTY: `--pause` fails. Use `--yes` or `--pause none`; never background a command that waits for a human.
+- Log to `production/<slug>/06-output/logs/` (ignored by git). Do not sleep-poll; use the completion notification, or check once at a decision point.
+- Only one heavy job at a time: Blender, HyperFrames render, ffmpeg encode/finalize, faster-whisper. Light writing and text/JSON checks may run in parallel.
+- Never run two `run.py` processes: `timing.json` is shared and one stage record can overwrite the other. A direct light script is fine while a background `run.py` owns a render; another stage via `run.py` is not.
+- Verify before the next stage: exit code 0, `timing.json` status, expected frame count/manifest, then `qa_frames.py` + `check_loop.py` after the render (not during).
 
 ## 2. Reading order
 
@@ -154,6 +208,8 @@ AI prepares the material and measurements; the human approves. AI must not skip 
 
 Do not write "gate passes automatically" when the checking script does not exist. Write "not available yet; checked by a human".
 
+Long-running commands (`--only 4`, a full `run.py`, HyperFrames render) run in the harness background mode with a log in `06-output/logs/`; a backgrounded `run.py` needs `--yes` because it cannot answer a gate prompt. See §1.3. Delegation and write scope: §1.2.
+
 ## 8. Stop and ask
 
 Stop, write a clear question, and wait for the human when:
@@ -169,6 +225,7 @@ Stop, write a clear question, and wait for the human when:
 - Posting or touching an account/platform is needed.
 - A third TTS take, a different narrator, or a change to the approved `spelling.json` is needed.
 - Loudness/true peak fails after a reasonable fix.
+- A background stage exits non-zero, or its log shows an error that would need a rule/threshold change.
 
 One good question is cheaper than rendering 1,801 wrong frames.
 
@@ -199,6 +256,9 @@ Write the numbers as they are. A QA `WARN` is not `PASS`; do not round or loosen
 - Overhaul the render architecture or add new tools/GPUs/credits.
 - Put API keys/passwords in prompts, commits, or tracked files.
 - Claim to have listened/watched, or claim a gate passed without the tool.
+- Delegate a gate decision, a fact/number, a license decision, or a secret.
+- Let a subagent change a rule/threshold to unblock itself, or accept a subagent report without re-running the deciding command.
+- Run two heavy jobs (Blender, HyperFrames render, ffmpeg, TTS) at once, or two `run.py` processes.
 
 ## 11. License
 
