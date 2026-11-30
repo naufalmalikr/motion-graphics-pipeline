@@ -51,8 +51,8 @@ TTS:
 
 | Engine | Command | Note |
 |---|---|---|
-| Edge (default) | `--tts-engine edge` | Free, needs internet. |
-| OpenRouter | `--tts-engine openrouter --openrouter-voice bram` | HeyGen; key in `tts/openrouter/api-key` or `OPENROUTER_API_KEY`. |
+| OpenRouter (default) | `--tts-engine openrouter --openrouter-voice bram` | HeyGen; key in `tts/openrouter/api-key` or `OPENROUTER_API_KEY`. |
+| Edge | `--tts-engine edge` | Free, needs internet. |
 | Google Cloud | `--tts-engine google` | Service account; `id-ID-Wavenet-A`. |
 | Piper | `--tts-engine piper` | Offline, lower quality. |
 
@@ -65,7 +65,7 @@ python run.py --new "Kenapa kompas selalu menunjuk utara?"
 # fill production/<slug>/01-research/narration.txt, facts.md, storyboard.md, caption.txt, spelling.json, labels.json
 python scripts/check_narration.py --production production/<slug> --strict
 python scripts/check_storyboard.py --production production/<slug> --strict
-python run.py <slug> --tts-engine openrouter
+python run.py <slug>
 ```
 
 `run.py --new` copies `template/`, strips the `.example` suffix (except `music.json.example`), and creates `job.env`, `CHECKPOINTS.md`, `report.md`, `history.md`, `scene.py`, `build.py`, `labels.json`, `storyboard.md`, `models.json`.

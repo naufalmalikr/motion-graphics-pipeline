@@ -19,7 +19,7 @@ Usage:
     python run.py <slug> --skip-check-labels  # skip the labels.json check
     python run.py <slug> --skip-qa-scene     # skip scene QA (Gate 2)
     python run.py <slug> --only 4 --range 100-200   # render part of the frames
-    python run.py <slug> --tts-engine openrouter
+    python run.py <slug> --tts-engine edge   # fallback engine
     python run.py <slug> --pause 2,3,6,8     # stop at the checkpoints
     python run.py <slug> --pause none        # no checkpoints
     python run.py <slug> --yes               # skip every checkpoint
@@ -1047,8 +1047,9 @@ def main():
         "-y", "--yes", action="store_true",
         help="skip all checkpoints (non-interactive mode)",
     )
-    parser.add_argument("--tts-engine", default="edge",
-                        choices=["edge", "google", "piper", "openrouter"])
+    parser.add_argument("--tts-engine", default="openrouter",
+                        choices=["edge", "google", "piper", "openrouter"],
+                        help="TTS engine (default: openrouter)")
     parser.add_argument("--openrouter-model",
                         default="heygen/heygen-voice-1-turbo",
                         help="OpenRouter model (default: HeyGen free)")

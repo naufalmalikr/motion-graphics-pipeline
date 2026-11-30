@@ -150,7 +150,7 @@ Production default: **no music, with SFX** (`SFX_DEFAULT=1`). If
 
 ## TTS
 
-The default is `--tts-engine edge` (free, needs internet). OpenRouter/HeyGen needs a key in `tts/openrouter/api-key` or `OPENROUTER_API_KEY`; use `--tts-engine openrouter`. Other choices: `google`, `piper`.
+The default is `--tts-engine openrouter` (HeyGen Voice Turbo); the key goes in `tts/openrouter/api-key` or `OPENROUTER_API_KEY`. For the free fallback, use `--tts-engine edge`. Other choices: `google`, `piper`.
 
 ## Agent documentation
 

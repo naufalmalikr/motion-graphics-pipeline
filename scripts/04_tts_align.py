@@ -4,8 +4,8 @@
 
 Usage:
     cd production/<slug>
-    python ../../scripts/04_tts_align.py                       # edge-tts
-    python ../../scripts/04_tts_align.py --engine openrouter   # OpenRouter
+    python ../../scripts/04_tts_align.py                       # OpenRouter (default)
+    python ../../scripts/04_tts_align.py --engine edge         # edge-tts
     python ../../scripts/04_tts_align.py --engine google       # Google Cloud
     python ../../scripts/04_tts_align.py --engine piper        # Piper offline
 
@@ -895,8 +895,8 @@ def main():
     )
     parser.add_argument(
         "--engine", choices=["edge", "google", "piper", "openrouter"],
-        default="edge",
-        help="TTS engine (default: edge)",
+        default="openrouter",
+        help="TTS engine (default: openrouter)",
     )
     parser.add_argument(
         "--piper-model", default="id_ID-voice.onnx",
