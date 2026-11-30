@@ -25,7 +25,7 @@ NARRATION_TEXT = (
 
 STORYBOARD_TABLE = """# Rencana adegan
 
-| SID | Objek | Aksi | Peran |
+| SID | Object | Action | Role |
 |---|---|---|---|
 | S01 | lampu | Close-up dari samping kanan; lampu kuning di meja kayu, tangan menekan tombol, lampu menyala; kamera menahan | Hook |
 | S02 | lampu, kabel | Kamera turun ke bawah meja; kabel tipis menuju stopkontak, ilustrasi arus biru mengalir di dalam kabel | Mekanisme |
@@ -105,13 +105,13 @@ class TestStoryboardCheck(unittest.TestCase):
         self.assertIn("adegan_ada", self._code(hard, "fail"))
 
     def test_table_without_required_column_fail(self):
-        report = self._lint("| SID | Objek |\n|---|---|\n| S01 | lampu |\n")
+        report = self._lint("| SID | Object |\n|---|---|\n| S01 | lampu |\n")
         self.assertEqual(report["verdict"], "FAIL")
         self.assertIn("adegan_tabel", self._code(report, "fail"))
 
     def test_empty_table_fail(self):
         report = self._lint(
-            "| SID | Objek | Aksi | Peran |\n|---|---|---|---|\n"
+            "| SID | Object | Action | Role |\n|---|---|---|---|\n"
         )
         self.assertEqual(report["verdict"], "FAIL")
         self.assertIn("adegan_baris", self._code(report, "fail"))
@@ -135,7 +135,7 @@ class TestStoryboardCheck(unittest.TestCase):
 
     def test_narration_sid_not_covered_warn_then_fail_strict(self):
         storyboard = (
-            "| SID | Objek | Aksi | Peran |\n|---|---|---|---|\n"
+            "| SID | Object | Action | Role |\n|---|---|---|---|\n"
             "| S01 | lampu | Objek utuh | Hook |\n"
             "| S03 | lampu | Objek utuh lagi | Loop |\n"
         )
@@ -190,7 +190,7 @@ class TestStoryboardCheck(unittest.TestCase):
 
     def test_without_camera_warn(self):
         storyboard = (
-            "| SID | Objek | Aksi | Peran |\n|---|---|---|---|\n"
+            "| SID | Object | Action | Role |\n|---|---|---|---|\n"
             "| S01 | lampu | Objek utuh di tengah meja kayu, tombol ditekan, "
             "lampu menyala terang | Hook |\n"
             "| S02 | lampu | Panel dibuka dan bagian dalam terlihat, lalu "
@@ -204,7 +204,7 @@ class TestStoryboardCheck(unittest.TestCase):
 
     def test_extra_column_computed_as_detail(self):
         storyboard = (
-            "| SID | Objek | Aksi | Kamera | Latar | Peran |\n"
+            "| SID | Object | Action | Camera | Background | Role |\n"
             "|---|---|---|---|---|---|\n"
             "| S01 | lampu | Tombol ditekan sampai lampu menyala | "
             "Close-up dari kanan | meja kayu, kabel di belakang | Hook |\n"
@@ -225,7 +225,7 @@ class TestStoryboardCheck(unittest.TestCase):
 
     def test_backward_order_warn(self):
         storyboard = (
-            "| SID | Objek | Aksi | Peran |\n|---|---|---|---|\n"
+            "| SID | Object | Action | Role |\n|---|---|---|---|\n"
             "| S01 | lampu | Objek utuh | Hook |\n"
             "| S03 | lampu | Filamen berpijar | Mekanisme |\n"
             "| S02 | kabel | Arus mengalir | Akibat |\n"
@@ -262,6 +262,16 @@ class TestStoryboardCheck(unittest.TestCase):
             repeat = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(repeat["beat_count"], 3)
         self.assertEqual(repeat["verdict"], "PASS")
+
+    def test_template_uses_required_english_columns(self):
+        template = ROOT / "template" / "01-research" / "storyboard.md.example"
+        header, idx, rows = check_storyboard.parse_table(
+            template.read_text(encoding="utf-8")
+        )
+        self.assertIsNotNone(header)
+        self.assertIsNotNone(idx)
+        self.assertEqual(set(idx), set(check_storyboard.COLUMN_REQUIRED))
+        self.assertTrue(rows)
 
 
 if __name__ == "__main__":

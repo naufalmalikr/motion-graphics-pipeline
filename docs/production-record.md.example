@@ -85,7 +85,7 @@ were not run. `qa_final.py` skips both by default and writes
 ## 5. Judge score (6 + 5 rubric)
 
 Source: the latest `06-output/judge/judge-v<N>.json`. The rubric is in
-`prompts/AI_JURI.md` Version 4.
+`prompts/AI_JUDGE.md` Version 4.
 
 | Content | Score | Technical | Score |
 |---|---:|---|---:|
@@ -97,7 +97,7 @@ Source: the latest `06-output/judge/judge-v<N>.json`. The rubric is in
 | keterkaitan | {1–10} | | |
 | **Content average** | **{x.x}** | **Technical average** | **{x.x}** |
 
-Verdict: **TAYANG / PERBAIKI / TOLAK**. Note: `narator` cannot be scored from
+Verdict: **PUBLISH / FIX / REJECT**. Note: `narator` cannot be scored from
 text; without evidence of one voice/one recording, the judge fills in a neutral 5
 and writes it in `masalah`. The 5-dimension rubric scores must not be converted
 into 6+5; write the rubric used.

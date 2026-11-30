@@ -1,8 +1,8 @@
-# Intentional Indonesian — data contracts and content language
+# Language contract — content and tooling
 
-This repo's code, scripts, templates, and agent docs are in English. The
-sections below list what stays Indonesian on purpose. Do not "fix" them: they
-are data or film content, not prose.
+This repo's code, scripts, templates, and agent docs are in English. The film
+content is in Bahasa Indonesia. This file lists strings whose language is fixed
+on purpose. Do not translate them by accident.
 
 ## 1. Narrated content (the film itself)
 
@@ -12,10 +12,10 @@ The films are produced in **Bahasa Indonesia**. That means:
 - `production/<slug>/01-research/caption.txt` — the posting caption.
 - `production/<slug>/01-research/facts.md` — facts written for an Indonesian
   production, when the production is Indonesian.
-- `prompts/NASKAH.md`, `prompts/GAYA_NASKAH.md` — narration contract and style
-  guide. The surrounding explanation is English; the quoted example sentences
-  and the style rules about Indonesian phrasing stay Indonesian, because they
-  describe the target language.
+- `prompts/NARRATION.md`, `prompts/NARRATION_STYLE.md` — narration prompt and
+  style profile. The surrounding explanation is English; the quoted example
+  sentences and the style rules about Indonesian phrasing stay Indonesian,
+  because they describe the target language.
 - Placeholder narration sentences in `template/01-research/*.example` and in
   test fixtures used as TTS/alignment input.
 
@@ -37,22 +37,22 @@ They are matched by `LABEL_RE` in `check_narration.py` and explained in
 ## 3. Storyboard table column names (checked by tooling)
 
 `scripts/check_storyboard.py` parses the beat table in
-`01-research/storyboard.md`. The required column names are fixed:
+`01-research/storyboard.md`. The required column names are English:
 
 ```
-SID | Objek | Aksi | Peran
+SID | Object | Action | Role
 ```
 
 Optional columns that also count as shot description:
 
 ```
-Kamera | Latar | Ilustrasi | Gerak
+Camera | Background | Illustration | Motion
 ```
 
 `COLUMN_REQUIRED` in `check_storyboard.py` matches these literal (lower-cased)
 names. The template `storyboard.md.example` must keep them too, or every new
 production fails Gate 0. The *cell contents* are written in Indonesian for
-Indonesian productions; the headers stay as above.
+Indonesian productions; the headers are English.
 
 ## 4. Music/SFX mode tokens
 
@@ -85,15 +85,16 @@ narration. Keep the patterns and their literal alternatives.
 
 ## 7. Judge verdict values
 
-`prompts/AI_JURI.md` defines the verdict values:
+`prompts/AI_JUDGE.md` defines the verdict values:
 
 ```
-TAYANG | PERBAIKI | TOLAK
+PUBLISH | FIX | REJECT
 ```
 
 `scripts/history.py` prints whatever string is stored in the judge JSON. The
-values are part of the judge output contract. Keep them; translate the prose
-around them.
+values are part of the judge output contract. Keep them exactly. The other
+judge JSON keys and rubric dimension names (e.g. `konten`, `teknis`, `putusan`,
+`masalah`) are still Indonesian data; see `AI_JUDGE.md`.
 
 ## Rule of thumb
 

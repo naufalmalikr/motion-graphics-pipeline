@@ -195,7 +195,7 @@ Narration:
 
 `labels.json`: `text`, `anchor` (`S02`, `S02 komponen`, a phrase, or `END`), optional `anchor_end`/`duration`, `offset` (|offset| ≤ 0.3), `style` (`chip/headline`), optional `area`. A number in a label must be in `facts.md`.
 
-`storyboard.md`: a table of visual beats. Required columns `SID`, `Objek`, `Aksi`, `Peran`; extra columns such as `Kamera`, `Latar`, `Ilustrasi`, `Gerak` also count as shot description. SIDs may be ranges (`S02–S06`). The first beat is `Hook`, the last is `Loop`/`Penutup`, and the object in the first beat must appear again in the last beat — that is what forces a visual loop, not just a sentence loop.
+`storyboard.md`: a table of visual beats. Required columns `SID`, `Object`, `Action`, `Role`; extra columns such as `Camera`, `Background`, `Illustration`, `Motion` also count as shot description. SIDs may be ranges (`S02–S06`). The first beat is `Hook`, the last is `Loop`/`Closing` (or `Penutup`), and the object in the first beat must appear again in the last beat — that is what forces a visual loop, not just a sentence loop.
 
 Beats must be detailed, not placeholders. For each beat write: what object appears, how it moves, what the illustration looks like, which part moves, where the camera is and where it moves, and what objects surround it. The standard: a human at Gate 0 can already picture the frame without asking. `check_storyboard.py --strict` checks SIDs against the narration, coverage of all SIDs, beat order, the hook object coming back, and flags beats whose description is under 8 words or does not mention the camera. `loop_pose` (warning) requires the last beat to mention the camera/pose returning to the first frame — the same object alone is not enough for the seam. Those thresholds are rough markers, not a quality guarantee. This plan is the director's intent, not code: `scene.py` still translates it.
 
@@ -514,7 +514,7 @@ Gate 4:
 python scripts/qa_final.py --production production/<slug> --sync --colour
 ```
 
-Without `--sync`/`--colour`, the verdict is `PASS (partial)` — write "not checked", not pass. The human watches twice and approves. Optional judge: `prompts/AI_JURI.md` (6+5 rubric), save the result in `06-output/judge/judge-vN.json`.
+Without `--sync`/`--colour`, the verdict is `PASS (partial)` — write "not checked", not pass. The human watches twice and approves. Optional judge: `prompts/AI_JUDGE.md` (6+5 rubric), save the result in `06-output/judge/judge-vN.json`.
 
 ## 13. Gates & QA
 
@@ -593,4 +593,4 @@ Creative time (new scene, overlay, narration iteration) can add several hours. "
 
 No excessive transitions, particles, motion blur, or dramatic music.
 
-Supporting tools: `scripts/ref_teardown.py` + `prompts/REFERENSI.md`, `scripts/performance.py` (metrics), `docs/production-record.md.example` (per-film notes).
+Supporting tools: `scripts/ref_teardown.py` + `prompts/REFERENCES.md`, `scripts/performance.py` (metrics), `docs/production-record.md.example` (per-film notes).

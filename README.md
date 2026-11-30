@@ -132,7 +132,7 @@ Production default: **no music, with SFX** (`SFX_DEFAULT=1`). If
 | `template/` | new production skeleton |
 | `production/<slug>/` | narration, scene, overlay, output for one film |
 | `scripts/` | shared pipeline engine |
-| `prompts/` | `NASKAH.md`, `GAYA_NASKAH.md`, `AI_JURI.md` |
+| `prompts/` | `NARRATION.md`, `NARRATION_STYLE.md`, `AI_JUDGE.md`, `REFERENCES.md` |
 | `docs/` | `RUNBOOK.md`, `MODEL3D.md`, production note templates |
 | `tests/` | unit tests + selftest |
 

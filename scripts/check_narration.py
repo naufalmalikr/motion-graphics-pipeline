@@ -50,7 +50,7 @@ FAIL_MAX_WORD = 165
 
 # 2.57 words/s = 154 WPM. Measured from edge-tts id-ID-ArdiNeural --rate +15%
 # on a 150-word sample narration: 58.34 s. See
-# prompts/GAYA_NASKAH.md.
+# prompts/NARRATION_STYLE.md.
 DEFAULT_PACE = 2.57  # words/second
 DEFAULT_TAIL = 0.4  # seconds
 DURATION_WARN_MIN = 58.0

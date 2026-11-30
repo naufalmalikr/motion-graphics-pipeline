@@ -120,7 +120,7 @@ Audio deliberately comes before the 3D render: plate duration = `words.json` + a
 
 ## 4. The six creative stages
 
-The narration contract is in `prompts/NASKAH.md`. The narration is a contract, not a suggestion.
+The narration contract is in `prompts/NARRATION.md`. The narration is a contract, not a suggestion.
 
 | # | Stage | Content |
 |---|---|---|

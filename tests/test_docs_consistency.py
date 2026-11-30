@@ -63,7 +63,7 @@ class DocsConsistencyTest(unittest.TestCase):
 
     def test_template_storyboard_requires_detail(self) -> None:
         text = self._read(ROOT / "template" / "01-research" / "storyboard.md.example")
-        # The prose is English; the beat-table headers stay Indonesian because
+        # The prose is English; the beat-table headers are English too because
         # check_storyboard.py matches them literally.
         for phrase in ("camera", "illustration", "moves", "around it"):
             with self.subTest(phrase=phrase):

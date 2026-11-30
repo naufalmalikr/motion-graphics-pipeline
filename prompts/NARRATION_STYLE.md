@@ -102,7 +102,7 @@ not replace the payoff.
 Only **24 numbers in 1,778 words** (≈1.3 per 100 words); two videos have no
 numbers at all. The numbers that appear are usually material specifications
 (temperature, percent, year), not opening statistics. This differs from the
-"use numbers" push in `NASKAH.md`: in the reference, **part names and mechanism**
+"use numbers" push in `NARRATION.md`: in the reference, **part names and mechanism**
 matter more than number density.
 
 ### 3.5 Title and tone
@@ -134,7 +134,7 @@ matter more than number density.
 - 150–158 words for 58–62 seconds; pace **2.57 words/second** (154 WPM).
 - Measured with edge-tts `id-ID-ArdiNeural --rate +15%`: the 150-word sample
   narration becomes **58.34 seconds**. 158 words is about 61.4 seconds.
-- `NASKAH.md`, `check_narration.py`, `AGENTS.md`, and `04_tts_align.py` have
+- `NARRATION.md`, `check_narration.py`, `AGENTS.md`, and `04_tts_align.py` have
   been adjusted.
 - Risk: technical terms are harder to digest; Gate 1 requires listening on a phone.
 
@@ -144,9 +144,9 @@ to +10% before changing the narration structure.
 
 ---
 
-## 6. Insert prompt for `NASKAH.md`
+## 6. Insert prompt for `NARRATION.md`
 
-The block already added to `NASKAH.md` (the STYLE section), without changing the
+The block already added to `NARRATION.md` (the STYLE section), without changing the
 facts/CTA/brand rules:
 
 ```
@@ -215,7 +215,7 @@ Word count: **150** (target 150–158 for 60 seconds at ~154 WPM).
 
 Changes already applied:
 
-- `prompts/NASKAH.md`: target 150–158, hard fail >165, new STYLE block.
+- `prompts/NARRATION.md`: target 150–158, hard fail >165, new STYLE block.
 - `scripts/check_narration.py`: target/warn/fail, pace 2.57, duration 58–62/65,
   syllables 345, sentence length 18.
 - `scripts/04_tts_align.py`: target 150–158, hard fail 165, edge rate +15%,

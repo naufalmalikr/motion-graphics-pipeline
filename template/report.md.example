@@ -140,7 +140,7 @@ one unit of work. If a stage was not run, write "not run", not 0. If
 
 ### Judge score (6+5 rubric)
 
-Source: latest `06-output/judge/judge-v{N}.json`. Rubric: `prompts/AI_JURI.md`
+Source: latest `06-output/judge/judge-v{N}.json`. Rubric: `prompts/AI_JUDGE.md`
 version 4.
 
 | Content | Score | Technical | Score |
@@ -153,7 +153,7 @@ version 4.
 | keterkaitan |  |  |  |
 | **Content average** | **{x,x}** | **Technical average** | **{x,x}** |
 
-Verdict: **TAYANG / PERBAIKI / TOLAK** (publish / fix / reject).
+Verdict: **PUBLISH / FIX / REJECT**.
 
 Note: `narator` cannot be scored from text. If there is no evidence of one
 voice/one recording, the judge gives a neutral 5 and writes it in `masalah`.

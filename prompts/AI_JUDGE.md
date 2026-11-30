@@ -62,14 +62,14 @@ Reply:
   "saran": [
     {"detik": <number>, "masalah": "...", "perbaikan": "..."}
   ],
-  "putusan": "TAYANG" | "PERBAIKI" | "TOLAK"
+  "putusan": "PUBLISH" | "FIX" | "REJECT"
 }
 ```
 
 Interpretation:
-- `rata_rata >= 8` → TAYANG (publish)
+- `rata_rata >= 8` → PUBLISH
 - `7 <= rata_rata < 8` → fix what is suggested, then publish
-- `< 7` → TOLAK (reject), rewrite
+- `< 7` → REJECT, rewrite
 
 ---
 
@@ -249,17 +249,17 @@ VERDICT THRESHOLDS
 Content average = average of the 6 content dimensions.
 Technical average = average of the 5 technical dimensions.
 
-- TAYANG: content average >= 8 AND all content dimensions >= 6 AND technical
+- PUBLISH: content average >= 8 AND all content dimensions >= 6 AND technical
   average >= 7.5.
-- PERBAIKI: content average 7 to < 8 OR any content dimension 5 to
-  < 6 OR content meets the TAYANG conditions but the technical average < 7.5.
-- TOLAK: content average < 7 OR any content dimension < 5.
+- FIX: content average 7 to < 8 OR any content dimension 5 to
+  < 6 OR content meets the PUBLISH conditions but the technical average < 7.5.
+- REJECT: content average < 7 OR any content dimension < 5.
 - Tie-break: if two rules collide, take the stricter one in the order
-  TOLAK > PERBAIKI > TAYANG. Example: content average 8.1 with one dimension
-  5.5 -> PERBAIKI, not TAYANG; content average 7.2 with one dimension 4.9
-  -> TOLAK, not PERBAIKI. An exact average of 8 is TAYANG only if all
-  content dimensions >= 6 and the technical average >= 7.5; otherwise, PERBAIKI.
-  An exact dimension of 6 still passes the TAYANG condition.
+  REJECT > FIX > PUBLISH. Example: content average 8.1 with one dimension
+  5.5 -> FIX, not PUBLISH; content average 7.2 with one dimension 4.9
+  -> REJECT, not FIX. An exact average of 8 is PUBLISH only if all
+  content dimensions >= 6 and the technical average >= 7.5; otherwise, FIX.
+  An exact dimension of 6 still passes the PUBLISH condition.
 
 EVIDENCE RULES
 
@@ -292,7 +292,7 @@ Reply with JSON in exactly this shape:
   },
   "masalah": ["..."],
   "saran": [{"detik": 0, "masalah": "...", "perbaikan": "..."}],
-  "putusan": "TAYANG"
+  "putusan": "PUBLISH"
 }
 ```
 
@@ -303,16 +303,16 @@ The JSON keys `konten`, `teknis`, `masalah`, `saran`, `putusan`, `detik`,
 Interpretation and tie-break:
 
 - Averages are computed from the 6 content and 5 technical dimensions; show one decimal.
-- `TAYANG` needs three conditions at once: content ≥8, all content dimensions ≥6,
-  technical ≥7.5. If content passes but technical <7.5 → `PERBAIKI`.
-- `PERBAIKI` also applies to a content dimension of 5 to <6. An exact dimension of 6
+- `PUBLISH` needs three conditions at once: content ≥8, all content dimensions ≥6,
+  technical ≥7.5. If content passes but technical <7.5 → `FIX`.
+- `FIX` also applies to a content dimension of 5 to <6. An exact dimension of 6
   still passes.
-- If two rules collide, take the stricter one: `TOLAK` > `PERBAIKI` >
-  `TAYANG`. Example: average 8.1 with one dimension 5.5 → `PERBAIKI`.
-- Number boundaries: an exact average of 8 is `TAYANG` only if all content dimensions ≥6
-  and technical ≥7.5; otherwise, `PERBAIKI`. An exact dimension of 6 passes the
-  `TAYANG` condition; an exact dimension of 5 goes to `PERBAIKI` (not `TOLAK`).
-- `putusan` may only be one of `TAYANG`, `PERBAIKI`, `TOLAK`.
+- If two rules collide, take the stricter one: `REJECT` > `FIX` >
+  `PUBLISH`. Example: average 8.1 with one dimension 5.5 → `FIX`.
+- Number boundaries: an exact average of 8 is `PUBLISH` only if all content dimensions ≥6
+  and technical ≥7.5; otherwise, `FIX`. An exact dimension of 6 passes the
+  `PUBLISH` condition; an exact dimension of 5 goes to `FIX` (not `REJECT`).
+- `putusan` may only be one of `PUBLISH`, `FIX`, `REJECT`.
 
 Storing the result:
 
@@ -332,7 +332,7 @@ Storing the result:
 | keterkaitan | 9 | | |
 | **Content average** | **8.0** | **Technical average** | **8.0** |
 
-Verdict: **TAYANG**.
+Verdict: **PUBLISH**.
 ```
 
 Example copy command (manual, not automatic):

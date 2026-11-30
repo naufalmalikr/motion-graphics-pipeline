@@ -7,17 +7,17 @@ plan still matches the narration before TTS is rendered.
 
 What is checked:
 
-1. `storyboard.md` exists and has a table with the columns `SID`, `Objek`,
-   `Aksi`, `Peran` (any order, case-insensitive).
+1. `storyboard.md` exists and has a table with the columns `SID`, `Object`,
+   `Action`, `Role` (any order, case-insensitive).
 2. Every beat row fills all four columns; SID may be a range (`S02–S05`).
 3. Every SID in the table exists in `01-research/narration.txt`. Prefixed
    narration (`S01|...`) is read per line; narration without prefixes is split
    per sentence with the same rules as stage 2.
 4. Every narration SID is covered by at least one beat.
-5. The first beat has the Hook role; the last beat has the Loop/Penutup role.
+5. The first beat has the Hook role; the last beat has the Loop/Closing role.
 6. The object in the first beat appears again in the last beat (visual loop).
 7. Beat order does not go backwards; SIDs used by more than one beat are noted.
-8. Beats are roughly detailed enough: the `Aksi` column has at least 8 words
+8. Beats are roughly detailed enough: the `Action` column has at least 8 words
    and mentions the camera/angle. This threshold is low and only a marker;
    whether the shot is really imaginable is still judged by the human at
    Gate 0.
@@ -38,7 +38,7 @@ missing, narration SID not covered, or the hook object not returning).
 
 Table schema (detailed cells, not placeholders):
 
-    | SID | Objek | Aksi | Peran |
+    | SID | Object | Action | Role |
     |---|---|---|---|
     | S01 | rice cooker | Close-up tiga perempat dari kanan, rice cooker putih di meja kayu, tombol ditekan, lampu indikator menyala, kamera menahan | Hook |
     | S02–S06 | rice cooker, panel, mangkuk | Kamera turun ke panel bawah, tutup dibuka, mangkuk dalam terangkat pelan, uap tipis naik, latar meja tetap | Mekanisme |
@@ -62,9 +62,9 @@ except ImportError:  # run directly: python scripts/check_storyboard.py
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-COLUMN_REQUIRED = ("sid", "objek", "aksi", "peran")
+COLUMN_REQUIRED = ("sid", "object", "action", "role")
 ROLE_START = "hook"
-ROLE_END = ("loop", "penutup")
+ROLE_END = ("loop", "penutup", "closing")
 
 # The detail threshold is deliberately low: it catches placeholder cells like
 # "objek utuh", not the quality of the plan. Camera must be mentioned because
@@ -72,7 +72,7 @@ ROLE_END = ("loop", "penutup")
 # the frame.
 MIN_WORD_ACTION = 8
 WORD_CAMERA_RE = re.compile(
-    r"\b(kamera|shot|angle|close|medium|wide|makro|macro|overhead|pov|"
+    r"\b(kamera|camera|shot|angle|close|medium|wide|makro|macro|overhead|pov|"
     r"dolly|orbit|pan|tilt|zoom|tracking|fokus|focus)\b",
     re.IGNORECASE,
 )
@@ -259,7 +259,7 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
     if header is None or idx is None:
         checks.append(_check(
             "adegan_tabel", "Beat table", "fail",
-            "no table with the columns SID, Objek, Aksi, Peran found",
+            "no table with the columns SID, Object, Action, Role found",
         ))
         return _report(production, storyboard_path, narration_path, strict,
                         beats, checks)
@@ -281,47 +281,47 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
 
     for number, cell in rows:
         sid_text = _cell(cell, idx["sid"])
-        object_text = _cell(cell, idx["objek"])
+        object_text = _cell(cell, idx["object"])
         sids, wrong = parse_sid_cell(sid_text)
-        action = _cell(cell, idx["aksi"])
-        # Extra columns (e.g. Kamera, Latar, Ilustrasi) count as part of the
-        # shot description so the writer is not forced to cram everything into
-        # a single cell.
+        action = _cell(cell, idx["action"])
+        # Extra columns (e.g. Camera, Background, Illustration) count as part
+        # of the shot description so the writer is not forced to cram
+        # everything into a single cell.
         used_2 = set(idx.values())
-        tambahan = [
+        extra = [
             s for i, s in enumerate(cell) if i not in used_2 and s.strip()
         ]
         beats.append({
-            "baris": number,
-            "sid_teks": sid_text,
+            "line": number,
+            "sid_text": sid_text,
             "sids": sids,
-            "sid_salah": wrong,
-            "objek_teks": object_text,
-            "objek": split_objects(object_text),
-            "aksi": action,
-            "detail": " ".join([action, *tambahan]).strip(),
-            "peran": _cell(cell, idx["peran"]),
+            "sid_wrong": wrong,
+            "object_text": object_text,
+            "objects": split_objects(object_text),
+            "action": action,
+            "detail": " ".join([action, *extra]).strip(),
+            "role": _cell(cell, idx["role"]),
         })
 
     less = [
-        f"row {b['baris']}" for b in beats
-        if not (b["sid_teks"] and b["objek_teks"] and b["aksi"] and b["peran"])
+        f"row {b['line']}" for b in beats
+        if not (b["sid_text"] and b["object_text"] and b["action"] and b["role"])
     ]
     if less:
         checks.append(_check(
             "beat_lengkap", "Beat completeness", "fail",
-            "empty SID/Objek/Aksi/Peran in " + _cut(less),
+            "empty SID/Object/Action/Role in " + _cut(less),
         ))
     else:
         checks.append(_check(
             "beat_lengkap", "Beat completeness", "ok",
-            f"{len(beats)} beats fill SID, Objek, Aksi, and Peran",
+            f"{len(beats)} beats fill SID, Object, Action, and Role",
         ))
 
     # Coarse detail: a marker, not a quality judge. The human at Gate 0 still
     # decides whether the shot is already imaginable from the sentence.
     summary_line = [
-        f"row {b['baris']} ({len(check_narration.word_list(b['detail']))} words)"
+        f"row {b['line']} ({len(check_narration.word_list(b['detail']))} words)"
         for b in beats
         if b["detail"] and len(check_narration.word_list(b["detail"])) < MIN_WORD_ACTION
     ]
@@ -339,7 +339,7 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
         ))
 
     without_camera = [
-        f"row {b['baris']}" for b in beats
+        f"row {b['line']}" for b in beats
         if b["detail"] and not WORD_CAMERA_RE.search(b["detail"])
     ]
     if without_camera:
@@ -370,11 +370,11 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
         diketahui = set(sids_narration)
         foreign: list[str] = []
         for b in beats:
-            for token in b["sid_salah"]:
-                foreign.append(f"row {b['baris']}: {token!r} is not a SID")
+            for token in b["sid_wrong"]:
+                foreign.append(f"row {b['line']}: {token!r} is not a SID")
             for sid in b["sids"]:
                 if sid not in diketahui:
-                    foreign.append(f"row {b['baris']}: {sid} not in the narration")
+                    foreign.append(f"row {b['line']}: {sid} not in the narration")
         if foreign:
             checks.append(_check(
                 "sid_beat", "Beat SID vs narration", "fail",
@@ -401,7 +401,7 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
 
         urut = {sid: i for i, sid in enumerate(sids_narration)}
         position = [
-            (b["baris"], urut[b["sids"][0]])
+            (b["line"], urut[b["sids"][0]])
             for b in beats if b["sids"] and b["sids"][0] in urut
         ]
         backward: list[str] = []
@@ -434,33 +434,33 @@ def lint_storyboard(production: Path, strict: bool = False) -> dict:
             ))
 
     if beats:
-        role_start = beats[0]["peran"].casefold()
+        role_start = beats[0]["role"].casefold()
         if ROLE_START in role_start:
             checks.append(_check(
                 "peran_awal", "First beat role", "ok",
-                f"{beats[0]['peran']!r}",
+                f"{beats[0]['role']!r}",
             ))
         else:
             checks.append(_check(
                 "peran_awal", "First beat role", warn_status(),
-                f"first beat has role {beats[0]['peran']!r}, not Hook",
+                f"first beat has role {beats[0]['role']!r}, not Hook",
             ))
 
-        role_end = beats[-1]["peran"].casefold()
+        role_end = beats[-1]["role"].casefold()
         if any(k in role_end for k in ROLE_END):
             checks.append(_check(
                 "peran_akhir", "Last beat role", "ok",
-                f"{beats[-1]['peran']!r}",
+                f"{beats[-1]['role']!r}",
             ))
         else:
             checks.append(_check(
                 "peran_akhir", "Last beat role", warn_status(),
-                f"last beat has role {beats[-1]['peran']!r}; "
-                "mark it Loop/Penutup",
+                f"last beat has role {beats[-1]['role']!r}; "
+                "mark it Loop/Closing",
             ))
 
-        object_start = {o.casefold() for o in beats[0]["objek"]}
-        object_end = {o.casefold() for o in beats[-1]["objek"]}
+        object_start = {o.casefold() for o in beats[0]["objects"]}
+        object_end = {o.casefold() for o in beats[-1]["objects"]}
         if object_start and object_end:
             same = sorted(object_start & object_end)
             if same:

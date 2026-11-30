@@ -105,7 +105,7 @@ class TestParseHistory(Base):
     def test_parse_one_line(self):
         line = (
             "| 2 | 2026-11-27 | 60.13 s | 124 | finalize | "
-            "8.0 / 7.9 (TAYANG) | film-final.mp4, x-v2.mp4 | I=-16.2 |"
+            "8.0 / 7.9 (PUBLISH) | film-final.mp4, x-v2.mp4 | I=-16.2 |"
         )
         data = jobcfg.parse_history_row(line)
         self.assertIsNotNone(data)
@@ -113,7 +113,7 @@ class TestParseHistory(Base):
         self.assertEqual(data["date"], "2026-11-27")
         self.assertEqual(data["duration"], "60.13 s")
         self.assertEqual(data["words"], "124")
-        self.assertEqual(data["score"], "8.0 / 7.9 (TAYANG)")
+        self.assertEqual(data["score"], "8.0 / 7.9 (PUBLISH)")
         self.assertEqual(data["output"], "film-final.mp4, x-v2.mp4")
         self.assertEqual(data["notes"], "I=-16.2")
 
@@ -215,20 +215,20 @@ class TestJudgeScore(Base):
         }), encoding="utf-8")
 
     def test_picks_latest_number_numerically(self):
-        self.write_judge_score(2, [8] * 6, [8] * 5, "TAYANG")
-        self.write_judge_score(10, [7] * 6, [6] * 5, "PERBAIKI")
+        self.write_judge_score(2, [8] * 6, [8] * 5, "PUBLISH")
+        self.write_judge_score(10, [7] * 6, [6] * 5, "FIX")
         self.assertEqual(
-            history.judge_score(self.root), "7.0 / 6.0 (PERBAIKI)")
+            history.judge_score(self.root), "7.0 / 6.0 (FIX)")
 
     def test_empty_if_no_judge_yet(self):
         self.assertEqual(history.judge_score(self.root), "")
 
     def test_broken_file_skipped(self):
-        self.write_judge_score(1, [8] * 6, [8] * 5, "TAYANG")
+        self.write_judge_score(1, [8] * 6, [8] * 5, "PUBLISH")
         folder = self.root / "06-output" / "judge"
         (folder / "judge-v2.json").write_text("{broken", encoding="utf-8")
         self.assertEqual(
-            history.judge_score(self.root), "8.0 / 8.0 (TAYANG)")
+            history.judge_score(self.root), "8.0 / 8.0 (PUBLISH)")
 
     def test_duration_formatted_with_comma(self):
         self.assertEqual(history.format_duration("60.1333"), "60.13 s")
@@ -236,7 +236,7 @@ class TestJudgeScore(Base):
         self.assertEqual(history.format_duration(None), "")
 
     def test_write_history_complete(self):
-        self.write_judge_score(1, [8] * 6, [9] * 5, "TAYANG")
+        self.write_judge_score(1, [8] * 6, [9] * 5, "PUBLISH")
         path, version = history.write(
             self.root, version=1, date="2026-11-27", duration="60.1333",
             words=124, changes="finalize", output="film-final.mp4",
@@ -247,7 +247,7 @@ class TestJudgeScore(Base):
         data = jobcfg.parse_history_row(self.data_lines()[0])
         self.assertEqual(data["duration"], "60.13 s")
         self.assertEqual(data["words"], "124")
-        self.assertEqual(data["score"], "8.0 / 9.0 (TAYANG)")
+        self.assertEqual(data["score"], "8.0 / 9.0 (PUBLISH)")
         self.assertEqual(data["notes"], "I=-16.2 LUFS")
 
 
