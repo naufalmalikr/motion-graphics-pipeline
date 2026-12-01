@@ -16,8 +16,10 @@ python scripts/check_narration.py --production production/<slug> --strict
 ```
 
 `--strict` fails CTA, an opening that is not a hook, and numbers with units that
-are not in `facts.md`. This script does not judge the loop; the human checks the
-loop at Gate 4. The duration figures in the script are **estimates** from
+are not in `facts.md`. The structure check (`sentence 1 = known fact,
+sentence 2 = hook question, last sentence hangs`) is a **warning**, not a fail;
+the human judges whether the fact is really familiar and whether the loop lands
+at Gate 4. The duration figures in the script are **estimates** from
 words/pace, not render output.
 
 ---
@@ -45,26 +47,32 @@ TASK:
    answered completely in 60 seconds.
 
 3. WRITE 150-158 WORDS OF NARRATION for a 60-second film. Structure:
-   - HOOK (1-2 sentences, first 8 words at most): pick one of
-     (a) a "kok bisa / kenapa / gimana caranya" question about a concrete object,
-     (b) an experience the viewer has had, (c) "bayangkan jika ...".
-     Not a title, not a greeting.
-   - CAUSE (2-3 sentences): why this happens. One technical term per sentence,
-     explained immediately.
-   - MECHANISM (2-3 sentences): how the parts work. Name the real parts and
-     real numbers if available.
+   - KNOWN FACT (sentence 1, first 8 words at most): a daily-life fact the
+     audience already knows. State it casually, no question, no number. This
+     sentence is the loop target: the last sentence must point back to it.
+   - HOOK QUESTION (sentence 2): the one core question, immediately after the
+     fact. It may compare the object to something familiar. Exactly one
+     question mark in the whole narration.
+   - MATERIAL + ANSWER (6-10 sentences): answer the question. Start with the
+     mismatch, then the mechanism and real part names. One technical term per
+     sentence, explained in that same sentence. Numbers only if they explain scale.
    - EFFECT (1 sentence): the end result.
-   - LOOP (1 sentence): reframe "bukan X, tapi Y", then connect back to the
-     object in the hook. Must join smoothly to the first sentence.
+   - CODA (1 sentence, optional): a related everyday case that leads naturally
+     to the loop.
+   - HANGING LOOP (last sentence): deliberately incomplete, e.g. End with "..."
+     or a dash, not a full stop. The first sentence completes it when the film loops.
 
 STYLE:
 - One object, one mechanism. Do not make a list of facts.
+- Casual, conversational Bahasa Indonesia: gak, kayak, bikin, cuma, pas,
+  biar, ngatur, nurunin, nyimpen. It should sound like a smart friend, not a
+  textbook.
 - Short-long rhythm: every 2-3 explanatory sentences, insert one short sentence
   (<=8 words). Explanatory sentences are usually 10-15 words, 18 words max.
-- Cause-effect connectives: karena, ketika/saat, sehingga, tapi.
+- Cause-effect connectives: karena, pas, bikin, jadi, tapi.
 - Real part names matter more than numbers. At most 1-2 numbers per narration,
   and only if the number is surprising or explains scale.
-- Impersonal, confident tone. No "sangat", "banget", "sekali".
+- Confident, not stiff. No "sangat", "banget", "sekali".
 
 HARD RULES:
 - No "hai guys", "jadi gini", "oke", "nah". Get to the point.
@@ -72,7 +80,8 @@ HARD RULES:
   no brand names. Use neutral words: dibongkar, dibuka, dijelaskan.
 - Every technical term is explained in the same sentence.
 - No follow/like request inside the narration.
-- Active verbs, complete sentences.
+- Active verbs. The last sentence is the one exception: it is a fragment that
+  hangs on purpose.
 
 REPLY with the format:
 
@@ -82,7 +91,8 @@ REPLY with the format:
 | ... | ... | RESMI/MEDIA/DIMODELKAN | ... |
 
 ## NARRATION
-<narration, 150-158 words for 60 seconds, one paragraph, in Bahasa Indonesia>
+<narration, 150-158 words for 60 seconds, one sentence per line with S01|,
+S02|, ... in Bahasa Indonesia; the last line ends with "...">
 
 ## TTS SPELLING
 ```json
@@ -114,13 +124,17 @@ You are a strict editor. This is the narration for a 60-second video:
 
 Check it, and reply with the list of violations ONLY (if none, write "clean"):
 
-1. Are there filler words? (jadi gini, nah, oke, guys, sangat, banget, sekali)
-2. Is there a technical term that is NOT explained in the same sentence?
-3. Is there a sentence > 18 words?
-4. Is there a number without a unit?
-5. Is there a claim without a checkable source?
-6. How many words? (150-158 for 60 seconds; hard fail >165)
-7. Can the last sentence be joined to the first sentence?
+1. Is sentence 1 a daily-life fact the audience already knows (not a question)?
+2. Is sentence 2 the one core question (ends with "?")?
+3. Is there exactly one question in the whole narration?
+4. Does the last sentence hang (ends with "..." or a dash) and is it completed
+   by sentence 1 when the film loops?
+5. Are there filler words? (jadi gini, nah, oke, guys, sangat, banget, sekali)
+6. Is there a technical term that is NOT explained in the same sentence?
+7. Is there a sentence > 18 words (except the hanging last fragment)?
+8. Is there a number without a unit?
+9. Is there a claim without a checkable source?
+10. How many words? (150-158 for 60 seconds; hard fail >165)
 
 Reply format:
 - [number] problematic sentence → suggested fix

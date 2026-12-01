@@ -181,6 +181,52 @@ class TestNarrationCheck(unittest.TestCase):
         self.assertNotIn("Satu", detail)
         self.assertEqual(report["metrics"]["important_numbers_missing"], 1)
 
+    def test_structure_fact_question_hanging_loop_ok(self):
+        text = (
+            "HP low batt bikin kita panik nyari charger. "
+            "Tapi kenapa HP butuh charger, gak bisa dicolok langsung kayak lampu? "
+            "Baterai butuh arus DC, listrik rumah arus AC. "
+            "Kalau charger dan powerbank sama-sama gak ada, siap-siap..."
+        )
+        report = check_narration.lint_text(
+            text, mode="strict", use_prefix=True
+        )
+
+        self.assertEqual(check(report, "struktur_narasi")["status"], "ok")
+        self.assertEqual(report["verdict"], "PASS")
+        self.assertEqual(report["exit_code"], 0)
+
+    def test_structure_question_first_is_warning_not_fail(self):
+        text = (
+            "Kenapa HP butuh charger? "
+            "Baterai butuh arus DC, listrik rumah arus AC. "
+            "Charger mengubah arus, lalu baterai terisi."
+        )
+        report = check_narration.lint_text(
+            text, mode="strict", use_prefix=True
+        )
+        structure = check(report, "struktur_narasi")
+
+        self.assertEqual(structure["status"], "warn")
+        self.assertIn("sentence 1 is a question", structure["detail"])
+        self.assertIn("sentence 2 is not a question", structure["detail"])
+        self.assertIn("does not hang", structure["detail"])
+        self.assertEqual(report["verdict"], "PASS")
+        self.assertEqual(report["exit_code"], 0)
+
+    def test_comment_lines_are_ignored(self):
+        text, prefix = check_narration.parse_narration(
+            "# a comment that must not be spoken\n"
+            "S01|Satu dua.\n"
+            "# another comment\n"
+            "S02|Tiga empat."
+        )
+
+        self.assertTrue(prefix)
+        self.assertEqual(
+            check_narration.word_list(text), ["Satu", "dua", "Tiga", "empat"]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

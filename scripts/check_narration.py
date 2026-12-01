@@ -3,9 +3,11 @@
 
 Checks the production narration against the rules in AGENTS.md: word count,
 duration estimate, syllables, CTA, opening, long sentences, numbers vs
-facts.md, questions, source labels, and the forbidden brand word. The caption
-is checked too when `BRAND_GUARD=1`. Loop is NOT checked automatically; that is
-the human's job at Gate 4.
+facts.md, questions, source labels, the forbidden brand word, and the new
+structure (sentence 1 = known fact, sentence 2 = hook question, last sentence
+= hanging loop). The structure check is a WARN, not a FAIL: whether the fact is
+really familiar and whether the loop lands is the human's job at Gate 0/Gate 4.
+The caption is checked too when `BRAND_GUARD=1`.
 
 Examples:
     python scripts/check_narration.py --production production/<slug>
@@ -125,7 +127,7 @@ def parse_narration(raw: str) -> tuple[str, bool]:
     use_prefix = False
     for line in raw.splitlines():
         text_2 = line.strip()
-        if not text_2:
+        if not text_2 or text_2.startswith("#"):
             continue
         m = PREFIX_RE.match(text_2)
         if m:
@@ -426,6 +428,61 @@ def lint_text(
         status = "ok"
         detail = f"first {OPENING_WORD} words go straight in, no greeting/filler"
     checks.append(_check("pembuka", "Opening is not a hook", status, detail))
+
+    # 5b. Narration structure (new contract): sentence 1 is a known daily
+    # fact, sentence 2 is the one hook question, and the last sentence is a
+    # hanging fragment completed by sentence 1 on loop. This is a warning, not
+    # a fail: the first sentence's "known fact" quality is a human judgement.
+    if use_prefix and len(sentence) >= 3:
+        # `split_sentences` strips the terminal punctuation; keep it here so
+        # the hook question can be checked.
+        raw_sentences = [
+            part.strip()
+            for part in re.split(r"(?<=[.!?])\s+", text.strip())
+            if part.strip()
+        ]
+        question_marks = text.count("?")
+        first_is_question = raw_sentences[0].endswith("?")
+        second_is_question = raw_sentences[1].endswith("?")
+        last_hangs = text.rstrip().endswith(("...", "…", "—", "–"))
+        problems = []
+        if first_is_question:
+            problems.append("sentence 1 is a question; start with a known fact")
+        if not second_is_question:
+            problems.append(
+                "sentence 2 is not a question; put the hook question there"
+            )
+        if question_marks != 1:
+            problems.append(
+                f"{question_marks} question marks; use exactly one (sentence 2)"
+            )
+        if not last_hangs:
+            problems.append(
+                "last sentence does not hang; end it with '...' or a dash"
+            )
+        if problems:
+            checks.append(_check(
+                "struktur_narasi",
+                "Narration structure",
+                "warn",
+                "; ".join(problems)
+                + " (sentence 1 = known fact, sentence 2 = hook question, "
+                  "last = hanging loop)",
+            ))
+        else:
+            checks.append(_check(
+                "struktur_narasi",
+                "Narration structure",
+                "ok",
+                "sentence 1 fact, sentence 2 hook question, last sentence hangs",
+            ))
+    else:
+        checks.append(_check(
+            "struktur_narasi",
+            "Narration structure",
+            "info",
+            "skipped (needs S01| prefixes and at least 3 sentences)",
+        ))
 
     # 6. Long sentences
     length = []

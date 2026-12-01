@@ -124,14 +124,14 @@ The narration contract is in `prompts/NARRATION.md`. The narration is a contract
 
 | # | Stage | Content |
 |---|---|---|
-| 1 | **One question** | One question that can be answered fully in ~60 seconds; approved by the human before writing. |
-| 2 | **3-second hook** | A concrete moment the viewer has experienced; name the sound if there is one. Not a title, greeting, or logo. |
+| 1 | **Known fact + one question** | Sentence 1 is a daily-life fact the audience already knows; sentence 2 is the one core question that can be answered fully in ~60 seconds. The human approves both before writing. |
+| 2 | **Fact + question hook** | The first 3 seconds state the familiar fact, then ask the question. Concrete, casual, maybe compare the object to something familiar. Not a title, greeting, or logo. |
 | 3 | **Cause** | Why it happens. One technical term per sentence, explained in that same sentence. |
 | 4 | **Mechanism/numbers** | How the parts work; real numbers and real part names. Every number must be in `facts.md`. |
 | 5 | **Effect/punchline** | The end result, one sentence. This is what the viewer remembers. |
-| 6 | **Loop + caption** | The last sentence connects to the first. Visual loop: the hook object returns in the last beat (`01-research/storyboard.md`). Karaoke caption follows `words.json`; posting caption: hook → explanation → question → hashtag. |
+| 6 | **Hanging loop + caption** | The last sentence is deliberately incomplete and is completed by sentence 1 when the film loops. Visual loop: the hook object returns in the last beat (`01-research/storyboard.md`). Karaoke caption follows `words.json`; posting caption: fact → question → explanation → coda → hashtag. |
 
-No "hai guys", "jadi gini", "oke", "nah"; no "sangat", "sekali", "banget"; short sentences; no CTA in the narration/film.
+Casual tone: "gak", "kayak", "bikin", "cuma", "pas", "biar", "ngatur", "nurunin". No "hai guys", "jadi gini", "oke", "nah"; no "sangat", "sekali", "banget"; short sentences; no CTA in the narration/film.
 
 ## 5. Hard rules
 
@@ -139,6 +139,7 @@ No "hai guys", "jadi gini", "oke", "nah"; no "sangat", "sekali", "banget"; short
 |---|---|
 | Final duration | **58–62 s**. **>65 s = fail**; fix it, do not publish. |
 | Narration | **150–158 words**. **>165 words = fail**. |
+| Narration structure | Sentence 1 = a daily-life fact the audience already knows; sentence 2 = the one core question; middle = cause + mechanism + answer; effect; last sentence = a hanging fragment completed by sentence 1 on loop. Casual tone (`gak`, `kayak`, `bikin`), but no `sangat`/`sekali`/`banget`. Checked by `check_narration.py` (warning) and the human at Gate 0. |
 | Brand word | **The word "bedah" and its derivatives are forbidden** in the narration, caption, overlay labels, cover, and 3D text for productions (`BRAND_GUARD=1`). Use neutral words: dibongkar, dibuka, dijelaskan. |
 | 3D model | The main object must come from an open-source model (CC0/CC BY/Public Domain) when available; primitives only for sets, text, and graphics. Metadata in `01-research/models.json`; credit is added to the caption automatically. |
 | Karaoke caption | Max **6 words / 34 characters per block**. Do not change the style (`cards`/`phrases` are forbidden). A block never crosses a sentence. Unspoken word bronze `#a97142`, spoken word gold `#e8b923`, 6 px obsidian outline. |

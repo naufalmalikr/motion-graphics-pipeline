@@ -70,6 +70,8 @@ python3 -m venv .venv
 |---|---|
 | Final duration | 58–62 s; **>65 s fails** |
 | Narration | 150–158 words; **>165 words fails** |
+| Narration structure | sentence 1 = a known daily-life fact; sentence 2 = the one core question; last sentence = a hanging fragment completed by sentence 1 on loop |
+| Tone | casual Bahasa Indonesia (`gak`, `kayak`, `bikin`, `cuma`, `pas`); no `sangat`/`sekali`/`banget` |
 | Format | 1080×1920, 30 fps, H.264, AAC audio 48 kHz |
 | Loudness | −16 LUFS ±1; true peak ≤ −1.5 dBTP |
 | Caption | karaoke, max 6 words / 34 characters per block |

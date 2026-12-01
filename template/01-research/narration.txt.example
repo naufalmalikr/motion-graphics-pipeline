@@ -1,7 +1,6 @@
 # Narration is written in Bahasa Indonesia; only these comment lines are English.
+# Structure: sentence 1 = daily-life fact; sentence 2 = the one core question;
+# middle = material + answer; last = a hanging fragment completed by sentence 1.
 # Format: one sentence per line. The prefix S01|, S02|, ... is optional.
 # Without a prefix, the text is split per sentence (. ? !) and IDs are made automatically.
 # Comment lines starting with # are ignored. Paragraphs without an ID are also supported.
-S01|Tanpa listrik, tanpa internet, kok PDAM tahu kamu pakai berapa kubik?
-S02|Di atas baling-baling ada magnet yang memutar magnet kedua, tembus dinding.
-S03|Roda gigi menerjemahkan putaran jadi angka, jadi meteran tahu tanpa tersambung ke mana-mana.

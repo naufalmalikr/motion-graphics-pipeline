@@ -55,6 +55,7 @@ flowchart LR
 |---|---|---|
 | Final duration | **58–62 s** | **>65 s = FAIL**. 62–65 = WARN, not PASS. |
 | Narration | **150–158 words** | **>165 = FAIL**; 140–149 and 159–165 = WARN in `check_narration.py` but still outside the target. |
+| Narration structure | sentence 1 = known daily fact; sentence 2 = the one core question; last sentence = a hanging fragment completed by sentence 1 | `check_narration.py` WARN, read at Gate 0; the human judges whether the fact is familiar and the loop lands. |
 | Karaoke caption | max **6 words / 34 characters** | Checked at build and Gate 3, not a separate numeric gate. |
 | Loudness | **−16 LUFS ±1** | `qa_final.py` ±1 LU; `06_finalize.sh` tighter ±0.5 LU. |
 | True peak | **≤ −1.5 dBTP** | Above the limit = FAIL; fix the source, do not raise the threshold. |
@@ -65,7 +66,7 @@ flowchart LR
 | Audio | default: no music, label SFX + punchline (`SFX_DEFAULT=1`); music is opt-in | `music.gain_db` max **−18 dB**; assets are not committed; a missing SFX anchor = hard failure. |
 | Narrator | one voice, one request | Max 2 takes without approval. |
 
-Note: `check_narration.py` hard-fails words >165 and estimated duration >65 s; `--strict` also fails CTA/opening/numbers without a source. The contract stays 150–158 words and 58–62 s; do not use the script thresholds as permission. Target pace ~154 WPM (edge-tts `--rate +15%`).
+Note: `check_narration.py` hard-fails words >165 and estimated duration >65 s; `--strict` also fails CTA/opening/numbers without a source. The structure check (fact → question → hanging loop) is a WARN, not a fail. The contract stays 150–158 words and 58–62 s; do not use the script thresholds as permission. Target pace ~154 WPM (edge-tts `--rate +15%`).
 
 ## 4. Gates and exit codes
 

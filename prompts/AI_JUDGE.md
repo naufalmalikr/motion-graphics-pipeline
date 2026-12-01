@@ -364,10 +364,10 @@ python3 -m json.tool "$PROD/06-output/judge/judge-v$N.json" > /dev/null \
 Run this before sending data to the Version 4 judge. If one point is missing,
 write it in `masalah`; do not let the judge invent it.
 
-- [ ] **The first 3-second hook** has a concrete situation + sound, not a title/logo.
+- [ ] **The first 3 seconds** state a daily-life fact the audience knows, then ask the one core question; not a title/logo.
 - [ ] **One question** is answered completely; no dangling side stories.
 - [ ] **Technical terms** are explained in the same sentence where they appear.
 - [ ] **All numbers** are in `facts.md` with the label RESMI/MEDIA/DIMODELKAN.
 - [ ] **The caption does not cover the object** and stays in the safe area (check `caption-crops.jpg`).
-- [ ] **The loop connects**: the last sentence can be joined to the first sentence.
+- [ ] **The loop connects**: the last sentence hangs and is completed by the first sentence.
 - [ ] **Loudness** −16 LUFS ±1 and true peak ≤ −1.5 dBTP (from `qa-final.json`).

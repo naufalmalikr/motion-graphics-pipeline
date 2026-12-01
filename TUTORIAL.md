@@ -182,10 +182,11 @@ Narration:
 
 - 150–158 words; hard fail >165.
 - One sentence per line, prefix `S01|`, `S02|`, …; `#` comments are ignored. Without a prefix, SIDs are generated automatically from `. ? !`.
-- One question; 3-second hook; cause; mechanism/numbers; effect; loop.
-- Short sentences, one technical term per sentence.
+- Structure: sentence 1 = a daily-life fact the audience already knows; sentence 2 = the one core question; middle = cause + mechanism + answer; effect; last sentence = a deliberately hanging fragment that sentence 1 completes on loop.
+- Casual tone: `gak`, `kayak`, `bikin`, `cuma`, `pas`, `biar`, `ngatur`, `nurunin`. No `sangat`, `sekali`, `banget`.
+- Short sentences, one technical term per sentence. The hanging last sentence is the exception: it is a fragment.
 - No greetings, filler, empty superlatives, CTA.
-- Posting caption: hook → 1–2 explanation sentences → question → hashtag.
+- Posting caption: fact → question → explanation → coda → hashtag.
 
 `spelling.json` maps written text → what is spoken:
 
@@ -195,7 +196,7 @@ Narration:
 
 `labels.json`: `text`, `anchor` (`S02`, `S02 komponen`, a phrase, or `END`), optional `anchor_end`/`duration`, `offset` (|offset| ≤ 0.3), `style` (`chip/headline`), optional `area`. A number in a label must be in `facts.md`.
 
-`storyboard.md`: a table of visual beats. Required columns `SID`, `Object`, `Action`, `Role`; extra columns such as `Camera`, `Background`, `Illustration`, `Motion` also count as shot description. SIDs may be ranges (`S02–S06`). The first beat is `Hook`, the last is `Loop`/`Closing` (or `Penutup`), and the object in the first beat must appear again in the last beat — that is what forces a visual loop, not just a sentence loop.
+`storyboard.md`: a table of visual beats. Required columns `SID`, `Object`, `Action`, `Role`; extra columns such as `Camera`, `Background`, `Illustration`, `Motion` also count as shot description. SIDs may be ranges (`S02–S06`). The first beat is `Hook` (it visualizes the known fact and the question), the last is `Loop`/`Closing` (or `Penutup`), and the object in the first beat must appear again in the last beat — that is what forces a visual loop, not just a sentence loop.
 
 Beats must be detailed, not placeholders. For each beat write: what object appears, how it moves, what the illustration looks like, which part moves, where the camera is and where it moves, and what objects surround it. The standard: a human at Gate 0 can already picture the frame without asking. `check_storyboard.py --strict` checks SIDs against the narration, coverage of all SIDs, beat order, the hook object coming back, and flags beats whose description is under 8 words or does not mention the camera. `loop_pose` (warning) requires the last beat to mention the camera/pose returning to the first frame — the same object alone is not enough for the seam. Those thresholds are rough markers, not a quality guarantee. This plan is the director's intent, not code: `scene.py` still translates it.
 
@@ -592,12 +593,13 @@ Creative time (new scene, overlay, narration iteration) can add several hours. "
 
 ## 16. Output standard
 
-1. 3-second hook: sound + situation, not a title/logo.
+1. Fact + question hook in the first 3 seconds: a daily-life fact, then the core question; not a title/logo.
 2. One question, answered fully; drop side stories.
-3. Images follow the words; labels appear exactly when the name is spoken.
-4. Real numbers + sources.
-5. Calm camera; one slow move.
-6. Consistent color across all films.
+3. The last sentence hangs and is completed by the first sentence on loop.
+4. Images follow the words; labels appear exactly when the name is spoken.
+5. Real numbers + sources.
+6. Calm camera; one slow move.
+7. Consistent color across all films.
 
 No excessive transitions, particles, motion blur, or dramatic music.
 

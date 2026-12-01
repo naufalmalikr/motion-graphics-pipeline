@@ -44,9 +44,10 @@ Meaning of each column:
 
 | SID | Object | Action | Camera | Background | Role |
 |---|---|---|---|---|---|
-| S01 | benda | Benda utuh di tengah; tangan mendekat dan menekan satu tombol; lampu indikator menyala; tidak ada bagian lain yang bergerak | Close-up tiga perempat dari kanan, kamera menahan | meja kayu, latar gelap polos, alat lain di sekitarnya samar | Hook |
-| S02 | benda, panel | Panel depan dibuka ke samping; bagian dalam terlihat; satu komponen naik pelan lalu berhenti; garis ilustrasi menandai jalur di dalam | Kamera turun sedikit dan mendekat ke panel | meja kayu, alat lain samar di belakang | Mekanisme |
-| S03 | benda, panel | Panel menutup kembali; komponen turun; benda kembali utuh dan diam seperti frame pertama | Kamera kembali ke posisi awal, menahan | meja kayu, latar gelap polos | Loop |
+| S01 | benda, charger, meja | Benda utuh di tengah meja; charger tergeletak belum tersambung; satu ikon merah berdenyut di layar; kamera menahan dekat | Close-up tiga perempat dari kanan, kamera menahan | meja kayu, latar gelap polos, alat lain di sekitarnya samar | Hook |
+| S02 | benda, panel, lampu | Kamera mundur: panel depan terbuka ke samping, lampu meja di kiri menyala dan tersambung langsung; tanda tanya bronze melayang di antara keduanya | Medium dua sisi, kamera mundur pelan | meja kayu, alat lain samar di belakang | Hook |
+| S03 | benda, panel, komponen | Kamera turun ke panel: satu komponen naik pelan lalu berhenti; garis ilustrasi menandai jalur di dalam; komponen lain diam | Kamera turun sedikit dan mendekat ke panel | meja kayu, alat lain samar di belakang | Sebab |
+| S04 | benda, panel | Panel menutup kembali; komponen turun; benda kembali utuh dan diam seperti frame pertama; kamera menahan tepat di pose awal | Kamera kembali ke posisi awal, menahan | meja kayu, latar gelap polos | Loop |
 
 `check_storyboard.py` flags a beat whose description is under 8 words or does
 not mention a camera/angle. That is a coarse marker, not a guarantee: whether

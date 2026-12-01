@@ -70,6 +70,11 @@ The three most common patterns:
 What it does not do: explain the topic, name the channel, ask for a follow, or
 open with a statistical number.
 
+The reference set often opens with a question; the pipeline now puts a
+familiar daily-life fact in sentence 1 and the one core question in sentence 2.
+The last sentence is a hanging fragment that sentence 1 completes when the film loops.
+This is a deliberate change from the reference pattern, not a description of it.
+
 ### 3.2 Body: one mechanism, a chain of cause
 
 - One object, one question. No "5 facts" list.
@@ -119,11 +124,11 @@ matter more than number density.
 
 | Taken | Not taken |
 |---|---|
-| 3-second hook with a concrete experience/question | Reference sentences, titles, and jokes |
+| Fact + question hook (known fact first, question second) | Reference sentences, titles, and jokes |
 | One object, one mechanism, a chain of cause | Sensational/medical claims without a source |
 | Real part names | Reference numbers and facts without re-checking |
 | Short–long–short rhythm | 65–88 second duration |
-| "bukan X, tapi Y" reframe closing | Endings that dangle on a specification |
+| Hanging closing completed by the first sentence | Endings that dangle on a specification |
 | Pace 145–160 WPM | Pace 175 WPM (too fast for technical terms) |
 | Object title + curiosity | Clickbait that promises something false |
 
@@ -132,6 +137,9 @@ matter more than number density.
 ## 5. Adaptation to a 58–62 second film
 
 - 150–158 words for 58–62 seconds; pace **2.57 words/second** (154 WPM).
+- Structure: sentence 1 = known daily fact; sentence 2 = the one core
+  question; middle = cause + mechanism + answer; last = a hanging fragment
+  completed by sentence 1 on loop.
 - Measured with edge-tts `id-ID-ArdiNeural --rate +15%`: the 150-word sample
   narration becomes **58.34 seconds**. 158 words is about 61.4 seconds.
 - `NARRATION.md`, `check_narration.py`, `AGENTS.md`, and `04_tts_align.py` have
