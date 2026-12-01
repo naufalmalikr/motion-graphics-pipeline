@@ -28,11 +28,23 @@ class TestMetallicPalette(unittest.TestCase):
     def test_color_token_aliases(self):
         self.assertEqual(oe.GROUND, oe.SILVER)
         self.assertEqual(oe.INK, oe.OBSIDIAN)
-        # The karaoke spoken-word alias is bronze: read words recede, they do
-        # not get brighter. GOLD_BRIGHT is only for .headline .hl / .stamp.
-        self.assertEqual(oe.HL, oe.BRONZE)
-        self.assertEqual(oe.HL, "#a97142")
+        # The karaoke spoken-word alias is gold: a read word lights up.
+        # GOLD_BRIGHT is only for .headline .hl / .stamp.
+        self.assertEqual(oe.HL, oe.GOLD)
+        self.assertEqual(oe.HL, "#e8b923")
         self.assertEqual(oe.HOT, oe.BRONZE)
+
+    def test_caption_role_constants(self):
+        # Permanent contract: bronze = not yet spoken, gold = spoken.
+        self.assertEqual(oe.CAPTION_UNSPOKEN, oe.BRONZE)
+        self.assertEqual(oe.CAPTION_UNSPOKEN, "#a97142")
+        self.assertEqual(oe.CAPTION_SPOKEN, oe.GOLD)
+        self.assertEqual(oe.CAPTION_SPOKEN, "#e8b923")
+        caption = oe.base_css()[oe.base_css().index(".caption {"):]
+        caption = caption[:caption.index("}")]
+        self.assertIn("color:var(--caption-unspoken)", caption)
+        self.assertIn("--caption-unspoken: #a97142", oe.base_css())
+        self.assertIn("--caption-spoken: #e8b923", oe.base_css())
 
 
 
@@ -46,7 +58,7 @@ class TestMetallicCSS(unittest.TestCase):
         self.assertIn("background:none", block.replace(" ", ""))
         self.assertNotIn("border-radius", block)
         self.assertNotIn("box-shadow", block)
-        self.assertIn("var(--gold)", block)
+        self.assertIn("var(--caption-unspoken)", block)
         self.assertIn("-webkit-text-stroke", block)
         self.assertIn("var(--obsidian)", block)
         self.assertIn("paint-order: stroke fill", " ".join(block.split()))

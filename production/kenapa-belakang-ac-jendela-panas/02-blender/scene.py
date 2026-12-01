@@ -7,7 +7,7 @@ Primitives, materials, camera, visibility, render, and dump live in
 
 Staging
 -------
-Cream studio diorama: a window-frame section (two wall stubs, head, sill) with
+Bright silver studio diorama: a window-frame section (two wall stubs, head, sill) with
 the AC unit sitting in the opening. Indoor vent faces -Y, outdoor fan +Y.
 
 `ortho_scale` is the VISIBLE HEIGHT in this portrait frame (1080×1920), so a
@@ -43,7 +43,7 @@ for _parent in [FILE.parent, *FILE.parent.parents]:
 else:
     raise SystemExit("ERROR: scripts/scene_kit.py not found.")
 
-from scene_kit import run  # noqa: E402
+from scene_kit import COL_BG, run  # noqa: E402
 
 
 # ------------------------------------------------------------
@@ -161,19 +161,46 @@ def _curve(kit, name, points, radius, material):
     return obj
 
 
-def _round(points, samples=4):
-    """Round the corners of a polyline (quadratic blend) for pipe runs."""
-    out = [points[0]]
-    for a, b, c in zip(points, points[1:], points[2:]):
-        p0, p1, p2 = Vector(a), Vector(b), Vector(c)
-        for i in range(1, samples):
-            t = i / samples
-            u = 1.0 - t
+def _flow(kit, name, point, direction, material, length=0.058,
+          radius=0.020):
+    """An arrowhead lying on the pipe, pointing along `direction`.
+
+    Position and direction are given in world space on purpose. Deriving them
+    from a fraction of the run put the cone on a bend, and a wide base read as
+    a funnel coupling instead of an arrowhead. Kept close to the tube diameter
+    so it sits on the pipe rather than on top of it.
+    """
+    vec = Vector(direction).normalized()
+    rot = vec.to_track_quat("Z", "Y").to_euler()
+    return _cone(kit, name, tuple(point), tuple(rot), material, length, radius)
+
+
+def _spline(points, samples=10):
+    """Catmull-Rom through the control points: smooth copper tubing.
+
+    Straight segments joined by short arcs read as a faceted kink at render
+    size; sampling a Catmull-Rom curve gives a continuous tangent, which is
+    what a pipe looks like.
+    """
+    pts = [Vector(p) for p in points]
+    if len(pts) < 3:
+        return [tuple(p) for p in pts]
+    # duplicate the ends so the curve passes through the first/last point
+    ext = [pts[0] - (pts[1] - pts[0])] + pts + [pts[-1] + (pts[-1] - pts[-2])]
+    out = []
+    for i in range(len(ext) - 3):
+        p0, p1, p2, p3 = ext[i], ext[i + 1], ext[i + 2], ext[i + 3]
+        steps = samples if i < len(ext) - 4 else samples + 1
+        for s in range(steps):
+            t = s / samples
+            t2, t3 = t * t, t * t * t
             out.append(tuple(
-                u * u * p0[k] + 2 * u * t * p1[k] + t * t * p2[k]
+                0.5 * ((2 * p1[k])
+                       + (-p0[k] + p2[k]) * t
+                       + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
+                       + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)
                 for k in range(3)
             ))
-    out.append(points[-1])
     return out
 
 
@@ -222,9 +249,11 @@ def build(kit, ktx):
     cues = ktx.cues
 
     # --- palette ---------------------------------------------------------
-    m_wall = kit.material("wall", (0.905, 0.885, 0.848), 0.84)
-    m_trim = kit.material("trim", (0.690, 0.665, 0.630), 0.70)
-    m_floor = kit.material("floor", (0.735, 0.716, 0.680), 0.72)
+    # Bright silver studio set (#e9ebee). The wall is emissive so every
+    # camera angle reads the same flat silver as the world; a diffuse wall
+    # clipped to white in the indoor close-up where the key light hits it.
+    m_wall = kit.emission("wall", COL_BG, 1.566)
+    m_trim = kit.material("trim", (0.640, 0.655, 0.680), 0.70)
     m_body = kit.material("body", (0.520, 0.545, 0.590), 0.32, metallic=0.55)
     m_cage = kit.material("cage", (0.245, 0.262, 0.290), 0.26, metallic=0.80)
     m_dark = kit.material("dark", (0.040, 0.045, 0.055), 0.44, metallic=0.30)
@@ -235,29 +264,28 @@ def build(kit, ktx):
     m_vent = kit.material("vent", (0.615, 0.605, 0.585), 0.46, metallic=0.25)
     m_pedestal = kit.material("pedestal", (0.470, 0.455, 0.432), 0.62)
     m_tray = kit.material("tray", (0.520, 0.515, 0.505), 0.50, metallic=0.35)
-    # The cyclorama is emissive so it reads as an evenly lit studio wall
-    # whatever the key/fill/rim do; its strength is matched to the floor
-    # value by measuring the render (see BACKDROP_STRENGTH).
-    # Flat cream backdrop: emissive so the studio walls never fall into a
-    # lighting gradient. With plain diffuse walls the unlit upper part read as
-    # a grey horizon band even though no geometry edge was there.
-    m_back = kit.emission("backdrop", (0.872, 0.854, 0.820), 1.18)
-    m_furn = kit.material("furniture", (0.380, 0.365, 0.340), 0.70)
+    # A single neutral floor-shadow strip under the unit. It is a prop, not
+    # the backdrop; the wall and world carry the silver.
+    m_furn = kit.material("furniture", (0.400, 0.400, 0.400), 0.70)
 
     m_blue = kit.emission("blue", (0.10, 0.36, 0.95), 1.8)
     m_orange = kit.emission("orange", (0.97, 0.28, 0.05), 1.8)
     m_heat = kit.emission("heat", (0.97, 0.44, 0.10), 0.75)
     m_cold = kit.emission("cold", (0.22, 0.52, 1.00), 0.75)
+    # Arrowheads on the refrigerant runs. Obsidian reads as ink on both the
+    # blue and the orange tube and stays visible against the silver bench;
+    # white-on-silver and same-colour-on-pipe both made the arrow disappear.
+    m_flow = kit.material("flow", (0.090, 0.100, 0.120), 0.42, metallic=0.20)
 
-    # Flat cream air, no backdrop geometry: an orthographic camera against a
+    # Flat silver air, no backdrop geometry: an orthographic camera against a
     # uniform world renders a flat background with no horizon. A floor plane, a
     # cyclorama, a dome, and studio walls were each tried and each left a
     # visible band or seam.
     #
-    # The strength below is a measured calibration, not a guess: at exposure
-    # -0.72 the set wall renders around (251, 243, 229), so the world is raised
-    # to 1.48 to land on the same cream. Re-measure if exposure changes.
-    kit.world((0.925, 0.905, 0.855), 1.48)
+    # The strength is a measured calibration, not a guess: exposure -0.72
+    # multiplies linear light by 2**-0.72 = 0.607, so COL_BG needs a 1.647
+    # world strength to reach #e9ebee on screen. Re-measure if exposure changes.
+    kit.world(COL_BG, 1.647)
 
     # --- window-frame section (diagram, not a full wall) -----------------
     wall = []
@@ -319,7 +347,12 @@ def build(kit, ktx):
 
     closed = [*wall, *trim, *mesh_objs, *vent, ref.root]
 
-    # --- cutaway shell: a primitive tray + a lifting lid ------------------
+    # The cutaway opens on a hard camera cut, not on a lift. The old lifting
+    # lid needed 1.6 s to clear frame, and for most of that time a 1.18 m slab
+    # hung across the top of the shot — it read as a second, floating prop and
+    # it covered the evaporator header the first pipe run leaves from. With a
+    # cut, the cutaway simply starts open: no lid, nothing to remove.
+    Z = 1.30               # centre line of the parts
     unit_w = hi[0] - lo[0]
     unit_d = hi[1] - lo[1]
     tray_h = 0.34
@@ -328,11 +361,6 @@ def build(kit, ktx):
         (0.0, 0.0, UNIT_Z + 0.01), 0.020,
         m_tray, m_tray, open_front=True)
 
-    lid_h = 0.075
-    lid = kit.cube((unit_w, unit_d, lid_h),
-                   (0.0, 0.0, UNIT_Z + 0.02 + 0.30), m_body, bevel=0.010)
-    lid.name = "cut_lid"
-
     # --- cutaway set -----------------------------------------------------
     pedestal = kit.cube((1.30, 0.66, 0.05),
                         (0.0, 0.0, UNIT_Z - 0.03), m_pedestal)
@@ -340,7 +368,6 @@ def build(kit, ktx):
 
     # Internals are laid out left→right across the open bowl so one frontal
     # camera can pan from part to part and the viewer reads the cycle.
-    Z = 1.30               # centre line of the parts
     internals = []
 
     def fin_stack(x0, width, count, mat, y=0.0, height=0.16, thick=0.008,
@@ -355,8 +382,8 @@ def build(kit, ktx):
 
     # evaporator (left)
     fin_stack(-0.47, 0.26, 15, m_fin_cold, y=-0.010, depth=0.16)
-    internals.append(kit.cube((0.30, 0.026, 0.026), (-0.34, -0.010, Z + 0.115), m_copper))
-    internals.append(kit.cube((0.30, 0.026, 0.026), (-0.34, -0.010, Z - 0.115), m_copper))
+    internals.append(kit.cube((0.30, 0.026, 0.026), (-0.34, -0.010, Z + 0.092), m_copper))
+    internals.append(kit.cube((0.30, 0.026, 0.026), (-0.34, -0.010, Z - 0.092), m_copper))
 
     # compressor (centre)
     internals.append(kit.cylinder(0.105, 0.235, (0.00, 0.0, Z - 0.005),
@@ -366,55 +393,71 @@ def build(kit, ktx):
 
     # condenser (right)
     fin_stack(0.18, 0.26, 15, m_fin_hot, y=0.010, depth=0.16)
-    internals.append(kit.cube((0.30, 0.026, 0.026), (0.31, 0.010, Z + 0.115), m_copper))
-    internals.append(kit.cube((0.30, 0.026, 0.026), (0.31, 0.010, Z - 0.115), m_copper))
+    internals.append(kit.cube((0.30, 0.026, 0.026), (0.31, 0.010, Z + 0.092), m_copper))
+    internals.append(kit.cube((0.30, 0.026, 0.026), (0.31, 0.010, Z - 0.092), m_copper))
 
-    # expansion valve + capillary coil (front-left, lower)
-    internals.append(kit.cube((0.062, 0.062, 0.070), (-0.34, -0.055, Z - 0.235), m_copper))
-    for i in range(4):
-        internals.append(kit.torus(0.042, 0.009,
-                                   (-0.34, -0.055, Z - 0.300 + i * 0.024),
-                                   material=m_copper))
+    # expansion valve: one small vertical body, with the colour change
+    # happening at the valve itself. The old version stacked four rings under
+    # a block that sat on top of them, which read as a pile, not a coil; the
+    # narration only needs orange-in / blue-out, so the body carries it.
+    internals.append(kit.cube((0.070, 0.062, 0.090),
+                              (-0.34, -0.045, Z - 0.225), m_copper,
+                              bevel=0.006))
 
-    # refrigerant loop: one colour-coded run per leg of the cycle
+    # refrigerant loop: one colour-coded run per leg of the cycle, each run
+    # starting and ending inside a real connection (header or stub) so no pipe
+    # floats in the air. Blue = cold side (valve→evaporator→compressor inlet),
+    # orange = hot side (compressor outlet→condenser→valve inlet).
     runs = (
-        ("pipe_evap_out", m_blue, 0.013, _round([
-            (-0.34, -0.055, Z + 0.190),
-            (-0.24, -0.055, Z + 0.255),
-            (-0.08, -0.020, Z + 0.255),
-            (-0.02, 0.000, Z + 0.165),
+        # Blue suction: evaporator top header (right end) → compressor body.
+        # Enters just left of the discharge stub and stops INSIDE the shell
+        # radius, so the tube is occluded by the body and reads as connected.
+        ("pipe_cold_gas", m_blue, 0.014, _spline([
+            (-0.190, -0.010, Z + 0.092),
+            (-0.190, -0.010, Z + 0.205),
+            (-0.062, -0.020, Z + 0.205),
+            (-0.062, -0.020, Z + 0.030),
         ])),
-        ("pipe_hot", m_orange, 0.013, _round([
-            (0.02, 0.000, Z + 0.165),
-            (0.10, 0.000, Z + 0.260),
-            (0.20, 0.010, Z + 0.260),
-            (0.26, 0.010, Z + 0.190),
+        # Orange discharge: compressor top stub → condenser top header (right
+        # end), one clean inverted-U over the bench.
+        ("pipe_hot_gas", m_orange, 0.014, _spline([
+            (0.000, 0.000, Z + 0.168),
+            (0.000, 0.000, Z + 0.225),
+            (0.455, 0.010, Z + 0.225),
+            (0.455, 0.010, Z + 0.092),
         ])),
-        ("pipe_liquid", m_orange, 0.012, _round([
-            (0.31, 0.030, Z - 0.170),
-            (0.31, 0.030, Z - 0.245),
-            (-0.10, 0.030, Z - 0.245),
-            (-0.31, 0.000, Z - 0.245),
-            (-0.34, -0.045, Z - 0.205),
+        # Orange liquid: condenser bottom header → valve right face, along the
+        # front edge of the bench.
+        ("pipe_liquid", m_orange, 0.013, _spline([
+            (0.455, 0.010, Z - 0.092),
+            (0.455, 0.010, Z - 0.235),
+            (-0.300, -0.045, Z - 0.235),
         ])),
-        ("pipe_cold", m_blue, 0.012, _round([
-            (-0.34, -0.065, Z - 0.350),
-            (-0.40, -0.065, Z - 0.390),
-            (-0.46, -0.045, Z - 0.330),
-            (-0.47, -0.020, Z - 0.190),
+        # Blue cold: valve left face → evaporator bottom header (left end).
+        ("pipe_cold_in", m_blue, 0.013, _spline([
+            (-0.375, -0.045, Z - 0.225),
+            (-0.500, -0.045, Z - 0.225),
+            (-0.500, -0.010, Z - 0.092),
         ])),
     )
     for name, mat, radius, pts in runs:
         internals.append(_curve(kit, name, pts, radius, mat))
 
-    internals.append(_cone(kit, "flow_a", (-0.15, -0.055, Z + 0.255),
-                           (0, math.radians(-90), 0), m_blue, 0.058, 0.019))
-    internals.append(_cone(kit, "flow_b", (0.15, 0.005, Z + 0.255),
-                           (0, math.radians(90), 0), m_orange, 0.058, 0.019))
-    internals.append(_cone(kit, "flow_c", (0.10, 0.030, Z - 0.245),
-                           (0, math.radians(-90), 0), m_orange, 0.058, 0.019))
-    internals.append(_cone(kit, "flow_d", (-0.40, -0.065, Z - 0.390),
-                           (0, 0, 0), m_blue, 0.058, 0.019))
+    # Arrowheads on straight stretches of the run, in a contrasting ink so
+    # each leg reads as "this way" at a glance. Positions are explicit world
+    # points: deriving them from the curve put cones on the bends.
+    internals.append(_flow(kit, "flow_a",
+                           (-0.190, -0.010, Z + 0.150),
+                           (0, 0, 1), m_flow))
+    internals.append(_flow(kit, "flow_b",
+                           (0.240, 0.005, Z + 0.225),
+                           (1, 0, 0), m_flow))
+    internals.append(_flow(kit, "flow_c",
+                           (0.060, -0.020, Z - 0.235),
+                           (-1, 0, 0), m_flow))
+    internals.append(_flow(kit, "flow_d",
+                           (-0.500, -0.028, Z - 0.160),
+                           (0, 0, 1), m_flow))
 
     # The fan inside the outdoor cage is left static: at this scale the cage
     # hides the blades, and separating them from the imported mesh moved the
@@ -491,16 +534,26 @@ def build(kit, ktx):
 
     # cutaway: slide the whole rig sideways so the target and camera keep the
     # same relative framing; the target never rotates on its own.
+    #
+    # Each shot HOLDS on its part from sentence start to sentence end. The
+    # move happens in the ~0.4 s gap between sentences, because panning during
+    # the line (the old behaviour) carried the subject off frame: by the time
+    # the narration said "kondensor" the camera was already halfway to the
+    # expansion valve. A 2 cm drift inside the shot keeps it from going dead.
     CUT_Z = Z - 0.14          # tray centre: keeps the parts mid-frame
     rig = [
         (start["S07"], 0.00, CUT_Z),
-        (start["S08"], -0.34, CUT_Z),
-        (stop["S08"], -0.35, CUT_Z),
+        (stop["S07"], 0.00, CUT_Z),
+        (start["S08"], -0.36, CUT_Z),
+        (stop["S08"], -0.34, CUT_Z),
         (start["S09"], 0.00, CUT_Z),
-        (start["S10"], 0.02, CUT_Z + 0.06),
-        (start["S11"], 0.31, CUT_Z),
-        (start["S12"], -0.34, CUT_Z - 0.12),
-        (stop["S12"], -0.34, CUT_Z - 0.12),
+        (stop["S09"], 0.01, CUT_Z),
+        (start["S10"], 0.01, CUT_Z + 0.05),
+        (stop["S10"], 0.02, CUT_Z + 0.05),
+        (start["S11"], 0.29, CUT_Z),
+        (stop["S11"], 0.31, CUT_Z),
+        (start["S12"], -0.36, CUT_Z - 0.10),
+        (stop["S12"], -0.34, CUT_Z - 0.10),
     ]
     cut_cam_base = Vector(cam_cut.location)
     cut_tgt_base = Vector(tgt_cut.location)
@@ -513,12 +566,18 @@ def build(kit, ktx):
                             cut_cam_base.z + (dz - cut_tgt_base.z))
         cam_cut.keyframe_insert("location", frame=frame)
     key(cam_cut, "ortho_scale", [
-        (start["S07"], ortho_for(1.16)),
+        # wide enough that the whole bench fits: at 1.16 the condenser was
+        # clipped by the right edge of the frame for the entire opening shot
+        (start["S07"], ortho_for(1.30)),
+        (stop["S07"], ortho_for(1.30)),
         (start["S08"], ortho_for(1.02)),
         (stop["S08"], ortho_for(1.00)),
-        (start["S09"], ortho_for(0.94)),
-        (start["S10"], ortho_for(0.94)),
-        (start["S11"], ortho_for(1.04)),
+        (start["S09"], ortho_for(0.92)),
+        (stop["S09"], ortho_for(0.92)),
+        (start["S10"], ortho_for(0.92)),
+        (stop["S10"], ortho_for(0.92)),
+        (start["S11"], ortho_for(1.02)),
+        (stop["S11"], ortho_for(1.02)),
         (start["S12"], ortho_for(1.00)),
         (stop["S12"], ortho_for(1.00)),
     ])
@@ -536,35 +595,19 @@ def build(kit, ktx):
         kit.visibility(objs, ranges, ktx.frame_end, ktx.duration)
 
     vis(closed, [(0.0, stop["S06"]), (start["S13"], ktx.duration)])
-    vis([pedestal], [(start["S07"], stop["S12"])])
-    vis(tray, [(start["S07"], stop["S12"])])
-    vis(internals, [(start["S07"], stop["S12"])])
+    # Cutaway objects must stay until the room shot is actually on screen.
+    # `stop["S12"]` is the last SPOKEN second of the sentence; the camera cut to
+    # the room happens at `start["S13"]`, which is ~0.36 s later. Ending the
+    # visibility at stop["S12"] left 12 frames (0.4 s) of an empty silver
+    # stage in the film, and no QA check caught it because every frame is a
+    # valid image. The cutaway set now runs to the start of S13.
+    vis([pedestal], [(start["S07"], start["S13"])])
+    vis(tray, [(start["S07"], start["S13"])])
+    vis(internals, [(start["S07"], start["S13"])])
     vis(heat, [(0.0, stop["S03"]), (start["S06"], stop["S06"]),
                (start["S13"], stop["S13"]), (start["S14"], ktx.duration)])
     vis(cold, [(start["S02"], stop["S06"]), (start["S13"], stop["S13"])])
     vis(room, [(start["S13"], stop["S13"])])
-
-    # lid: lift straight up and tilt away so the interior stays readable
-    lid_base = Vector(lid.location)
-    for frame, offset, tilt in (
-        (round(start["S07"] * FPS), (0.0, 0.0, 0.0), 0.0),
-        (round((start["S07"] + 1.6) * FPS), (0.02, 0.62, 1.55), 0.55),
-    ):
-        lid.location = lid_base + Vector(offset)
-        lid.rotation_euler = (tilt, 0.0, 0.0)
-        lid.keyframe_insert("location", frame=frame)
-        lid.keyframe_insert("rotation_euler", frame=frame)
-    # once lifted, the lid leaves the stage: a floating slab above the parts
-    # read as a mistake, not as a cutaway
-    lift_done = round((start["S07"] + 1.6) * FPS)
-    vis([lid], [(start["S07"], start["S07"] + 1.6)])
-
-    # park it back home while it is hidden (S12 ends before S13 starts)
-    back = round(stop["S12"] * FPS)
-    lid.location = lid_base
-    lid.rotation_euler = (0.0, 0.0, 0.0)
-    lid.keyframe_insert("location", frame=back)
-    lid.keyframe_insert("rotation_euler", frame=back)
 
     # --- cyclic illustration motion (integer cycles → seam-safe) ---------
     for idx, obj in enumerate(heat):

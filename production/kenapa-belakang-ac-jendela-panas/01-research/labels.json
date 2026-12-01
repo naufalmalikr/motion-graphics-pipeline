@@ -41,8 +41,6 @@
       "offset": 0.0,
       "style": "chip",
       "area": "chip",
-      "letter": "EV",
-      "name": "EVAPORATOR",
       "color": "#1a5ce6",
       "ink": "#ffffff"
     },
@@ -53,8 +51,6 @@
       "offset": 0.0,
       "style": "chip",
       "area": "chip",
-      "letter": "KO",
-      "name": "KOMPRESOR",
       "color": "#c22a22",
       "ink": "#ffffff"
     },
@@ -65,8 +61,6 @@
       "offset": 0.0,
       "style": "chip",
       "area": "chip",
-      "letter": "KN",
-      "name": "KONDENSOR",
       "color": "#f08a26",
       "ink": "#1a1a1a"
     },
@@ -77,8 +71,6 @@
       "offset": 0.0,
       "style": "chip",
       "area": "chip",
-      "letter": "KE",
-      "name": "KATUP EKSPANSI",
       "color": "#5aa8e0",
       "ink": "#10202e"
     }

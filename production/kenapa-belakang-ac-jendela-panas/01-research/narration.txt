@@ -1,4 +1,4 @@
-S01|Pegang bagian belakang AC di jendela, dan tanganmu akan terasa panas.
+S01|Pegang bagian belakang AC di jendela, maka tanganmu akan terasa panas.
 S02|Padahal dinginnya keluar dari sisi yang sama sekali berbeda.
 S03|Kok bisa alat yang mendinginkan kamar justru mengeluarkan panas?
 S04|AC window dipasang menembus jendela, jadi sisinya ada di dua ruang berbeda.
@@ -12,4 +12,4 @@ S11|Di kondensor, kisi di belakang, refrigeran melepas kalornya dan mengembun ja
 S12|Katup ekspansi menurunkan tekanannya, sehingga cairan itu kembali dingin.
 S13|Dingin yang kamu rasakan bukan tambahan. Ia hanya panas yang sudah pergi.
 S14|Itu sebabnya kamar terasa dingin, sementara belakang AC selalu tetap panas.
-S15|Bukan mesin pembuat dingin, tapi pompa panas di jendela rumahmu.
+S15|Bukan mesin pembuat dingin, tapi pompa panas di jendela rumahmu, yang jika kamu

@@ -5,8 +5,8 @@ The engine holds what every film shares:
 
 - the base metallic CSS: silver/bronze/gold palette, metal cards, metal chips,
   karaoke caption, and progress bar;
-- the karaoke caption: gold glyphs with an obsidian outline; a spoken word
-  turns bronze. `make_chunks` (max words/characters, sentence-safe),
+- the karaoke caption: bronze glyphs with an obsidian outline; a spoken word
+  turns gold. `make_chunks` (max words/characters, sentence-safe),
   `caption_clips`, and `caption_html` write the fade + per-word highlight;
 - chips write the full word (no invented abbreviation); the type auto-sizes to
   fit on one line (`chip_font_size`);
@@ -69,10 +69,10 @@ OBSIDIAN = "#17181c"      # primary text, caption outline
 OBSIDIAN_2 = "#24262c"    # base of dark card
 OBSIDIAN_3 = "#0d0e11"    # dark end of card
 STEEL = "#8a9099"         # mid metallic grey
-BRONZE = "#a97142"        # progress bar base / spoken caption word
+BRONZE = "#a97142"        # progress bar base / unspoken caption word
 BRONZE_DEEP = "#7a4e2b"   # dark end of progress / bronze chip
 BRONZE_LIGHT = "#d0a06a"  # progress bar sheen
-GOLD = "#e8b923"          # gold sheen base / caption base text
+GOLD = "#e8b923"          # gold sheen base / spoken caption word
 GOLD_BRIGHT = "#ffd75e"   # `.headline .hl` / `.stamp` only (bright gold)
 GOLD_DEEP = "#b8860b"     # dark end of the gold gradient
 MUTED = "#5b5f67"         # secondary text when allowed
@@ -84,9 +84,14 @@ GROUND = SILVER
 PAPER = SILVER_2
 DARK = OBSIDIAN_2
 HOT = BRONZE
-HL = BRONZE  # spoken-caption alias (GOLD_BRIGHT: .hl/.stamp only)
+HL = GOLD  # spoken-caption alias (.hl/.stamp use GOLD_BRIGHT)
 GREEN = "#128a4e"
 BLUE = "#1a4fd6"
+
+# Karaoke caption colour contract: bronze = not yet spoken, gold = spoken.
+# The order is deliberate; do not flip it back per production.
+CAPTION_UNSPOKEN = BRONZE
+CAPTION_SPOKEN = GOLD
 
 # Overlay position (px from the frame edge). job.env can override it via
 # CAPTION_BOTTOM.
@@ -331,13 +336,12 @@ def caption_clips(chunks, total_duration):
     return blocks
 
 
-def caption_html(caps, tl, spoken_color=BRONZE) -> str:
+def caption_html(caps, tl, spoken_color=CAPTION_SPOKEN) -> str:
     """Caption block HTML + fade animation and per-word karaoke highlight.
 
-    The base caption text is `GOLD` (see `base_css`); a word changes to
-    `spoken_color` (default `BRONZE`) once it has been spoken. Bronze is
-    DARKER than gold on purpose: what has been read recedes, what is coming
-    is gold.
+    The base caption text is `CAPTION_UNSPOKEN` = bronze (see `base_css`);
+    a word changes to `spoken_color` (default `CAPTION_SPOKEN` = gold) once
+    it has been spoken. The word lights up as it is read.
     """
     part = []
     for i, start, end, spans, ch in caps:
@@ -870,8 +874,8 @@ def base_css(caption_bottom=CAPTION_BOTTOM, extra=""):
     """Metal house-style CSS + `extra` (content CSS) before the caption.
 
     `extra` is written before the `.caption` rules on purpose so the karaoke
-    caption style (gold + obsidian outline, no card) cannot be overridden by
-    ordinary content CSS.
+    caption style (bronze base + gold spoken word + obsidian outline, no card)
+    cannot be overridden by ordinary content CSS.
     """
     return f'''
       :root {{
@@ -894,6 +898,8 @@ def base_css(caption_bottom=CAPTION_BOTTOM, extra=""):
         --gold-deep: {GOLD_DEEP};
         --hl: {HL};
         --hot: {HOT};
+        --caption-unspoken: {CAPTION_UNSPOKEN};
+        --caption-spoken: {CAPTION_SPOKEN};
         --hot-ink: {BRONZE_DEEP};
         --muted: {MUTED};
         --font: Lato, "Liberation Sans", Arial, sans-serif;
@@ -923,7 +929,7 @@ def base_css(caption_bottom=CAPTION_BOTTOM, extra=""):
       .stamp {{ position:absolute; left:50%; top:760px; transform:translateX(-50%) rotate(-7deg); background:linear-gradient(180deg, var(--gold-bright) 0%, var(--gold) 58%, var(--gold-deep) 100%); color:var(--obsidian); font-size:56px; font-weight:900; letter-spacing:-1px; padding:16px 30px; border-radius:18px; z-index:16; box-shadow:inset 0 2px 0 rgba(255,255,255,.55), inset 0 -3px 0 rgba(0,0,0,.18), 0 14px 34px rgba(0,0,0,.2); }}
 ''' + extra + f'''      /* 6px total stroke = 3px outside the glyph: the bright-silver plate
          needs the heavier obsidian outline for the caption to stay readable. */
-      .caption {{ position:absolute; left:80px; right:80px; bottom:{caption_bottom}px; background:none; border:0; padding:0; color:var(--gold); font-size:50px; font-weight:700; line-height:1.26; text-align:center; z-index:30; -webkit-text-stroke: 6px var(--obsidian); paint-order: stroke fill; text-shadow:0 4px 16px rgba(23,24,28,.45); }}
+      .caption {{ position:absolute; left:80px; right:80px; bottom:{caption_bottom}px; background:none; border:0; padding:0; color:var(--caption-unspoken); font-size:50px; font-weight:700; line-height:1.26; text-align:center; z-index:30; -webkit-text-stroke: 6px var(--obsidian); paint-order: stroke fill; text-shadow:0 4px 16px rgba(23,24,28,.45); }}
       .caption span {{ display:inline-block; margin:0 5px; }}
     '''
 

@@ -141,7 +141,7 @@ No "hai guys", "jadi gini", "oke", "nah"; no "sangat", "sekali", "banget"; short
 | Narration | **150–158 words**. **>165 words = fail**. |
 | Brand word | **The word "bedah" and its derivatives are forbidden** in the narration, caption, overlay labels, cover, and 3D text for productions (`BRAND_GUARD=1`). Use neutral words: dibongkar, dibuka, dijelaskan. |
 | 3D model | The main object must come from an open-source model (CC0/CC BY/Public Domain) when available; primitives only for sets, text, and graphics. Metadata in `01-research/models.json`; credit is added to the caption automatically. |
-| Karaoke caption | Max **6 words / 34 characters per block**. Do not change the style (`cards`/`phrases` are forbidden). A block never crosses a sentence. Unspoken word gold `#e8b923`, spoken word bronze `#a97142`, 6 px obsidian outline. |
+| Karaoke caption | Max **6 words / 34 characters per block**. Do not change the style (`cards`/`phrases` are forbidden). A block never crosses a sentence. Unspoken word bronze `#a97142`, spoken word gold `#e8b923`, 6 px obsidian outline. |
 | Narrator | **One narrator, one TTS request**. Max **2 takes** without human approval. |
 | CTA | No follow/like/subscribe in the narration and film; no logo card at the end. |
 | On-screen numbers | All are in `facts.md` with the label **RESMI / MEDIA / DIMODELKAN**. DIMODELKAN only as a computed result with a visible formula. |

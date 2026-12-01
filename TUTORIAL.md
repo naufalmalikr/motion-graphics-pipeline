@@ -392,7 +392,7 @@ Produces `05-overlay/assets/plate.mp4` (H.264, CRF 18, yuv420p, exactly N frames
 
 | Module | Contents |
 |---|---|
-| `overlay_engine.py` | karaoke caption (sentence-safe chunker, gold unspoken / bronze spoken), labels from `labels.json`, GSAP Timeline, metallic CSS (silver/obsidian/gold/bronze), `html_document`, CLI. |
+| `overlay_engine.py` | karaoke caption (sentence-safe chunker, bronze unspoken / gold spoken), labels from `labels.json`, GSAP Timeline, metallic CSS (silver/obsidian/gold/bronze), `html_document`, CLI. |
 | `overlay_kit.py` | `safe_area`, `text_card` (title + description only), metallic `chip_row` (full words), `stat_counter`, `progress_bar`. |
 
 Do not copy the caption/timeline into the kit; the caption stays `make_chunks`/`caption_clips`/`caption_html`, labels stay `label_clips`.
@@ -422,8 +422,8 @@ Caption:
 - Karaoke, max 6 words / 34 characters per block; do not change the style.
 - Time source `words.json`; split with `oe.make_chunks(words, 6, 34)`.
 - **Blocks never cross a sentence.** A sentence is split on its own; a block never ends on a conjunction or preposition, so the caption cannot read as "...belakang AC di" or "panas. Padahal dinginnya keluar". Inside a sentence the split is balanced by character count and prefers a real pause in `words.json` (or a comma).
-- **Colour contract:** a word that has not been spoken is gold `#e8b923`; once spoken it turns bronze `#a97142` (darker, not brighter — what has been read recedes). The outline is a 6 px obsidian stroke, `paint-order: stroke fill`, no background box.
-- Default revamp CSS: metallic palette (silver ground `#e9ebee`, obsidian text `#17181c`, gold unspoken `#e8b923`, bronze spoken `#a97142`, bronze progress `#a97142`), caption `bottom: 300px` without a background with an obsidian outline, and only a progress bar at the top. `CAPTION_BOTTOM=300` is still in the bottom 20% (needs ≥384 px); this is a human-approved exception, not a full safe area. Do not change it without approval + a still review.
+- **Colour contract:** a word that has not been spoken is bronze `#a97142`; once spoken it turns gold `#e8b923` (the word lights up as it is read). The outline is a 6 px obsidian stroke, `paint-order: stroke fill`, no background box.
+- Default revamp CSS: metallic palette (silver ground `#e9ebee`, obsidian text `#17181c`, bronze unspoken `#a97142`, gold spoken `#e8b923`, bronze progress `#a97142`), caption `bottom: 300px` without a background with an obsidian outline, and only a progress bar at the top. `CAPTION_BOTTOM=300` is still in the bottom 20% (needs ≥384 px); this is a human-approved exception, not a full safe area. Do not change it without approval + a still review.
 - 3-second test render at Gate 3.
 
 Cards and chips:

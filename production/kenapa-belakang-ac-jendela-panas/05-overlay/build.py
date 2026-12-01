@@ -78,11 +78,14 @@ def build(context: "oe.Context") -> "oe.Result":
         tl.slide_in(f"#{clip.id}", clip.start, dur=0.32, scale=0.96)
 
     # --- one explanatory card on the "it moves heat" beat -----------------
+    # The card belongs to S05–S06 ("it moves heat from inside to outside").
+    # It must be gone BEFORE the cutaway cut at S07, otherwise its last 0.35 s
+    # sits on top of the new diagram and covers the discharge pipe: that is
+    # part of why the loop read as cluttered from ~21 s.
     card_start = cues["s05"] - 0.15
-    card_end = min(total - 0.4, cues["s07"] + 0.35)
+    card_end = min(total - 0.4, cues["s07"] - 0.10)
     card_block = ok.text_card(
         "card-pindah", max(0.2, card_start), card_end, "paper", 560, 250,
-        kicker="BUKAN MEMBUAT DINGIN",
         title="Memindahkan panas.",
         description="Dingin di kamar = panas yang sudah dibawa keluar.",
     )
@@ -94,7 +97,6 @@ def build(context: "oe.Context") -> "oe.Result":
     close_end = min(total - 0.25, cues["end"] + 0.30)
     close_block = ok.text_card(
         "card-loop", close_start, close_end, "dark", 560, 250,
-        kicker="JAWABANNYA",
         title="Pompa panas.",
         description="Bukan mesin pembuat dingin, tapi pemindah panas.",
     )

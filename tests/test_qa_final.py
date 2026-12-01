@@ -72,8 +72,8 @@ class BoxCaptionTest(unittest.TestCase):
     """The caption detector must accept the house style and stay honest.
 
     Regression: the detector only knew the old boxed style, so every caption
-    of an outline (gold glyphs, no box) film read as "not detected"; and it
-    only knew gold, so a bronze spoken word read as "not detected" too.
+    of an outline (coloured glyphs, no box) film read as "not detected"; and
+    it only knew gold, so a bronze word read as "not detected" too.
     """
 
     def _band(self, fill):
@@ -89,14 +89,15 @@ class BoxCaptionTest(unittest.TestCase):
         # dark, so there is no island of text.
         self.assertIsNone(qa_final._box_caption(self._band(28)))
 
-    def test_gold_text_is_detected(self):
+    def test_gold_spoken_word_is_detected(self):
+        # A spoken word turns gold #e8b923.
         import numpy as np
         band = self._band(233)
         band[120:200, 300:660] = np.array([232, 185, 35], dtype=np.uint8)
         self.assertEqual(qa_final._box_caption(band), [300, 120, 660, 200])
 
-    def test_bronze_spoken_word_is_detected(self):
-        # A spoken word turns bronze #a97142; R=169 must still count as ink.
+    def test_bronze_unspoken_word_is_detected(self):
+        # The unspoken base is bronze #a97142; R=169 must still count as ink.
         import numpy as np
         band = self._band(233)
         band[120:200, 300:660] = np.array([169, 113, 66], dtype=np.uint8)

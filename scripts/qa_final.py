@@ -390,8 +390,8 @@ def _box_caption(arr) -> list[int] | None:
     Two approved styles must both register:
 
     - **boxed**: a nearly black neutral fill (rgba(18,18,20,.94)) — old films;
-    - **outline** (current house style): gold #e8b923 glyphs for unspoken
-      words and bronze #a97142 for spoken ones, with a 6 px obsidian stroke
+    - **outline** (current house style): bronze #a97142 glyphs for unspoken
+      words and gold #e8b923 for spoken ones, with a 6 px obsidian stroke
       and no background box. Looking only for the dark box made every caption
       of an outline film read as "not detected", which is a false warning,
       not a missing caption.
@@ -404,7 +404,7 @@ def _box_caption(arr) -> list[int] | None:
         mx = arr.max(axis=2)
         mn = arr.min(axis=2)
         dark_neutral = (mx < 60) & ((mx - mn) < 14)
-        # Warm ink: gold (unspoken) and bronze (spoken) are both much warmer
+        # Warm ink: bronze (unspoken) and gold (spoken) are both much warmer
         # than the silver plate, so R-B separates them cleanly. Bronze #a97142
         # has R=169, which the old R>170 gold test wrongly rejected.
         warm = (

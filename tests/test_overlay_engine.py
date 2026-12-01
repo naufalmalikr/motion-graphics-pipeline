@@ -103,8 +103,10 @@ class TestCaption(unittest.TestCase):
         self.assertIn('class="clip caption"', html)
         self.assertIn('data-t="', html)
         self.assertTrue(any("querySelectorAll" in line for line in tl.lines))
-        # A spoken word turns bronze (darker than gold), not bright yellow.
-        self.assertTrue(any(oe.BRONZE in line for line in tl.lines))
+        # A spoken word turns gold (the unspoken base is bronze), not
+        # GOLD_BRIGHT which belongs to .headline .hl / .stamp.
+        self.assertTrue(any(oe.GOLD in line for line in tl.lines))
+        self.assertFalse(any(oe.BRONZE in line for line in tl.lines))
         self.assertFalse(any(oe.GOLD_BRIGHT in line for line in tl.lines))
 
 

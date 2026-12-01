@@ -139,13 +139,18 @@ class DocsConsistencyTest(unittest.TestCase):
     def test_docs_state_caption_colour_and_chip_rules(self) -> None:
         """Caption colour contract and the no-abbreviation chip rule are documented."""
         tutorial = self._read(ROOT / "TUTORIAL.md")
-        self.assertIn("#a97142", tutorial)          # spoken word = bronze
-        self.assertIn("#e8b923", tutorial)          # unspoken word = gold
+        # Blueprint: a word lights up as it is read. Bronze before, gold after.
+        self.assertIn("has not been spoken is bronze `#a97142`", tutorial)
+        self.assertIn("once spoken it turns gold `#e8b923`", tutorial)
         self.assertIn("6 px obsidian stroke", tutorial)
         self.assertIn("never an invented abbreviation", tutorial)
         agents = self._read(ROOT / "AGENTS.md")
-        self.assertIn("#a97142", agents)
+        self.assertIn("Unspoken word bronze `#a97142`", agents)
+        self.assertIn("spoken word gold `#e8b923`", agents)
         self.assertIn("never an invented abbreviation", agents)
+        runbook = self._read(ROOT / "docs" / "RUNBOOK.md")
+        self.assertIn("Unspoken word bronze `#a97142`", runbook)
+        self.assertIn("spoken word gold `#e8b923`", runbook)
 
     def test_docs_mention_check_loop(self) -> None:
         for name in ("README.md", "TUTORIAL.md", "AGENTS.md", "docs/RUNBOOK.md"):

@@ -1,97 +1,97 @@
 {
-  "dur": 60.0,
+  "dur": 60.002,
   "offset": 0.0,
   "tail": 0.4,
   "sentences": [
     {
       "sid": "S01",
-      "text": "Pegang bagian belakang AC di jendela, dan tanganmu akan terasa panas.",
+      "text": "Pegang bagian belakang AC di jendela, maka tanganmu akan terasa panas.",
       "start": 0.0,
-      "end": 4.12
+      "end": 3.74
     },
     {
       "sid": "S02",
       "text": "Padahal dinginnya keluar dari sisi yang sama sekali berbeda.",
-      "start": 4.44,
-      "end": 7.52
+      "start": 4.04,
+      "end": 7.04
     },
     {
       "sid": "S03",
       "text": "Kok bisa alat yang mendinginkan kamar justru mengeluarkan panas?",
-      "start": 7.88,
-      "end": 10.9
+      "start": 7.34,
+      "end": 10.26
     },
     {
       "sid": "S04",
       "text": "AC window dipasang menembus jendela, jadi sisinya ada di dua ruang berbeda.",
-      "start": 11.22,
-      "end": 15.32
+      "start": 10.58,
+      "end": 15.12
     },
     {
       "sid": "S05",
       "text": "Sebab AC tidak pernah membuat dingin.",
-      "start": 15.44,
-      "end": 17.46
+      "start": 15.16,
+      "end": 17.04
     },
     {
       "sid": "S06",
       "text": "Ia memindahkan panas dari dalam kamar ke luar jendela.",
-      "start": 17.7,
-      "end": 20.48
+      "start": 17.26,
+      "end": 20.14
     },
     {
       "sid": "S07",
       "text": "Di dalamnya ada refrigeran yang mengalir dalam lingkaran tertutup.",
-      "start": 20.48,
-      "end": 24.06
+      "start": 20.14,
+      "end": 23.74
     },
     {
       "sid": "S08",
       "text": "Evaporator, kisi di depan, menyerap panas udara kamar sampai refrigeran mendidih jadi gas.",
-      "start": 24.5,
-      "end": 29.88
+      "start": 24.02,
+      "end": 29.12
     },
     {
       "sid": "S09",
       "text": "Gas itu disedot kompresor, lalu diperas sampai tekanannya naik.",
-      "start": 30.32,
-      "end": 33.96
+      "start": 29.12,
+      "end": 33.14
     },
     {
       "sid": "S10",
       "text": "Suhunya ikut naik, jadi lebih panas daripada udara di luar.",
-      "start": 34.36,
-      "end": 37.38
+      "start": 33.54,
+      "end": 36.66
     },
     {
       "sid": "S11",
       "text": "Di kondensor, kisi di belakang, refrigeran melepas kalornya dan mengembun jadi cairan.",
-      "start": 37.74,
-      "end": 42.84
+      "start": 37.06,
+      "end": 41.92
     },
     {
       "sid": "S12",
       "text": "Katup ekspansi menurunkan tekanannya, sehingga cairan itu kembali dingin.",
-      "start": 43.22,
-      "end": 47.06
+      "start": 42.18,
+      "end": 45.74
     },
     {
       "sid": "S13",
       "text": "Dingin yang kamu rasakan bukan tambahan. Ia hanya panas yang sudah pergi.",
-      "start": 47.42,
-      "end": 51.06
+      "start": 46.0,
+      "end": 49.72
     },
     {
       "sid": "S14",
       "text": "Itu sebabnya kamar terasa dingin, sementara belakang AC selalu tetap panas.",
-      "start": 51.06,
-      "end": 55.78
+      "start": 50.06,
+      "end": 54.36
     },
     {
       "sid": "S15",
-      "text": "Bukan mesin pembuat dingin, tapi pompa panas di jendela rumahmu.",
-      "start": 56.12,
-      "end": 59.7
+      "text": "Bukan mesin pembuat dingin, tapi pompa panas di jendela rumahmu, yang jika kamu",
+      "start": 54.68,
+      "end": 59.82
     }
   ],
   "words": [
@@ -99,907 +99,925 @@
       "sid": "S01",
       "word": "Pegang",
       "start": 0.0,
-      "end": 0.56
+      "end": 0.52
     },
     {
       "sid": "S01",
       "word": "bagian",
-      "start": 0.56,
-      "end": 0.86
+      "start": 0.52,
+      "end": 0.82
     },
     {
       "sid": "S01",
       "word": "belakang",
-      "start": 0.86,
-      "end": 1.24
+      "start": 0.82,
+      "end": 1.14
     },
     {
       "sid": "S01",
       "word": "AC",
-      "start": 1.24,
-      "end": 1.58
+      "start": 1.14,
+      "end": 1.44
     },
     {
       "sid": "S01",
       "word": "di",
-      "start": 1.58,
-      "end": 1.82
+      "start": 1.44,
+      "end": 1.62
     },
     {
       "sid": "S01",
       "word": "jendela,",
-      "start": 1.82,
-      "end": 2.18
+      "start": 1.62,
+      "end": 1.96
     },
     {
       "sid": "S01",
-      "word": "dan",
-      "start": 2.36,
-      "end": 2.76
+      "word": "maka",
+      "start": 2.26,
+      "end": 2.52
     },
     {
       "sid": "S01",
       "word": "tanganmu",
-      "start": 2.76,
-      "end": 3.18
+      "start": 2.52,
+      "end": 2.84
     },
     {
       "sid": "S01",
       "word": "akan",
-      "start": 3.18,
-      "end": 3.36
+      "start": 2.84,
+      "end": 2.98
     },
     {
       "sid": "S01",
       "word": "terasa",
-      "start": 3.36,
-      "end": 3.64
+      "start": 2.98,
+      "end": 3.24
     },
     {
       "sid": "S01",
       "word": "panas.",
-      "start": 3.64,
-      "end": 4.12
+      "start": 3.24,
+      "end": 3.74
     },
     {
       "sid": "S02",
       "word": "Padahal",
-      "start": 4.44,
-      "end": 4.88
+      "start": 4.04,
+      "end": 4.42
     },
     {
       "sid": "S02",
       "word": "dinginnya",
-      "start": 4.88,
-      "end": 5.36
+      "start": 4.42,
+      "end": 4.8
     },
     {
       "sid": "S02",
       "word": "keluar",
-      "start": 5.36,
-      "end": 5.66
+      "start": 4.8,
+      "end": 5.1
     },
     {
       "sid": "S02",
       "word": "dari",
-      "start": 5.66,
-      "end": 5.98
+      "start": 5.1,
+      "end": 5.44
     },
     {
       "sid": "S02",
       "word": "sisi",
-      "start": 5.98,
-      "end": 6.22
+      "start": 5.44,
+      "end": 5.72
     },
     {
       "sid": "S02",
       "word": "yang",
-      "start": 6.22,
-      "end": 6.42
+      "start": 5.72,
+      "end": 5.92
     },
     {
       "sid": "S02",
       "word": "sama",
-      "start": 6.42,
-      "end": 6.8
+      "start": 5.92,
+      "end": 6.3
     },
     {
       "sid": "S02",
       "word": "sekali",
-      "start": 6.8,
-      "end": 7.06
+      "start": 6.3,
+      "end": 6.58
     },
     {
       "sid": "S02",
       "word": "berbeda.",
-      "start": 7.06,
-      "end": 7.52
+      "start": 6.58,
+      "end": 7.04
     },
     {
       "sid": "S03",
       "word": "Kok",
-      "start": 7.88,
-      "end": 8.0
+      "start": 7.34,
+      "end": 7.48
     },
     {
       "sid": "S03",
       "word": "bisa",
-      "start": 8.0,
-      "end": 8.32
+      "start": 7.48,
+      "end": 7.78
     },
     {
       "sid": "S03",
       "word": "alat",
-      "start": 8.32,
-      "end": 8.64
+      "start": 7.78,
+      "end": 8.04
     },
     {
       "sid": "S03",
       "word": "yang",
-      "start": 8.64,
-      "end": 8.74
+      "start": 8.04,
+      "end": 8.14
     },
     {
       "sid": "S03",
       "word": "mendinginkan",
-      "start": 8.74,
-      "end": 9.24
+      "start": 8.14,
+      "end": 8.62
     },
     {
       "sid": "S03",
       "word": "kamar",
-      "start": 9.24,
-      "end": 9.6
+      "start": 8.62,
+      "end": 9.0
     },
     {
       "sid": "S03",
       "word": "justru",
-      "start": 9.6,
-      "end": 9.98
+      "start": 9.0,
+      "end": 9.38
     },
     {
       "sid": "S03",
       "word": "mengeluarkan",
-      "start": 9.98,
-      "end": 10.38
+      "start": 9.38,
+      "end": 9.72
     },
     {
       "sid": "S03",
       "word": "panas?",
-      "start": 10.38,
-      "end": 10.9
+      "start": 9.72,
+      "end": 10.26
     },
     {
       "sid": "S04",
       "word": "AC",
-      "start": 11.22,
-      "end": 11.58
+      "start": 10.58,
+      "end": 10.86
     },
     {
       "sid": "S04",
       "word": "window",
-      "start": 11.58,
-      "end": 11.88
+      "start": 10.86,
+      "end": 11.18
     },
     {
       "sid": "S04",
       "word": "dipasang",
-      "start": 11.88,
-      "end": 12.36
+      "start": 11.18,
+      "end": 11.7
     },
     {
       "sid": "S04",
       "word": "menembus",
-      "start": 12.36,
-      "end": 12.64
+      "start": 11.7,
+      "end": 12.04
     },
     {
       "sid": "S04",
       "word": "jendela,",
-      "start": 12.64,
-      "end": 13.06
+      "start": 12.04,
+      "end": 12.42
     },
     {
       "sid": "S04",
       "word": "jadi",
-      "start": 13.46,
-      "end": 13.64
+      "start": 12.84,
+      "end": 13.02
     },
     {
       "sid": "S04",
       "word": "sisinya",
-      "start": 13.64,
-      "end": 14.06
+      "start": 13.02,
+      "end": 13.58
     },
     {
       "sid": "S04",
       "word": "ada",
-      "start": 14.06,
-      "end": 14.18
+      "start": 13.58,
+      "end": 13.76
     },
     {
       "sid": "S04",
       "word": "di",
-      "start": 14.18,
-      "end": 14.32
+      "start": 13.76,
+      "end": 13.92
     },
     {
       "sid": "S04",
       "word": "dua",
-      "start": 14.32,
-      "end": 14.58
+      "start": 13.92,
+      "end": 14.14
     },
     {
       "sid": "S04",
       "word": "ruang",
-      "start": 14.58,
-      "end": 14.74
+      "start": 14.14,
+      "end": 14.38
     },
     {
       "sid": "S04",
       "word": "berbeda.",
-      "start": 14.74,
-      "end": 15.32
+      "start": 14.38,
+      "end": 15.12
     },
     {
       "sid": "S05",
       "word": "Sebab",
-      "start": 15.44,
-      "end": 15.9
+      "start": 15.16,
+      "end": 15.46
     },
     {
       "sid": "S05",
       "word": "AC",
-      "start": 15.9,
-      "end": 16.22
+      "start": 15.46,
+      "end": 15.86
     },
     {
       "sid": "S05",
       "word": "tidak",
-      "start": 16.22,
-      "end": 16.42
+      "start": 15.86,
+      "end": 16.1
     },
     {
       "sid": "S05",
       "word": "pernah",
-      "start": 16.42,
-      "end": 16.72
+      "start": 16.1,
+      "end": 16.36
     },
     {
       "sid": "S05",
       "word": "membuat",
-      "start": 16.72,
-      "end": 17.06
+      "start": 16.36,
+      "end": 16.66
     },
     {
       "sid": "S05",
       "word": "dingin.",
-      "start": 17.06,
-      "end": 17.46
+      "start": 16.66,
+      "end": 17.04
     },
     {
       "sid": "S06",
       "word": "Ia",
-      "start": 17.7,
-      "end": 17.92
+      "start": 17.26,
+      "end": 17.48
     },
     {
       "sid": "S06",
       "word": "memindahkan",
-      "start": 17.92,
+      "start": 17.48,
+      "end": 18.0
+    },
+    {
+      "sid": "S06",
+      "word": "panas",
+      "start": 18.0,
       "end": 18.44
     },
     {
       "sid": "S06",
-      "word": "panas",
-      "start": 18.44,
-      "end": 18.86
-    },
-    {
-      "sid": "S06",
       "word": "dari",
-      "start": 18.86,
-      "end": 19.04
+      "start": 18.44,
+      "end": 18.64
     },
     {
       "sid": "S06",
       "word": "dalam",
-      "start": 19.04,
-      "end": 19.26
+      "start": 18.64,
+      "end": 18.84
     },
     {
       "sid": "S06",
       "word": "kamar",
-      "start": 19.26,
-      "end": 19.74
+      "start": 18.84,
+      "end": 19.34
     },
     {
       "sid": "S06",
       "word": "ke",
-      "start": 19.74,
-      "end": 19.78
+      "start": 19.34,
+      "end": 19.52
     },
     {
       "sid": "S06",
       "word": "luar",
-      "start": 19.78,
-      "end": 20.0
+      "start": 19.52,
+      "end": 19.76
     },
     {
       "sid": "S06",
       "word": "jendela.",
-      "start": 20.0,
-      "end": 20.48
+      "start": 19.76,
+      "end": 20.14
     },
     {
       "sid": "S07",
       "word": "Di",
-      "start": 20.48,
-      "end": 20.94
+      "start": 20.14,
+      "end": 20.58
     },
     {
       "sid": "S07",
       "word": "dalamnya",
-      "start": 20.94,
-      "end": 21.42
+      "start": 20.58,
+      "end": 21.04
     },
     {
       "sid": "S07",
       "word": "ada",
-      "start": 21.42,
-      "end": 21.58
+      "start": 21.04,
+      "end": 21.22
     },
     {
       "sid": "S07",
       "word": "refrigeran",
-      "start": 21.58,
-      "end": 22.2
+      "start": 21.22,
+      "end": 21.88
     },
     {
       "sid": "S07",
       "word": "yang",
-      "start": 22.2,
-      "end": 22.32
+      "start": 21.88,
+      "end": 22.0
     },
     {
       "sid": "S07",
       "word": "mengalir",
-      "start": 22.32,
-      "end": 22.8
+      "start": 22.0,
+      "end": 22.5
     },
     {
       "sid": "S07",
       "word": "dalam",
-      "start": 22.8,
-      "end": 23.04
+      "start": 22.5,
+      "end": 22.72
     },
     {
       "sid": "S07",
       "word": "lingkaran",
-      "start": 23.04,
-      "end": 23.54
+      "start": 22.72,
+      "end": 23.24
     },
     {
       "sid": "S07",
       "word": "tertutup.",
-      "start": 23.54,
-      "end": 24.06
+      "start": 23.24,
+      "end": 23.74
     },
     {
       "sid": "S08",
       "word": "Evaporator,",
-      "start": 24.5,
-      "end": 25.04
+      "start": 24.02,
+      "end": 24.66
     },
     {
       "sid": "S08",
       "word": "kisi",
-      "start": 25.44,
-      "end": 25.64
+      "start": 24.98,
+      "end": 25.12
     },
     {
       "sid": "S08",
       "word": "di",
-      "start": 25.64,
-      "end": 25.8
+      "start": 25.12,
+      "end": 25.28
     },
     {
       "sid": "S08",
       "word": "depan,",
-      "start": 25.8,
-      "end": 26.14
+      "start": 25.28,
+      "end": 25.62
     },
     {
       "sid": "S08",
       "word": "menyerap",
-      "start": 26.54,
-      "end": 26.82
+      "start": 26.0,
+      "end": 26.26
     },
     {
       "sid": "S08",
       "word": "panas",
-      "start": 26.82,
-      "end": 27.14
+      "start": 26.26,
+      "end": 26.6
     },
     {
       "sid": "S08",
       "word": "udara",
-      "start": 27.14,
-      "end": 27.38
+      "start": 26.6,
+      "end": 26.84
     },
     {
       "sid": "S08",
       "word": "kamar",
-      "start": 27.38,
-      "end": 27.88
+      "start": 26.84,
+      "end": 27.32
     },
     {
       "sid": "S08",
       "word": "sampai",
-      "start": 27.88,
-      "end": 28.36
+      "start": 27.32,
+      "end": 27.64
     },
     {
       "sid": "S08",
       "word": "refrigeran",
-      "start": 28.36,
-      "end": 28.94
+      "start": 27.64,
+      "end": 28.24
     },
     {
       "sid": "S08",
       "word": "mendidih",
-      "start": 28.94,
-      "end": 29.36
+      "start": 28.24,
+      "end": 28.64
     },
     {
       "sid": "S08",
       "word": "jadi",
-      "start": 29.36,
-      "end": 29.58
+      "start": 28.64,
+      "end": 28.82
     },
     {
       "sid": "S08",
       "word": "gas.",
-      "start": 29.58,
-      "end": 29.88
+      "start": 28.82,
+      "end": 29.12
     },
     {
       "sid": "S09",
       "word": "Gas",
-      "start": 30.32,
-      "end": 30.6
+      "start": 29.12,
+      "end": 29.76
     },
     {
       "sid": "S09",
       "word": "itu",
-      "start": 30.6,
-      "end": 30.82
+      "start": 29.76,
+      "end": 29.98
     },
     {
       "sid": "S09",
       "word": "disedot",
-      "start": 30.82,
-      "end": 31.16
+      "start": 30.14,
+      "end": 30.34
     },
     {
       "sid": "S09",
       "word": "kompresor,",
-      "start": 31.16,
-      "end": 31.84
+      "start": 30.34,
+      "end": 31.04
     },
     {
       "sid": "S09",
       "word": "lalu",
-      "start": 32.18,
-      "end": 32.46
+      "start": 31.38,
+      "end": 31.6
     },
     {
       "sid": "S09",
       "word": "diperas",
-      "start": 32.46,
-      "end": 32.9
+      "start": 31.6,
+      "end": 32.1
     },
     {
       "sid": "S09",
       "word": "sampai",
-      "start": 32.9,
-      "end": 33.18
+      "start": 32.1,
+      "end": 32.32
     },
     {
       "sid": "S09",
       "word": "tekanannya",
-      "start": 33.18,
-      "end": 33.62
+      "start": 32.32,
+      "end": 32.76
     },
     {
       "sid": "S09",
       "word": "naik.",
-      "start": 33.62,
-      "end": 33.96
+      "start": 32.76,
+      "end": 33.14
     },
     {
       "sid": "S10",
       "word": "Suhunya",
-      "start": 34.36,
-      "end": 34.7
+      "start": 33.54,
+      "end": 33.9
     },
     {
       "sid": "S10",
       "word": "ikut",
-      "start": 34.7,
-      "end": 34.88
+      "start": 33.9,
+      "end": 34.1
     },
     {
       "sid": "S10",
       "word": "naik,",
-      "start": 34.88,
-      "end": 35.22
+      "start": 34.1,
+      "end": 34.54
     },
     {
       "sid": "S10",
       "word": "jadi",
-      "start": 35.52,
-      "end": 35.7
+      "start": 34.68,
+      "end": 34.9
     },
     {
       "sid": "S10",
       "word": "lebih",
-      "start": 35.7,
-      "end": 35.9
+      "start": 34.9,
+      "end": 35.1
     },
     {
       "sid": "S10",
       "word": "panas",
-      "start": 35.9,
-      "end": 36.3
+      "start": 35.1,
+      "end": 35.54
     },
     {
       "sid": "S10",
       "word": "daripada",
-      "start": 36.3,
-      "end": 36.62
+      "start": 35.54,
+      "end": 35.88
     },
     {
       "sid": "S10",
       "word": "udara",
-      "start": 36.62,
-      "end": 36.94
+      "start": 35.88,
+      "end": 36.2
     },
     {
       "sid": "S10",
       "word": "di",
-      "start": 36.94,
-      "end": 37.08
+      "start": 36.2,
+      "end": 36.36
     },
     {
       "sid": "S10",
       "word": "luar.",
-      "start": 37.08,
-      "end": 37.38
+      "start": 36.36,
+      "end": 36.66
     },
     {
       "sid": "S11",
       "word": "Di",
-      "start": 37.74,
-      "end": 37.82
+      "start": 37.06,
+      "end": 37.12
     },
     {
       "sid": "S11",
       "word": "kondensor,",
-      "start": 37.82,
-      "end": 38.42
+      "start": 37.12,
+      "end": 37.66
     },
     {
       "sid": "S11",
       "word": "kisi",
-      "start": 38.82,
-      "end": 39.06
+      "start": 38.06,
+      "end": 38.3
     },
     {
       "sid": "S11",
       "word": "di",
-      "start": 39.06,
-      "end": 39.2
+      "start": 38.3,
+      "end": 38.46
     },
     {
       "sid": "S11",
       "word": "belakang,",
-      "start": 39.2,
-      "end": 39.7
+      "start": 38.46,
+      "end": 38.88
     },
     {
       "sid": "S11",
       "word": "refrigeran",
-      "start": 40.1,
-      "end": 40.62
+      "start": 39.24,
+      "end": 39.78
     },
     {
       "sid": "S11",
       "word": "melepas",
-      "start": 40.62,
-      "end": 40.94
+      "start": 39.78,
+      "end": 40.06
     },
     {
       "sid": "S11",
       "word": "kalornya",
-      "start": 40.94,
-      "end": 41.52
+      "start": 40.06,
+      "end": 40.62
     },
     {
       "sid": "S11",
       "word": "dan",
-      "start": 41.52,
-      "end": 41.76
+      "start": 40.62,
+      "end": 40.78
     },
     {
       "sid": "S11",
       "word": "mengembun",
-      "start": 41.76,
-      "end": 42.26
+      "start": 40.78,
+      "end": 41.22
     },
     {
       "sid": "S11",
       "word": "jadi",
-      "start": 42.26,
-      "end": 42.48
+      "start": 41.22,
+      "end": 41.44
     },
     {
       "sid": "S11",
       "word": "cairan.",
-      "start": 42.48,
-      "end": 42.84
+      "start": 41.44,
+      "end": 41.92
     },
     {
       "sid": "S12",
       "word": "Katup",
-      "start": 43.22,
-      "end": 43.5
+      "start": 42.18,
+      "end": 42.4
     },
     {
       "sid": "S12",
       "word": "ekspansi",
-      "start": 43.5,
-      "end": 44.14
+      "start": 42.4,
+      "end": 42.92
     },
     {
       "sid": "S12",
       "word": "menurunkan",
-      "start": 44.14,
-      "end": 44.62
+      "start": 42.92,
+      "end": 43.34
     },
     {
       "sid": "S12",
       "word": "tekanannya,",
-      "start": 44.62,
-      "end": 45.16
+      "start": 43.34,
+      "end": 43.88
     },
     {
       "sid": "S12",
       "word": "sehingga",
-      "start": 45.42,
-      "end": 45.86
+      "start": 43.88,
+      "end": 44.52
     },
     {
       "sid": "S12",
       "word": "cairan",
-      "start": 45.86,
-      "end": 46.18
+      "start": 44.52,
+      "end": 44.86
     },
     {
       "sid": "S12",
       "word": "itu",
-      "start": 46.18,
-      "end": 46.4
+      "start": 44.86,
+      "end": 45.02
     },
     {
       "sid": "S12",
       "word": "kembali",
-      "start": 46.4,
-      "end": 46.74
+      "start": 45.02,
+      "end": 45.36
     },
     {
       "sid": "S12",
       "word": "dingin.",
-      "start": 46.74,
-      "end": 47.06
+      "start": 45.36,
+      "end": 45.74
     },
     {
       "sid": "S13",
       "word": "Dingin",
-      "start": 47.42,
-      "end": 47.76
+      "start": 46.0,
+      "end": 46.38
     },
     {
       "sid": "S13",
       "word": "yang",
-      "start": 47.76,
-      "end": 47.9
+      "start": 46.38,
+      "end": 46.52
     },
     {
       "sid": "S13",
       "word": "kamu",
-      "start": 47.9,
-      "end": 48.08
+      "start": 46.52,
+      "end": 46.7
     },
     {
       "sid": "S13",
       "word": "rasakan",
-      "start": 48.08,
-      "end": 48.46
+      "start": 46.7,
+      "end": 47.1
     },
     {
       "sid": "S13",
       "word": "bukan",
-      "start": 48.46,
-      "end": 48.7
+      "start": 47.1,
+      "end": 47.38
     },
     {
       "sid": "S13",
       "word": "tambahan.",
-      "start": 48.7,
-      "end": 49.16
+      "start": 47.38,
+      "end": 47.9
     },
     {
       "sid": "S13",
       "word": "Ia",
-      "start": 49.66,
-      "end": 49.8
+      "start": 48.38,
+      "end": 48.56
     },
     {
       "sid": "S13",
       "word": "hanya",
-      "start": 49.8,
-      "end": 49.98
+      "start": 48.56,
+      "end": 48.72
     },
     {
       "sid": "S13",
       "word": "panas",
-      "start": 49.98,
-      "end": 50.44
+      "start": 48.72,
+      "end": 49.12
     },
     {
       "sid": "S13",
       "word": "yang",
-      "start": 50.44,
-      "end": 50.54
+      "start": 49.12,
+      "end": 49.24
     },
     {
       "sid": "S13",
       "word": "sudah",
-      "start": 50.54,
-      "end": 50.74
+      "start": 49.24,
+      "end": 49.42
     },
     {
       "sid": "S13",
       "word": "pergi.",
-      "start": 50.74,
-      "end": 51.06
+      "start": 49.42,
+      "end": 49.72
     },
     {
       "sid": "S14",
       "word": "Itu",
-      "start": 51.06,
-      "end": 51.54
+      "start": 50.06,
+      "end": 50.24
     },
     {
       "sid": "S14",
       "word": "sebabnya",
-      "start": 51.54,
-      "end": 52.02
+      "start": 50.24,
+      "end": 50.66
     },
     {
       "sid": "S14",
       "word": "kamar",
+      "start": 50.66,
+      "end": 51.02
+    },
+    {
+      "sid": "S14",
+      "word": "terasa",
+      "start": 51.02,
+      "end": 51.28
+    },
+    {
+      "sid": "S14",
+      "word": "dingin,",
+      "start": 51.28,
+      "end": 51.8
+    },
+    {
+      "sid": "S14",
+      "word": "sementara",
       "start": 52.02,
       "end": 52.44
     },
     {
       "sid": "S14",
-      "word": "terasa",
-      "start": 52.44,
-      "end": 52.72
-    },
-    {
-      "sid": "S14",
-      "word": "dingin,",
-      "start": 52.72,
-      "end": 53.22
-    },
-    {
-      "sid": "S14",
-      "word": "sementara",
-      "start": 53.4,
-      "end": 53.78
-    },
-    {
-      "sid": "S14",
       "word": "belakang",
-      "start": 53.78,
-      "end": 54.12
+      "start": 52.44,
+      "end": 52.8
     },
     {
       "sid": "S14",
       "word": "AC",
-      "start": 54.12,
-      "end": 54.5
+      "start": 52.8,
+      "end": 53.16
     },
     {
       "sid": "S14",
       "word": "selalu",
-      "start": 54.5,
-      "end": 55.08
+      "start": 53.16,
+      "end": 53.66
     },
     {
       "sid": "S14",
       "word": "tetap",
-      "start": 55.08,
-      "end": 55.38
+      "start": 53.66,
+      "end": 53.94
     },
     {
       "sid": "S14",
       "word": "panas.",
-      "start": 55.38,
-      "end": 55.78
+      "start": 53.94,
+      "end": 54.36
     },
     {
       "sid": "S15",
       "word": "Bukan",
-      "start": 56.12,
-      "end": 56.4
+      "start": 54.68,
+      "end": 54.96
     },
     {
       "sid": "S15",
       "word": "mesin",
-      "start": 56.4,
-      "end": 56.7
+      "start": 54.96,
+      "end": 55.24
     },
     {
       "sid": "S15",
       "word": "pembuat",
-      "start": 56.7,
-      "end": 56.96
+      "start": 55.24,
+      "end": 55.56
     },
     {
       "sid": "S15",
       "word": "dingin,",
-      "start": 56.96,
-      "end": 57.44
+      "start": 55.56,
+      "end": 56.04
     },
     {
       "sid": "S15",
       "word": "tapi",
-      "start": 57.66,
-      "end": 57.94
+      "start": 56.12,
+      "end": 56.58
     },
     {
       "sid": "S15",
       "word": "pompa",
-      "start": 57.94,
-      "end": 58.42
+      "start": 56.58,
+      "end": 57.06
     },
     {
       "sid": "S15",
       "word": "panas",
-      "start": 58.42,
-      "end": 58.82
+      "start": 57.06,
+      "end": 57.54
     },
     {
       "sid": "S15",
       "word": "di",
-      "start": 58.82,
-      "end": 58.96
+      "start": 57.54,
+      "end": 57.68
     },
     {
       "sid": "S15",
       "word": "jendela",
-      "start": 58.96,
+      "start": 57.68,
+      "end": 57.94
+    },
+    {
+      "sid": "S15",
+      "word": "rumahmu,",
+      "start": 57.94,
+      "end": 58.48
+    },
+    {
+      "sid": "S15",
+      "word": "yang",
+      "start": 58.48,
+      "end": 58.98
+    },
+    {
+      "sid": "S15",
+      "word": "jika",
+      "start": 58.98,
       "end": 59.26
     },
     {
       "sid": "S15",
-      "word": "rumahmu.",
+      "word": "kamu",
       "start": 59.26,
-      "end": 59.7
+      "end": 59.82
     }
   ]
 }
