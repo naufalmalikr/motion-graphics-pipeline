@@ -140,8 +140,8 @@ Flags:
 | `--skip-tts` | Skip TTS, still realign. |
 | `--skip-check-narration` | Skip Gate 0 (narration lint). |
 | `--skip-check-storyboard` | Skip Gate 0 (storyboard check). |
-| `--skip-qa` / `--skip-qa-scene` / `--skip-check-labels` | Skip the related QA; do not use for a new production. |
-| `--strict-qa-scene` | Treat a `qa_three` advisory warning as a failure. |
+| `--skip-qa` / `--skip-qa-three` / `--skip-check-labels` | Skip the related QA; do not use for a new production. `--skip-qa-scene` is the old spelling and still works. |
+| `--strict-qa-three` | Treat a `qa_three` advisory warning as a failure (alias: `--strict-qa-scene`). |
 | `--pause 2,3,6,8` | Stop at the gates; TTY default. |
 | `--yes` | Non-interactive; the human gates still apply. |
 | `--range A-B` | With `--only 4`. |
@@ -474,11 +474,13 @@ Visual:
 | Green | `(0.15, 0.60, 0.30)` | safe / warm |
 | Orange | `(0.95, 0.55, 0.15)` | hotter than it should be |
 
-Word-based timing comes from the timeline, not absolute seconds in a shot: read
-`ctx.anim.onUpdate` plus the shot's SID offsets from `timeline.json`, or precompute
-markers in `beats.json`. A label/cue anchor that is not found is a hard failure in
-`check_labels.py`; a SID not covered by `beats.json` is a hard failure in
-`three_timeline.py`.
+Word-based timing comes from the timeline, not invented seconds: the shot is
+timed by `ctx.total`/`ctx.duration` and by beat fractions it derives from
+`timeline.json` (the proof production stores e.g. `4.58 / 9.56` as a constant
+with a comment naming the SID). No shot may read the clock or invent a duration
+that `three_timeline.py` did not produce. A label/cue anchor that is not found is
+a hard failure in `check_labels.py`; a SID not covered by `beats.json` is a hard
+failure in `three_timeline.py`.
 
 Orchestration at stage 3: a coding subagent may write `02-blender/author.py` and
 `02-three/{scene.js,shots/*.js}` from the approved storyboard. Give it the SIDs,

@@ -17,7 +17,7 @@ Usage:
     python run.py <slug> --skip-check-storyboard # skip storyboard check (Gate 0)
     python run.py <slug> --skip-qa           # skip frame QA before encoding
     python run.py <slug> --skip-check-labels  # skip the labels.json check
-    python run.py <slug> --skip-qa-scene     # skip Gate 2 (qa_three) after stage 3
+    python run.py <slug> --skip-qa-three     # skip Gate 2 (qa_three) after stage 3
     python run.py <slug> --only 4 --range 100-200   # render part of the frames
     python run.py <slug> --tts-engine edge   # fallback engine
     python run.py <slug> --pause 2,3,6,8     # stop at the checkpoints
@@ -1119,12 +1119,14 @@ def main():
         help="skip the labels.json check before the overlay build (stage 6)",
     )
     parser.add_argument(
-        "--skip-qa-scene", action="store_true",
+        "--skip-qa-scene", "--skip-qa-three", action="store_true",
+        dest="skip_qa_scene",
         help="skip Gate 2 (qa_three WebGL stills + part/timeline contracts) "
              "after stage 3",
     )
     parser.add_argument(
-        "--strict-qa-scene", action="store_true",
+        "--strict-qa-scene", "--strict-qa-three", action="store_true",
+        dest="strict_qa_scene",
         help="treat a qa_three advisory warning as a failure",
     )
     parser.add_argument(
