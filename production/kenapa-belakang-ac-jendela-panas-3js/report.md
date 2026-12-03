@@ -162,9 +162,16 @@ following are the human's Gate 4 checks, not claims:
 4. **Wall material is not emissive.** The old scene painted the wall emissive to
    force a flat silver read under EEVEE; that trick does not survive a lit PBR
    stage, so the wall is a plain light-grey material close to the plate.
-5. **`jobcfg.load()` still returns a legacy `SPP` value** for the retired
-   `scene_kit.py` until Fase 5 deletes it. It is not a `job.env` key and is never
-   exported to a stage script.
+5. **`check_loop.py --range` compares the guard with frame 1, never frame A.**
+   The first version compared it with frame A, which for a Gate 2 sample like
+   `--range 100-200` would compare two unrelated poses. Fixed: the sample must
+   include frame 1, and the seam step is reported only for a complete plate.
+6. **The retired path was deleted in two commits, not one.** Fase 5 removed the
+   modules first (`880cd73`); the approved production folder was removed only
+   after the human passed Gate 4 (`653f072`), so `git revert` of either one is
+   still possible and Fase 4 stays separable from Fase 5 as plan §8 requires.
+   The legacy `SPP` shim went with the modules; `jobcfg.load()` no longer
+   returns it.
 
 ## Lessons
 
