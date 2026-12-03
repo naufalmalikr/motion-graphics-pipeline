@@ -154,7 +154,7 @@ class TestShell(JobCfgBase):
 
 
 class TestPlateKeys(JobCfgBase):
-    """Phase 3: AUTHOR replaces SCENE; plate size/quality are job.env numbers."""
+    """AUTHOR replaces SCENE; plate size/quality are job.env numbers."""
 
     def test_author_defined_and_scene_gone(self):
         self.assertIn("AUTHOR", jobcfg.JOB_KEYS)
@@ -163,6 +163,31 @@ class TestPlateKeys(JobCfgBase):
         self.assertNotIn("SCENE", jobcfg.JOB_KEYS)
         self.assertNotIn("SPP", jobcfg.DEFAULTS)
         self.assertNotIn("SPP", jobcfg.JOB_KEYS)
+
+    def test_template_job_env_uses_the_new_keys_only(self):
+        value = jobcfg.read_env_file(ROOT / "template" / "job.env.example")
+        self.assertEqual(value["AUTHOR"], "02-blender/author.py")
+        self.assertEqual(value["PLATE_WIDTH"], "1080")
+        self.assertEqual(value["PLATE_HEIGHT"], "1920")
+        self.assertEqual(value["SUPERSAMPLE"], "1")
+        self.assertEqual(value["ANTIALIAS"], "1")
+        self.assertNotIn("SCENE", value)
+        self.assertNotIn("SPP", value)
+
+    def test_shell_exports_the_plate_keys(self):
+        # 02_render_plate.sh reads these with `jobcfg --key`; they must exist
+        # for every production, including one with no job.env yet.
+        cfg = jobcfg.load(self.dir)
+        result = {}
+        for line in jobcfg.shell_lines(cfg):
+            key, content = shlex.split(line)[0].split("=", 1)
+            result[key] = content
+        for key in ("AUTHOR", "PLATE_WIDTH", "PLATE_HEIGHT",
+                    "SUPERSAMPLE", "ANTIALIAS"):
+            with self.subTest(key=key):
+                self.assertIn(key, result)
+        self.assertNotIn("SCENE", result)
+        self.assertNotIn("SPP", result)
 
     def test_plate_defaults_are_ints(self):
         cfg = jobcfg.load(self.dir)

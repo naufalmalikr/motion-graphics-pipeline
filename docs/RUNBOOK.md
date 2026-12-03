@@ -7,7 +7,7 @@ For the AI operator. Operating rules: `AGENTS.md`. Per-stage steps: `TUTORIAL.md
 | Principle | Consequence |
 |---|---|
 | **Deterministic** | Frames come from scene code + data, not a video generator. Same input → same frame; the Blender/HyperFrames versions are still recorded. |
-| **Single process** | One Blender/EEVEE render on a GTX 1050 Ti 4 GB. No Cycles, GPU rental, or parallel render. |
+| **Single process** | One Chrome/WebGL2 plate render on a GTX 1050 Ti 4 GB; Blender only authors. No GPU rental or parallel render. |
 | **Audio first** | Stage 2 before 3–4. Scene/plate duration comes from `words.json`, not a guess. |
 | **Plate and overlay are separate** | Wrong caption → re-render the overlay (seconds), not Blender (hours). |
 | **Human gates** | AI measures numbers, stills, and logs. The human listens, watches, decides. |
@@ -22,11 +22,13 @@ For the AI operator. Operating rules: `AGENTS.md`. Per-stage steps: `TUTORIAL.md
 flowchart LR
   J["job.env"] --> C["jobcfg.py"]
   W["words.json + script.json"] --> C
-  C --> S["scene.py"]
+  C --> S["02-three shots"]
   C --> O["build.py"]
   W --> S
   W --> O
   A["storyboard.md"] -->|reference for writing| S
+  G["scene.glb + parts.json"] --> S
+  T["timeline.json"] --> S
   P["plate.mp4"] --> O
   L["labels.json"] --> O
   O --> H["index.html"]
@@ -40,8 +42,8 @@ flowchart LR
 |---|---|---|---|
 | 1 | approved topic | `01-research/narration.txt`, `facts.md`, `storyboard.md` (detailed beats), `caption.txt`, `spelling.json`, `labels.json` | `check_narration.py`, `check_storyboard.py` |
 | 2 | narration, spelling | `narration.wav`, `narration-clean.wav`, `words.json`, `script.json` | Gate 1 |
-| 3 | `words.json`, audio | `scene.blend` (frame_end = N+1), `preview.png` | `qa_scene.py`, `preview_cues.py` |
-| 4 | `scene.blend` (render N+1) | `03-plate/f_*.png` (1..N+1; N+1 guard), `manifest.json` | `qa_frames.py`, `check_loop.py` |
+| 3 | `words.json`, audio | `02-three/assets/scene.glb`, `02-three/parts.json`, `02-three/timeline.json` | `check_parts.py`, `three_timeline.py`, `qa_three.py` |
+| 4 | `02-three/` + `timeline.json` (render N+1) | `03-plate/f_*.png` (1..N+1; N+1 guard), `manifest.json` | `qa_frames.py`, `check_loop.py` |
 | 5 | PNG frames | `plate.mp4` (N frames; guard N+1 not encoded) | `check_loop.py` |
 | 6 | `words.json`, narration, plate, labels, optional music | `index.html` | `check_labels.py`, `hyperframes lint` |
 | 7 | `index.html`, plate | `film-silent.mp4` | — |
@@ -74,7 +76,7 @@ Note: `check_narration.py` hard-fails words >165 and estimated duration >65 s; `
 |---|---|---|
 | 0 | `check_narration.py`, `check_storyboard.py`, `CHECKPOINTS.md` | Approve the topic, facts, detailed storyboard, label plan, caption, spelling. For each beat, make sure you can picture: objects, motion, illustration, the moving part, camera, and surrounding objects. Read the WARNs, not just the verdict. `check_labels.py` follows before stage 6. |
 | 1 | ear + `ffprobe` + `words.json` | Listen on a phone; check pace, spelling, pauses; approve `words.json`. |
-| 2 | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` | Open `preview.png` + 3–5 stills; check composition, camera, crops, safe area. Read the `seam`: frame 1 vs N+1 must be equal, velocity must be continuous. |
+| 2 | `check_parts.py`, `qa_three.py`, `check_loop.py` | Open `06-output/qa/preview/contact-sheet.jpg` + 3–5 stills; check composition, camera, crops, safe area. Read the `seam`: frame 1 vs N+1 must be equal, velocity must be continuous. Camera travel, jumps, flash peaks and HUD children are human-only. |
 | 3 | `check_labels.py --strict`, `hyperframes lint/preview` | Check labels/anchors, caption not overlapping, 3-second test render. |
 | 4 | `qa_final.py`, `ebur128` | Watch twice; check hook, tempo, loop, numbers, caption, cover, loudness/format. |
 
@@ -82,7 +84,8 @@ Note: `check_narration.py` hard-fails words >165 and estimated duration >65 s; `
 |---|---|---|---|
 | `check_narration.py` | PASS (WARN keeps 0) | there is a FAIL | — |
 | `check_storyboard.py` | PASS (WARN keeps 0) | there is a FAIL | — |
-| `qa_scene.py` | pass | critical defect (or WARN with `--strict`) | Blender/dump failure |
+| `check_parts.py` | every part/pivot/anchor valid | a contract FAIL | — |
+| `qa_three.py` | pass | critical still (or advisory with `--strict`) | still.mjs/Chrome could not run |
 | `check_labels.py` | pass | there is a FAIL | — |
 | `qa_frames.py` | finished; suspects may exist, critical blocks encoding | input frames missing | — |
 | `check_loop.py` | frame 1 vs guard N+1 within tolerance | guard differs/missing (or warning with `--strict`) | jobcfg failure |
@@ -101,8 +104,9 @@ python scripts/check_storyboard.py --production production/<slug> --strict
 python scripts/check_labels.py --production production/<slug> --strict
 
 # Gate 2
-python scripts/qa_scene.py --production production/<slug> --strict
-python scripts/preview_cues.py --production production/<slug>
+python scripts/check_parts.py --production production/<slug>
+python scripts/qa_three.py --production production/<slug> --strict
+python scripts/check_loop.py --production production/<slug> --range A-B
 
 # Before encoding
 python scripts/qa_frames.py --production production/<slug>
@@ -147,16 +151,16 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 ### 6.4 Scene hash changed → `--force`
 
-- `--resume` matches `scene_sha256`, frame count, fps, samples, and `partial=false`.
-- Re-saving `scene.blend` can change the hash even with identical content.
-- TTY asks for confirmation; non-TTY stops. Previous frames are archived to `03-plate.old/`.
+- `--resume` matches `scene_sha256`, frame count, fps, samples, `renderer: "three"`, and `partial=false`.
+- The hash covers every `.js/.mjs/.html/.json` under `02-three` plus the GLB named by `parts.json`. Editing a shot, the timeline, or the GLB changes it.
+- TTY asks for confirmation; non-TTY stops. Previous frames are archived to `03-plate.old/<utc>/`.
 - `--clean-old --force` is the only way to delete.
 
 ### 6.5 `--resume` does not inspect frame content
 
 - The manifest is metadata only; a broken frame still counts as present.
 - `qa_frames.py` checks every near-black frame (`dark_ratio ≥ 0.98`, `mean ≤ 16`) = critical; neighbour differences = advisory.
-- Fix the range with `rerender_plate.sh --range A-B`; exit 2 means the scene changed outside the range.
+- Fix the range with `02_render_plate.sh --range A-B`; that run marks the manifest `partial=true`, so run a full render (or at least re-check `check_loop.py`) before encoding.
 
 ### 6.6 Temporary files and `.venv`
 
@@ -168,7 +172,8 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 ### 6.7 `--production` meaning is not uniform
 
-- `qa_scene.py`/`qa_frames.py`/`check_loop.py`: relative to **cwd**; `--production .` from the production folder is correct.
+- `check_parts.py`/`three_timeline.py`/`qa_three.py`/`check_loop.py`: use `prodpaths.production_root()`; a non-absolute `--production` is tried against the repo root, then cwd. `--production production/<slug>` from the root or `--production .` from the production folder both work.
+- `qa_frames.py`: relative to **cwd** (`--production .` from the production folder).
 - `check_labels.py`/`qa_final.py`: via `prodpaths.production_root()`; a non-absolute value is tried against the repo root then cwd.
 - `overlay_engine.py`: a non-absolute value is only tried against the **repo root**; do not use `--production .` from the production folder.
 - Safe: run from the production folder without `--production`, or from the root with `--production production/<slug>`.
@@ -187,9 +192,9 @@ change must be updated before stage 6; the failures are deliberate, not bugs.
 
 | Surface | Rule | If an old production still has the old value |
 |---|---|---|
-| Plate | Bright silver `#e9ebee` (`scene_kit.COL_BG`, linear `(0.8148, 0.8308, 0.8549)`, world strength 1.0 at exposure 0). Floor `(0.947, 0.965, 0.982)`, key light 70 W. | Re-render the plate (stage 3–5). The overlay alone cannot change it. |
-| Plate with custom exposure | World strength = `1 / 2**exposure` (e.g. exposure −0.72 → 1.647), then measure a pixel. A diffuse wall can clip on the lit side; use the measured value, not the recipe. | Recalibrate `kit.world`/wall with a still before the full render. |
-| Caption colour | Unspoken word bronze `#a97142`, spoken word gold `#e8b923`, 6 px obsidian stroke. | Overlay only (stage 6–7), no Blender. |
+| Plate | Bright silver `#e9ebee` (`stage.COL_BG`, pre-compensated through the inverse ACES curve at `TONE_EXPOSURE = 1.4`); floor is a `ShadowMaterial` plane. | Re-render the plate (stage 3–5). The overlay alone cannot change it. |
+| Plate with custom exposure | `TONE_EXPOSURE` in `scripts/three/stage.js` is the only exposure knob; `plateColor()` solves the linear value that ACES maps back to `#e9ebee`. A diffuse wall can still clip on the lit side; measure a still, not the recipe. | Recalibrate `stage.apply`/material with a still before the full render. |
+| Caption colour | Unspoken word bronze `#a97142`, spoken word gold `#e8b923`, 6 px obsidian stroke. | Overlay only (stage 6–7), no re-render. |
 | Caption blocks | Never cross a sentence, never end on a conjunction/preposition. | Overlay only; rebuild `index.html`. |
 | Card | `ok.text_card(...)` is title + description. `kicker=`/`kicker_style=` raise `TypeError`. | Delete the `kicker=` argument and, if useful, move the words into `title`/`description`. |
 | Chip | Whole word in `text`; `oe.chip(text, color, ink, size=None)` auto-sizes. `letter`, `chip-wrap`, `chip-lg` are gone. | `check_labels.py` now FAILs any chip carrying `letter` (exit 1 even without `--strict`). Delete the field, keep `text`, make `name` equal `text` or drop it. |
@@ -231,23 +236,59 @@ change must be updated before stage 6; the failures are deliberate, not bugs.
 There is no other loop mode. Every production uses a cyclic scene:
 
 - `FRAMES` = N = duration × fps (the frames that are watched). `RENDER_FRAMES` = N+1.
-- `scene_kit.run()` writes `frame_end = N+1` to the scene and the dump. Do not
-  lower `frame_end` to N: the guard disappears and encoding refuses.
+- `render.mjs` renders frames `1..N+1` by default (`--last` defaults to
+  `round(total × fps) + 1`). Do not shorten it to N: the guard disappears and
+  encoding refuses.
 - Frames `1..N` are encoded with `-frames:v N`; frame `N+1` is the guard and
   never enters the video. The N→1 step is therefore the same as N→N+1.
+- The guard is rendered at **`t = 0`**, so it is identical to frame 1 by
+  construction. `tests/test_guard_frame.py` pins that mapping; rendering it at
+  `(N+1−1)/fps` put it a frame past the end (frame 1 vs guard `max 36` on a real
+  film).
 - `check_loop.py` compares frame 1 vs N+1 with tolerance max 4, mean 0.10,
-  p99.9 2.0. EEVEE/GPU is not byte-identical (1–2 LSB, see
-  `docs/benchmark-render-gpu.md`); do not switch to a hash.
-- `qa_scene.py` checks the scene, not the pixels: camera position/rotation/ortho and
-  object/light matrices at frame 1 vs N+1 must match (critical defect), and the
-  transformation delta at the seam must point in the same direction as/about the frame 1→2 delta (warning).
-- The scene must be cyclic in value **and** velocity. A push-in then pull-out
+  p99.9 2.0. WebGL output is not guaranteed byte-identical across GPUs/drivers
+  (the proof production measured `max 0`); do not switch to a hash. `--range A-B`
+  reads a sample before the full render.
+- The shot code's job is the same contract the old scene had: cyclic in value
+  **and** velocity, so `p=0` and `p=1` agree in both. A push-in then pull-out
   returns to the initial value but reverses the velocity → it feels stopped.
-  Use a curve like `6.1 + 0.3*sin(2*pi*t)`, `t` 0→1 across the film.
+  Use a curve like `sin(2*pi*p)`.
+- `qa_three.py` checks the pixels the renderer actually produced (stills), not a
+  scene file: near-black, size, colour grid. Camera travel/jumps/flash are human.
 - The overlay no longer has a still-frame loop; `loop_out()` only clears
   content (fade + reset progress) before the last video frame. Plate encoding
   removes old still assets if they are still in `05-overlay/assets/`.
 - Old productions do not need migration; a full re-render produces the guard.
+
+### 6.13 WebGL plate pitfalls
+
+- **Port 8787 taken.** `02_render_plate.sh` and `qa_three.py` try 8787 → 8797 and
+  only reuse a server that answers `/scripts/three/index.html` with this repo's
+  loader. A foreign service on the port is skipped, not shared.
+- **Chrome version / sandbox.** `render.mjs` launches the system Chrome
+  (`$CHROME`, default `/usr/bin/google-chrome`) with `--no-sandbox` and
+  `--use-angle=gl-egl`. On a host where the sandbox is the problem, that flag is
+  already set; if Chrome is missing, `run.py` stops at the prerequisite check.
+- **GPU preflight false on llvmpipe.** `probe.mjs` exits 1 when WebGL2 is missing
+  or the renderer string matches `swiftshader|llvmpipe|software`. A software
+  fallback renders 10–50× slower; fix the driver/ANGLE flags, do not bypass the
+  check.
+- **`node_modules` missing.** The page resolves `three` from
+  `node_modules/three`; `render.mjs` imports `puppeteer-core`. Run `npm install`
+  at the repo root. `run.py` names both when stage 4 is selected.
+- **A scene outside the repo cannot be served.** `server.mjs` is rooted at the
+  repository and `render.mjs` refuses a `--scene` with `..` in its relative path.
+  Keep `02-three/` inside `production/<slug>/`.
+- **`--resume` invalidated by a scene hash change.** Editing a shot, the
+  timeline, `parts.json`, or the GLB changes `scene_sha256`; the shell archives
+  the old frames and re-renders (TTY asks first).
+- **Blank screenshot.** Headless Chrome can capture a cleared WebGL buffer;
+  the loader re-renders the same `t` every animation frame and `still.mjs`
+  renders each still twice. `preserveDrawingBuffer: true` is set for the same
+  reason. Do not remove either.
+- **`window.__error`.** A missing `timeline.json`, a missing shot module, or a
+  `build()` that does not return `{ cam }` lands there, and `render.mjs` prints
+  it before failing. Check that first, not the PNG.
 
 ## 7. Symptom → check
 
@@ -262,9 +303,11 @@ There is no other loop mode. Every production uses a cyclic scene:
 | `caption_crops` WARN `after-disappear` | Check the last word in `words.json`; the `duration−2.8 s` heuristic can be a false positive when the narration runs to the end. Do not change the threshold; explain it in the report. |
 | Loudness fails | `qa/loudness.txt`: source TP, mode, limiter, result. |
 | True peak > −1.5 dBTP | Limiter retry in the log; fix the source, not the threshold. |
-| Black/suspect frame | `qa_frames.py`, `scan.json`, crops; then `rerender_plate.sh --range`. |
-| Guard N+1 missing / encoding refuses | `jobcfg --key RENDER_FRAMES`; `02_render_plate.sh` (frame_end = N+1); manifest `last`; `check_loop.py`. |
-| Loop feels like it stops at the seam | `check_loop.py` compares the N→1 step vs 1→2; `qa_scene.py` warning `loop_kecepatan_kamera`/`loop_zoom_kamera`; fix the curve, do not patch with a still. |
+| Black/suspect frame | `qa_frames.py`, `scan.json`, crops; then `02_render_plate.sh --range A-B`. |
+| Guard N+1 missing / encoding refuses | `jobcfg --key RENDER_FRAMES`; `render.mjs --dry-run` (last = total×fps + 1); manifest `last`; `check_loop.py`. |
+| Loop feels like it stops at the seam | `check_loop.py` compares the N→1 step vs 1→2; fix the curve in the shot (`sin(2*pi*p)`, cyclic value + velocity), do not patch with a still. |
+| Composition/camera wrong | `qa_three.py` stills + `06-output/qa/preview/contact-sheet.jpg`; the human checks travel/jumps/crops. |
+| Plate renders blank/black | `node scripts/three/probe.mjs` (GPU preflight); `06-output/logs/server.log`; `window.__error` in the render log; `parts.json`/`timeline.json` 404. |
 | 3D model missing/pink texture | `model_kit.py prepare`; check glTF `includes`; `sha256`/`md5`. |
 | Model giant/tilted | `kit.model(size=...)`; `rotation` in radians; check the bounding box. |
 | Caption has no model credit | `models.json` empty, `credit: false`, or the block already exists; check `model-credits.txt`. |
@@ -285,17 +328,18 @@ There is no other loop mode. Every production uses a cyclic scene:
 
 ## 8. Time budget
 
-Context: GTX 1050 Ti 4 GB, Blender 4.5.16, EEVEE 16 samples, 1080×1920, 30 fps.
+Context: GTX 1050 Ti Max-Q 4 GB, Chrome headless + Three.js WebGL2, 1080×1920, 30 fps, ss=1, aa=1.
 
 | Item | Budget |
 |---|---|
-| Render plate | ~2–3 s/frame; 1,801 frames (1,800 video + 1 guard) ≈ 60–90 minutes |
-| First frame | ~46 s (shader compilation) |
+| Render plate | **414 s measured** for 1,813 frames (4.4–6.1 fps); budget 10–15 minutes on a cold start or a slower GPU |
+| One still (`still.mjs`) | under 1 s |
 | Render HyperFrames 60 s | ~2–4 minutes |
 | Encode plate | ~1 minute |
-| Scene build | seconds–minutes |
+| Author 3D (Blender → GLB) | seconds–minutes |
+| Disk | 659 MB PNG for 1,813 frames (2.7 GB on the retired Blender path) |
 
-Measure the first 10 frames on another machine before a full render. Do not mix frame/duration scales.
+Measure the first 30 frames (`--range 1-30`, `time`) on another machine before a full render. Do not mix frame/duration scales.
 
 ## 9. What is not claimed
 

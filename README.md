@@ -1,6 +1,6 @@
 # 3D Explainer Video Pipeline
 
-Vertical explainer pipeline **1080×1920, 30 fps, Bahasa Indonesia**. Images are rendered locally from Blender scene code, narration from TTS, overlay from HyperFrames, finalized with ffmpeg. No video generator, no cloud render, no auto-post.
+Vertical explainer pipeline **1080×1920, 30 fps, Bahasa Indonesia**. Blender authors the 3D geometry (one GLB + `parts.json`), Chrome headless + Three.js WebGL2 renders the plate locally, narration comes from TTS, overlay from HyperFrames, finalized with ffmpeg. No video generator, no cloud render, no auto-post.
 
 ```mermaid
 flowchart TD
@@ -9,12 +9,12 @@ flowchart TD
   A --> G0
   G0 --> S2["2 · TTS + alignment"]
   S2 --> G1{"Gate 1 · mandatory"}
-  G1 --> S3["3 · Blender scene"]
+  G1 --> S3["3 · Author 3D (Blender → GLB)"]
   G1 --> S6["6 · Build overlay"]
   G1 --> S8["8 · Mux + cover + caption"]
-  A -->|reference for writing scene.py| S3
+  A -->|reference for writing shots| S3
   S3 --> G2{"Gate 2"}
-  G2 --> S4["4 · Render plate"]
+  G2 --> S4["4 · Render plate (WebGL)"]
   S4 --> S5["5 · Encode plate"]
   S5 --> S6
   S6 --> G3{"Gate 3"}
@@ -23,7 +23,7 @@ flowchart TD
   S8 --> G4{"Gate 4 · mandatory"}
 ```
 
-A gate is a human approval point; **mandatory** means AI must not skip it. `storyboard.md` is approved at Gate 0 and becomes the reference for writing `scene.py` at stage 3 (it is not read automatically by the renderer); the loop seam is measured by tools (`qa_scene.py`, `check_loop.py`) and its feel is judged by the human at Gate 2 (stills) and Gate 4 (film).
+A gate is a human approval point; **mandatory** means AI must not skip it. `storyboard.md` is approved at Gate 0 and becomes the reference for writing the shots (`02-three/shots/*.js`) at stage 3 (it is not read automatically by the renderer); the loop seam is measured by tools (`qa_three.py`, `check_loop.py`) and its feel is judged by the human at Gate 2 (stills) and Gate 4 (film).
 
 The scene renders **N+1 frames**: frames `1..N` go into the video, frame `N+1` is a guard that must be identical to frame 1 and is not encoded. There is no replacement still frame; the N→1 step is a normal motion step.
 
@@ -31,16 +31,21 @@ One video = one folder `production/<slug>/`. A new production is created from `t
 
 ## Getting started
 
-Prerequisites: Blender 4.5 LTS (5.3 is also supported), Python 3.11+, Node 22+, FFmpeg 6+, 4 GB GPU. Rendering uses EEVEE, one process.
+Prerequisites: Blender 4.5 LTS (5.3 is also supported — authoring only), Chrome/Chromium 120+, Node 22+, Python 3.11+, FFmpeg 6+, 4 GB GPU. Rendering uses Chrome headless WebGL2, one process.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+npm install                      # three + puppeteer-core, used by the plate renderer
 
 .venv/bin/python run.py --new "Kenapa kompas selalu menunjuk utara?"
 # fill production/<slug>/01-research/narration.txt, facts.md, caption.txt, spelling.json
 .venv/bin/python run.py <slug>
 ```
+
+`npm install` at the repo root is required: the plate page imports `three` from `node_modules/three` and `render.mjs` drives the system Chrome through `puppeteer-core`.
+
+The plate renderer numbers live in `job.env`: `PLATE_WIDTH`/`PLATE_HEIGHT` (exact PNG size, 1080×1920), `SUPERSAMPLE` (SSAA factor, `1` by default — the PNG stays the same size), `ANTIALIAS` (`0`/`1`). `AUTHOR` points at `02-blender/author.py`. `SCENE` and `SPP` no longer exist.
 
 `run.py` stops after stages 2, 3, 6, and 8 when running on a TTY. `--yes` skips the stop points; Gate 1 and Gate 4 still require human approval.
 
@@ -59,6 +64,10 @@ python3 -m venv .venv
 | Download 3D models | `python scripts/model_kit.py -p production/<slug> prepare` |
 | Check brand words | `python scripts/check_brand.py -p production/<slug>` |
 | Check storyboard | `python scripts/check_storyboard.py -p production/<slug> --strict` |
+| Validate parts ↔ GLB | `python scripts/check_parts.py -p production/<slug>` |
+| Build the shot timeline | `python scripts/three_timeline.py -p production/<slug>` |
+| Gate 2 stills | `python scripts/qa_three.py -p production/<slug>` |
+| Render the plate | `cd production/<slug> && bash ../../scripts/02_render_plate.sh --resume` |
 | Check plate seam | `python scripts/check_loop.py -p production/<slug>` |
 | 2-second pipeline test | `bash tests/selftest.sh` |
 
@@ -103,12 +112,15 @@ python scripts/model_kit.py -p production/<slug> credit \
   --caption production/<slug>/06-output/caption.txt
 ```
 
-In the scene:
+In the scene (Blender authoring, `02-blender/author.py`):
 
 ```python
 ref = kit.model("kettle", location=(0, 0, 0), size=2.0)
-kit.visibility(ref.all, [(0.0, 12.0)], ktx.frame_end, ktx.duration)
+# split by material / set pivot before export when a shot rotates a part:
+kit.origin_to(part, kit.bbox_center(part))
 ```
+
+The imported model becomes part of the one exported GLB; `parts.json` records its mesh names, pivots and bboxes for the shots.
 
 Accepted licenses: **CC0 1.0**, **CC BY 4.0/3.0/2.5**, and **Public
 Domain**. NC/ND/SA are rejected because the channel can be monetized and models are modified (scale, material, cut). Common sources: Poly Haven (CC0), ambientCG (CC0), Kenney (CC0), Quaternius (CC0), Poly Pizza (CC0/CC BY), Smithsonian Open Access (CC0), NASA 3D Resources (public domain), Google Scanned Objects (CC BY 4.0). Still check the license on the asset page before using it.
@@ -132,7 +144,7 @@ Production default: **no music, with SFX** (`SFX_DEFAULT=1`). If
 | `README.md`, `AGENTS.md`, `TUTORIAL.md` | overview, AI runbook, technical steps |
 | `run.py` | 8-stage orchestrator |
 | `template/` | new production skeleton |
-| `production/<slug>/` | narration, scene, overlay, output for one film |
+| `production/<slug>/` | narration, 3D authoring + shots, overlay, output for one film |
 | `scripts/` | shared pipeline engine |
 | `prompts/` | `NARRATION.md`, `NARRATION_STYLE.md`, `AI_JUDGE.md`, `REFERENCES.md` |
 | `docs/` | `RUNBOOK.md`, `MODEL3D.md`, production note templates |
@@ -142,11 +154,12 @@ Production default: **no music, with SFX** (`SFX_DEFAULT=1`). If
 
 | In git | Not in git |
 |---|---|
-| `01-research/` (narration, facts, storyboard, caption, spelling, labels, `models.json`) | `02-blender/` (`scene.blend`, `preview.png`, `assets/models/`) |
-| `02-blender/scene.py`, `05-overlay/build.py` | `03-plate/` (frames + `manifest.json`) |
-| `04-audio/words.json`, `script.json` | `04-audio/narration*.wav` |
-| `05-overlay/index.html`, `hyperframes.json` | `05-overlay/assets/plate.mp4`, music/SFX assets |
-| `job.env`, `CHECKPOINTS.md`, `report.md`, `history.md`, `07_cover.sh` | `06-output/` (film, cover, caption, `timing.json`, `qa/`) |
+| `01-research/` (narration, facts, storyboard, caption, spelling, labels, `models.json`) | `02-blender/assets/models/`, `02-three/assets/scene.glb` |
+| `02-blender/author.py`, `02-three/scene.js`, `02-three/shots/*.js`, `02-three/beats.json`, `05-overlay/build.py` | `02-three/index.html` is shared; `02-three/parts.json` and `02-three/timeline.json` are generated |
+| `04-audio/words.json`, `script.json` | `03-plate/` (frames + `manifest.json`) |
+| `05-overlay/index.html`, `hyperframes.json` | `04-audio/narration*.wav` |
+| `job.env`, `CHECKPOINTS.md`, `report.md`, `history.md`, `07_cover.sh` | `05-overlay/assets/plate.mp4`, music/SFX assets |
+| | `06-output/` (film, cover, caption, `timing.json`, `qa/`) |
 
 `06-output/judge/*.json` is the exception: scoring results are committed too.
 

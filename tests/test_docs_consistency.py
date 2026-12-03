@@ -7,6 +7,7 @@ numbers there are part of the production history.
 
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -28,6 +29,22 @@ STALE_PHRASES = (
     "naskah 95-130",
     "Threshold: kalau rata-rata < 7",
     "Setelah semua branch P0 digabung",
+)
+
+# The plate renderer is Chrome + Three.js; Blender only authors. A doc that
+# still says EEVEE renders the plate describes the retired pipeline.
+EEVEE_RENDER_PATTERNS = (
+    re.compile(r"EEVEE[^.\n]{0,40}(render|merender)", re.IGNORECASE),
+    re.compile(r"(render|Render)[^.\n]{0,20}EEVEE"),
+)
+
+# Deleted in Phase 5; they must not be presented as tools to run.
+DELETED_TOOLS = (
+    "qa_scene.py",
+    "preview_cues.py",
+    "preview_frames.py",
+    "rerender_plate.sh",
+    "scene_kit.py",
 )
 
 
@@ -182,6 +199,63 @@ class DocsConsistencyTest(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text)
+
+    # ---------------------------------------------------------------- WebGL
+    def test_main_docs_name_the_webgl_renderer(self) -> None:
+        """The plate is Chrome headless + Three.js WebGL2, not Blender EEVEE."""
+        for name in MAIN_DOCS:
+            text = self._read(ROOT / name)
+            with self.subTest(doc=name):
+                self.assertIn("WebGL", text)
+        for name in ("AGENTS.md", "README.md", "TUTORIAL.md"):
+            text = self._read(ROOT / name)
+            with self.subTest(doc=name):
+                self.assertIn("Chrome headless", text)
+
+    def test_main_docs_do_not_say_eevee_renders(self) -> None:
+        for name in MAIN_DOCS:
+            text = self._read(ROOT / name)
+            for pattern in EEVEE_RENDER_PATTERNS:
+                with self.subTest(doc=name, pattern=pattern.pattern):
+                    self.assertIsNone(
+                        pattern.search(text),
+                        f"{name} masih menyebut EEVEE sebagai renderer: "
+                        f"{pattern.pattern!r}",
+                    )
+
+    def test_agents_command_table_has_no_deleted_tools(self) -> None:
+        """Stage tools deleted in Phase 5 must not be listed as live commands."""
+        text = self._read(ROOT / "AGENTS.md")
+        for tool in DELETED_TOOLS:
+            with self.subTest(tool=tool):
+                self.assertNotIn(tool, text)
+
+    def test_docs_describe_the_new_job_env_keys(self) -> None:
+        for name in ("AGENTS.md", "README.md", "TUTORIAL.md", "template/README.md"):
+            text = self._read(ROOT / name)
+            with self.subTest(doc=name):
+                self.assertIn("SUPERSAMPLE", text)
+                self.assertIn("PLATE_WIDTH", text)
+        agents = self._read(ROOT / "AGENTS.md")
+        self.assertIn("AUTHOR", agents)
+        self.assertIn("`SCENE` and `SPP` are retired", agents)
+
+    def test_docs_name_the_glb_and_parts_contract(self) -> None:
+        for name in ("AGENTS.md", "README.md", "TUTORIAL.md"):
+            text = self._read(ROOT / name)
+            with self.subTest(doc=name):
+                self.assertIn("parts.json", text)
+                self.assertIn("check_parts.py", text)
+        tutorial = self._read(ROOT / "TUTORIAL.md")
+        self.assertIn("three_timeline.py", tutorial)
+        self.assertIn("qa_three.py", tutorial)
+
+    def test_docs_use_range_render_not_rerender_script(self) -> None:
+        """`rerender_plate.sh` was deleted; a range is a 02_render_plate.sh flag."""
+        for name in ("README.md", "TUTORIAL.md", "AGENTS.md", "docs/RUNBOOK.md"):
+            text = self._read(ROOT / name)
+            with self.subTest(doc=name):
+                self.assertIn("02_render_plate.sh", text)
 
 
 if __name__ == "__main__":

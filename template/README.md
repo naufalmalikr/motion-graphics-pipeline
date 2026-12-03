@@ -11,10 +11,14 @@ python run.py --new "new video title"
 `.example` suffix to the real file name (except `music.json.example`), then
 immediately produces the contract files the pipeline uses: `CHECKPOINTS.md`,
 `report.md`, `job.env`, `02-blender/author.py`, `02-three/{index.html,scene.js,
-beats.json,shots/s01.js}`, `05-overlay/build.py`,
+beats.json,shots/s1.js}`, `05-overlay/build.py`,
 `01-research/labels.json`, `01-research/storyboard.md`, `01-research/spelling.json`,
 `01-research/models.json`, and `history.md`. Fill in the narration, facts,
 storyboard, caption, and model first; do not run stage 2 before Gate 0.
+
+Blender only authors (one GLB + `parts.json`); the plate is rendered by Chrome
+headless + Three.js WebGL2 from `02-three/`. Stage 3 writes the GLB; stage 4
+renders the PNG frames.
 
 The film content is written in Bahasa Indonesia (narration, labels, caption);
 this manual and the code comments are in English.
@@ -61,9 +65,9 @@ and sources are in the README of that folder.
 
 `job.env` is copied from `template/job.env.example` by `python run.py --new`,
 then read by `scripts/jobcfg.py`. Change the numbers in that file, not in the
-stage code. `SCENE`/`OVERLAY` point at per-production files (see below). While
-those files do not exist, `run.py` uses the shared scripts in `scripts/` as a
-fallback.
+stage code. `AUTHOR`/`OVERLAY` point at the per-production files; both must
+exist — `run.py` stops with a clear message when they do not, there is no
+fallback content.
 
 ## Scene and overlay per production (P1-2)
 
@@ -73,6 +77,7 @@ and the shared entry points.
 | Production file | Content | Example |
 |---|---|---|
 | `02-blender/author.py` | Blender authoring for this film: split objects, pivots, shape keys → one GLB | `template/02-blender/author.py.example` |
+| `02-three/scene.js`, `02-three/shots/*.js` | the shots: camera, lighting, animation, all a pure function of time | `template/02-three/scene.js`, `shots/s1.js.example` |
 | `05-overlay/build.py` | overlay content: cues, labels, text, cards, animation | `template/05-overlay/build.py.example` |
 
 Copy manually only if the production already exists (e.g. restoring the
@@ -141,9 +146,10 @@ Per production, only sources are committed: narration, research, caption,
 `words.json`, `script.json`, authoring (`02-blender/author.py`),
 `02-three/{scene.js,shots/*.js,beats.json}`, overlay content
 (`05-overlay/build.py`), the generated `05-overlay/index.html`,
-`CHECKPOINTS.md`, and the report. Audio, frames, `.blend`, video, cover, and
-`06-output/` are ignored because they can be regenerated; `06-output/judge/*.json`
-is still committed as a decision artifact when it exists.
+`CHECKPOINTS.md`, and the report. Audio, frames, the GLB, `parts.json`,
+`timeline.json`, video, cover, and `06-output/` are ignored because they can be
+regenerated; `06-output/judge/*.json` is still committed as a decision artifact
+when it exists.
 
 `CHECKPOINTS.md` is copied from the template and used by `run.py --pause` to
 show the Gate 0–4 checklist. Sign it after the human has really checked;

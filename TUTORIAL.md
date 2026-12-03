@@ -9,16 +9,16 @@ For the AI operator (main agent = orchestrator) and its subagents. Hard rules: `
 - Deterministic: frames come from scene code + data, not a video generator. Open-source 3D models are cached locally and checksum-verified before render.
 - Audio first: stage 2 before 3–4; scene/plate duration comes from `words.json`.
 - Plate and overlay are separate: wrong caption → re-render the overlay only.
-- One render process on a GTX 1050 Ti; EEVEE, not Cycles.
+- One heavy job at a time on a GTX 1050 Ti: Blender authors, Chrome/WebGL2 renders the plate; no parallel render.
 - Main agent orchestrates; subagents do bounded work; long renders run in the background.
 
 ```mermaid
 flowchart TD
   N["narration.txt + facts.md + spelling.json"] --> T["2 · TTS + align"]
-  A["storyboard.md<br/>beat plan"] --> S["3 · Scene"]
+  A["storyboard.md<br/>beat plan"] --> S["3 · Author 3D"]
   T --> W["words.json + narration-clean.wav"]
   W --> S
-  S --> R["4 · Render plate"]
+  S --> R["4 · Render plate (WebGL)"]
   R --> E["5 · plate.mp4"]
   W --> O["6 · Overlay"]
   E --> O
@@ -71,7 +71,7 @@ tail -n 20 production/<slug>/06-output/logs/stage4.log
 
 | Stage | Mode |
 |---|---|
-| 4 plate render (60–90 min) | always background; one Blender process only |
+| 4 plate render (WebGL, ~7 min; budget 10–15 min cold) | always background; one heavy job at a time |
 | 2 TTS, 3 scene, 7 HyperFrames | background if the harness timeout is shorter than the job |
 | 5 encode, 6 overlay, 8 finalize | foreground (short) |
 
@@ -81,22 +81,32 @@ While stage 4 runs, the main agent can dispatch read-only work (QA triage, repor
 
 | Tool | Version | Purpose |
 |---|---|---|
-| Blender | 4.5 LTS (5.3 tested) | scene + EEVEE render |
+| Blender | 4.5 LTS (5.3 tested) | authoring only (geometry → GLB) |
 | Python | 3.11+ | orchestration |
-| Node.js | 22+ | HyperFrames |
+| Node.js | 22+ | HyperFrames + the plate renderer (`three`, `puppeteer-core`) |
+| Chrome/Chromium | 120+ | headless WebGL2 plate render |
 | FFmpeg | 6+ | encode, mux, loudness |
 | faster-whisper | latest | per-word timestamps |
-| GPU | 4 GB VRAM | EEVEE; CUDA/OptiX enabled |
+| GPU | 4 GB VRAM | WebGL2 in Chrome; driver current |
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-blender --version && node --version && ffmpeg --version
+npm install                      # three + puppeteer-core (repo root)
+blender --version && node --version && google-chrome --version && ffmpeg --version
 ```
 
-Blender: `Edit → Preferences → System → Backends` → CUDA (GTX) or OptiX (RTX). `faster-whisper` downloads the `small` model (~150 MB) on first use.
+`npm install` is required before stage 4: the page resolves `three` from
+`node_modules/three` and `render.mjs` launches the system Chrome through
+`puppeteer-core`. `node scripts/three/probe.mjs` prints the renderer string the
+plate will use. On a headless/VM host Chrome may need `--no-sandbox`, which
+`render.mjs` already passes.
 
-Blender 5.3 uses the `BLENDER_EEVEE` engine (the kit detects it automatically); a `.blend` saved in 5.3 cannot be opened in 4.5.
+Blender needs no render device any more; it only runs `author.py` in background
+mode. A `.blend` is never written by the pipeline, so the 4.5/5.3 file-format
+difference no longer matters. The optional `-- --preview` uses a viewport render
+for debugging and can refuse in a headless Blender; that is not a plate frame.
+`faster-whisper` downloads the `small` model (~150 MB) on first use.
 
 TTS:
 
@@ -119,7 +129,7 @@ python scripts/check_storyboard.py --production production/<slug> --strict
 python run.py <slug>
 ```
 
-`run.py --new` copies `template/`, strips the `.example` suffix (except `music.json.example`), and creates `job.env`, `CHECKPOINTS.md`, `report.md`, `history.md`, `scene.py`, `build.py`, `labels.json`, `storyboard.md`, `models.json`.
+`run.py --new` copies `template/`, strips the `.example` suffix (except `music.json.example`), and creates `job.env`, `CHECKPOINTS.md`, `report.md`, `history.md`, `02-blender/author.py`, `02-three/{scene.js,shots/s1.js,beats.json}`, `build.py`, `labels.json`, `storyboard.md`, `models.json`.
 
 Flags:
 
@@ -131,7 +141,7 @@ Flags:
 | `--skip-check-narration` | Skip Gate 0 (narration lint). |
 | `--skip-check-storyboard` | Skip Gate 0 (storyboard check). |
 | `--skip-qa` / `--skip-qa-scene` / `--skip-check-labels` | Skip the related QA; do not use for a new production. |
-| `--strict-qa-scene` | Treat a `qa_scene` warning as a failure. |
+| `--strict-qa-scene` | Treat a `qa_three` advisory warning as a failure. |
 | `--pause 2,3,6,8` | Stop at the gates; TTY default. |
 | `--yes` | Non-interactive; the human gates still apply. |
 | `--range A-B` | With `--only 4`. |
@@ -147,9 +157,14 @@ Flags:
 | `01-research/models.json` | open-source 3D model metadata + license | yes |
 | `01-research/spelling.json` | TTS pronunciation corrections | yes |
 | `01-research/labels.json` | labels + word anchors | yes |
-| `02-blender/scene.py` | production scene content | yes |
+| `02-blender/author.py` | Blender authoring: geometry → one GLB + `parts.json` | yes |
 | `02-blender/assets/models/<id>/` | 3D model cache (downloaded) | no |
-| `02-blender/scene.blend` | build output | no |
+| `02-three/scene.js` | shot registry (`s1`, `s2`, …) | yes |
+| `02-three/shots/sN.js` | one shot: `build(THREE, ctx)` → `{ cam }` | yes |
+| `02-three/beats.json` | shot id → beat SIDs | yes |
+| `02-three/index.html` | shared loader (copied from the template) | yes |
+| `02-three/assets/scene.glb` | Blender export (generated) | no |
+| `02-three/parts.json`, `02-three/timeline.json` | part contract + shot times (generated) | no |
 | `03-plate/f_*.png` | rendered frames + `manifest.json` | no |
 | `04-audio/words.json` | word timestamps + `sentences` | yes |
 | `04-audio/script.json` | sentences + SIDs | yes |
@@ -198,7 +213,7 @@ Narration:
 
 `storyboard.md`: a table of visual beats. Required columns `SID`, `Object`, `Action`, `Role`; extra columns such as `Camera`, `Background`, `Illustration`, `Motion` also count as shot description. SIDs may be ranges (`S02–S06`). The first beat is `Hook` (it visualizes the known fact and the question), the last is `Loop`/`Closing` (or `Penutup`), and the object in the first beat must appear again in the last beat — that is what forces a visual loop, not just a sentence loop.
 
-Beats must be detailed, not placeholders. For each beat write: what object appears, how it moves, what the illustration looks like, which part moves, where the camera is and where it moves, and what objects surround it. The standard: a human at Gate 0 can already picture the frame without asking. `check_storyboard.py --strict` checks SIDs against the narration, coverage of all SIDs, beat order, the hook object coming back, and flags beats whose description is under 8 words or does not mention the camera. `loop_pose` (warning) requires the last beat to mention the camera/pose returning to the first frame — the same object alone is not enough for the seam. Those thresholds are rough markers, not a quality guarantee. This plan is the director's intent, not code: `scene.py` still translates it.
+Beats must be detailed, not placeholders. For each beat write: what object appears, how it moves, what the illustration looks like, which part moves, where the camera is and where it moves, and what objects surround it. The standard: a human at Gate 0 can already picture the frame without asking. `check_storyboard.py --strict` checks SIDs against the narration, coverage of all SIDs, beat order, the hook object coming back, and flags beats whose description is under 8 words or does not mention the camera. `loop_pose` (warning) requires the last beat to mention the camera/pose returning to the first frame — the same object alone is not enough for the seam. Those thresholds are rough markers, not a quality guarantee. This plan is the director's intent, not code: the shots in `02-three/shots/*.js` still translate it.
 
 Gate 0: the human approves the topic, facts, storyboard, labels, caption, spelling. Tools: `check_narration.py --strict` + `check_storyboard.py --strict`; the label plan is reviewed by the human, and `check_labels.py --strict` runs later before stage 6.
 
@@ -238,9 +253,19 @@ Main agent: run stage 2 and the checks above. A subagent may audit `words.json` 
 
 Gate 1: the human listens on a phone and approves `words.json`.
 
-## 7. Stage 3 — Blender scene
+## 7. Stage 3 — Author 3D
 
-`02-blender/scene.py` contains only content; helpers live in `scripts/scene_kit.py`.
+Blender no longer renders. Stage 3 builds geometry and materials, exports **one**
+GLB, and writes the machine-readable part contract; the camera, lights, motion,
+and pixels belong to stage 4.
+
+```
+02-blender/author.py ──(blender -b --python)──> 02-three/assets/scene.glb
+                                              + 02-three/parts.json
+04-audio/words.json + 02-three/beats.json ──(three_timeline.py)──> 02-three/timeline.json
+```
+
+`02-blender/author.py` contains only film content; helpers live in `scripts/author_kit.py`.
 
 The main object comes from an open-source model, not primitives. The flow:
 
@@ -252,8 +277,9 @@ python scripts/model_kit.py -p production/<slug> \
 # 2. Download + verify into 02-blender/assets/models/kettle/
 python scripts/model_kit.py -p production/<slug> prepare
 
-# 3. Use it in scene.py
+# 3. Import it in author.py
 #    ref = kit.model("kettle", location=(0, 0, 0), size=2.0)
+#    kit.origin_to(part, kit.bbox_center(part))   # pivot for a rotating part
 ```
 
 `run.py` runs `prepare` automatically before stage 3. GLB/glTF is preferred; `includes` is required for Poly Haven glTF (`.bin` + textures). Accepted licenses are only CC0, CC BY, and Public Domain. Schema details, sources, and pitfalls: `docs/MODEL3D.md`.
@@ -264,56 +290,181 @@ from pathlib import Path
 
 FILE = Path(__file__).resolve()
 for parent in [FILE.parent, *FILE.parent.parents]:
-    if (parent / "scripts" / "scene_kit.py").is_file():
+    if (parent / "scripts" / "author_kit.py").is_file():
         sys.path.insert(0, str(parent / "scripts"))
         break
-from scene_kit import COL_BG, run
+from author_kit import run
 
-def build(kit, ktx):
-    kit.world(COL_BG, 1.0)
-    kit.plane(20, (0, 0, 0),
-              kit.material("floor", (0.947, 0.965, 0.982), 0.60, metallic=0.0))
-    cam, target = kit.camera("cam_utama", (4.5, -5.5, 3.8), (0, 0, 0.8), 6.0)
-    kit.lamp((3.0, -4.0, 6.0), 70, 5.0, (1, 1, 1), target)
-    ktx.scene.camera = cam
-    kit.setup_render(ktx.frame_end)
+def build(kit, ctx):
+    kit.world((0.85, 0.87, 0.90), 1.0)          # preview background only
+    floor = kit.cube((6, 6, 0.1), (0, 0, -0.05),
+                     kit.material("Floor", (0.92, 0.93, 0.95), 0.65))
+    floor.name = "Floor"
+    floor.data.name = "Floor"
+
+    ref = kit.model("kettle", location=(0, 0, 0), size=0.9)
+    body = kit.join(kit.model_objects(ref), "Kettle_Body")   # split/join by material
+    kit.origin_to(body, kit.bbox_center(body))               # → Three.js pivot
+    kit.require("Kettle_Body")
 
 if __name__ == "__main__":
-    run(build, __file__)  # need_cues=True if you use cues
+    run(build, __file__)
 ```
 
-The kit provides `world`, `material`, `emission`, `cube`, `plane`, `cylinder`, `torus`, `sphere`, `text`, `empty`, `model`, `has_model`, `list_models`, `camera`, `lamp`, `marker`, `visibility`, `scale_key`, `fade`, `pop`, `shift_repeated`, `setup_render`, `write_dump`, `save_blend`, `render_frame`. Duration, FPS, SPP come from `job.env` via `jobcfg.py`; do not hardcode 60/30/16.
+The kit provides `world`, `material`, `emission`, `cube`, `plane`, `cylinder`, `torus`, `sphere`, `text`, `empty`, `model`, `has_model`, `list_models`, `join`, `cut`, `bevel`, `origin_to`, `bbox_center`, `bake_modifiers`, `shape_key`, `require`, `role`, `anchor`, `export_glb`, `write_parts`, `dump_snapshot`. There is no camera, lamp, marker, visibility, or render helper: those would write things the renderer ignores. `FPS` and `DUR` come from `job.env` via `jobcfg.py`; authoring never needs `words.json` and never renders a frame.
 
 Modes (arguments after `--`):
 
 | Mode | Effect |
 |---|---|
-| `build` (default) | Build, render `preview.png`, save `scene.blend`. |
-| `none` | Build without rendering. |
-| `blend` | Save `.blend` only. |
-| `still --time 12.5` | Render one frame. |
-| `list --frames 1,20,40` | Render a list of frames. |
-| `anim --range 1-300` | Render a range into `03-plate/`. |
+| `build` (default) | Build, validate, export `02-three/assets/scene.glb` + `parts.json`. |
+| `none` | Build and validate in memory only; write nothing. |
+| `--preview` | Also render a 360 px viewport still to `02-blender/preview.png` (debug only). |
+| `--dump PATH` | Write a JSON snapshot (names/bbox/pivots) for debugging. |
+| `--required A,B` | Names the shots depend on; same as `kit.require(...)`. |
 
 ```bash
 # from the repo root
 cd production/<slug>
-blender -b --python 02-blender/scene.py
-blender -b --python 02-blender/scene.py -- none --dump /tmp/scene.json
-blender -b --python 02-blender/scene.py -- list --frames 1,100 --out-dir /tmp/stills
+blender -b --python 02-blender/author.py
+blender -b --python 02-blender/author.py -- none --dump /tmp/author.json
+blender -b --python 02-blender/author.py -- --required Kettle_Body,Floor
 ```
+
+### 7.1 The contract: one GLB + `parts.json`
+
+The GLB is the only thing Blender hands to the renderer. Everything the shots
+address must therefore be stable and checkable without Blender or Chrome.
+
+| Item | Contract |
+|---|---|
+| Files | one `02-three/assets/scene.glb`; one `02-three/parts.json`; no animation, no cameras, no lights in the GLB. |
+| Units | metres, Y-up, `front: "+Z"` (the exporter converts Blender Z-up once, in `author_kit.gltf_point`). |
+| Names | every mesh matches `^[A-Z][A-Za-z0-9_]*$` and does not depend on import order. |
+| Role | `hide`, `ghost`, `static`, or `morph`. `morph` requires at least one shape key. |
+| Pivot | `pivot` is the object origin in glTF space and must be **inside** the bbox (±1 mm). This is what the runtime rotates and scales around. |
+| Anchors | named points inside the object bbox, e.g. `Unit_Body.indoor`, `Vent_Frame.front`, that a shot can rely on without guessing coordinates. |
+| Morph | `shape_keys` and `morph_targets` share the same names, so a shot can drive a shape key by name. |
+
+`parts.json` is produced by `author_kit.write_parts` (`schema: 1`, `glb`,
+`units`, `up`, `front`, `required`, `objects{name: role/pivot/bbox/anchors/morph_targets/shape_keys}`).
+`kit.run()` validates the whole document in memory *before* writing, so a missing
+required name, an outside pivot, or a `morph` role with no target fails before a
+GLB the renderer would mis-read exists.
+
+```bash
+python scripts/check_parts.py --production production/<slug>
+```
+
+`check_parts.py` reads the GLB container directly (stdlib only) and compares it
+with `parts.json`: names exist and are unique, `required` names are meshes, no
+orphan mesh in either direction, bbox min ≤ max, pivot and anchors finite and
+inside the bbox, morph targets present with matching names. Exit 1 on any FAIL;
+the report goes to `06-output/qa/parts.json`. **A missing or renamed pivot is
+exactly the silent failure this catches** — the shot would render without that
+part and nothing else would notice.
+
+`kit.bake_modifiers(obj)` must run before `kit.shape_key(obj, ...)`: the glTF
+exporter cannot apply a modifier to a mesh that already has shape keys, and it
+exports the unmodified shape without warning.
+
+### 7.2 Timeline: `beats.json` + `words.json`
+
+`02-three/beats.json` maps a shot id to the beat SIDs it covers:
+
+```json
+{"schema": 1,
+ "beats": [{"shot": "s1", "sids": ["S01", "S02"]},
+           {"shot": "s2", "sids": ["S03"]}]}
+```
+
+`scripts/three_timeline.py` merges that with `04-audio/words.json` (through
+`scripts/cues.py`, the single source of sentence timing) into
+`02-three/timeline.json`:
+
+```bash
+python scripts/three_timeline.py --production production/<slug>          # write
+python scripts/three_timeline.py --production production/<slug> --check  # validate
+python scripts/three_timeline.py --production production/<slug> --json
+```
+
+Rules, all reported together: every SID in `words.json` is covered exactly once
+and in order, beats are contiguous, shot ids match `^s[0-9]+$` and are unique,
+and the shot durations sum to `DUR` within one frame. `timeline.json` holds
+`schema`, `total`, `fps`, `words_sha256`, `beats_sha256`, and `shots[]` with
+`shot`, `start`, `dur`, and per-SID `start`/`end`/`offset`. Shot timing is never
+hardcoded, so a narration edit changes the shot list without touching the shot
+modules.
+
+`run.py` runs both checks as hard contracts after stage 3 (and again before a
+stage-4-only run): `parts.json` ↔ GLB, then the timeline. Either failure stops
+the pipeline.
+
+### 7.3 Shots: `scene.js` + `shots/sN.js`
+
+`02-three/index.html` is the shared thin loader (from the template) and knows
+nothing about a film. It reads `timeline.json`, imports `scene.js`, builds one
+`THREE.Scene` + composer per shot, and exposes `window.renderAt(t)`.
+
+`02-three/scene.js` registers the shots; the key must equal `timeline.json`'s
+`shots[].shot`:
+
+```js
+import s1 from "./shots/s1.js";
+import s2 from "./shots/s2.js";
+export const shots = { s1, s2 };
+```
+
+Each `02-three/shots/sN.js` exports `default { build(THREE, ctx) }` and returns
+`{ cam }` (optionally `bloom`, `bloomRadius`, `bloomThreshold`). A missing key or
+a missing `cam` is a hard init error naming the shot, not a black frame.
+
+The `ctx` the loader passes:
+
+| Key | Meaning |
+|---|---|
+| `scene` | the `THREE.Scene` for this shot. |
+| `anim` | `anim.onUpdate((tLocal, p) => …)`; `tLocal` = seconds into this shot, `p` = 0→1 across it. |
+| `stage` | `scripts/three/stage.js`: `COL_BG`, `apply(scene, opts)`, cached PMREM environment, `makeComposer`. |
+| `assets` | `root` (the loaded GLB), `parts` (parsed `parts.json`), `envTex`, `pmrem`. |
+| `THREE` | the imported namespace. |
+| `renderer` | the `THREE.WebGLRenderer` (read-only; the loader owns size/pixel ratio). |
+| `W`, `H`, `SS`, `fps`, `aspect` | plate numbers; `aspect = W/H`. |
+| `shot`, `duration`, `total` | this shot's id and duration, and the film total in seconds. |
+
+Five rules for every shot:
+
+1. **Pure function of time.** No `requestAnimationFrame`, `Math.random()`, `Date`,
+   or state carried between frames — frame 900 must render without frames 1–899.
+2. **Cyclic in value *and* velocity.** A push-in then pull-out returns to the same
+   value with reversed velocity and feels stopped. Use something like
+   `Math.sin(TAU * p)` or `6.1 + 0.3 * Math.sin(2*Math.PI*t)`, driven by `p` or
+   by absolute time over the whole film.
+3. **No text in the canvas.** Every word is HyperFrames (stage 6). 3D text is only
+   embossing on a product, never a label or caption.
+4. **Camera from `rig.js`.** `rig(ctx, {fov, height, fill, az, el, target, offsetY, offsetX})`
+   returns `{cam, target, set(...)}`; `set()` takes absolute values, never deltas.
+   QA stills stay correct because the rig reads the live viewport from `ctx`.
+5. **Lighting via `stage.apply(scene, opts)`.** One shared studio: silver plate
+   `#e9ebee`, warm key + cool rim + fill + hemisphere, RoomEnvironment IBL. Do
+   not build a private light rig per shot.
+
+Frame size: the plate is 9:16, so **width is the tight dimension**. `fill` is a
+fraction of the frame *height*; the visible width is only `fill * 0.5625`. A
+turning 0.55 m wide block needs `fill ≈ 0.46`, not 0.55, or it leaves the frame
+at the sides.
 
 Visual:
 
 | Rule | Value |
 |---|---|
-| Camera | Orthographic (`ORTHO`), not perspective. |
-| Light | 3 areas: strong key, cool fill, warm rim. |
-| Background | Bright silver `#e9ebee` = linear `(0.8148, 0.8308, 0.8549)` via `scene_kit.COL_BG`, world strength `1.0`; `view_transform='Standard'`, not AgX/Filmic. The floor is one shade lighter (`(0.947, 0.965, 0.982)`, 70 W key) so it does not clip to white. |
-| Cutaway | Boolean `DIFFERENCE`, solver `EXACT`, cut 1/4 near the camera. |
-| Color | Consistent across films; use the codes below. |
+| Camera | Perspective (`rig.js`, 26° default), not orthographic. |
+| Background | Bright silver `#e9ebee` (`stage.COL_BG`), pre-compensated through the inverse ACES curve at `TONE_EXPOSURE = 1.4`. The floor is a `ShadowMaterial` plane so contact shadow does not tint the plate. |
+| Light | `stage.apply`: warm key (only shadow caster), cool rim, low fill, hemisphere, `RoomEnvironment` IBL. |
+| Cutaway | Author a boolean cut in Blender (`kit.cut`), then expose the cut part as its own named mesh. |
+| Colour | Consistent across films; use the codes below. |
 | Motion | Calm camera; one slow move. |
-| Loop | The scene must be cyclic in value **and** velocity, not a push-in then pull-out that reverses at the seam. Example: `6.1 + 0.3*sin(2*pi*t)` for ortho scale, with `t` from 0→1 across the film. |
+| Loop | Cyclic in value **and** velocity over the film, so the guard frame (rendered at `t=0`) is identical to frame 1. |
 
 | Color | Value 0–1 | Meaning |
 |---|---|---|
@@ -323,29 +474,35 @@ Visual:
 | Green | `(0.15, 0.60, 0.30)` | safe / warm |
 | Orange | `(0.95, 0.55, 0.15)` | hotter than it should be |
 
-Word-based cues, not absolute seconds:
+Word-based timing comes from the timeline, not absolute seconds in a shot: read
+`ctx.anim.onUpdate` plus the shot's SID offsets from `timeline.json`, or precompute
+markers in `beats.json`. A label/cue anchor that is not found is a hard failure in
+`check_labels.py`; a SID not covered by `beats.json` is a hard failure in
+`three_timeline.py`.
 
-```python
-import sys; sys.path.insert(0, "../../scripts")
-from cues import Cues
+Orchestration at stage 3: a coding subagent may write `02-blender/author.py` and
+`02-three/{scene.js,shots/*.js}` from the approved storyboard. Give it the SIDs,
+the shot list, the camera rules, and the exact file scope. The main agent runs
+Blender, `check_parts.py`, `three_timeline.py`, `qa_three.py`, and reviews the
+contact sheet before Gate 2. A build failure and its log go back to the subagent
+with the error — the subagent does not loosen the rules (no orthographic camera,
+no text in the canvas, no hardcoded FPS/duration) to make it build.
 
-C = Cues(words_path="04-audio/words.json", script_path="04-audio/script.json")
-C.sentence("S02")                  # start of sentence
-C.sentence("S02", end=True)        # end of sentence
-C.T("S02", "komponen")             # start of word
-C.T("S02", "komponen", end=True)   # end of word
-C.phrase("Buka panel")             # phrase across SIDs
-```
+Gate 2: `check_parts.py` proves the GLB contract; `qa_three.py` renders stills
+through the real renderer (frame 1, the last video frame, the guard, and every SID
+start — 17 on the proof production), builds `06-output/qa/preview/contact-sheet.jpg`
++ a 3×4 colour grid, and flags near-black stills (same thresholds as
+`qa_frames.py`) as critical; `check_loop.py` reads the seam (`--range A-B` on a
+sample before the full render). Camera travel, camera
+jumps, flash peaks, and any HUD/child object are **checked by a human** here —
+no tool covers them. The human opens the contact sheet and 3–5 stills.
 
-An anchor that is not found = hard failure. The scene uses cues for shot boundaries, markers, visibility.
+## 8. Stage 4 — Render plate (WebGL)
 
-Orchestration at stage 3: a coding subagent may write `02-blender/scene.py` from the approved storyboard and the kit API. Give it the SIDs, the cue list, the camera path, the visual rules, and the exact file scope. The main agent builds (`blender -b --python 02-blender/scene.py`), runs `qa_scene.py`/`preview_cues.py`, and reviews the stills before Gate 2. A build failure and its log go back to the subagent with the error — the subagent does not loosen the rules (no AgX, no perspective camera, no hardcoded FPS/duration) to make it build.
-
-Gate 2: `qa_scene.py` checks camera jumps, camera-child HUD, unregistered flashes, and the loop seam (`frame_end` = N+1 must equal frame 1; reversed velocity = warning); `preview_cues.py` makes a contact sheet/motion strip. The human opens `preview.png` + 3–5 stills.
-
-## 8. Stage 4 — render plate
-
-Settings from `scene_kit.setup_render`: EEVEE (`BLENDER_EEVEE_NEXT` or `BLENDER_EEVEE`), 1080×1920, 30 fps, PNG, 16 samples, `Standard`. Not Cycles.
+Chrome headless drives the plate page through `puppeteer-core`; Three.js draws
+with WebGL2. `scripts/02_render_plate.sh` owns the operational parts (GPU
+preflight, static server, archive decision, readable log) and calls
+`scripts/three/render.mjs`, which takes one screenshot per frame.
 
 ```bash
 # from the repo root, in background mode (non-TTY → --yes)
@@ -354,19 +511,58 @@ python run.py <slug> --only 4 --yes
 bash ../../scripts/02_render_plate.sh --resume
 ```
 
-**Always run the full render in the background.** It takes 60–90 minutes; the main agent uses the wait to dispatch read-only work (QA triage, report draft, docs/tests). Do not poll in a sleep loop: wait for the completion notification, or check the log once at a decision point. Only one Blender process at a time.
+**Always run the full render in the background.** It is ~7 minutes measured
+(414 s on the proof production) but budget 10–15 minutes on a cold start or a
+slower GPU — the main agent uses the wait to dispatch read-only work (QA triage,
+report draft, docs/tests). Do not poll in a sleep loop: wait for the completion
+notification, or check the log once at a decision point. Only one heavy job at a
+time.
 
-The scene renders **N+1 frames**: `1..N` go into the video, frame `N+1` is a guard that must equal frame 1 and is not encoded. `FRAMES` (from `jobcfg.py`) stays N = duration × fps; `RENDER_FRAMES` = N+1. Do not change `scene.frame_end` to N — if the guard is missing, encoding refuses.
+Preflight: `node scripts/three/probe.mjs` prints the Chrome WebGL renderer string
+and exits 1 when WebGL2 is missing or the renderer is software (SwiftShader /
+llvmpipe). `02_render_plate.sh` refuses to start a render in that case, because a
+software fallback renders 10–50× slower.
 
-`03-plate/manifest.json` records `scene_sha256`, `frames`, `video_frames`, `guard_frame`, `fps`, `samples`, `first`, `last`, `partial`, `ranges`. `--resume` only skips frames when hash + count + fps + samples match and it is not `partial`. Scene changed → TTY asks for confirmation, non-TTY stops; `--force` allows a full render and archives the previous frames to `03-plate.old/<timestamp>/` (not delete). `--clean-old --force` is the only way to delete.
+`scripts/three/server.mjs` serves the **repository root**, so the page's absolute
+importmap paths (`/node_modules/three/...`, `/scripts/three/...`) resolve from any
+production depth. Port 8787 may be taken; the script falls back 8787 → 8797 and
+only reuses a server that answers with this repo's loader.
+
+The page is `02-three/index.html` → `02-three/scene.js` → `02-three/shots/s1..sN.js`.
+`--width/--height/--supersample/--antialias` come from `job.env`
+(`PLATE_WIDTH`, `PLATE_HEIGHT`, `SUPERSAMPLE`, `ANTIALIAS`). `SUPERSAMPLE` draws
+`PLATE_WIDTH × SS` pixels into a `PLATE_WIDTH / SS` CSS box, so the PNG stays
+exactly `PLATE_WIDTH × PLATE_HEIGHT`; the measured difference SS=2 vs SS=1 is
+2.9 % of pixels, and `SUPERSAMPLE=1` is the production default.
+
+The plate renders **N+1 frames**: `1..N` go into the video, frame `N+1` is a guard
+that must equal frame 1 and is not encoded. `FRAMES` (from `jobcfg.py`) stays
+N = duration × fps; `RENDER_FRAMES` = N+1. The guard is rendered at **`t=0`**, not
+at `(N+1−1)/fps` — that was a real bug (frame 1 vs guard `max 36`) and is now
+covered by `tests/test_guard_frame.py`.
+
+`03-plate/manifest.json` records `renderer: "three"`, `three`, `chrome`, `gpu`,
+`samples` (the supersample factor), `antialias`, `scene_sha256`, `frames`,
+`video_frames`, `guard_frame`, `fps`, `first`, `last`, `mode`, `partial`,
+`ranges`, `started_at`, `finished_at`, `width`, `height`. `--resume` only skips
+frames when the hash + frame count + fps + samples match, `partial` is false, and
+`renderer` is `three`. Scene changed → TTY asks for confirmation, non-TTY stops;
+`--force` answers that confirmation without a prompt, and the previous frames are
+archived to `03-plate.old/<utc>/` (not delete). `--clean-old --force` is the only
+way to delete.
 
 ```bash
-bash ../../scripts/02_render_plate.sh --range 420-480
-bash ../../scripts/rerender_plate.sh --range 420-480  # + control frame A-1/B+1
-bash ../../scripts/02_render_plate.sh --dry-run
+bash ../../scripts/02_render_plate.sh --range 420-480   # re-render a window
+bash ../../scripts/02_render_plate.sh --dry-run         # plan only, no Chrome
 ```
 
-`rerender_plate.sh` exits 2 when the control mean diff >6: the scene changed outside the range; do not encode before deciding.
+There is no separate `rerender_plate.sh` any more: a window is a `--range` flag
+on the same script, and it archives the frames it replaces.
+
+A range render is marked `partial=true` in the manifest: frames outside the
+window come from an earlier run, so a later `--resume` must not trust the plate
+and the encoder must not run until a full render replaces it. `check_loop.py
+--range A-B` reads the seam of that sample before the full render.
 
 Frame QA before encoding:
 
@@ -374,9 +570,13 @@ Frame QA before encoding:
 python scripts/qa_frames.py --production production/<slug>
 ```
 
-Near-black (`dark_ratio ≥ 0.98` and `mean ≤ 16`) = critical and blocks encoding; neighbour differences = advisory. Result in `06-output/qa/scan.json`, crops `frame-suspect-*.jpg`. Exit 0 even with a suspect; the decision is the human's.
+Near-black (`dark_ratio ≥ 0.98` and `mean ≤ 16`) = critical and blocks encoding;
+neighbour differences = advisory. Result in `06-output/qa/scan.json`, crops
+`frame-suspect-*.jpg`. Exit 0 even with a suspect; the decision is the human's.
 
-Benchmark: GTX 1050 Ti 4 GB, 1080×1920, 16 samples ≈ 2–3 s/frame; 1,801 frames (1,800 video + 1 guard) ≈ 60–90 minutes. First frame ~46 s (shaders). Measure the first 10 frames on another machine.
+Time budget: GTX 1050 Ti Max-Q, 1080×1920, ss=1, aa=1, measured 414 s for 1,813
+frames (4.4–6.1 fps) and 659 MB of PNG. One still via `still.mjs` is under a
+second, so look development happens on stills, not on a full render.
 
 ## 9. Stage 5 — encode plate
 
@@ -531,11 +731,11 @@ Without `--sync`/`--colour`, the verdict is `PASS (partial)` — write "not chec
 |---|---|---|
 | 0 | `check_narration.py`, `check_brand.py`, `model_kit.py validate` | 0 PASS/WARN; 1 FAIL. |
 | 1 | human ear | Approval of `words.json`. |
-| 2 | `qa_scene.py` | 0 pass; 1 critical defect (including camera/object seam); 2 Blender/dump failure. |
+| 2 | `check_parts.py`, `qa_three.py`, `check_loop.py` | `check_parts` 0 pass / 1 contract FAIL; `qa_three` 0 pass; 1 critical still; 2 cannot evaluate (still.mjs/Chrome failed). |
 | 3 | `hyperframes lint/preview`, `check_labels.py` | Manual + lint. |
 | 4 | `qa_final.py`, `ebur128` | 0 PASS/partial/WARN; 1 FAIL. |
 
-`qa_frames.py`: 0 finished (suspects may exist; `run.py` blocks critical); 1 input frames missing. `check_loop.py` (run by `run.py` after `qa_frames.py`, before encoding): compares frame 1 vs guard N+1 (tolerance max 4, mean 0.10, p99.9 2.0 because EEVEE is not byte-identical) and reports the steps 1→2, N→1, N−1→N; a different guard = exit 1, an odd step = warning (`--strict` fails). `check_narration.py`: hard fail on words >165 and estimated duration >65 s; `--strict` also fails CTA/opening/numbers without a source. The contract stays 58–62 s and 150–158 words. `qa_final.py` uses the final limits: 58–62, hard fail >65.
+`qa_frames.py`: 0 finished (suspects may exist; `run.py` blocks critical); 1 input frames missing. `check_loop.py` (run by `run.py` after `qa_frames.py`, before encoding): compares frame 1 vs guard N+1 (tolerance max 4, mean 0.10, p99.9 2.0) and reports the steps 1→2, N→1, N−1→N; a different guard = exit 1, an odd step = warning (`--strict` fails). The tolerance stays because WebGL output is not guaranteed byte-identical across GPUs/drivers; on the proof production it measured `max 0`. `--range A-B` reads a sample before the full render. `check_narration.py`: hard fail on words >165 and estimated duration >65 s; `--strict` also fails CTA/opening/numbers without a source. The contract stays 58–62 s and 150–158 words. `qa_final.py` uses the final limits: 58–62, hard fail >65.
 
 AI cannot judge pace, feel, spelling, composition, label timing, or loop. Contact sheets/crops are stills, not playback.
 
@@ -543,11 +743,12 @@ AI cannot judge pace, feel, spelling, composition, label timing, or loop. Contac
 
 | Symptom | Check |
 |---|---|
-| Boolean cuts too much | Cutter in the wrong position/size; render 1 frame first. |
-| Washed-out colors | `view_transform` must be `Standard`, not AgX/Filmic. |
-| `BLENDER_EEVEE_NEXT not found` | Blender 5.x; the kit falls back to `BLENDER_EEVEE` automatically. |
-| Slow render | GPU not active; check CUDA/OptiX. |
-| VRAM exhausted | Lower `SPP` to 8 or the resolution to 720×1280. |
+| Boolean cuts too much | Cutter in the wrong position/size; `kit.cut` applies immediately, so re-export the GLB. |
+| Plate looks washed out | The plate colour is pre-compensated through ACES (`stage.TONE_EXPOSURE`); do not hand-tune `COL_BG` without a still. |
+| `PLATE INIT FAILED` / black page | `window.__error` in the render log; `timeline.json`/`parts.json`/`scene.js` 404; `node_modules` missing. |
+| Slow render | `node scripts/three/probe.mjs`; a software renderer (llvmpipe/SwiftShader) renders 10–50× slower and is refused. |
+| GPU memory / context loss | Lower `PLATE_WIDTH/HEIGHT` for a test still, or `SUPERSAMPLE=1`; the plate stays one process. |
+| `scene.js has no shot module for: sN` | `timeline.json` and `scene.js` disagree; rerun `three_timeline.py` or register the shot. |
 | Totally black render | `tl.seek(0)`, `paused: true`, `hyperframes lint`. |
 | Assets do not show | Run from `05-overlay/`; paths are relative to `index.html`. |
 | Caption late/early | `words.json`, `script.json`/`sentences`, `labels.json` anchors; `check_labels.py --strict`. |
@@ -557,9 +758,9 @@ AI cannot judge pace, feel, spelling, composition, label timing, or loop. Contac
 | Model credit missing | `models.json` empty/`credit: false`; check `06-output/model-credits.txt`. |
 | Brand guard rejects | Replace the word `bedah` with dibongkar/dibuka/dijelaskan; run `check_brand.py --json`. |
 | Loudness fails | `qa/loudness.txt`: source TP, mode, limiter. Do not loosen the target. |
-| Black/suspect frame | `qa_frames.py`, `scan.json`, crops; then `rerender_plate.sh --range`. |
-| Guard N+1 missing/not equal to frame 1 | `check_loop.py` + `qa_scene.py` (`seam`); make sure `scene.frame_end` = N+1 and every curve is cyclic (value + velocity) at frames 1/N+1. |
-| Loop feels like it stops at the seam | `check_loop.py` step N→1 vs 1→2; `qa_scene.py` warning `loop_kecepatan_kamera`/`loop_zoom_kamera`; do not patch it with a still frame — fix the curve. |
+| Black/suspect frame | `qa_frames.py`, `scan.json`, crops; then `02_render_plate.sh --range A-B`. |
+| Guard N+1 missing/not equal to frame 1 | `check_loop.py`; the guard is rendered at `t=0` by `render.mjs`, so check `timeline.total` and every shot's curve is cyclic (value + velocity) at `p=0`/`p=1`. |
+| Loop feels like it stops at the seam | `check_loop.py` step N→1 vs 1→2; do not patch it with a still frame — fix the curve in the shot. |
 | `--resume` refuses | Scene hash changed; check the stills then `--force` (archive) or `--range`. |
 | `--resume` skips a broken frame | The manifest only checks existence; `qa_frames.py` + re-render the range. |
 | Film has no sound | Open `film-final.mp4`, not `film-silent.mp4`. |
@@ -582,12 +783,12 @@ AI cannot judge pace, feel, spelling, composition, label timing, or loop. Contac
 | Research & narration | 10–20 minutes |
 | TTS + alignment | 3–5 minutes |
 | Scene | 2–10 minutes |
-| Render plate (1,801 frames: 1,800 video + guard) | 60–90 minutes |
+| Render plate (1,813 frames: 1,812 video + guard) | **~7 minutes measured** (414 s); budget 10–15 minutes cold |
 | Encode plate | ~1 minute |
 | Build overlay | <10 seconds |
 | Render HyperFrames | 2–4 minutes |
 | Finalization | <1 minute |
-| **Total pipeline** | **≈80–130 minutes** |
+| **Total pipeline** | **≈25–55 minutes** (sum of the rows above) |
 
 Creative time (new scene, overlay, narration iteration) can add several hours. "The pipeline runs" is not "the film is ready to publish".
 

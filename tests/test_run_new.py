@@ -37,6 +37,7 @@ class CreateProductionTest(unittest.TestCase):
                 "02-blender/author.py",
                 "02-three/index.html",
                 "02-three/scene.js",
+                "02-three/shots/s1.js",
                 "02-three/beats.json",
                 "05-overlay/build.py",
                 "01-research/labels.json",
@@ -46,6 +47,17 @@ class CreateProductionTest(unittest.TestCase):
                 with self.subTest(rel=rel):
                     self.assertTrue((target / rel).is_file(), rel)
 
+            # The retired Blender render path must not be copied back in.
+            for rel in ("02-blender/scene.py",
+                        "02-blender/scene.py.example",
+                        "template/02-blender/scene.py.example"):
+                with self.subTest(rel=rel):
+                    self.assertFalse((target / rel).exists(), rel)
+
+            # build residue is never part of a production
+            self.assertEqual(list(target.rglob("__pycache__")), [],
+                             "a new production must not carry __pycache__")
+
             job_env = (target / "job.env").read_text(encoding="utf-8")
             self.assertIn("NAME=tes-judul", job_env)
             self.assertNotIn("NAME=production-title", job_env)
@@ -53,6 +65,10 @@ class CreateProductionTest(unittest.TestCase):
             self.assertIn("AUTHOR=02-blender/author.py", job_env)
             self.assertNotIn("SCENE=", job_env)
             self.assertNotIn("SPP=", job_env)
+            self.assertIn("PLATE_WIDTH=1080", job_env)
+            self.assertIn("PLATE_HEIGHT=1920", job_env)
+            self.assertIn("SUPERSAMPLE=1", job_env)
+            self.assertIn("ANTIALIAS=1", job_env)
             self.assertIn("TARGET_DUR=60", job_env)
             self.assertIn("AUDIO_PREP=1", job_env)
             self.assertIn("BRAND_GUARD=1", job_env)

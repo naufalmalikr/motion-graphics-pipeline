@@ -1,6 +1,16 @@
 # Render Load Increase Plan
 
-**Status:** draft, awaiting a human decision
+> **ARCHIVED — superseded.** This plan targets the retired Blender/EEVEE plate
+> renderer (`scene.blend`, `SPP`, `qa_scene.py`, `GLARE_QUALITY`,
+> `PERSISTENT_DATA`). None of it was implemented. The renderer was replaced by
+> Chrome headless + Three.js WebGL2 in the Three.js migration
+> (`~/.opencode/plan/threejs-plate-renderer-migration.md`), which also removed
+> the modules named below. Kept for the reasoning about GPU utilisation and for
+> the measurement method, not as instruction.
+>
+> Current numbers: `docs/benchmark-render-gpu.md`. Current rules: `AGENTS.md`.
+
+**Status:** archived (was: draft, awaiting a human decision)
 **Date:** 28 November 2026
 **Number basis:** `docs/benchmark-render-gpu.md`
 **Constraints:** AGENTS.md §5 — the render architecture is not overhauled, one process, local, EEVEE, GTX 1050 Ti.

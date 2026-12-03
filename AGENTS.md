@@ -1,6 +1,6 @@
 # AGENTS.md — AI runbook
 
-Repo: vertical explainer pipeline 1080×1920, 30 fps, Bahasa Indonesia. Local render: Blender EEVEE + HyperFrames + ffmpeg. No video generator, no cloud render, no auto-post.
+Repo: vertical explainer pipeline 1080×1920, 30 fps, Bahasa Indonesia. Local render: Blender authors the 3D (one GLB + `parts.json`), Chrome headless + Three.js WebGL2 renders the plate, HyperFrames + ffmpeg finish the film. No video generator, no cloud render, no auto-post.
 
 This document is enough to run the next production: roles, 8 stages, 6 creative stages, hard rules, Gates 0–4, and when to stop. Technical details live in `TUTORIAL.md`; numeric limits and pitfalls in `docs/RUNBOOK.md`.
 
@@ -35,7 +35,7 @@ Loop: **scope → dispatch → verify → integrate → gate.**
 | Narration draft/rewrite (after the question is approved) | writing subagent | `01-research/narration.txt` | `check_narration.py --strict`; asks the human |
 | Facts/source audit | research subagent | none or a scratch note | verifies every number + RESMI/MEDIA/DIMODELKAN; asks the human |
 | Storyboard draft | writing subagent | `01-research/storyboard.md` | `check_storyboard.py --strict`; Gate 0 |
-| `scene.py` implementation | coding subagent | `02-blender/scene.py` | build, `qa_scene.py`, stills, Gate 2 |
+| `02-three` shot implementation | coding subagent | `02-three/scene.js` + `02-three/shots/*.js` | build, `check_parts.py`, `qa_three.py`, stills, Gate 2 |
 | `build.py` overlay implementation | coding subagent | `05-overlay/build.py` | `check_labels.py`, build, Gate 3 |
 | 3D model/license search | research subagent | a scratch note | `model_kit.py validate`; license decision with the human |
 | QA/log triage | read-only analyst | none | re-runs the deciding tool |
@@ -56,8 +56,8 @@ Long commands must not hold the main agent. Run them with the harness background
 | Stage | Typical (GTX 1050 Ti) | Mode |
 |---|---|---|
 | 2 TTS + align | 3–5 min | foreground; background if the harness timeout is shorter |
-| 3 scene + preview | 2–10 min | background when it renders preview/stills |
-| 4 plate render | 60–90 min | **always background** |
+| 3 author 3D + GLB | seconds–minutes | foreground; background when it also renders stills |
+| 4 plate render (WebGL) | **~7 min** (414 s measured; budget 10–15 min cold) | **always background** |
 | 5 encode plate | ~1 min | foreground |
 | 6 build overlay | <10 s | foreground |
 | 7 HyperFrames render | 2–4 min | background if the harness timeout is shorter |
@@ -87,12 +87,12 @@ flowchart TD
   A --> G0
   G0 --> S2["2 · TTS + alignment"]
   S2 --> G1{"Gate 1 · mandatory"}
-  G1 --> S3["3 · Blender scene"]
+  G1 --> S3["3 · Author 3D (Blender → GLB)"]
   G1 --> S6["6 · Build overlay"]
   G1 --> S8["8 · Mux + cover + caption"]
-  A -->|reference for writing scene.py| S3
+  A -->|reference for writing shots| S3
   S3 --> G2{"Gate 2"}
-  G2 --> S4["4 · Render plate"]
+  G2 --> S4["4 · Render plate (WebGL)"]
   S4 --> S5["5 · Encode plate"]
   S5 --> S6
   S6 --> G3{"Gate 3"}
@@ -107,8 +107,8 @@ A gate is a human approval point; **mandatory** means AI must not skip it.
 |---|---|---|
 | **1** | Research & narration (manual/LLM, not automated) | `01-research/narration.txt`, `facts.md`, `storyboard.md` (beat detail: objects, motion, illustration, camera, surroundings), `caption.txt`, `spelling.json`, `labels.json`, `models.json` |
 | **2** | TTS + alignment | `04-audio/narration.wav`, `narration-clean.wav`, `words.json`, `script.json` |
-| **3** | Blender scene; duration follows the narration; `scene.frame_end` = FRAMES+1 | `02-blender/scene.blend`, `preview.png` |
-| **4** | Render plate, N+1 frames | `03-plate/f_0001.png` … `f_N+1.png` (N video + 1 guard), 1080×1920, `manifest.json` |
+| **3** | Author 3D: Blender builds geometry and pivots, exports one GLB + `parts.json`; `three_timeline.py` turns `words.json` + `beats.json` into the shot list; duration follows the narration | `02-three/assets/scene.glb`, `02-three/parts.json`, `02-three/timeline.json` |
+| **4** | Render plate (Chrome headless + Three.js WebGL2), N+1 frames | `03-plate/f_0001.png` … `f_N+1.png` (N video + 1 guard), 1080×1920, `manifest.json` |
 | **5** | Encode plate (N frames; the guard is not encoded) | `05-overlay/assets/plate.mp4` |
 | **6** | Build overlay | `05-overlay/index.html` |
 | **7** | Render HyperFrames | `06-output/film-silent.mp4` (no audio) |
@@ -155,7 +155,8 @@ Casual tone: "gak", "kayak", "bikin", "cuma", "pas", "biar", "ngatur", "nurunin"
 | Loop | The scene renders **N+1 frames**; frame N+1 = guard, must be identical to frame 1, and is not encoded. `plate.mp4` is exactly N frames. No still frame, no `LOOP_MODE`. The scene must be cyclic in value **and** velocity. |
 | Secrets | API keys/passwords must not appear in prompts, commits, or tracked files. `tts/openrouter/api-key` is ignored. |
 | Posting | **No auto-post.** The human posts. |
-| Render | Local, **single process**, EEVEE, GTX 1050 Ti. No Cycles, GPU rental, or parallel render. |
+| Render | Local, **single process**: Chrome headless + Three.js WebGL2 for the plate, Blender only for authoring, GTX 1050 Ti. No GPU rental, no parallel render, no Blender engine for the plate. |
+| Plate keys | `job.env`: `AUTHOR`, `PLATE_WIDTH`, `PLATE_HEIGHT`, `SUPERSAMPLE`, `ANTIALIAS`. `SCENE` and `SPP` are retired; `SUPERSAMPLE` is the SSAA factor, the PNG stays `PLATE_WIDTH × PLATE_HEIGHT`. |
 | Architecture | Do not overhaul the render flow that has already been proven. |
 
 The default `CAPTION_BOTTOM=300` is a human-approved exception; do not change it without approval and a still review. The template only shows a progress bar at the top.
@@ -170,7 +171,7 @@ AI prepares the material and measurements; the human approves. AI must not skip 
 |---|---|---|---|
 | **0** | Before stage 2 | Narration 150–158 words; facts/numbers; detailed storyboard (objects, motion, illustration, camera, surroundings; hook object returns in the last beat); label plan + anchors; caption; spelling; no CTA. | `check_narration.py`, `check_storyboard.py`, `CHECKPOINTS.md` |
 | **1** | After stage 2 | Listen to the narration on a phone: pace, spelling, pauses; `words.json` word count vs the narration. Approve `words.json`. | human ear |
-| **2** | After stage 3 | `preview.png` + 3–5 stills: composition, camera, cropped parts, safe area. Read the `seam`: frame 1 vs N+1 equal, velocity continuous. | `qa_scene.py`, `preview_cues.py`, `preview_frames.py` |
+| **2** | After stage 3 | The contact sheet `06-output/qa/preview/contact-sheet.jpg` + 3–5 stills: composition, camera, cropped parts, safe area. Read the `seam`: frame 1 vs N+1 equal, velocity continuous. | `check_parts.py`, `qa_three.py`, `check_loop.py`, human eyes |
 | **3** | After stage 6 | Labels appear at the anchor, caption is safe/does not overlap, 3-second test render. | `check_labels.py --strict`, `hyperframes lint/preview` |
 | **4** | After stage 8 | Watch twice: hook, tempo, loop, numbers, caption, cover; check loudness/format. | `qa_final.py`, `ebur128` |
 
@@ -187,15 +188,18 @@ AI prepares the material and measurements; the human approves. AI must not skip 
 | `python run.py <slug> --from N` / `--only N` | Start from / only stage N. |
 | `python run.py <slug> --skip-tts` | Narration exists; realign anyway. |
 | `python run.py <slug> --only 4 --range A-B` | Render part of the frame range. |
+| `cd production/<slug> && bash ../../scripts/02_render_plate.sh --resume` | Render the plate directly (Chrome + WebGL2; `--range A-B`, `--dry-run`, `--force`). |
 | `python run.py <slug> --pause 2,3,6,8` (or `--pause none`, `--yes`) | Set the checkpoints. |
 | `python run.py --list` | List productions, last version, output. |
 | `python scripts/check_narration.py --production production/<slug> --strict` | Gate 0. |
 | `python scripts/check_storyboard.py --production production/<slug> --strict` | Gate 0: storyboard + visual loop + loop pose. |
-| `python scripts/qa_scene.py --production production/<slug> [--strict]` | Gate 2. |
-| `python scripts/preview_cues.py --production production/<slug>` | Cheap stills/contact sheet. |
+| `python scripts/check_parts.py --production production/<slug>` | Validate `parts.json` ↔ GLB (names, pivots, bbox, anchors). |
+| `python scripts/three_timeline.py --production production/<slug>` | Build `02-three/timeline.json` from `words.json` + `beats.json` (`--check` = validate only). |
+| `python scripts/qa_three.py --production production/<slug> [--strict]` | Gate 2: WebGL stills, contact sheet, colour grid. |
+| `blender -b --python production/<slug>/02-blender/author.py` | Author geometry → `02-three/assets/scene.glb` + `parts.json` (`scripts/author_kit.py`). |
 | `python scripts/check_labels.py --production production/<slug> --strict` | Check labels + anchors. |
 | `python scripts/qa_frames.py --production production/<slug>` | Scan frames before encoding. |
-| `python scripts/check_loop.py --production production/<slug> [--strict]` | Seam: frame 1 vs guard N+1, step N→1. |
+| `python scripts/check_loop.py --production production/<slug> [--strict] [--range A-B]` | Seam: frame 1 vs guard N+1, step N→1. |
 | `python scripts/qa_final.py --production production/<slug> --sync --colour` | Full Gate 4. |
 | `python scripts/jobcfg.py --production production/<slug> --key DUR` / `--key FRAMES` / `--key RENDER_FRAMES` | Production contract numbers. |
 | `python scripts/model_kit.py -p production/<slug> prepare` | Download 3D models + verify checksums. |
@@ -228,7 +232,7 @@ Stop, write a clear question, and wait for the human when:
 - Loudness/true peak fails after a reasonable fix.
 - A background stage exits non-zero, or its log shows an error that would need a rule/threshold change.
 
-One good question is cheaper than rendering 1,801 wrong frames.
+One good question is cheaper than a full plate of ~1,800 wrong frames.
 
 ## 9. Final report format
 

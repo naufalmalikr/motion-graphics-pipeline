@@ -12,14 +12,15 @@ third-party assets must be credited.
 2. Add an entry to `01-research/models.json` (or via
    `add-polyhaven`).
 3. Run `prepare` to download it to `02-blender/assets/models/<id>/`.
-4. In `02-blender/scene.py`, call `kit.model("<id>", ...)`.
+4. In `02-blender/author.py`, call `kit.model("<id>", ...)`; split/join it into
+   named parts, set pivots, then export.
 5. Finalization adds the credit block to `06-output/caption.txt`.
 
 ```bash
 python scripts/model_kit.py -p production/<slug> add-polyhaven <slug> --id <id>
 python scripts/model_kit.py -p production/<slug> validate
 python scripts/model_kit.py -p production/<slug> prepare
-blender -b --python production/<slug>/02-blender/scene.py
+blender -b --python production/<slug>/02-blender/author.py
 python scripts/model_kit.py -p production/<slug> credit \
   --caption production/<slug>/06-output/caption.txt
 ```
@@ -100,25 +101,84 @@ Do not rely on search engines. Open the asset page, read its license, and save
 that page URL in `source`. If the license changes at the source, the manifest is
 still an auditable record.
 
-## Import in Blender
+## Import in Blender (authoring only)
+
+Blender imports the model, makes it part of the one exported GLB, and stops.
+There is no camera, light, or render step: the plate is rendered later by
+Chrome + Three.js from `02-three/parts.json`.
 
 ```python
 ref = kit.model("kettle", location=(0, 0, 0), size=2.0)
 # size = longest side length; rotation in radians; align base/center/none
-kit.visibility(ref.all, [(0.0, 12.0)], ktx.frame_end, ktx.duration)
+
+# The imported node is usually one mesh with several materials. Split it into
+# the parts a shot needs to move, and give each a stable name:
+body = kit.join([o for o in kit.model_objects(ref) if "body" in o.name], "Kettle_Body")
+kit.origin_to(body, kit.bbox_center(body))   # → the Three.js rotation pivot
 ```
 
 What `kit.model()` does:
 
 - imports GLB/glTF/OBJ/FBX/STL/USD from the cache;
-- removes the model's built-in cameras/lights so they do not change the production lighting;
+- removes the model's built-in cameras/lights so they do not land in the GLB;
 - computes the bounding box, centers XY, puts the base at z=0 (`align="base"`);
 - scales to `size`, rotates, and places at `location`;
 - keeps the original materials/textures unless `material=` is given;
-- records `id/title/author/license/source` at the root and dumps the scene.
+- records `id/title/author/license/source` at the root and in the scene's
+  `models_used_json` for the report.
 
-For a cutaway, apply a boolean to the model mesh like any other object. For part
-animation, find the object name in `ref.objects` or `bpy.data.objects`.
+For a cutaway, apply a boolean to the model mesh with `kit.cut(target, cutter)`.
+For part animation, split the mesh by material, join it under a stable name, and
+call `kit.origin_to` so the pivot sits inside the part. `kit.bake_modifiers()`
+must run before `kit.shape_key()`: the glTF exporter cannot apply a modifier to
+a mesh that already has shape keys.
+
+## `02-three/parts.json` (produced by `author_kit.write_parts`)
+
+```json
+{
+  "schema": 1,
+  "glb": "assets/scene.glb",
+  "units": "m",
+  "up": "Y",
+  "front": "+Z",
+  "required": ["Unit_Body", "Unit_Fan"],
+  "objects": {
+    "Unit_Body": {
+      "role": "static",
+      "pivot": [0.0, 0.314, -0.061],
+      "bbox": [[-0.42, 0.0, -0.23], [0.42, 0.63, 0.11]],
+      "anchors": {"indoor": [0.0, 0.32, 0.11], "outdoor": [0.0, 0.32, -0.23]},
+      "morph_targets": [],
+      "shape_keys": []
+    }
+  }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `schema` | must be `1`; `check_parts.py` and the runtime read it. |
+| `glb` | path to the GLB **relative to `02-three/`**; there is exactly one. |
+| `units` / `up` / `front` | `m` / `Y` / `+Z`; the exporter converts Blender Z-up once. |
+| `required` | mesh names the shots depend on; a missing name fails before the GLB is written. |
+| `objects.<name>.role` | `hide`, `ghost`, `static`, or `morph` (`morph` needs ≥1 shape key). |
+| `objects.<name>.pivot` | object origin in glTF space; must be inside the bbox (±1 mm). |
+| `objects.<name>.bbox` | `[[min], [max]]` in glTF space. |
+| `objects.<name>.anchors` | named points inside the bbox, e.g. `Unit_Body.indoor`. |
+| `objects.<name>.morph_targets` / `shape_keys` | shape-key names; must match the GLB's morph targets. |
+
+GLB contract: **one file**, named mesh nodes, **no animation**, no cameras or
+lights, Y-up, metres, materials and textures preserved, shape keys exported as
+morph targets. Names must match `^[A-Z][A-Za-z0-9_]*$` and must not depend on
+import order.
+
+`python scripts/check_parts.py --production production/<slug>` validates
+`parts.json` against the GLB container directly (stdlib only): names unique and
+present on both sides, no orphan mesh, bbox min ≤ max, pivot/anchors finite and
+inside the bbox, morph names present. Exit 1 on any FAIL, report in
+`06-output/qa/parts.json`. A renamed or missing pivot is the silent failure it
+exists to catch: the shot would render without that part.
 
 ## Credit in the caption
 
@@ -143,11 +203,15 @@ contains `Kredit model 3D:`, the block is not duplicated.
 | Pink/black textures | glTF `includes` is incomplete; add `textures/*` and `.bin`. |
 | Model too large/small | `size` is the longest side, not a raw scale. |
 | Tilted model | The importer already handles glTF Y-up rotation; check manual `rotation`. |
-| Model covers the screen | Orthographic camera; lower `size` or shift `location`. |
+| Model covers the screen | Perspective camera at 26°; lower `size` or shift `location`. Remember `fill` is a fraction of **height**; width is only `fill × 0.5625` on a 9:16 plate. |
 | Checksum fails | The source file changed; update `sha256`/`md5` after verification. |
 | License rejected | Replace the asset; do not force NC/ND/SA. |
 | Caption unchanged | No model with `credit: true`, or the block already exists. |
+| Part missing in a shot | A renamed/unsplit node; `check_parts.py` reports the orphan or the missing `required` name. |
+| Part rotates around the wrong point | Pivot outside the mesh (common for asset packs); call `kit.origin_to(part, kit.bbox_center(part))` after import. |
+| Shape key has no effect | A modifier was applied after `shape_key()`; call `kit.bake_modifiers()` first. |
 
-The model cache is **not committed**. A saved `scene.blend` references the cache
-files; if the cache is deleted, rebuild the scene (`.blend` is indeed
-regenerable).
+The model cache is **not committed**. `author.py` reads it at authoring time and
+the imported geometry becomes part of `02-three/assets/scene.glb` (also not
+committed, regenerated by stage 3); deleting the cache means re-running
+`prepare` and stage 3.

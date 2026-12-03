@@ -1,11 +1,62 @@
 # Benchmark — GPU Load of Plate Rendering
 
+> **Historical — Blender/EEVEE.** Everything below §1–§6 measures the **retired**
+> Blender EEVEE plate path on a rice-cooker production. It is kept for reference
+> (the per-phase decomposition is still a useful explanation of a GPU/CPU render
+> loop). The renderer has since been replaced by Chrome headless + Three.js
+> WebGL2; the current numbers are in §0.
+
 **Date:** 28 November 2026
 **Machine:** Intel i7-8750H (12 threads), GTX 1050 Ti Max-Q 4 GB, 14 GB RAM, Blender 4.5.16 LTS, driver 580.178.04
 **Scene:** `production/kenapa-rice-cooker-tahu-nasi-sudah-matang/02-blender/scene.blend`
 **Trigger:** a human question about the jagged GPU graph in GNOME Resources during render.
 
 All numbers below were measured on this machine. The benchmark scripts are in `/tmp/opencode/` (not in the repo): `png_probe.py`, `glare_factorial.py`, `comp_ab.py`, `anim_ab.py`, `timeline.py`, `determinism.py`. The production folder was not touched.
+
+---
+
+## 0. Current renderer — Chrome headless + Three.js WebGL2
+
+Measured on the migration proof production
+`production/kenapa-belakang-ac-jendela-panas-3js` (same approved narration and
+audio as the Blender film). Source: `06-output/logs/render-plate.log`,
+`03-plate/manifest.json`, `du`.
+
+| Item | Value |
+|---|---|
+| Frames | **1,813** (1,812 video + 1 guard), 1080×1920 PNG |
+| Wall time | **414 s** (6.9 min), **4.4–6.1 fps** |
+| Disk | **659 MB** |
+| Supersample / AA | `SUPERSAMPLE=1`, `ANTIALIAS=1` (production default) |
+| Determinism | guard frame vs frame 1: **max 0** (byte-identical) |
+| Renderer string | `three` r186 · Chrome 158.0.8127.107 |
+| GPU | GTX 1050 Ti Max-Q, driver 580.196.07 |
+| Platform | Node 26.13.1, Blender 4.5.16 (authoring only), 12 cores |
+| One still (`still.mjs`) | under 1 s |
+
+Same film, same narration, retired Blender path:
+
+| Item | Blender EEVEE (approved) | Three.js (current) |
+|---|---|---|
+| Plate render | 1687 s | **414 s** |
+| Plate disk | 2.7 GB | **659 MB** |
+| Iteration (one still) | ~45 s build + ~1 s/frame | **< 1 s** |
+
+Reproduce (do not run during another heavy job):
+
+```bash
+# 60 frames, wall time
+cd production/<slug>
+time bash ../../scripts/02_render_plate.sh --range 1-60
+# or plan only, no Chrome
+bash ../../scripts/02_render_plate.sh --dry-run
+```
+
+`SUPERSAMPLE=2` was measured against SS=1 on the same film: **2.9 % of pixels
+differ, max channel diff 49**. The PNG size does not change — the drawing buffer
+is `W*SS × H*SS` inside a `W/SS` CSS box. SS=1 is the production default.
+
+`pcFSoftShadowMap` was removed in three r186; the loader (`scripts/three/index.html`) selects `PCFShadowMap` on r186+ and `PCFSoftShadowMap` on older revisions. A software renderer (SwiftShader/llvmpipe) is refused by `scripts/three/probe.mjs`.
 
 ---
 
@@ -146,3 +197,4 @@ Change 3 is mechanical and can be used directly in the next production. Changes 
 - The benchmark did not test scenes with volumetrics, motion blur, or ray tracing enabled (this production had `raytracing=False`).
 - Timing numbers come from `/tmp` and `nvidia-smi`; background load (Chrome, etc.) was not strictly controlled. Medians over many rounds were used to dampen it.
 - No claim that these results apply to other GPUs.
+- §1–§6 measure the retired Blender EEVEE path, not the current WebGL renderer. The WebGL numbers in §0 are one production, one machine; re-measure 30 frames (`--range 1-30`) before a full render on different hardware.
