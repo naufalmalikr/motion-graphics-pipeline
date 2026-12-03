@@ -88,26 +88,32 @@ Tools: human ear, phone audio player, `04-audio/words.json`.
 |---|---|---|
 |  |  |  |
 
-## Gate 2 — after stage 3 (3D model)
+## Gate 2 — after stage 3 (author 3D + WebGL stills)
 
 Check the composition before the expensive plate render. AI cannot judge
-visual feel; still frames must be seen by a human.
+visual feel; still frames must be seen by a human. Blender only authors the
+GLB; the stills come from the real renderer (Chrome + Three.js).
 
-- [ ] Open `02-blender/preview.png` and 3–5 still frames.
+- [ ] Open `06-output/qa/preview/contact-sheet.jpg` and 3–5 stills in
+      `06-output/qa/preview/`.
 - [ ] Composition and camera are right; no important part is cropped.
 - [ ] Labels and text are not in the top 10% / bottom 20%. If there is an
       exception approved by the human, record its value here and do not claim
       the full safe area.
-- [ ] Colours and lighting do not make the text hard to read.
-- [ ] `qa_scene.py --strict` passes and `preview_cues.py` has produced stills.
-- [ ] `qa_scene.py` reports the `seam` endpoint OK for camera/objects and
-      continuous velocity; if there is a `loop_kecepatan_*` / `loop_zoom_*`
-      warning, fix the motion curve first (do not patch it with a still).
+- [ ] Colours and lighting do not make the overlay text hard to read on the
+      silver plate (`#e9ebee`).
+- [ ] `check_parts.py` passes (every required part exists in the GLB).
+- [ ] `qa_three.py` passes with no critical still (no near-black frame).
+- [ ] Seam: frame 1 vs guard N+1 are equal and the velocity is continuous.
+      Read a sample range with `check_loop.py`.
+- [ ] Camera travel, camera jumps, flash peaks, and any HUD/child object are
+      checked by the human here — no automated tool covers them any more.
 
 Tools (from the repo root):
-`.venv/bin/python scripts/qa_scene.py --production production/<slug> --strict`,
-`.venv/bin/python scripts/preview_cues.py --production production/<slug>`,
-`preview_frames.py`, human eyes.
+`.venv/bin/python scripts/check_parts.py --production production/<slug>`,
+`.venv/bin/python scripts/qa_three.py --production production/<slug> --strict`,
+`.venv/bin/python scripts/check_loop.py --production production/<slug> --range A-B`,
+human eyes.
 
 Before stage 5 (encode), `run.py` runs `qa_frames.py` then
 `check_loop.py`. Check `06-output/qa/scan.json` and `06-output/qa/seam.json`;

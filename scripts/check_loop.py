@@ -7,11 +7,11 @@ the N -> 1 step is a normal motion step, not a jump.
 
 What is measured:
 1. Pixel identity of frame 1 vs frame N+1 (max, mean, p99.9). A small
-   tolerance is used because EEVEE/GPU output is not byte-identical (see
+   tolerance is used because GPU output is not byte-identical (see
    docs/benchmark-render-gpu.md).
 2. The size of steps 1->2, N->1, and N-1->N. A seam step far larger or far
    smaller than its neighbours is a warning; motion direction is still
-   checked in qa_scene (camera/objects), not from pixel averages.
+   checked by a human on the contact sheet, not from pixel averages.
 
 Exit 1 when guard identity fails. Warnings do not fail unless `--strict`.
 This is a measuring tool; the publish decision stays with the human at Gate 4.
@@ -139,7 +139,7 @@ def main(argv=None) -> int:
                 "code": "langkah_seam_besar",
                 "message": (
                     f"N->1 step {steps['seam_N_1']} is far larger "
-                    f"than its neighbours {ref}; check motion/velocity in qa_scene"
+                    f"than its neighbours {ref}; check motion/velocity on the contact sheet"
                 ),
             })
         elif ref > 0.05 and steps["seam_N_1"] < 0.2 * ref:

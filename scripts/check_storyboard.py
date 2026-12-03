@@ -77,7 +77,7 @@ WORD_CAMERA_RE = re.compile(
     re.IGNORECASE,
 )
 # A loop scene needs more than the same object: the camera/pose must return to
-# the first frame. This is a text marker; real verification is qa_scene/check_loop.
+# the first frame. This is a text marker; real verification is check_loop.
 WORD_LOOP_POSE_RE = re.compile(
     r"\b(kembali|sama|frame pertama|posisi awal|pose awal|"
     r"komposisi awal|seperti semula)\b",

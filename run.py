@@ -405,9 +405,11 @@ def create_production(name: str) -> Path:
 
     PRODUCTIONS.mkdir(exist_ok=True)
     # The template README explains the template folder, not a new production.
+    # Bytecode caches are build residue (created when a template script was
+    # imported during a test), never part of a production.
     shutil.copytree(
         TEMPLATE, target_2,
-        ignore=shutil.ignore_patterns("README.md"),
+        ignore=shutil.ignore_patterns("README.md", "__pycache__", "*.pyc"),
     )
 
     # narration.txt.example → narration.txt, facts.md.example → facts.md, etc.
@@ -941,8 +943,8 @@ def check_qa_frames(production: Path, py: str) -> None:
         for item in critical_items[:10]:
             print(f"   - {item.get('frame')} "
                   f"({item.get('kind', 'delta')}, score {item.get('score')})")
-        print("   Fix with scripts/rerender_plate.sh, "
-              "or use --skip-qa.")
+        print("   Fix with scripts/02_render_plate.sh --range A-B "
+              "(re-render just those frames), or use --skip-qa.")
         sys.exit(1)
 
     if advisory:

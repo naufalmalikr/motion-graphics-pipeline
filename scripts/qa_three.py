@@ -197,12 +197,10 @@ def _shot_at(timeline: dict, frame: int, fps: int) -> str:
 
 
 # ============================================================
-# Colour: copied from preview_cues.py
+# Colour: 3x4 grid per still (mean RGB / saturation / luminance)
 # ============================================================
-# `preview_cues` imports `qa_scene` at module level, so importing it here would
-# drag the retired Blender path into the new Gate 2. These two functions are
-# small and pure; they are copied verbatim so the colour report keeps the same
-# shape (mean RGB / saturation / luminance per sample) without that import.
+# These two functions are plain PIL maths. They are kept local (not imported
+# from a shared module) so Gate 2 has no dependency beyond Pillow.
 def color_sample(path, column: int = 3, line: int = 4) -> list[dict]:
     """3×4 grid samples per still: mean RGB, saturation, luminance."""
     if Image is None:
@@ -286,8 +284,7 @@ def _font(size: int):
 def make_contact_sheet(stills: list[dict], out: Path) -> int:
     """Labelled JPEG grid; returns the number of images placed (0 on failure).
 
-    Layout follows `scripts/preview_cues.py:make_contact_sheet` (4 columns,
-    a caption band under each still) so the two preview ladders look the same.
+    Layout: 4 columns, a caption band under each still (frame / second / SID).
     """
     if Image is None or not stills:
         return 0

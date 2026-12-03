@@ -10,7 +10,8 @@ python run.py --new "new video title"
 `run.py --new` copies `template/` to `production/<slug>/`, renames the
 `.example` suffix to the real file name (except `music.json.example`), then
 immediately produces the contract files the pipeline uses: `CHECKPOINTS.md`,
-`report.md`, `job.env`, `02-blender/scene.py`, `05-overlay/build.py`,
+`report.md`, `job.env`, `02-blender/author.py`, `02-three/{index.html,scene.js,
+beats.json,shots/s01.js}`, `05-overlay/build.py`,
 `01-research/labels.json`, `01-research/storyboard.md`, `01-research/spelling.json`,
 `01-research/models.json`, and `history.md`. Fill in the narration, facts,
 storyboard, caption, and model first; do not run stage 2 before Gate 0.
@@ -26,7 +27,7 @@ to create a production). Example from a production folder:
 cp ../../template/CHECKPOINTS.md.example CHECKPOINTS.md
 cp ../../template/job.env.example job.env
 cp ../../template/report.md.example report.md
-cp ../../template/02-blender/scene.py.example 02-blender/scene.py
+cp ../../template/02-blender/author.py.example 02-blender/author.py
 cp ../../template/05-overlay/build.py.example 05-overlay/build.py
 ```
 
@@ -47,8 +48,8 @@ What must be filled in before running the pipeline:
 |---|---|---|
 | `CHECKPOINTS.md` | Gate 0–4 checklist for this production | `template/CHECKPOINTS.md.example` |
 | `report.md` | production report | `template/report.md.example` |
-| `job.env` | single source of numbers: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `BRAND_GUARD`, `SFX_DEFAULT`, `SPP`; `FRAMES`/`RENDER_FRAMES` are computed by `jobcfg.py` | `template/job.env.example` |
-| `02-blender/scene.py` | minimal production scene | `template/02-blender/scene.py.example` |
+| `job.env` | single source of numbers: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `BRAND_GUARD`, `SFX_DEFAULT`, `PLATE_WIDTH/HEIGHT`, `SUPERSAMPLE`, `ANTIALIAS`; `FRAMES`/`RENDER_FRAMES` are computed by `jobcfg.py` | `template/job.env.example` |
+| `02-blender/author.py` | Blender authoring: geometry → one GLB + `02-three/parts.json` (no camera/light/render) | `template/02-blender/author.py.example` |
 | `05-overlay/build.py` | minimal overlay content | `template/05-overlay/build.py.example` |
 | `01-research/labels.json` | labels + anchor words | `template/01-research/labels.json.example` |
 | `01-research/storyboard.md` | beat-by-beat storyboard | `template/01-research/storyboard.md.example` |
@@ -71,23 +72,25 @@ and the shared entry points.
 
 | Production file | Content | Example |
 |---|---|---|
-| `02-blender/scene.py` | Blender scene for this film (objects, camera, light, marker) | `template/02-blender/scene.py.example` |
+| `02-blender/author.py` | Blender authoring for this film: split objects, pivots, shape keys → one GLB | `template/02-blender/author.py.example` |
 | `05-overlay/build.py` | overlay content: cues, labels, text, cards, animation | `template/05-overlay/build.py.example` |
 
 Copy manually only if the production already exists (e.g. restoring the
 example):
 
 ```bash
-cp ../../template/02-blender/scene.py.example 02-blender/scene.py
+cp ../../template/02-blender/author.py.example 02-blender/author.py
 cp ../../template/05-overlay/build.py.example 05-overlay/build.py
 ```
 
 `python run.py --new "title"` already copies the template and renames the
 `.example` suffix, so a new production immediately has the minimal
-`02-blender/scene.py` and `05-overlay/build.py`.
+`02-blender/author.py`, `02-three/{scene.js,shots/*.js}`, and
+`05-overlay/build.py`.
 
 Both read `job.env` through `scripts/jobcfg.py` (`FPS`, `DUR`, `FRAMES`,
-`RENDER_FRAMES`, `SPP`) and find the repo root themselves (walking up until
+`RENDER_FRAMES`, `PLATE_WIDTH/HEIGHT`, `SUPERSAMPLE`, `ANTIALIAS`) and find the
+repo root themselves (walking up until
 they find `scripts/`), so they can be run from any folder inside the repo.
 `FRAMES` is the number of video frames; the scene renders
 `RENDER_FRAMES` = `FRAMES+1` because the last guard frame must equal frame 1
@@ -105,7 +108,7 @@ python scripts/model_kit.py -p production/<slug> \
 python scripts/model_kit.py -p production/<slug> prepare
 ```
 
-In `02-blender/scene.py`:
+In `02-blender/author.py`:
 
 ```python
 ref = kit.model("kettle", location=(0, 0, 0), size=2.0)
@@ -120,7 +123,8 @@ Since **P2-7**, both share one kit:
 
 | Kit | Content |
 |---|---|
-| `scripts/scene_kit.py` | materials, primitives, camera/tracking, lights, shot visibility, render setup, scene modes (`build/blend/none/still/list/anim`), `qa_scene.py` dump |
+| `scripts/author_kit.py` | authoring only: materials, primitives, model import, join/cut/bevel, shape keys, `origin_to`, `export_glb`, `write_parts` (`02-three/parts.json`) |
+| `scripts/three/*` | the plate runtime: loader, camera `rig`, stage/lights, `render.mjs`, `still.mjs`, `probe.mjs`, `server.mjs` |
 | `scripts/overlay_kit.py` | `safe_area`, `text_card` (title + description), metallic `chip_row` (full words, no abbreviation), `stat_counter`, `progress_bar` on top of `overlay_engine` |
 
 The overlay engine (`make_chunks`, `caption_clips`, `Timeline`, `label_clips`,
@@ -134,7 +138,8 @@ Hard limits that must not be broken: final duration **58–62 s**
 (hard fail >65 s) and narration **150–158 words** (hard fail >165 words).
 
 Per production, only sources are committed: narration, research, caption,
-`words.json`, `script.json`, scene (`02-blender/scene.py`), overlay content
+`words.json`, `script.json`, authoring (`02-blender/author.py`),
+`02-three/{scene.js,shots/*.js,beats.json}`, overlay content
 (`05-overlay/build.py`), the generated `05-overlay/index.html`,
 `CHECKPOINTS.md`, and the report. Audio, frames, `.blend`, video, cover, and
 `06-output/` are ignored because they can be regenerated; `06-output/judge/*.json`

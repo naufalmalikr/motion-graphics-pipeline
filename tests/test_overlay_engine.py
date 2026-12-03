@@ -133,7 +133,7 @@ class TestDispatch(unittest.TestCase):
 class TestSceneFiles(unittest.TestCase):
     def test_scene_and_template_syntax_valid(self):
         file = [
-            ROOT / "template" / "02-blender" / "scene.py.example",
+            ROOT / "template" / "02-blender" / "author.py.example",
             ROOT / "template" / "05-overlay" / "build.py.example",
         ]
         for path in file:

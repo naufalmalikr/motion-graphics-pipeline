@@ -21,3 +21,7 @@ node_modules/
 improvement-plan.md
 improvement-plan-review.md
 graphify-out/
+
+# tests/selftest.sh temp production (must live inside the repo for the
+# WebGL server to serve it; removed on exit, ignored if a run is killed)
+.selftest.*/

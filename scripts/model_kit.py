@@ -3,7 +3,7 @@
 
 One metadata source per production: `01-research/models.json`. Model files
 are downloaded to `02-blender/assets/models/<id>/` (not committed;
-regenerable). `scene_kit.Kit.model()` imports models from that cache, then
+regenerable). `author_kit.Kit.model()` imports models from that cache, then
 finalization adds the credit block to `06-output/caption.txt`.
 
 Accepted licenses:

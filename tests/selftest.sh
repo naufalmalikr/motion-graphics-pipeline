@@ -48,9 +48,13 @@ done
 # Prerequisites
 # ---------------------------------------------------------------
 MISSING=()
-for cmd in ffmpeg ffprobe blender; do
+for cmd in ffmpeg ffprobe blender node; do
   command -v "$cmd" >/dev/null 2>&1 || MISSING+=("$cmd")
 done
+if ! command -v google-chrome >/dev/null 2>&1 \
+   && ! command -v chromium >/dev/null 2>&1; then
+  MISSING+=("google-chrome")
+fi
 
 PY="$REPO_ROOT/.venv/bin/python"
 if [[ ! -x "$PY" ]]; then
@@ -67,7 +71,7 @@ done
 
 if (( ${#MISSING[@]} )); then
   echo "ERROR: selftest prerequisites are incomplete: ${MISSING[*]}" >&2
-  echo "  ffmpeg/ffprobe/blender are required (not SKIP)." >&2
+  echo "  ffmpeg/ffprobe/blender/node/google-chrome are required (not SKIP)." >&2
   echo "  HyperFrames is optional only; use npx from PATH when available." >&2
   exit 3
 fi
@@ -75,7 +79,11 @@ fi
 # ---------------------------------------------------------------
 # Temp + trap
 # ---------------------------------------------------------------
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/mgp-selftest.XXXXXX")"
+# The temp production must live INSIDE the repo: the WebGL server serves the
+# repo root only (absolute importmap paths + containment check in
+# scripts/three/server.mjs), so a scene outside the tree cannot be rendered.
+# The placeholder is gitignored as `.selftest.*`.
+TMP_DIR="$(mktemp -d "$REPO_ROOT/.selftest.XXXXXX")"
 LOG_DIR="$TMP_DIR/logs"
 PROD="$TMP_DIR/production/selftest-2dtk"
 FIXTURES="$REPO_ROOT/tests/fixtures/selftest"
@@ -187,7 +195,7 @@ while IFS= read -r -d '' f; do
   mv -- "$f" "${f%.example}"
 done < <(find "$PROD" -type f -name '*.example' -print0)
 
-# scene.py/build.py find the repo by walking up until they find
+# author.py/scene.js find the repo by walking up until they find
 # scripts/jobcfg.py. The temp folder is outside the repo, so provide a scripts/
 # symlink.
 if [[ "$TMP_DIR" != "$REPO_ROOT"/* ]]; then
@@ -251,30 +259,44 @@ else
 fi
 
 # ---------------------------------------------------------------
-# 3. Blender scene 270×480, 4 samples
+# 3. Author 3D: Blender builds one GLB + parts.json (no render)
 # ---------------------------------------------------------------
 S=$SECONDS
-if ! run_logged scene timeout 180 blender -b --python "$PROD/02-blender/scene.py"; then
-  fail_step "Blender scene" "$S"
+if ! run_logged author timeout 180 blender -b --python "$PROD/02-blender/author.py"; then
+  fail_step "author 3D (Blender GLB export)" "$S"
   print_summary
   exit 1
 fi
 
-if [[ ! -s "$PROD/02-blender/scene.blend" || ! -s "$PROD/02-blender/preview.png" ]]; then
-  fail_step "Blender scene: scene.blend/preview.png" "$S"
+if [[ ! -s "$PROD/02-three/assets/scene.glb" || ! -s "$PROD/02-three/parts.json" ]]; then
+  fail_step "author 3D: scene.glb/parts.json" "$S"
   print_summary
   exit 1
 fi
 
-PREVIEW_DIM=$(ffprobe -v error -select_streams v:0 \
-  -show_entries stream=width,height -of csv=p=0 \
-  "$PROD/02-blender/preview.png")
-if [[ "$PREVIEW_DIM" != "270,480" ]]; then
-  fail_step "scene preview ${PREVIEW_DIM} (expected 270,480)" "$S"
+if ! run_logged check_parts timeout 60 "$PY" "$REPO_ROOT/scripts/check_parts.py" \
+  --production "$PROD"; then
+  fail_step "check_parts (parts.json vs GLB)" "$S"
   print_summary
   exit 1
 fi
-pass_step "Blender scene 270×480, 4 samples" "$S"
+
+# beats.json for the fixture's 2 SIDs, then words.json + beats.json -> timeline
+cat > "$PROD/02-three/beats.json" <<'JSON'
+{ "schema": 1, "beats": [ { "shot": "s1", "sids": ["S01", "S02"] } ] }
+JSON
+if ! run_logged timeline timeout 60 "$PY" "$REPO_ROOT/scripts/three_timeline.py" \
+  --production "$PROD"; then
+  fail_step "three_timeline (words.json + beats.json)" "$S"
+  print_summary
+  exit 1
+fi
+if [[ ! -s "$PROD/02-three/timeline.json" ]]; then
+  fail_step "three_timeline: timeline.json missing" "$S"
+  print_summary
+  exit 1
+fi
+pass_step "author 3D + parts + timeline (270×480 plate contract)" "$S"
 
 # ---------------------------------------------------------------
 # 4. Render plate (~67 frames: 66 video + 1 guard) + encode
@@ -617,7 +639,7 @@ else
 fi
 
 # ---------------------------------------------------------------
-# 13. check_labels (label fixture) + check_storyboard + qa_scene
+# 13. check_labels (label fixture) + check_storyboard + qa_three
 # ---------------------------------------------------------------
 S=$SECONDS
 if run_logged check_storyboard "$PY" "$REPO_ROOT/scripts/check_storyboard.py" \
@@ -636,15 +658,15 @@ else
 fi
 
 S=$SECONDS
-SCENE_RC=0
-run_logged qa_scene timeout 180 "$PY" "$REPO_ROOT/scripts/qa_scene.py" \
-  --production "$PROD" >/dev/null 2>&1 || SCENE_RC=$?
-if (( SCENE_RC == 0 )) && [[ -s "$PROD/06-output/qa/qa-scene.json" ]]; then
-  pass_step "qa_scene: exit 0, qa-scene.json" "$S"
-elif (( SCENE_RC == 2 )); then
-  fail_step "qa_scene: exit 2 — Blender failed to run the scene" "$S"
+QA3_RC=0
+run_logged qa_three timeout 240 "$PY" "$REPO_ROOT/scripts/qa_three.py" \
+  --production "$PROD" >/dev/null 2>&1 || QA3_RC=$?
+if (( QA3_RC == 0 )) && [[ -s "$PROD/06-output/qa/qa-three.json" ]]; then
+  pass_step "qa_three: exit 0, qa-three.json + contact sheet" "$S"
+elif (( QA3_RC == 2 )); then
+  fail_step "qa_three: exit 2 — Chrome/still.mjs failed" "$S"
 else
-  fail_step "qa_scene: exit ${SCENE_RC} (defect/JSON not created)" "$S"
+  fail_step "qa_three: exit ${QA3_RC} (critical still / JSON not created)" "$S"
 fi
 
 # ---------------------------------------------------------------

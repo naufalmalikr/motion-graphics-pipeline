@@ -100,14 +100,6 @@ DEFAULTS = {
 
 JOB_KEYS = list(DEFAULTS)
 
-# DEPRECATED, temporary: `scripts/scene_kit.py` (the retired Blender renderer,
-# deleted in plan Phase 5) still reads `cfg["SPP"]`. SPP is no longer a
-# job.env key — Chrome/Three.js uses SUPERSAMPLE/ANTIALIAS instead — and it is
-# deliberately NOT in DEFAULTS/JOB_KEYS, so it is never exported to the stage
-# scripts or parsed from job.env. This one value only keeps the deprecated
-# module importable until Phase 5 removes it.
-LEGACY_SCENE_KIT_SAMPLES = 16
-
 # Values that must become numbers (not strings) in JSON.
 INT_KEYS = {
     "FPS", "CAPTION_MAX_WORDS", "CAPTION_MAX_CHARS",
@@ -286,8 +278,6 @@ def load(production: Path | None = None) -> dict:
     cfg["FRAMES"] = int(round(dur * cfg["FPS"]))
     cfg["RENDER_FRAMES"] = cfg["FRAMES"] + 1
     cfg["words"] = words_info
-    # Compatibility only for the retired Blender kit (see LEGACY_* above).
-    cfg.setdefault("SPP", LEGACY_SCENE_KIT_SAMPLES)
     return cfg
 
 

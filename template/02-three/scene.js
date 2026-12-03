@@ -8,7 +8,7 @@
  * Every shot module exports `default { build(THREE, ctx) }` and returns
  * `{ cam, bloom?, bloomRadius?, bloomThreshold? }`.
  */
-import s1 from "./shots/s01.js";
+import s1 from "./shots/s1.js";
 
 export const shots = { s1 };
 

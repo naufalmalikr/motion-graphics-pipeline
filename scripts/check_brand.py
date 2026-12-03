@@ -6,7 +6,7 @@ What is scanned (when present):
 - `01-research/narration.txt`, `caption.txt`, `facts.md`, `storyboard.md`,
   `labels.json`, `spelling.json`, and `models.json` (model titles can end up as
   caption text);
-- `02-blender/scene.py` (3D text and scene labels);
+- `02-blender/author.py` and `02-three/*.js` (3D text and scene labels);
 - `05-overlay/build.py` and `05-overlay/index.html` (overlay labels);
 - `07_cover.sh` (cover text);
 - `job.env`;
@@ -39,7 +39,12 @@ FILE_ACTIVE = (
     "01-research/labels.json",
     "01-research/spelling.json",
     "01-research/models.json",
+    # author.py is the live authoring file; scene.py is the retired
+    # Blender scene, kept only while old productions still exist.
+    "02-blender/author.py",
     "02-blender/scene.py",
+    "02-three/scene.js",
+    "02-three/shots",
     "05-overlay/build.py",
     "05-overlay/index.html",
     "07_cover.sh",
@@ -59,7 +64,14 @@ def _root(production: str | None) -> Path:
 def check(production: str | Path, caption: str | Path | None = None) -> list[dict]:
     """Return the list of findings: path, line, word, line content."""
     root = Path(production).resolve()
-    target = [root / rel for rel in FILE_ACTIVE]
+    target: list[Path] = []
+    for rel in FILE_ACTIVE:
+        path = root / rel
+        # A directory entry means "every file inside it" (e.g. 02-three/shots).
+        if path.is_dir():
+            target.extend(sorted(p for p in path.rglob("*") if p.is_file()))
+        else:
+            target.append(path)
     if caption:
         target.append(Path(caption).expanduser().resolve())
 
