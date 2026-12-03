@@ -67,7 +67,7 @@ Tools (from the repo root):
 
 | Date | Initials | Notes |
 |---|---|---|
-| 2026-12-04 | — (AI evidence) | `check_narration.py --strict` PASS with 1 warning inherited from the approved narration; `check_storyboard.py --strict` 13 ok / 0 warn / 0 fail; `three_timeline.py` PASS (6 shots, 60.402 s, 1813 frames); `check_brand.py` clean; `model_kit.py validate` 1 model, CC BY 3.0. **Human approved the narration and facts before stage 2 (see Gate 1 row).** |
+| 2026-12-04 | — (AI evidence) | `check_narration.py --strict` PASS with 1 warning inherited from the approved narration; `check_storyboard.py --strict` 13 ok / 0 warn / 0 fail; `three_timeline.py` PASS (6 shots, 60.402 s, 1813 frames); `check_brand.py` clean; `model_kit.py validate` 1 model, CC BY 3.0. Human approval of the narration/facts is **inherited** from the approved AC production (Gate 1); this re-render made no narration change. The Gate 1 human checkbox is still open. |
 
 ## Gate 1 — INHERITED from the previous AC production
 

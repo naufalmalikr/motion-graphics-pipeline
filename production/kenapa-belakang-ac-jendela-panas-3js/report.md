@@ -1,6 +1,6 @@
 # Production Report — "Kenapa belakang AC jendela panas?" (Three.js)
 
-Status: **finished (v1) — waiting for human Gate 4 watch**
+Status: **finished (v1) — human Gate 4 approved 2026-12-04** (the AI did not watch or listen; see the Gate 4 record in `CHECKPOINTS.md`)
 Slug: `kenapa-belakang-ac-jendela-panas-3js`
 Renderer: **Chrome headless + Three.js WebGL2** (Blender authors only)
 Format: vertical 1080×1920, 30 fps, **60.402 s**, AAC 48 kHz mono,
@@ -15,10 +15,10 @@ TTS take.
 
 | File | Content | Size |
 |---|---|---|
-| `06-output/film-final.mp4` | final video, 1080×1920, with narration | 21,199,759 B |
-| `06-output/kenapa-belakang-ac-jendela-panas-3js-v1.mp4` | hardlink master, no re-encode | 21,199,759 B |
-| `06-output/kenapa-belakang-ac-jendela-panas-3js-v1-phone.mp4` | 720×1280 for uploading from a phone | 4,239,850 B |
-| `06-output/cover.jpg` | vertical cover 1080×1920 | 122,954 B |
+| `06-output/film-final.mp4` | final video, 1080×1920, with narration | 21,198,884 B |
+| `06-output/kenapa-belakang-ac-jendela-panas-3js-v1.mp4` | hardlink master, no re-encode | 21,198,884 B |
+| `06-output/kenapa-belakang-ac-jendela-panas-3js-v1-phone.mp4` | 720×1280 for uploading from a phone | 4,240,481 B |
+| `06-output/cover.jpg` | vertical cover 1080×1920 | 122,939 B |
 | `06-output/caption.txt` | caption + hashtags + model credit | — |
 | `01-research/facts.md` | facts + RESMI/MEDIA/DIMODELKAN labels | — |
 | `01-research/narration.txt` | narration, 154 words | — |
@@ -44,19 +44,20 @@ production).
 |---|---|---|
 | Words | 154 | `04-audio/words.json` |
 | Plate frames / size | 1813 × 1080×1920 PNG | `03-plate/manifest.json` |
-| Plate wall time | **414 s** (6.9 min) at 4.4–6.1 fps | `06-output/logs/render-plate.log` |
+| Plate wall time | **414 s** (6.9 min) at 4.15–6.33 fps burst rate | `06-output/logs/render-plate.log` |
 | Plate disk | 659 MB (659,257,520 B; `du` says 633M) | `du`, byte sum |
 | Encode plate | 8.1 MB `plate.mp4`, 1812 frames @ 30 fps | `03_encode_plate.sh` |
-| HyperFrames render | 62.0 s wall | HyperFrames result line |
-| sync | 152 words, median 0.0 s, p95 0.04 s, max 0.15 s | `qa-final.json` |
+| HyperFrames render | 73.3 s wall | `06-output/timing.json` stage 7 |
+| sync | 152 words, median 0.0 s, p95 0.04 s, max 0.46 s (p95 limit 0.15) | `qa-final.json` |
 | colour | mean diff 10.68, max 48.22 (0–255) | `qa-final.json` |
 | scene hash | `f3a7a4275980…` | `03-plate/manifest.json` |
 | renderer / GPU | `three` r186 · Chrome 158 · GTX 1050 Ti Max-Q | `03-plate/manifest.json` |
 
 ### Time per stage
 
-From `06-output/timing.json`, written by a single `run.py <slug> --from 4 --yes`
-run (stages 4→8) after the stage-3 author run:
+From `06-output/timing.json`, written by a single
+`run.py <slug> --from 3 --yes` run (stages 3→8, `started_at` 04:01:51,
+`finished_at` 04:04:05):
 
 | Stage | Name | Time |
 |---:|---|---:|
@@ -75,16 +76,21 @@ the earlier hand-driven stages.
 
 Stage 4 shows 2.6 s because that run was a verified no-op resume. The real full
 render was **414 s** (measured separately, `06-output/logs/render-plate.log`), so
-the honest full-chain total for a cold run is **≈ 541 s** (1.3 + 414 + 30.2 +
-0.8 + 73.3 + 20.3), against the retired Blender path's ≈ 1,830 s.
+the honest full-chain total for a cold run is **539.9 s** (1.3 + 414 + 30.2 +
+0.8 + 73.3 + 20.3). The retired Blender production measured the same six
+stages at **1843.90 s** total (`report.md` of the deleted
+`kenapa-belakang-ac-jendela-panas`, reachable via `git show 653f072^`), so
+chain-to-chain this is **3.4× faster**; its plate render alone was 1687.39 s
+against 414 s here.
 
 
 Comparison with the retired Blender path (same film, same narration):
 
 | Item | Blender EEVEE (approved) | Three.js (this) |
 |---|---|---|
-| Plate render | 1687 s | **414 s** |
-| Plate disk | 2.7 GB | **659 MB** |
+| Plate render | 1687.39 s | **414 s** |
+| Full chain, stages 3–8 | 1843.90 s | **539.9 s** (cold; 3.4× faster) |
+| Plate disk | 2.7 GB | **659 MB** (659,257,520 B) |
 | Iteration (one still) | ~45 s build + ~1 s/frame | **1.9 s** (0.65 s marginal) |
 
 ## What was checked
