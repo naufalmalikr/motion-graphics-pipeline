@@ -77,13 +77,22 @@ class TestLoopCheck(unittest.TestCase):
                 (prod / "06-output" / "qa" / "seam.json").read_text())
         self.assertEqual(code, 0)
         self.assertTrue(report["ok"])
+        # The guard is rendered at t=0, so its reference is always frame 1.
         self.assertEqual(report["guard_source_frame"], 1)
         self.assertEqual(report["sample_range"], [1, 2])
-        # Guard identity is reported; the seam step is not, so no false warning.
         self.assertEqual(report["identity"]["max"], 0)
         self.assertIsNone(report["steps"]["seam_N_1"])
         self.assertEqual(report["warnings"], [])
         self.assertIn("sample range: 1-2", out)
+
+    def test_range_without_frame_1_cannot_prove_guard_identity(self):
+        """A sample excluding frame 1 must fail loudly, not compare A with the guard."""
+        with tempfile.TemporaryDirectory() as tmp:
+            prod = self._production(tmp)
+            (prod / "03-plate" / "f_0001.png").unlink()
+            code, out = self._run(prod, "--range", "100-120")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot prove guard identity", out)
 
     def test_bad_range_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

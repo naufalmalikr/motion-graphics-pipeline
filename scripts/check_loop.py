@@ -69,10 +69,11 @@ def parse_args(argv=None):
     p.add_argument("--max-p999", type=float, default=2.0,
                    help="maximum 99.9th percentile channel difference (default 2.0)")
     p.add_argument("--range", metavar="A-B", dest="frame_range",
-                   help=("check a sample range instead of the whole plate: the "
-                         "guard is compared with frame A (which must be the "
-                         "guard's source, usually 1) and the seam step is A->B. "
-                         "Useful before the full render, when only A..B exist."))
+                   help=("check a sample instead of the whole plate. The guard "
+                         "is always compared with frame 1 (it is rendered at "
+                         "t=0 by contract), so the sample must include frame 1; "
+                         "the seam step is reported only when B is the last "
+                         "video frame. Useful before the full render."))
     p.add_argument("--strict", action="store_true",
                    help="warnings also make exit 1")
     return p.parse_args(argv)
@@ -94,9 +95,10 @@ def main(argv=None) -> int:
     guard_path = _frame_path(plate, render_frames)
 
     # `--range A-B` checks a sample that was rendered on its own (Gate 2), so
-    # the plate may contain only A..B plus the guard. The guard is always
-    # compared with frame 1 (it is rendered from t=0 by contract); the step
-    # sizes use A..B and are marked as a sample when B is not the last frame.
+    # the plate may contain only A..B plus the guard. The guard is ALWAYS
+    # rendered from t=0 (plan §3.1), so its reference is frame 1 — never frame A.
+    # A sample that does not include frame 1 cannot check guard identity, and
+    # saying so is better than comparing two unrelated frames.
     range_a = range_b = None
     if args.frame_range:
         try:
@@ -113,23 +115,27 @@ def main(argv=None) -> int:
         range_b = min(range_b, video_frames)
 
     first_path = _frame_path(plate, 1)
-    start_frame = range_a if range_a else 1
+    start_frame = 1  # the guard's source by contract
     end_frame = range_b if range_b else video_frames
-    start_path = _frame_path(plate, start_frame)
     end_path = _frame_path(plate, end_frame)
 
     defects: list[dict] = []
     warnings: list[dict] = []
     identity = None
 
-    if not start_path.is_file() or not guard_path.is_file():
+    if not first_path.is_file() or not guard_path.is_file():
         defects.append({
             "code": "guard_hilang",
-            "message": f"{start_path.name} or {guard_path.name} is missing",
+            "message": (
+                f"{first_path.name} or {guard_path.name} is missing"
+                + (" (a --range sample that excludes frame 1 cannot prove "
+                   "guard identity; render frame 1 too)"
+                   if range_a and range_a > 1 else "")
+            ),
         })
     else:
         try:
-            a, b = _load_rgb(start_path), _load_rgb(guard_path)
+            a, b = _load_rgb(first_path), _load_rgb(guard_path)
             diff = _diff(a, b)
         except (OSError, ValueError) as err:
             defects.append({"code": "guard_baca", "message": str(err)})
