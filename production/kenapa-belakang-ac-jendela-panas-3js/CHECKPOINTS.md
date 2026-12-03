@@ -177,4 +177,5 @@ Tools (from the repo root):
 
 | Date | Initials | Notes |
 |---|---|---|
-| 2026-12-04 | — (AI evidence) | `qa_final.py --sync --colour`: format h264 1080×1920 30/1 yuv420p bt709 ok; loudness **−16.2 LUFS**, TP **−1.9 dBTP** ok; sync 152 words, median 0.0 s, p95 0.04 s ok; colour mean 10.67 / max 48.21 ok. Verdict **WARN** = the documented `caption_crops` "silence" false positive at t=59.97, identical to the approved film. **Human must still watch twice.** |
+| 2026-12-04 | — (AI evidence) | `qa_final.py --sync --colour`: format h264 1080×1920 30/1 yuv420p bt709 ok; loudness **−16.2 LUFS**, TP **−1.9 dBTP** ok; sync 152 words, median 0.0 s, p95 0.04 s ok; colour mean 10.67 / max 48.21 ok. Verdict **WARN** = the documented `caption_crops` "silence" false positive at t=59.97, identical to the approved Blender film. See the human sign-off row below. |
+| 2026-12-04 | (human, via session) | Gate 4 **approved**: the human answered "Yes — Gate 4 passes" when asked whether the film had been watched, and authorised deleting the retired Blender production. Recorded by the AI from the session; initials are the human's to add. |
