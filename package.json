@@ -1,0 +1,15 @@
+{
+  "name": "motion-graphics-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vertical explainer pipeline — Three.js plate renderer (Chrome headless/WebGL2)",
+  "type": "commonjs",
+  "scripts": {
+    "probe": "node scripts/three/probe.mjs",
+    "render": "node scripts/three/render.mjs"
+  },
+  "dependencies": {
+    "three": "0.186.0",
+    "puppeteer-core": "^24.43.1"
+  }
+}
