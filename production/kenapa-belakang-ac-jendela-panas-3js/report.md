@@ -61,17 +61,22 @@ run (stages 4→8) after the stage-3 author run:
 | Stage | Name | Time |
 |---:|---|---:|
 | 3 | Author 3D & export GLB | 1.3 s |
-| 4 | Render plate (WebGL) | 2.7 s (resume: 1813 frames already present, hash matched, nothing rendered) |
-| 5 | Encode plate | 31.2 s |
+| 4 | Render plate (WebGL) | 2.6 s (verified resume: 1813 frames present, hash matched, nothing rendered) |
+| 5 | Encode plate | 30.2 s |
 | 6 | Build overlay | 0.8 s |
-| 7 | Render final (HyperFrames) | 77.4 s |
-| 8 | Finalization | 21.0 s |
-| | **sum** | **134.3 s** |
+| 7 | Render final (HyperFrames) | 73.3 s |
+| 8 | Finalization | 20.3 s |
+| | **sum** | **128.4 s** |
 
-Stage 4 shows 2.7 s because that run was a verified no-op resume. The real
-full render was **414 s** (measured separately, `06-output/logs/render-plate.log`),
-so the honest full-chain total is **≈ 546 s** (1.3 + 414 + 31.2 + 0.8 + 77.4 +
-21.0), against the retired Blender path's ≈ 1,830 s.
+This table is from a **single** `run.py <slug> --from 3 --yes` invocation, which
+ran stages 3→8 to `film-final.mp4` with no human step in between — DoD 1's
+wording exactly. The timestamps are continuous (`04:01:51` → `04:04:05`), unlike
+the earlier hand-driven stages.
+
+Stage 4 shows 2.6 s because that run was a verified no-op resume. The real full
+render was **414 s** (measured separately, `06-output/logs/render-plate.log`), so
+the honest full-chain total for a cold run is **≈ 541 s** (1.3 + 414 + 30.2 +
+0.8 + 73.3 + 20.3), against the retired Blender path's ≈ 1,830 s.
 
 
 Comparison with the retired Blender path (same film, same narration):
@@ -101,9 +106,11 @@ Comparison with the retired Blender path (same film, same narration):
 | 4 | `qa_final.py --sync --colour` | **PASS** — see the detector note below |
 
 DoD #1 (`run.py <slug> --from 3` reaching `film-final.mp4` with no Blender
-render) was exercised on this production: `run.py <slug> --from 4 --yes` drove
-stages 4→8 to `film-final.mp4`, with the part/timeline contracts and frame/seam
-QA as hard stops between them. Gate 2 (`--only 3`) was exercised separately.
+render) was executed on this production as one invocation:
+`run.py kenapa-belakang-ac-jendela-panas-3js --from 3 --yes`. It ran stages 3→8
+continuously — the part/timeline contracts and the frame/seam QA as hard stops
+between them — and finished at `film-final.mp4`. No Blender render call is in
+that chain: stage 3 only runs `blender -b --python author.py` to export the GLB.
 
 
 ### The WARN that was a detector bug (now PASS)
