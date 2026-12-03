@@ -15,10 +15,10 @@ TTS take.
 
 | File | Content | Size |
 |---|---|---|
-| `06-output/film-final.mp4` | final video, 1080×1920, with narration | 21,198,884 B |
-| `06-output/kenapa-belakang-ac-jendela-panas-3js-v1.mp4` | hardlink master, no re-encode | 21,198,884 B |
-| `06-output/kenapa-belakang-ac-jendela-panas-3js-v1-phone.mp4` | 720×1280 for uploading from a phone | 4,240,481 B |
-| `06-output/cover.jpg` | vertical cover 1080×1920 | 122,939 B |
+| `06-output/film-final.mp4` | final video, 1080×1920, with narration | 21,192,595 B |
+| `06-output/kenapa-belakang-ac-jendela-panas-3js-v1.mp4` | hardlink master, no re-encode | 21,192,595 B |
+| `06-output/kenapa-belakang-ac-jendela-panas-3js-v1-phone.mp4` | 720×1280 for uploading from a phone | 4,248,884 B |
+| `06-output/cover.jpg` | vertical cover 1080×1920 | 122,954 B |
 | `06-output/caption.txt` | caption + hashtags + model credit | — |
 | `01-research/facts.md` | facts + RESMI/MEDIA/DIMODELKAN labels | — |
 | `01-research/narration.txt` | narration, 154 words | — |
@@ -47,8 +47,8 @@ production).
 | Plate wall time | **414 s** (6.9 min) at 4.15–6.33 fps burst rate | `06-output/logs/render-plate.log` |
 | Plate disk | 659 MB (659,257,520 B; `du` says 633M) | `du`, byte sum |
 | Encode plate | 8.1 MB `plate.mp4`, 1812 frames @ 30 fps | `03_encode_plate.sh` |
-| HyperFrames render | 73.3 s wall | `06-output/timing.json` stage 7 |
-| sync | 152 words, median 0.0 s, p95 0.04 s, max 0.46 s (p95 limit 0.15) | `qa-final.json` |
+| HyperFrames render | 72.1 s wall | `06-output/timing.json` stage 7 |
+| sync | 152 words, median 0.0 s, p95 0.04 s; max varies 0.15–0.46 s between ASR runs (limit is on p95) | `qa-final.json` |
 | colour | mean diff 10.68, max 48.22 (0–255) | `qa-final.json` |
 | scene hash | `f3a7a4275980…` | `03-plate/manifest.json` |
 | renderer / GPU | `three` r186 · Chrome 158 · GTX 1050 Ti Max-Q | `03-plate/manifest.json` |
@@ -56,18 +56,18 @@ production).
 ### Time per stage
 
 From `06-output/timing.json`, written by a single
-`run.py <slug> --from 3 --yes` run (stages 3→8, `started_at` 04:01:51,
-`finished_at` 04:04:05):
+`run.py <slug> --from 3 --yes` run (stages 3→8, `started_at` 04:15:37,
+`finished_at` 04:17:51):
 
 | Stage | Name | Time |
 |---:|---|---:|
-| 3 | Author 3D & export GLB | 1.3 s |
+| 3 | Author 3D & export GLB | 1.2 s |
 | 4 | Render plate (WebGL) | 2.6 s (verified resume: 1813 frames present, hash matched, nothing rendered) |
-| 5 | Encode plate | 30.2 s |
-| 6 | Build overlay | 0.8 s |
-| 7 | Render final (HyperFrames) | 73.3 s |
-| 8 | Finalization | 20.3 s |
-| | **sum** | **128.4 s** |
+| 5 | Encode plate | 30.9 s |
+| 6 | Build overlay | 0.7 s |
+| 7 | Render final (HyperFrames) | 72.1 s |
+| 8 | Finalization | 20.2 s |
+| | **sum** | **127.7 s** |
 
 This table is from a **single** `run.py <slug> --from 3 --yes` invocation, which
 ran stages 3→8 to `film-final.mp4` with no human step in between — DoD 1's
@@ -76,8 +76,8 @@ the earlier hand-driven stages.
 
 Stage 4 shows 2.6 s because that run was a verified no-op resume. The real full
 render was **414 s** (measured separately, `06-output/logs/render-plate.log`), so
-the honest full-chain total for a cold run is **539.9 s** (1.3 + 414 + 30.2 +
-0.8 + 73.3 + 20.3). The retired Blender production measured the same six
+the honest full-chain total for a cold run is **539.1 s** (1.2 + 414 + 30.9 +
+0.7 + 72.1 + 20.2). The retired Blender production measured the same six
 stages at **1843.90 s** total (`report.md` of the deleted
 `kenapa-belakang-ac-jendela-panas`, reachable via `git show 653f072^`), so
 chain-to-chain this is **3.4× faster**; its plate render alone was 1687.39 s
@@ -89,7 +89,7 @@ Comparison with the retired Blender path (same film, same narration):
 | Item | Blender EEVEE (approved) | Three.js (this) |
 |---|---|---|
 | Plate render | 1687.39 s | **414 s** |
-| Full chain, stages 3–8 | 1843.90 s | **539.9 s** (cold; 3.4× faster) |
+| Full chain, stages 3–8 | 1843.90 s | **539.1 s** (cold; 3.4× faster) |
 | Plate disk | 2.7 GB | **659 MB** (659,257,520 B) |
 | Iteration (one still) | ~45 s build + ~1 s/frame | **1.9 s** (0.65 s marginal) |
 
