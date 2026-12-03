@@ -104,3 +104,40 @@ class ResumeGateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(shutil.which("node") and have_fixture(),
+                     "needs node and the committed production plate")
+class GuardFieldTest(unittest.TestCase):
+    """The manifest must not call an arbitrary last frame the guard.
+
+    `guard_frame: LAST` labelled a 30-39 fixture's frame 39 as the seam frame,
+    which reads as a verified loop that was never rendered. The guard is only
+    part of a render that starts at 1 and ends at VIDEO_LAST + 1.
+    """
+
+    def manifest_line(self, *args):
+        proc = subprocess.run(
+            ["node", str(RENDER), "--scene", str(SCENE), "--out",
+             "/tmp/opencode/guard-field-test", "--dry-run", *args],
+            cwd=ROOT, capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        line = [l for l in proc.stdout.splitlines() if "guard_frame" in l]
+        self.assertTrue(line, proc.stdout)
+        return line[0]
+
+    def test_full_range_reports_the_guard(self):
+        line = self.manifest_line("--first", "1", "--last", "1813")
+        self.assertIn("guard_frame=1813", line)
+        self.assertIn("video_frames=1812", line)
+
+    def test_partial_range_has_no_guard(self):
+        line = self.manifest_line("--first", str(FIRST), "--last", str(LAST))
+        self.assertIn("guard_frame=null", line)
+        self.assertIn(f"video_frames={LAST - FIRST + 1}", line)
+
+    def test_video_only_range_has_no_guard(self):
+        line = self.manifest_line("--first", "1", "--last", "1812")
+        self.assertIn("guard_frame=null", line)
+        self.assertIn("video_frames=1812", line)

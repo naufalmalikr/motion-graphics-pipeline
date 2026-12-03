@@ -323,6 +323,18 @@ if (FRAMES <= 0) {
 }
 
 /**
+ * The guard frame is the seam frame one past the video, rendered from t=0.
+ * It is only part of THIS render when the range starts at frame 1 and runs to
+ * VIDEO_LAST + 1. A 30–39 fixture has no guard, so the manifest must not call
+ * frame 39 one: `guard_frame: LAST` used to label any overridden --last as the
+ * guard, which reads as a verified seam that was never rendered.
+ * Consumers (`qa_frames`, `check_loop`) derive the guard from FRAMES, so this
+ * field is descriptive only.
+ */
+const GUARD = (FIRST === 1 && LAST === VIDEO_LAST + 1) ? LAST : null;
+const VIDEO_FRAMES = GUARD === null ? FRAMES : FRAMES - 1;
+
+/**
  * Frame number -> absolute seconds.
  *
  * Frames 1..N are the film: frame 1 is t=0, frame N is the last video frame.
@@ -484,7 +496,7 @@ if (args.dryRun) {
     console.log(`  archive     ${OUT_DIR}.old/<utc>/ for frames ${ranges[0][0]}–${ranges[0][1]}`);
   }
   console.log(`  manifest    ${manifestPath}`);
-  console.log(`    scene_sha256, frames=${FRAMES}, video_frames=${FRAMES - 1}, guard_frame=${LAST}, fps=${FPS},`);
+  console.log(`    scene_sha256, frames=${FRAMES}, video_frames=${VIDEO_FRAMES}, guard_frame=${GUARD}, fps=${FPS},`);
   console.log(`    samples=${SS}, antialias=${args.antialias}, first=${FIRST}, last=${LAST}, renderer="three",`);
   console.log(`    three, chrome, gpu, mode="${mode}", partial=${partial}, ranges=${JSON.stringify(ranges)},`);
   console.log("    started_at, finished_at, width, height");
@@ -603,8 +615,8 @@ try {
   const manifest = {
     scene_sha256: sceneSha,
     frames: FRAMES,
-    video_frames: FRAMES - 1,
-    guard_frame: LAST,
+    video_frames: VIDEO_FRAMES,
+    guard_frame: GUARD,
     fps: FPS,
     samples: SS,
     antialias: args.antialias,
