@@ -68,6 +68,11 @@ def parse_args(argv=None):
                    help="maximum mean channel difference (default 0.10)")
     p.add_argument("--max-p999", type=float, default=2.0,
                    help="maximum 99.9th percentile channel difference (default 2.0)")
+    p.add_argument("--range", metavar="A-B", dest="frame_range",
+                   help=("check a sample range instead of the whole plate: the "
+                         "guard is compared with frame A (which must be the "
+                         "guard's source, usually 1) and the seam step is A->B. "
+                         "Useful before the full render, when only A..B exist."))
     p.add_argument("--strict", action="store_true",
                    help="warnings also make exit 1")
     return p.parse_args(argv)
@@ -87,20 +92,44 @@ def main(argv=None) -> int:
     render_frames = int(cfg["RENDER_FRAMES"])
     plate = root / "03-plate"
     guard_path = _frame_path(plate, render_frames)
+
+    # `--range A-B` checks a sample that was rendered on its own (Gate 2), so
+    # the plate may contain only A..B plus the guard. The guard is always
+    # compared with frame 1 (it is rendered from t=0 by contract); the step
+    # sizes use A..B and are marked as a sample when B is not the last frame.
+    range_a = range_b = None
+    if args.frame_range:
+        try:
+            left, right = args.frame_range.split("-", 1)
+            range_a, range_b = int(left), int(right)
+        except ValueError:
+            print(f"ERROR: --range wants A-B (got {args.frame_range!r})",
+                  file=sys.stderr)
+            return 2
+        if range_a < 1 or range_b < range_a:
+            print(f"ERROR: invalid --range {args.frame_range}",
+                  file=sys.stderr)
+            return 2
+        range_b = min(range_b, video_frames)
+
     first_path = _frame_path(plate, 1)
+    start_frame = range_a if range_a else 1
+    end_frame = range_b if range_b else video_frames
+    start_path = _frame_path(plate, start_frame)
+    end_path = _frame_path(plate, end_frame)
 
     defects: list[dict] = []
     warnings: list[dict] = []
     identity = None
 
-    if not first_path.is_file() or not guard_path.is_file():
+    if not start_path.is_file() or not guard_path.is_file():
         defects.append({
             "code": "guard_hilang",
-            "message": f"{first_path.name} or {guard_path.name} is missing",
+            "message": f"{start_path.name} or {guard_path.name} is missing",
         })
     else:
         try:
-            a, b = _load_rgb(first_path), _load_rgb(guard_path)
+            a, b = _load_rgb(start_path), _load_rgb(guard_path)
             diff = _diff(a, b)
         except (OSError, ValueError) as err:
             defects.append({"code": "guard_baca", "message": str(err)})
@@ -117,18 +146,22 @@ def main(argv=None) -> int:
                 defects.append({
                     "code": "guard_beda",
                     "message": (
-                        f"frame 1 vs {render_frames} differ: "
+                        f"frame {start_frame} vs {render_frames} differ: "
                         f"max {identity['max']} (>{args.max_diff}), "
                         f"mean {identity['mean']} (>{args.max_mean}), "
                         f"p99.9 {identity['p999']} (>{args.max_p999})"
                     ),
                 })
 
+    # Step sizes: the seam step is only meaningful when the sample ends at the
+    # last video frame. A partial range still reports the guard identity.
+    last_video = _frame_path(plate, video_frames)
+    sample_complete = end_frame == video_frames
     steps = {
         "start_1_2": _mean_diff(_frame_path(plate, 1), _frame_path(plate, 2)),
-        "seam_N_1": _mean_diff(_frame_path(plate, video_frames), first_path),
+        "seam_N_1": _mean_diff(end_path, first_path) if sample_complete else None,
         "prev_Nm1_N": _mean_diff(_frame_path(plate, max(1, video_frames - 1)),
-                                  _frame_path(plate, video_frames)),
+                                  last_video) if sample_complete else None,
     }
     if (steps["seam_N_1"] is not None
             and steps["start_1_2"] is not None
@@ -157,6 +190,8 @@ def main(argv=None) -> int:
         "video_frames": video_frames,
         "render_frames": render_frames,
         "guard_frame": str(guard_path),
+        "guard_source_frame": start_frame,
+        "sample_range": [range_a, range_b] if range_a else None,
         "tolerance": {
             "max_diff": args.max_diff,
             "max_mean": args.max_mean,
@@ -180,8 +215,12 @@ def main(argv=None) -> int:
         print(f"=== Seam check: {root.name} ===")
         print(f"video {video_frames} frames; render {render_frames} "
               f"(guard {render_frames} not encoded)")
+        if range_a:
+            print(f"sample range: {range_a}-{end_frame}"
+                  + ("" if sample_complete else " (guard identity only: the "
+                     "range does not end at the last video frame)"))
         if identity:
-            print(f"frame 1 vs {render_frames}: max {identity['max']}, "
+            print(f"frame {start_frame} vs {render_frames}: max {identity['max']}, "
                   f"mean {identity['mean']}, p99.9 {identity['p999']}")
         if all(v is not None for v in steps.values()):
             print(f"steps: 1->2 {steps['start_1_2']}, "

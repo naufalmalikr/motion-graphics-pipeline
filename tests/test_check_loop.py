@@ -65,6 +65,32 @@ class TestLoopCheck(unittest.TestCase):
             code, _ = self._run(prod)
         self.assertEqual(code, 1)
 
+    def test_range_sample_checks_guard_but_skips_seam_steps(self):
+        """Gate 2 renders only A..B; the guard identity still decides."""
+        with tempfile.TemporaryDirectory() as tmp:
+            prod = self._production(tmp)
+            # Sample range: only 1..2 exist among the video frames.
+            for n in (119, 120):
+                (prod / "03-plate" / f"f_{n:04d}.png").unlink()
+            code, out = self._run(prod, "--range", "1-2")
+            report = json.loads(
+                (prod / "06-output" / "qa" / "seam.json").read_text())
+        self.assertEqual(code, 0)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["guard_source_frame"], 1)
+        self.assertEqual(report["sample_range"], [1, 2])
+        # Guard identity is reported; the seam step is not, so no false warning.
+        self.assertEqual(report["identity"]["max"], 0)
+        self.assertIsNone(report["steps"]["seam_N_1"])
+        self.assertEqual(report["warnings"], [])
+        self.assertIn("sample range: 1-2", out)
+
+    def test_bad_range_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prod = self._production(tmp)
+            code, _ = self._run(prod, "--range", "9-3")
+        self.assertEqual(code, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
