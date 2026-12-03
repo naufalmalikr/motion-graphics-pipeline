@@ -45,7 +45,7 @@ Loop: **scope → dispatch → verify → integrate → gate.**
 Rules:
 
 - One owner per file per wave. Parallel subagents may read anything, but never write the same file.
-- Subagents never run `run.py`, Blender, HyperFrames render, TTS, encode, or finalization. They may run text/JSON checks and tests that do not launch those tools.
+- Subagents never run `run.py`, Blender authoring, the WebGL plate render, HyperFrames render, TTS, encode, or finalization. They may run text/JSON checks and tests that do not launch those tools.
 - A blocked subagent returns the blocker. It does not change facts, thresholds, labels, caption style, or the render architecture to get unblocked.
 - Do not delegate gate decisions, fact/number approval, license/attribution decisions, the font/color/caption contract, secrets, or publishing.
 
@@ -65,7 +65,7 @@ Long commands must not hold the main agent. Run them with the harness background
 
 - A background job is non-TTY: `--pause` fails. Use `--yes` or `--pause none`; never background a command that waits for a human.
 - Log to `production/<slug>/06-output/logs/` (ignored by git). Do not sleep-poll; use the completion notification, or check once at a decision point.
-- Only one heavy job at a time: Blender, HyperFrames render, ffmpeg encode/finalize, faster-whisper. Light writing and text/JSON checks may run in parallel.
+- Only one heavy job at a time: the WebGL plate render (Chrome), Blender authoring, HyperFrames render, ffmpeg encode/finalize, faster-whisper. Light writing and text/JSON checks may run in parallel.
 - Never run two `run.py` processes: `timing.json` is shared and one stage record can overwrite the other. A direct light script is fine while a background `run.py` owns a render; another stage via `run.py` is not.
 - Verify before the next stage: exit code 0, `timing.json` status, expected frame count/manifest, then `qa_frames.py` + `check_loop.py` after the render (not during).
 
@@ -263,7 +263,7 @@ Write the numbers as they are. A QA `WARN` is not `PASS`; do not round or loosen
 - Claim to have listened/watched, or claim a gate passed without the tool.
 - Delegate a gate decision, a fact/number, a license decision, or a secret.
 - Let a subagent change a rule/threshold to unblock itself, or accept a subagent report without re-running the deciding command.
-- Run two heavy jobs (Blender, HyperFrames render, ffmpeg, TTS) at once, or two `run.py` processes.
+- Run two heavy jobs (WebGL plate render, Blender authoring, HyperFrames render, ffmpeg, TTS) at once, or two `run.py` processes.
 
 ## 11. License
 
