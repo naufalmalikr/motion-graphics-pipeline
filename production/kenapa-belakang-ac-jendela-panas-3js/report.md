@@ -94,6 +94,13 @@ Comparison with the retired Blender path (same film, same narration):
 | Plate disk | 2.7 GB | **659 MB** (659,257,520 B) |
 | Iteration (one still) | ~45 s build + ~1 s/frame | **1.9 s** (0.65 s marginal) |
 
+Sources, because the Blender column is not all in one place: 1687.39 s and the
+1817.20 s stage total are from the deleted production's own `report.md`
+(`git show 653f072^:production/kenapa-belakang-ac-jendela-panas/report.md`). The
+2.7 GB plate figure is from the `653f072` commit message, not that report. The
+"~45 s build + ~1 s/frame" is from `docs/benchmark-render-gpu.md`, which has no
+underlying log either. Treat the last two as estimates, not measurements.
+
 ## What was checked
 
 | Gate | Tool | Result |
@@ -166,7 +173,10 @@ following are the human's Gate 4 checks, not claims:
 - label timing against the spoken word;
 - whether the cutaway bench reads as an AC mechanism;
 - whether the indoor beat (S13) reads as a cool room rather than an almost-empty
-  plate (the numeric subject coverage there is the lowest at 0.20).
+  plate. `qa-three.json` has no coverage/occupancy field (it records mean,
+  dark_ratio, mean_rgb, mean_saturation); S13 is the palest and least saturated
+  still (mean 229.8, saturation 0.019), which is consistent with an empty-looking
+  room but does not prove what it looks like.
 
 ## Deviations
 
@@ -181,7 +191,8 @@ following are the human's Gate 4 checks, not claims:
    Everything else in plan §4.2 is unchanged.
 2. **Guard frame rendered at `t=0`.** `render.mjs` originally used
    `t=(frame-1)/FPS` for every frame, which put guard N+1 at `p≈1` of the last
-   shot (frame 1 vs guard `max 36`, a Gate 4 failure). Fixed to the plan's §3.1
+   shot (the then-current check measured frame 1 vs the guard as far apart as a
+   normal frame-to-frame step, ~10^2 in the same 0-255 units). Fixed to the plan's §3.1
    contract; guard is now byte-identical to frame 1 (`max 0`).
 3. **s2 cuts the near wall stub.** A 3.3 m stub 1.5 m from a perspective camera
    fills the frame, which the old orthographic camera did not. The far stub,
@@ -199,6 +210,13 @@ following are the human's Gate 4 checks, not claims:
    still possible and Fase 4 stays separable from Fase 5 as plan §8 requires.
    The legacy `SPP` shim went with the modules; `jobcfg.load()` no longer
    returns it.
+7. **The plate on disk is not one uninterrupted render.** The full render ran
+   02:26→02:33, but `f_0900.png` carries an mtime of 03:51 and `f_0905.png`
+   of 04:10: two frames were later re-rendered by `--range` repairs, after the
+   frame-number→time bug and the caption-probe fix respectively. Both repairs
+   were verified byte-identical to what a full render produces for those frames,
+   and the manifest stays `partial=false`, but the plate's provenance is a full
+   render plus two targeted repairs, not a single pass.
 
 ## Lessons
 
@@ -206,8 +224,9 @@ following are the human's Gate 4 checks, not claims:
    mapping (guard at `t=0`) was the one thing that silently broke; it is now a
    unit test (`tests/test_guard_frame.py`).
 2. **The plate colour is a caption contract, not a look.** `#e9ebee` had to be
-   pre-compensated through the inverse ACES curve; a 14-byte error was visible
-   only because it was measured.
+   pre-compensated through the inverse ACES curve; an error of a few bytes per
+   channel in the background was visible only because it was measured against
+   `#e9ebee`.
 3. **Port the geometry, rewrite the camera.** The old `scene.py` was the right
    source for shapes and the wrong source for framing; every orthographic
    assumption had to be re-derived for a perspective camera.
