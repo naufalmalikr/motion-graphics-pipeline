@@ -159,6 +159,110 @@ def _inside(point, bbox, tolerance: float = BBOX_TOLERANCE) -> bool:
                <= float(bbox[1][i]) + tolerance for i in range(3))
 
 
+def _node_matrix(node: dict):
+    """Node local matrix (4x4 row-major) from matrix/TRS, or None if unusable.
+
+    glTF stores `matrix` column-major. TRS is composed T * R * S, which is the
+    order the exporter uses for these objects.
+    """
+    m = node.get("matrix")
+    if isinstance(m, list) and len(m) == 16 and all(_finite(v) for v in m):
+        # column-major -> rows
+        return [[float(m[c * 4 + r]) for c in range(4)] for r in range(4)]
+
+    t = _node_translation(node)
+    r = node.get("rotation") or [0.0, 0.0, 0.0, 1.0]
+    s = node.get("scale") or [1.0, 1.0, 1.0]
+    if not (isinstance(r, list) and len(r) == 4 and all(_finite(v) for v in r)):
+        return None
+    if not (isinstance(s, list) and len(s) == 3 and all(_finite(v) for v in s)):
+        return None
+    x, y, z, w = (float(v) for v in r)
+    sx, sy, sz = (float(v) for v in s)
+    # Rotation matrix from quaternion, then scale each basis column.
+    rot = [
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+    ]
+    return [
+        [rot[0][0] * sx, rot[0][1] * sy, rot[0][2] * sz, t[0]],
+        [rot[1][0] * sx, rot[1][1] * sy, rot[1][2] * sz, t[1]],
+        [rot[2][0] * sx, rot[2][1] * sy, rot[2][2] * sz, t[2]],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+
+
+def _transform_aabb(lo, hi, matrix):
+    """World AABB of a local AABB after an affine transform (8 corners)."""
+    corners = []
+    for cx in (lo[0], hi[0]):
+        for cy in (lo[1], hi[1]):
+            for cz in (lo[2], hi[2]):
+                corners.append([
+                    matrix[r][0] * cx + matrix[r][1] * cy
+                    + matrix[r][2] * cz + matrix[r][3]
+                    for r in range(3)
+                ])
+    return (
+        [min(c[i] for c in corners) for i in range(3)],
+        [max(c[i] for c in corners) for i in range(3)],
+    )
+
+
+def _node_translation(node: dict) -> list[float]:
+    """Node translation (glTF default [0,0,0]).
+
+    The exporter writes each object's pivot as its node translation and bakes
+    the mesh vertices relative to it.
+    """
+    t = node.get("translation")
+    if isinstance(t, list) and len(t) == 3 and all(_finite(v) for v in t):
+        return [float(v) for v in t]
+    return [0.0, 0.0, 0.0]
+
+
+def _has_rotation_or_scale(node: dict) -> bool:
+    for key in ("rotation", "scale", "matrix"):
+        value = node.get(key)
+        if key == "scale" and value == [1, 1, 1]:
+            continue
+        if key == "rotation" and value == [0, 0, 0, 1]:
+            continue
+        if value is not None:
+            return True
+    return False
+
+
+def _mesh_local_bbox(glb: dict, mesh: dict):
+    """Local-space AABB from every POSITION accessor min/max, or None.
+
+    The accessor min/max are written by the exporter, not computed here, so
+    this is a second independent statement of the geometry: if parts.json
+    disagrees with it, one of the two is lying.
+    """
+    accessors = glb.get("accessors")
+    if not isinstance(accessors, list):
+        return None
+    lo = [math.inf, math.inf, math.inf]
+    hi = [-math.inf, -math.inf, -math.inf]
+    found = False
+    for primitive in mesh.get("primitives") or []:
+        attributes = primitive.get("attributes") or {}
+        index = attributes.get("POSITION")
+        if not isinstance(index, int) or not 0 <= index < len(accessors):
+            continue
+        acc = accessors[index]
+        acc_min, acc_max = acc.get("min"), acc.get("max")
+        if not (_point(acc_min) and _point(acc_max)):
+            continue
+        found = True
+        for i in range(3):
+            lo[i] = min(lo[i], float(acc_min[i]))
+            hi[i] = max(hi[i], float(acc_max[i]))
+    return (lo, hi) if found else None
+
+
 def validate(parts: dict, glb: dict) -> list[dict]:
     """Validate a parsed parts.json against a parsed GLB. No I/O."""
     results: list[dict] = []
@@ -257,6 +361,8 @@ def validate(parts: dict, glb: dict) -> list[dict]:
         else f"{len(objects)} name(s) valid")
 
     # --- bbox + pivot + anchors ---------------------------------
+    node_by_name = {str(n.get("name")): n for n in _nodes(glb)
+                    if isinstance(n, dict) and n.get("name")}
     for name, entry in objects.items():
         name = str(name)
         if not isinstance(entry, dict):
@@ -283,6 +389,47 @@ def validate(parts: dict, glb: dict) -> list[dict]:
         else:
             add(f"bbox:{name}", f"{name}: bbox min <= max", "PASS",
                 f"min {bbox[0]} max {bbox[1]}")
+
+        # --- bbox provenance: does the claimed bbox match the GLB geometry?
+        # Without this, a parts.json that consistently fabricates bbox+pivot
+        # passes: the pivot is "inside" a box that describes nothing.
+        node = node_by_name.get(name)
+        matrix = None
+        if node is None or not isinstance(node, dict):
+            add(f"bbox_glb:{name}", f"{name}: bbox matches GLB geometry",
+                "WARN", "no node with this name in the GLB")
+        elif not bbox_ok:
+            add(f"bbox_glb:{name}", f"{name}: bbox matches GLB geometry",
+                "WARN", "claimed bbox is invalid, cannot compare")
+        elif (matrix := _node_matrix(node)) is None:
+            add(f"bbox_glb:{name}", f"{name}: bbox matches GLB geometry",
+                "WARN", "node TRS/matrix is unusable")
+        else:
+            local = _mesh_local_bbox(glb, _mesh_of(glb, node))
+            if local is None:
+                add(f"bbox_glb:{name}", f"{name}: bbox matches GLB geometry",
+                    "WARN", "GLB primitive has no POSITION min/max")
+            else:
+                alo, ahi = _transform_aabb(local[0], local[1], matrix)
+                clo, chi = bbox[0], bbox[1]
+                # Compare against the tolerance the pivot check already uses,
+                # scaled by the object's own size so a 1 cm part is not held to
+                # the same absolute slack as a 2 m cabinet.
+                size = max(ahi[i] - alo[i] for i in range(3))
+                tol = max(BBOX_TOLERANCE, size * 0.002)
+                worst = max(
+                    max(abs(float(clo[i]) - alo[i]), abs(float(chi[i]) - ahi[i]))
+                    for i in range(3)
+                )
+                if worst <= tol:
+                    add(f"bbox_glb:{name}",
+                        f"{name}: bbox matches GLB geometry", "PASS",
+                        f"max delta {worst:.6f} m <= {tol:.6f} m")
+                else:
+                    add(f"bbox_glb:{name}",
+                        f"{name}: bbox matches GLB geometry", "FAIL",
+                        f"parts.json bbox is off by {worst:.4f} m (>{tol:.4f}); "
+                        f"GLB says {[[round(v, 4) for v in alo], [round(v, 4) for v in ahi]]}")
 
         pivot = entry.get("pivot")
         if not _point(pivot):

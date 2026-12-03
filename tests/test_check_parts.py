@@ -320,3 +320,81 @@ class TestNamesAndOrphans(ContractCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BboxProvenanceTest(unittest.TestCase):
+    """A fabricated bbox must not pass just because the pivot sits inside it.
+
+    Regression: check_parts.py used to validate pivot-in-bbox against the
+    CLAIMED bbox only, so a parts.json that consistently invented a 1 m cube
+    scored 182 pass / 0 fail. The check now compares against POSITION accessor
+    bounds transformed by the node's TRS.
+    """
+
+    def _glb_with_position(self, translation, *, rotation=None):
+        # One mesh, one POSITION accessor with real min/max.
+        return {
+            "asset": {"version": "2.0"},
+            "accessors": [
+                {"type": "VEC3", "componentType": 5126, "count": 2,
+                 "min": [-0.5, 0.0, -0.25], "max": [0.5, 1.0, 0.25]},
+            ],
+            "nodes": [{"name": "Body", "mesh": 0,
+                       "translation": translation,
+                       **({"rotation": rotation} if rotation else {})}],
+            "meshes": [{"primitives": [
+                {"attributes": {"POSITION": 0}}]}],
+        }
+
+    def _parts(self, bbox, pivot):
+        return {
+            "schema": 1, "glb": "assets/scene.glb",
+            "units": "m", "up": "Y", "front": "+Z",
+            "required": ["Body"],
+            "objects": {"Body": {
+                "role": "static", "pivot": pivot, "bbox": bbox,
+                "anchors": {}, "morph_targets": [], "shape_keys": [],
+            }},
+        }
+
+    def test_correct_bbox_passes(self):
+        glb = self._glb_with_position([0.0, 2.0, 0.0])
+        # Accessor bounds + translation.
+        parts = self._parts([[-0.5, 2.0, -0.25], [0.5, 3.0, 0.25]],
+                            [0.0, 2.0, 0.0])
+        results = cp.validate(parts, glb)
+        self.assertEqual(statuses(results, "bbox_glb:Body"), ["PASS"],
+                         detail(results, "bbox_glb:Body"))
+        self.assertEqual(statuses(results, "pivot:Body"), ["PASS"])
+
+    def test_fabricated_bbox_fails(self):
+        glb = self._glb_with_position([0.0, 2.0, 0.0])
+        # A plausible-looking but invented box; the pivot is inside it, which
+        # is exactly the case that used to slip through.
+        parts = self._parts([[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]],
+                            [0.5, 0.5, 0.5])
+        results = cp.validate(parts, glb)
+        self.assertEqual(statuses(results, "bbox_glb:Body"), ["FAIL"],
+                         detail(results, "bbox_glb:Body"))
+
+    def test_rotation_is_applied(self):
+        # 90 degrees about Z: x -> y, y -> -x. A 0.5 half-width in x becomes a
+        # 0.5 half-height in y, so the AABB is swapped.
+        import math
+        s = math.sin(math.pi / 4)
+        rot = [0.0, 0.0, s, s]
+        glb = self._glb_with_position([0.0, 0.0, 0.0], rotation=rot)
+        # Local x in [-0.5,0.5], y in [0,1] rotates to x in [-1,0], y in [-0.5,0.5]
+        parts = self._parts([[-1.0, -0.5, -0.25], [0.0, 0.5, 0.25]],
+                            [-0.5, 0.0, 0.0])
+        results = cp.validate(parts, glb)
+        self.assertEqual(statuses(results, "bbox_glb:Body"), ["PASS"],
+                         detail(results, "bbox_glb:Body"))
+
+    def test_no_position_accessor_warns_not_passes(self):
+        glb = {"asset": {"version": "2.0"},
+               "nodes": [{"name": "Body", "mesh": 0}],
+               "meshes": [{"primitives": [{"attributes": {}}]}]}
+        parts = self._parts([[-1, -1, -1], [1, 1, 1]], [0, 0, 0])
+        results = cp.validate(parts, glb)
+        self.assertEqual(statuses(results, "bbox_glb:Body"), ["WARN"])

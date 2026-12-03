@@ -39,8 +39,9 @@ FILE_ACTIVE = (
     "01-research/labels.json",
     "01-research/spelling.json",
     "01-research/models.json",
-    # author.py is the live authoring file; scene.py is the retired
-    # Blender scene, kept only while old productions still exist.
+    # author.py is the live authoring file. scene.py was the retired Blender
+    # scene and no longer exists in any production; it is kept here only so a
+    # stale file in an old tree is still scanned if one is ever restored.
     "02-blender/author.py",
     "02-blender/scene.py",
     "02-three/scene.js",
