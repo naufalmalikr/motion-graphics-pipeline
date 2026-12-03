@@ -14,3 +14,4 @@ updates the same row), or raised automatically from the last version + 1.
 
 | Version | Date | Duration | Words | Changes | Judge score | Output | Notes |
 |---:|---|---:|---:|---|---|---|---|
+| 1 | 2026-12-04 | 60.40 s | 154 | finalize |  | film-final.mp4, kenapa-belakang-ac-jendela-panas-3js-v1.mp4, kenapa-belakang-ac-jendela-panas-3js-v1-phone.mp4, cover.jpg, caption.txt | I=-16.2 LUFS, TP=-1.9 dBTP; music: no; phone 720x1280 |
