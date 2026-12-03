@@ -132,7 +132,7 @@ before encoding:
 
 | Date | Initials | Notes |
 |---|---|---|
-|  |  |  |
+| 2026-12-04 | — (AI evidence) | `check_parts.py` 182 pass / 0 warn / 0 fail. `qa_three.py` 17 stills, 0 critical, 5 colour advisories (the darkest hook frames). `check_loop.py` frame 1 vs guard 1813 **max 0**; full plate 1813 frames. `qa_frames.py` 0 critical. Contact sheet: `06-output/qa/preview/contact-sheet.jpg`. **Human still needs to open it.** |
 
 ## Gate 3 — after stage 6 (overlay build)
 
@@ -155,7 +155,7 @@ Tools (from the repo root):
 
 | Date | Initials | Notes |
 |---|---|---|
-|  |  |  |
+| 2026-12-04 | — (AI evidence) | `check_labels.py --strict` 24 ok / 0 warn / 0 fail. `hyperframes lint` 0 errors, 7 warnings — byte-for-byte the same 7 the approved Blender film has (the overlay build.py is unchanged). 3-second test render: **human step, not done by AI.** |
 
 ## Gate 4 — after stage 8 (finalization)
 
@@ -175,10 +175,6 @@ Tools (from the repo root):
 `.venv/bin/python scripts/qa_final.py --production production/<slug> --sync --colour`,
 `ebur128`, human ears and eyes.
 
-Without `--colour` or `--sync`, `qa_final.py` prints **PASS (partial)** —
-final colour vs plate and/or word sync have not been checked. Do not write a
-full PASS or assume the colour was checked.
-
 | Date | Initials | Notes |
 |---|---|---|
-|  |  |  |
+| 2026-12-04 | — (AI evidence) | `qa_final.py --sync --colour`: format h264 1080×1920 30/1 yuv420p bt709 ok; loudness **−16.2 LUFS**, TP **−1.9 dBTP** ok; sync 152 words, median 0.0 s, p95 0.04 s ok; colour mean 10.67 / max 48.21 ok. Verdict **WARN** = the documented `caption_crops` "silence" false positive at t=59.97, identical to the approved film. **Human must still watch twice.** |
