@@ -77,6 +77,10 @@ Long commands must not hold the main agent. Run them with the harness background
 4. `TUTORIAL.md` — how each stage works.
 5. `docs/RUNBOOK.md` — numeric limits, gates, pitfalls, troubleshooting.
 6. `docs/MODEL3D.md` — `models.json` schema, licenses, model import, caption credit.
+7. `docs/verification/` — independent per-phase verification records for the
+   Three.js migration (`phase-0.md` … `phase-7.md`). Each states its verdict,
+   what was checked, and what could not be verified. Read these before trusting
+   a claim about the renderer's contract.
 
 ## 3. Map of the 8 stages
 
