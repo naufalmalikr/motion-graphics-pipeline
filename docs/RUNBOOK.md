@@ -151,14 +151,16 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 ### 6.4 Scene hash changed → `--force`
 
-- `--resume` matches `scene_sha256`, frame count, fps, samples, `renderer: "three"`, and `partial=false`.
+- `--resume` matches `scene_sha256`, frame count, fps, samples, width, height, antialias, first, last, `renderer: "three"`, and `partial=false`.
+- A frame only counts as present if it is a complete PNG ending in IEND whose IHDR matches the plate size; a truncated frame or a frame from another size/anti-aliasing setting is re-rendered and named in the log.
 - The hash covers every `.js/.mjs/.html/.json` under `02-three` plus the GLB named by `parts.json`. Editing a shot, the timeline, or the GLB changes it.
 - TTY asks for confirmation; non-TTY stops. Previous frames are archived to `03-plate.old/<utc>/`.
 - `--clean-old --force` is the only way to delete.
 
-### 6.5 `--resume` does not inspect frame content
+### 6.5 `--resume` checks frame integrity, not frame content
 
-- The manifest is metadata only; a broken frame still counts as present.
+- `--resume` rejects a frame that is truncated, or whose width/height is not the plate's: it is re-rendered with a log line naming it. This is the resume case, so it repairs rather than aborts.
+- It still does not judge what the frame *shows*. A frame that is a valid PNG of the right size but black or wrong is metadata-invisible; that is `qa_frames.py`'s job.
 - `qa_frames.py` checks every near-black frame (`dark_ratio ≥ 0.98`, `mean ≤ 16`) = critical; neighbour differences = advisory.
 - Fix the range with `02_render_plate.sh --range A-B`. If the manifest matches this scene, the plate stays encodable (only the window is new) — re-run `check_loop.py` then encode. It is marked `partial=true` only when it would mix scenes; then a full render is required.
 
@@ -312,8 +314,8 @@ There is no other loop mode. Every production uses a cyclic scene:
 | Model giant/tilted | `kit.model(size=...)`; `rotation` in radians; check the bounding box. |
 | Caption has no model credit | `models.json` empty, `credit: false`, or the block already exists; check `model-credits.txt`. |
 | Brand guard rejects | Replace the word `bedah` with dibongkar/dibuka/dijelaskan; check `check_brand.py --json`. |
-| `--resume` skips a broken frame | The manifest only checks existence; scan + re-render. |
-| `--resume` refuses | Hash changed; check the stills, then `--force`/`--range`. |
+| `--resume` leaves a broken frame | A truncated/wrong-size PNG is now re-rendered; a valid-but-black frame is not, so scan with `qa_frames.py` and `--range`. |
+| `--resume` refuses | Hash, size, fps, antialias or frame range changed; check the stills, then `--force`/`--range`. |
 | Overlay totally black | `tl.seek(0)`, `paused: true`, `hyperframes lint`. |
 | HyperFrames not found | `node --version`, `npx --no-install hyperframes --version`, PATH. |
 | Film has no sound | Open `film-final.mp4`, not `film-silent.mp4`. |

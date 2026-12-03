@@ -555,7 +555,9 @@ covered by `tests/test_guard_frame.py`.
 `03-plate/manifest.json` records `renderer: "three"`, `three`, `chrome`, `gpu`,
 `samples` (the supersample factor), `antialias`, `scene_sha256`, `frames`,
 `video_frames`, `guard_frame`, `fps`, `first`, `last`, `mode`, `partial`,
-`ranges`, `started_at`, `finished_at`, `width`, `height`. `--resume` only skips
+`ranges`, `started_at`, `finished_at`, `width`, `height`. The manifest names a
+`guard_frame` only when the range starts at 1 and ends at the video frame + 1.
+`--resume` only skips
 frames when the hash + frame count + fps + samples match, `partial` is false, and
 `renderer` is `three`. Scene changed → TTY asks for confirmation, non-TTY stops;
 `--force` answers that confirmation without a prompt, and the previous frames are
@@ -777,8 +779,8 @@ AI cannot judge pace, feel, spelling, composition, label timing, or loop. Contac
 | Black/suspect frame | `qa_frames.py`, `scan.json`, crops; then `02_render_plate.sh --range A-B`. |
 | Guard N+1 missing/not equal to frame 1 | `check_loop.py`; the guard is rendered at `t=0` by `render.mjs`, so check `timeline.total` and every shot's curve is cyclic (value + velocity) at `p=0`/`p=1`. |
 | Loop feels like it stops at the seam | `check_loop.py` step N→1 vs 1→2; do not patch it with a still frame — fix the curve in the shot. |
-| `--resume` refuses | Scene hash changed; check the stills then `--force` (archive) or `--range`. |
-| `--resume` skips a broken frame | The manifest only checks existence; `qa_frames.py` + re-render the range. |
+| `--resume` refuses | Scene hash, size, fps, antialias or frame range changed; check the stills then `--force` (archive) or `--range`. |
+| `--resume` leaves a broken frame | Truncated/wrong-size PNGs are re-rendered automatically; a valid-but-black frame needs `qa_frames.py` + `--range`. |
 | Film has no sound | Open `film-final.mp4`, not `film-silent.mp4`. |
 | Word sync fails | `qa_final.py --sync`; `words.json` schema; do not pass a dict to `transcript_tokens`. |
 | Version output overwritten | `VERSION` in `job.env`/env; `history.md`. |
