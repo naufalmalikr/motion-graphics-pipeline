@@ -358,11 +358,33 @@ if (args.resume) {
 if (args.range) {
   mode = "range";
   const [a, b] = args.range;
-  // A range render is always marked partial: the frames outside the window come
-  // from an earlier run, so a later --resume must not trust the plate. The
-  // caller decides whether that is acceptable for encoding.
-  partial = true;
+  // `partial` means "this plate mixes frames from two different scenes", so a
+  // later --resume must not trust it and the encoder must not run. A repair of
+  // a few frames of the SAME scene is not that: the scene hash, frame count,
+  // fps and samples still match the existing manifest, so the rest of the
+  // plate is valid and only the window is new. Marking a same-scene repair
+  // partial made the plate permanently unencodable (run.py refuses
+  // partial=true) and forced a 414 s full re-render to fix one frame.
+  let prev = null;
+  try {
+    prev = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  } catch {
+    prev = null;
+  }
+  const sameScene =
+    prev !== null &&
+    prev.scene_sha256 === sceneSha &&
+    Number(prev.frames) === FRAMES &&
+    Number(prev.fps) === FPS &&
+    Number(prev.samples) === SS;
+  partial = !sameScene;
   ranges = [[a, b]];
+  if (!sameScene) {
+    console.log(
+      "→ range: no matching manifest for this scene — marking the plate partial " +
+      "(mixed scenes); a full render is required before encoding.",
+    );
+  }
   if (a < FIRST || b > LAST) {
     console.warn(`⚠️  range ${a}–${b} is outside the scene range ${FIRST}–${LAST}.`);
   }

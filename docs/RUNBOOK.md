@@ -160,7 +160,7 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 - The manifest is metadata only; a broken frame still counts as present.
 - `qa_frames.py` checks every near-black frame (`dark_ratio ≥ 0.98`, `mean ≤ 16`) = critical; neighbour differences = advisory.
-- Fix the range with `02_render_plate.sh --range A-B`; that run marks the manifest `partial=true`, so run a full render (or at least re-check `check_loop.py`) before encoding.
+- Fix the range with `02_render_plate.sh --range A-B`. If the manifest matches this scene, the plate stays encodable (only the window is new) — re-run `check_loop.py` then encode. It is marked `partial=true` only when it would mix scenes; then a full render is required.
 
 ### 6.6 Temporary files and `.venv`
 

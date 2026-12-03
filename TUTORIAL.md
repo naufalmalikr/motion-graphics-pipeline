@@ -570,9 +570,12 @@ bash ../../scripts/02_render_plate.sh --dry-run         # plan only, no Chrome
 There is no separate re-render script any more: a window is a `--range` flag on
 the same script, and it archives the frames it replaces.
 
-A range render is marked `partial=true` in the manifest: frames outside the
-window come from an earlier run, so a later `--resume` must not trust the plate
-and `run.py` refuses to encode it until a full render replaces the flag.
+A range render is `partial=true` **only when it would mix two different
+scenes** — that is, when the existing manifest does not match this scene's hash,
+frame count, fps and samples. Repairing a few frames of the same scene (the
+normal case: one bad frame) keeps the plate encodable, because the rest of the
+frames still belong to the scene that produced them. When it *is* partial,
+`run.py` refuses to encode and a full render is required.
 `check_loop.py --range 1-B` reads the guard identity of that sample before the
 full render (the sample must include frame 1: the guard is rendered at `t=0`).
 

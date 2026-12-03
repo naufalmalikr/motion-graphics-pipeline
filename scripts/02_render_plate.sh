@@ -12,8 +12,11 @@
 #                 scene hash + frame count + fps + supersample equal, and the
 #                 plate is not marked partial. No manifest = full render.
 #   --range A-B   Render only frames A–B. Frames already in that range are
-#                 archived to 03-plate.old/<utc>/ first (not deleted). The
-#                 result is marked partial; run check_loop.py afterwards.
+#                 archived to 03-plate.old/<utc>/ first (not deleted). Run
+#                 check_loop.py afterwards. The plate stays encodable when the
+#                 existing manifest matches this scene (a repair of the same
+#                 scene); it is marked partial only when it would mix scenes,
+#                 in which case a full render is required.
 #   --dry-run     Print the plan: frames, size, disk, renderer, archive plan,
 #                 manifest keys. It does not launch Chrome or write frames.
 #   --force       Allow a non-interactive full render when the manifest does
@@ -32,7 +35,8 @@
 #   antialias, first, last, renderer: "three", three, chrome, gpu, mode,
 #   partial, ranges, started_at, finished_at, width, height.
 #   partial=true means frames from two different scenes are mixed, so a later
-#   --resume must not skip them and the encoder must not run.
+#   --resume must not skip them and the encoder must not run. A --range repair
+#   of the same scene is not partial (see render.mjs).
 #
 # The scene hash is computed by `render.mjs` (`--dry-run` for the comparison,
 # a real render for the manifest), so there is exactly one implementation and
@@ -524,12 +528,19 @@ if [[ -n "$RANGE_A" ]]; then
   echo ""
   echo "✅ Range done. $COUNT frames in 03-plate ($WALL s)."
   if [[ "$PARTIAL" == "true" ]]; then
-    echo "⚠️  manifest partial=true: frames outside $RANGE_A–$RANGE_B come from the previous scene."
+    echo "⚠️  manifest partial=true: frames outside $RANGE_A–$RANGE_B come from a different scene."
+    echo "    A full render is required before encoding."
+  else
+    echo "   Same scene: the rest of the plate is still valid."
   fi
   echo ""
-  echo "Next step (a range render is not a finished plate):"
+  echo "Next step:"
   echo "  .venv/bin/python ../../scripts/check_loop.py --production ."
-  echo "  # then a full render if partial=true"
+  if [[ "$PARTIAL" == "true" ]]; then
+    echo "  bash ../../scripts/02_render_plate.sh --force   # full render"
+  else
+    echo "  bash ../../scripts/03_encode_plate.sh          # then re-encode"
+  fi
   exit 0
 fi
 

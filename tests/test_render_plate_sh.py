@@ -64,3 +64,34 @@ class RenderPlateScriptTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RenderRangePartialTest(unittest.TestCase):
+    """A same-scene --range repair must stay encodable.
+
+    `partial=true` means "two different scenes are mixed", which is why run.py
+    refuses to encode it. Marking every --range render partial made a single
+    repaired frame impossible to encode: the only way out was a full re-render.
+    """
+
+    def setUp(self):
+        self.mjs = (ROOT / "scripts" / "three" / "render.mjs").read_text(
+            encoding="utf-8")
+
+    def test_range_partial_depends_on_a_matching_manifest(self):
+        self.assertIn("sameScene", self.mjs)
+        # partial must be derived, not hardcoded to true.
+        self.assertNotIn("partial = true;\n  ranges = [[a, b]];", self.mjs)
+        self.assertIn("partial = !sameScene;", self.mjs)
+
+    def test_same_scene_check_covers_hash_frames_fps_samples(self):
+        for field in ("scene_sha256", "frames", "fps", "samples"):
+            with self.subTest(field=field):
+                self.assertIn(f"prev.{field}", self.mjs)
+
+    def test_shell_no_longer_claims_every_range_is_partial(self):
+        text = (ROOT / "scripts" / "02_render_plate.sh").read_text(
+            encoding="utf-8")
+        self.assertNotIn(
+            "The\n#                 result is marked partial", text)
+        self.assertIn("Same scene: the rest of the plate is still valid.", text)
