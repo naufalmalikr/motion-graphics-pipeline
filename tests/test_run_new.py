@@ -9,6 +9,7 @@ Does not run TTS, Blender, HyperFrames, or ffmpeg.
 import io
 import tempfile
 import unittest
+import contextlib
 from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
@@ -318,3 +319,58 @@ class PlateCommandTest(unittest.TestCase):
             with self.subTest(arg=arg):
                 cmd = self._cmd(arg)
                 self.assertFalse("--range" in cmd and "--resume" in cmd, cmd)
+
+
+class Gate2CannotEvaluateTest(unittest.TestCase):
+    """A Gate 2 that could not run must not exit 0.
+
+    `check_qa_three` treated qa_three's exit 2 ("still.mjs/Chrome failed") as a
+    warning and returned, so `run.py --only 3 --yes` printed DONE with a green
+    Gate 2 after rendering no stills at all - the gate that exists to catch a
+    broken scene before the expensive render silently passed.
+    """
+
+    def test_exit_2_is_a_hard_stop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp)
+            fake = mock.patch.object(run.subprocess, "run",
+                                     return_value=SimpleNamespace(returncode=2))
+            with fake, contextlib.redirect_stdout(io.StringIO()), \
+                    self.assertRaises(SystemExit) as caught:
+                run.check_qa_three(production, "python", strict=False)
+        self.assertEqual(caught.exception.code, 2)
+
+    def test_exit_0_still_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(run.subprocess, "run",
+                                   return_value=SimpleNamespace(returncode=0)), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                run.check_qa_three(Path(tmp), "python", strict=False)
+
+
+class StageThreeNeedsChromeTest(unittest.TestCase):
+    """Stage 3 ends with Gate 2 stills, so it needs Chrome like stage 4 does.
+
+    `check_prerequisites` only demanded Chrome when stage 4 was scheduled, so
+    `--only 3` on a machine without it reached the renderer and failed late
+    (and, before the Gate 2 fix, silently).
+    """
+
+    def test_only_3_requires_chrome(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp)
+            (production / "02-blender").mkdir()
+            (production / "02-blender" / "author.py").write_text("")
+            # Everything except Chrome is present, so the exit must be about
+            # Chrome and nothing else. (Returning None for node too would make
+            # the test pass for the wrong reason.)
+            present = {"blender": "/usr/bin/blender", "node": "/usr/bin/node"}
+            with mock.patch.object(run.shutil, "which",
+                                   side_effect=lambda n: present.get(n)), \
+                    mock.patch.object(run, "node_dependency_problems",
+                                      return_value=[]), \
+                    mock.patch.object(run, "chrome_binary",
+                                      return_value=None), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    run.check_prerequisites(production, [3], skip_tts=False)

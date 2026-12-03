@@ -747,6 +747,14 @@ def check_prerequisites(production: Path, order: list[int],
         if not shutil.which("node"):
             problem.append("  - node is not on PATH")
         problem.extend(node_dependency_problems())
+        # Gate 2 renders real stills through Chrome after authoring, so a
+        # missing Chrome must stop stage 3 here rather than silently downgrade
+        # the gate to "could not be evaluated".
+        if not chrome_binary():
+            problem.append(
+                "  - google-chrome (or chromium) is not on PATH; stage 3 ends "
+                "with Gate 2 stills, which are rendered through Chrome"
+            )
         if not words_json.exists() and not narration_clean.exists():
             warning.append(
                 "  - No narration yet: the plate duration uses TARGET_DUR from "
@@ -1064,9 +1072,12 @@ def check_qa_three(production: Path, py: str, strict: bool) -> None:
 
     result = subprocess.run(cmd, cwd=ROOT)
     if result.returncode == 2:
-        print("⚠️  Gate 2 could not be evaluated (still.mjs/Chrome failed). "
-              "A human must check the stills; do not treat it as passed.")
-        return
+        # "Could not evaluate" is not a pass. Exiting 0 here let an author-only
+        # run print DONE with a green Gate 2 that never rendered a still.
+        print("❌ Gate 2 could not be evaluated (still.mjs/Chrome failed). "
+              "Fix the environment and re-run; a human must see the stills "
+              "before an expensive render.")
+        sys.exit(2)
     if result.returncode != 0:
         print("❌ Gate 2 failed: critical still defect. "
               "Fix 02-three/, or use --skip-qa-scene.")
@@ -1137,8 +1148,8 @@ def main():
     parser.add_argument(
         "--skip-qa-scene", "--skip-qa-three", action="store_true",
         dest="skip_qa_scene",
-        help="skip Gate 2 (qa_three WebGL stills + part/timeline contracts) "
-             "after stage 3",
+        help="skip the Gate 2 stills after stage 3; the part and timeline "
+             "contracts always run",
     )
     parser.add_argument(
         "--strict-qa-scene", "--strict-qa-three", action="store_true",
@@ -1357,11 +1368,13 @@ def main():
         elif 7 in order and film_silent.exists():
             print(f"  Silent render: {film_silent.relative_to(ROOT)}")
             print("  No audio yet — run stage 8 to mux the narration.")
-        elif film_final.exists():
-            print(f"  Film: {film_final.relative_to(ROOT)}  (with audio)")
-        else:
+        elif 8 in order or 7 in order:
             print("  No final film yet.")
-        if cover.exists():
+        else:
+            # An author-only run (--only 3) must not announce a film that this
+            # run did not make, even if an older one is still on disk.
+            print(f"  Authored: {(production / '02-three').relative_to(ROOT)}")
+        if cover.exists() and 8 in order:
             print(f"  Cover: {cover.relative_to(ROOT)}")
         print("")
         # Only an actual final film is "ready to review"; an author-only run

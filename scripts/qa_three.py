@@ -54,6 +54,7 @@ import argparse
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -576,6 +577,19 @@ def main(argv: list[str] | None = None) -> int:
 
     out_dir = root / "06-output" / "qa" / "preview"
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Preflight before deleting anything: the old stills are the human's last
+    # Gate 2 evidence. Wiping them and then failing on a missing tool leaves the
+    # gate with nothing to look at, which is worse than not running at all.
+    missing = [name for name in ("node", "google-chrome")
+               if shutil.which(name) is None]
+    if missing and not (missing == ["google-chrome"]
+                        and shutil.which("chromium")):
+        print("ERROR: Gate 2 cannot run: "
+              + ", ".join(missing) + " not on PATH.", file=sys.stderr)
+        print("       Existing stills were left untouched.", file=sys.stderr)
+        return 2
+
     # Old stills would otherwise be counted as "requested" by the sheet check.
     for old in out_dir.glob("still-*.png"):
         old.unlink()

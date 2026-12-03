@@ -3,7 +3,7 @@
 
 Order used:
 
-1. When the production has `05-overlay/build.py` (see `SCENE`/`OVERLAY` in
+1. When the production has `05-overlay/build.py` (see `OVERLAY` in
    `job.env`), that file is the one that runs. The film content belongs to the
    production; the caption/timeline engine lives in
    `scripts/overlay_engine.py`.
