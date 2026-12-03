@@ -53,6 +53,27 @@ production).
 | scene hash | `f3a7a4275980…` | `03-plate/manifest.json` |
 | renderer / GPU | `three` r186 · Chrome 158 · GTX 1050 Ti Max-Q | `03-plate/manifest.json` |
 
+### Time per stage
+
+From `06-output/timing.json`, written by a single `run.py <slug> --from 4 --yes`
+run (stages 4→8) after the stage-3 author run:
+
+| Stage | Name | Time |
+|---:|---|---:|
+| 3 | Author 3D & export GLB | 1.3 s |
+| 4 | Render plate (WebGL) | 2.7 s (resume: 1813 frames already present, hash matched, nothing rendered) |
+| 5 | Encode plate | 31.2 s |
+| 6 | Build overlay | 0.8 s |
+| 7 | Render final (HyperFrames) | 77.4 s |
+| 8 | Finalization | 21.0 s |
+| | **sum** | **134.3 s** |
+
+Stage 4 shows 2.7 s because that run was a verified no-op resume. The real
+full render was **414 s** (measured separately, `06-output/logs/render-plate.log`),
+so the honest full-chain total is **≈ 546 s** (1.3 + 414 + 31.2 + 0.8 + 77.4 +
+21.0), against the retired Blender path's ≈ 1,830 s.
+
+
 Comparison with the retired Blender path (same film, same narration):
 
 | Item | Blender EEVEE (approved) | Three.js (this) |
@@ -78,6 +99,12 @@ Comparison with the retired Blender path (same film, same narration):
 | 3 | `check_labels.py --strict` | PASS |
 | 3 | `hyperframes lint` | 0 errors, 7 warnings (identical to the approved film) |
 | 4 | `qa_final.py --sync --colour` | **WARN** — see below |
+
+DoD #1 (`run.py <slug> --from 3` reaching `film-final.mp4` with no Blender
+render) was exercised on this production: `run.py <slug> --from 4 --yes` drove
+stages 4→8 to `film-final.mp4`, with the part/timeline contracts and frame/seam
+QA as hard stops between them. Gate 2 (`--only 3`) was exercised separately.
+
 
 ### The only WARN, stated plainly
 
@@ -153,3 +180,11 @@ following are the human's Gate 4 checks, not claims:
 4. **`check_parts.py` earned its place.** Splitting a single-node model by
    material is exactly the operation that silently loses a name; the validator
    caught pivot/bbox mistakes before any render.
+5. **The plate encode is byte-deterministic; the final mux is not.** Re-running
+   `03_encode_plate.sh` from the same PNGs produces a byte-identical
+   `plate.mp4` (md5 `63042b855ced621c397f67ba2cc2bdd1` both times). Re-running
+   the whole finalization produced a film that differs by at most 3–4 LSB on
+   7 % of pixels — x264 thread scheduling in the final encode, well below the
+   `qa_final` colour tolerance (mean 10.67 / max 48.21 against the plate). Do
+   not treat a re-finalized `film-final.mp4` as a bit-identical artifact; judge
+   it with `qa_final.py`, not `cmp`.
