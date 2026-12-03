@@ -45,7 +45,7 @@ production).
 | Words | 154 | `04-audio/words.json` |
 | Plate frames / size | 1813 × 1080×1920 PNG | `03-plate/manifest.json` |
 | Plate wall time | **414 s** (6.9 min) at 4.4–6.1 fps | `06-output/logs/render-plate.log` |
-| Plate disk | 659 MB | `du` |
+| Plate disk | 659 MB (659,257,520 B; `du` says 633M) | `du`, byte sum |
 | Encode plate | 8.1 MB `plate.mp4`, 1812 frames @ 30 fps | `03_encode_plate.sh` |
 | HyperFrames render | 62.0 s wall | HyperFrames result line |
 | sync | 152 words, median 0.0 s, p95 0.04 s, max 0.15 s | `qa-final.json` |
