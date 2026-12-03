@@ -192,6 +192,28 @@ class TestRequiredNames(ContractCase):
         self.assertIn("FAIL", statuses(results, "required_mesh"))
         self.assertIn("Fan_Blade", detail(results, "required_mesh"))
 
+    def test_empty_required_list_is_rejected(self):
+        """An empty `required` makes nodes_required/required_mesh vacuous.
+
+        Both iterate the list, so zero entries report PASS over nothing and the
+        whole name contract becomes a no-op. author_kit always writes at least
+        one required part, so an empty list is a real defect, not an empty set.
+        """
+        spec = parts()
+        spec["required"] = []
+        results = cp.validate(spec, factory())
+        self.assertIn("FAIL", statuses(results, "required"))
+        self.assertIn("nothing", detail(results, "required"))
+
+    def test_empty_required_list_exits_non_zero(self):
+        spec = parts()
+        spec["required"] = []
+        glb = self.glb(factory())
+        path = self.write_parts(spec)
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = cp.main(["--parts", str(path), "--glb", str(glb)])
+        self.assertEqual(code, 1)
+
     def test_transform_parents_are_not_orphans(self):
         document = factory()
         document["nodes"].append({"name": "Empty_Root",

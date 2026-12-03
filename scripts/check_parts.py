@@ -298,6 +298,12 @@ def validate(parts: dict, glb: dict) -> list[dict]:
         add("required", "parts.required is a list", "FAIL",
             f"got {type(required).__name__}")
         required = []
+    elif not required:
+        # An empty list makes the four checks below vacuous: they all report
+        # PASS over zero names. author_kit always writes at least one required
+        # part, so an empty list means the contract was never stated.
+        add("required", "parts.required is not empty", "FAIL",
+            "no required parts listed; the name/mesh checks would check nothing")
 
     # --- node names ---------------------------------------------
     nodes = _nodes(glb)
