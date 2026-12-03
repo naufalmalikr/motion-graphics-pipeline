@@ -1348,11 +1348,15 @@ def main():
             print(f"  Film: {film_final.relative_to(ROOT)}  (with audio)")
         else:
             print("  No final film yet.")
-        print(f"  Cover: {cover.relative_to(ROOT)}")
+        if cover.exists():
+            print(f"  Cover: {cover.relative_to(ROOT)}")
         print("")
-        print("  Before posting: watch twice, check the numbers, save the "
-              "judge v4 score, then a human decides Gate 4.")
-        print("  AI cannot approve publishing.")
+        # Only an actual final film is "ready to review"; an author-only run
+        # (--only 3) must not tell the human to watch a film that was not made.
+        if 8 in order and film_final.exists():
+            print("  Before posting: watch twice, check the numbers, save the "
+                  "judge v4 score, then a human decides Gate 4.")
+            print("  AI cannot approve publishing.")
     finally:
         recording.finished()
         recording.write()
