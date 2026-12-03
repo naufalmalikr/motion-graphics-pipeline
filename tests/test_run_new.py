@@ -289,3 +289,32 @@ class MainBuildFlowTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlateCommandTest(unittest.TestCase):
+    """`run.py --only 4 --range A-B` must not pass --range and --resume together.
+
+    `02_render_plate.sh` hard-errors on that pair (they mean different things:
+    continue a full plate vs replace a window), so the documented repair
+    command used to fail with exit 1 before Chrome started.
+    """
+
+    def _cmd(self, frame_range):
+        return run.plate_command(frame_range)
+
+    def test_full_render_resumes(self):
+        cmd = self._cmd(None)
+        self.assertIn("--resume", cmd)
+        self.assertNotIn("--range", cmd)
+
+    def test_range_drops_resume(self):
+        cmd = self._cmd("900-900")
+        self.assertIn("--range", cmd)
+        self.assertIn("900-900", cmd)
+        self.assertNotIn("--resume", cmd)
+
+    def test_never_both(self):
+        for arg in (None, "1-60", "900-900"):
+            with self.subTest(arg=arg):
+                cmd = self._cmd(arg)
+                self.assertFalse("--range" in cmd and "--resume" in cmd, cmd)

@@ -1073,6 +1073,22 @@ def check_qa_three(production: Path, py: str, strict: bool) -> None:
         sys.exit(result.returncode)
 
 
+def plate_command(frame_range: str | None) -> list[str]:
+    """Command for stage 4 (the WebGL plate render).
+
+    `--range` and `--resume` are mutually exclusive in `02_render_plate.sh`:
+    `--resume` means "continue a full plate", `--range` means "replace this
+    window". Passing both made `run.py --only 4 --range A-B` exit 1 before
+    Chrome started, so a range drops `--resume`.
+    """
+    cmd = ["bash", str(SCRIPTS / "02_render_plate.sh"), "--force"]
+    if frame_range:
+        cmd.extend(["--range", frame_range])
+    else:
+        cmd.insert(2, "--resume")
+    return cmd
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -1255,10 +1271,7 @@ def main():
             3: ("Author 3D & export GLB", [
                 "blender", "-b", "--python", str(author_file),
             ]),
-            4: ("Render plate (WebGL)", [
-                "bash", str(SCRIPTS / "02_render_plate.sh"),
-                "--resume", "--force",
-            ]),
+            4: ("Render plate (WebGL)", plate_command(args.frame_range)),
             5: ("Encode plate", [
                 "bash", str(SCRIPTS / "03_encode_plate.sh"),
             ]),
@@ -1269,8 +1282,6 @@ def main():
             ]),
         }
 
-        if args.frame_range:
-            stage[4][1].extend(["--range", args.frame_range])
 
         (production / "02-blender").mkdir(exist_ok=True)
         # Stage 3 writes the GLB + parts.json here; the loader/shots live here.
