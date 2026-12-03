@@ -92,6 +92,9 @@ function inverseAces(hex) {
 
 const BG_LINEAR = inverseAces(COL_BG);
 
+/** Per-renderer PMREM cache; see createStage(). */
+const ENV_CACHE = new WeakMap();
+
 /** Linear luminance of the plate; bloom must start above it. */
 const BG_LUMINANCE = 0.2126 * BG_LINEAR[0] + 0.7152 * BG_LINEAR[1] + 0.0722 * BG_LINEAR[2];
 
@@ -115,11 +118,19 @@ export function plateColor(hex = COL_BG) {
  * so it catches contact shadow without tinting the silver background.
  */
 export function createStage(THREE_NS, renderer, { bg = COL_BG, floor = true } = {}) {
-  const pmrem = new THREE_NS.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
-  const room = new RoomEnvironment();
-  const envTex = pmrem.fromScene(room, 0.04).texture;
-  room.dispose();
+  // The PMREM environment is renderer-wide, not shot-wide. Caching it per
+  // renderer means every shot can call createStage() (so files stay
+  // self-contained) without paying for six PMREM builds.
+  let shared = ENV_CACHE.get(renderer);
+  if (!shared) {
+    const pmrem = new THREE_NS.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const room = new RoomEnvironment();
+    const envTex = pmrem.fromScene(room, 0.04).texture;
+    room.dispose();
+    shared = { pmrem, envTex };
+    ENV_CACHE.set(renderer, shared);
+  }
 
   const background = plateColor(bg);
 
@@ -136,8 +147,12 @@ export function createStage(THREE_NS, renderer, { bg = COL_BG, floor = true } = 
     } = opts;
 
     scene.background = sceneBg;
-    scene.environment = envTex;
+    scene.environment = shared.envTex;
     scene.environmentIntensity = env;
+
+    // Lights are guarded too: apply() may be called again from a debug/iterate
+    // path, and multiplying the rig would silently change exposure.
+    if (scene.userData.__mgpLights) return { ...scene.userData.__mgpLights };
 
     // Add the floor at most once per scene, even if apply() is called twice.
     if (floor && !scene.userData.__mgpFloor) {
@@ -185,12 +200,14 @@ export function createStage(THREE_NS, renderer, { bg = COL_BG, floor = true } = 
     scene.add(fillLight);
 
     // Hemisphere keeps undersides from going black against a white plate.
-    scene.add(new THREE_NS.HemisphereLight(0xf4f7ff, 0xd6dae1, hemi));
+    const hemiLight = new THREE_NS.HemisphereLight(0xf4f7ff, 0xd6dae1, hemi);
+    scene.add(hemiLight);
 
-    return { key: keyLight, rim: rimLight, fill: fillLight };
+    scene.userData.__mgpLights = { key: keyLight, rim: rimLight, fill: fillLight, hemi: hemiLight };
+    return scene.userData.__mgpLights;
   };
 
-  return { envTex, pmrem, background, apply };
+  return { envTex: shared.envTex, pmrem: shared.pmrem, background, apply };
 }
 
 /**

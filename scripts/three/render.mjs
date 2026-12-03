@@ -276,11 +276,26 @@ const FIRST = Math.round(args.first ?? 1);
 // Last frame comes from the timeline: total seconds * fps, plus the guard frame.
 // The plan's contract is FRAMES video frames + 1 guard, so total*fps rounds to
 // the video count and the guard is one after it.
-const LAST = Math.round(args.last ?? (Math.round(Number(timeline.total) * FPS) + 1));
+const VIDEO_LAST = Math.round(Number(timeline.total) * FPS);
+const LAST = Math.round(args.last ?? (VIDEO_LAST + 1));
 const FRAMES = LAST - FIRST + 1;
 if (FRAMES <= 0) {
   console.error(`ERROR: empty frame range (${FIRST}–${LAST}).`);
   process.exit(2);
+}
+
+/**
+ * Frame number -> absolute seconds.
+ *
+ * Frames 1..N are the film: frame 1 is t=0, frame N is the last video frame.
+ * The guard frame (N+1) is rendered from t=0 as well, so it is identical to
+ * frame 1 *by construction* (plan §3.1) instead of relying on the authoring to
+ * land p=1 of the last shot on p=0 of the first. Rendering it at (N+1-1)/FPS
+ * put it a whole frame past the end, which is a different pose, not the seam.
+ */
+function frameTime(frame) {
+  if (frame === LAST && LAST > VIDEO_LAST) return 0;
+  return (frame - 1) / FPS;
 }
 
 const sceneSha = args.sceneSha || (await computeSceneSha(SCENE_DIR));
@@ -343,12 +358,19 @@ if (args.resume) {
 if (args.range) {
   mode = "range";
   const [a, b] = args.range;
-  // A range that covers the whole plate is a full render in disguise; marking it
-  // partial would only block the encoder for no reason.
-  partial = !(a <= FIRST && b >= LAST);
+  // A range render is always marked partial: the frames outside the window come
+  // from an earlier run, so a later --resume must not trust the plate. The
+  // caller decides whether that is acceptable for encoding.
+  partial = true;
   ranges = [[a, b]];
   if (a < FIRST || b > LAST) {
     console.warn(`⚠️  range ${a}–${b} is outside the scene range ${FIRST}–${LAST}.`);
+  }
+  // Only the requested window is rendered; everything else stays as it was.
+  renderFrames = renderFrames.filter((n) => n >= a && n <= b);
+  if (renderFrames.length === 0) {
+    console.error(`ERROR: range ${a}–${b} has no frames inside ${FIRST}–${LAST}.`);
+    process.exit(2);
   }
 }
 
@@ -405,7 +427,19 @@ try {
   });
   page.on("console", (m) => {
     const text = m.text();
+    // Chrome logs every failed subresource as a console error without naming it.
+    // Real 404s are caught by the `response` handler below, which knows the URL.
+    if (text.startsWith("Failed to load resource")) return;
     if (m.type() === "error" || text.startsWith("PLATE")) console.error(`CONSOLE ${text}`);
+  });
+  page.on("response", (res) => {
+    if (res.status() < 400) return;
+    const p = new URL(res.url()).pathname;
+    // These two are optional by design: parts.json is absent until stage 3
+    // authors a GLB, and the browser always asks for a favicon.
+    if (/\/(parts\.json|favicon\.ico)$/.test(p)) return;
+    console.error(`HTTP ${res.status()} ${p}`);
+    pageErrors.push(`HTTP ${res.status()} ${p}`);
   });
 
   await page.goto(pageHref, { waitUntil: "load", timeout: 60000 });
@@ -446,7 +480,7 @@ try {
   let done = 0;
 
   for (const frame of renderFrames) {
-    const t = (frame - 1) / FPS;
+    const t = frameTime(frame);
     const landed = await page.evaluate((tt) => window.renderAt(tt), t);
     if (!landed || typeof landed.shot !== "string") throw new Error(`renderAt(${t}) returned nothing at frame ${frame}`);
 

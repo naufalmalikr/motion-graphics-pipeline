@@ -32,15 +32,15 @@
  * function. All look development lives in `shots/*.js`. All text lives in
  * HyperFrames, never here.
  *
- * Sizing contract (SUPERSAMPLE without 4x PNGs):
- *   renderer buffer = W x H, canvas CSS box = W/SS x H/SS, pixelRatio = 1,
+ * Sizing contract:
+ *   drawing buffer = W*SS x H*SS, canvas CSS box = W/SS x H/SS, pixelRatio = 1,
  *   camera.aspect = W/H. Chrome screenshots the CSS box at deviceScaleFactor
- *   SS, so a 1080x1920 PNG is produced while the GPU draws at 1080x1920.
+ *   SS, so the PNG is exactly W x H and SS is real supersampling rather than a
+ *   4x PNG on disk.
  */
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { makeComposer, COL_BG, TONE_EXPOSURE } from "@mgp/stage.js";
+import { createStage, makeComposer, COL_BG, TONE_EXPOSURE } from "@mgp/stage.js";
 
 const q = new URLSearchParams(location.search);
 const num = (key, fallback) => {
@@ -58,6 +58,19 @@ const FPS = num("fps", 30);
 const CSS_W = W / SS;
 const CSS_H = H / SS;
 
+/**
+ * Drawing-buffer size.
+ *
+ * The compositor downsamples the canvas to its CSS box at `deviceScaleFactor`,
+ * so a W x H buffer in a W/SS CSS box is a 1:1 map — SS would change nothing.
+ * A real SS x SS supersample needs the buffer at W*SS while the screenshot still
+ * lands on W x H (CSS * deviceScaleFactor). That is the only deviation from the
+ * naive reading of the sizing contract, and it is what makes SUPERSAMPLE
+ * actually raise quality instead of only costing memory.
+ */
+const BUF_W = W * SS;
+const BUF_H = H * SS;
+
 const stageEl = document.getElementById("stage");
 
 window.__error = null;
@@ -71,23 +84,40 @@ const fail = (e) => {
   window.__error = msg;
 };
 
-const timeline = await fetch("./timeline.json", { cache: "no-store" })
-  .then((r) => {
-    if (!r.ok) throw new Error(`timeline.json: HTTP ${r.status}`);
-    return r.json();
-  })
-  .catch((e) => {
-    // A missing timeline is fatal: without it there is no frame -> shot map.
+/**
+ * Read and validate the timeline. Kept as a function inside the try/catch below
+ * so a missing timeline surfaces as `window.__error` (which render.mjs prints)
+ * instead of an uncaught module-level rejection.
+ */
+async function loadTimeline() {
+  let data;
+  try {
+    const res = await fetch("./timeline.json", { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = await res.json();
+  } catch (e) {
     throw new Error(`cannot read ./timeline.json next to index.html: ${e.message}`);
-  });
+  }
+  if (!Array.isArray(data.shots) || data.shots.length === 0) {
+    throw new Error("timeline.json has no shots[]");
+  }
+  const total = Number(data.total);
+  if (!Number.isFinite(total) || total <= 0) {
+    throw new Error(`timeline.json total is not a positive number (${data.total})`);
+  }
+  for (const s of data.shots) {
+    if (!s || typeof s.shot !== "string" || s.shot === "") {
+      throw new Error(`timeline.json shot entry has no "shot" id: ${JSON.stringify(s)}`);
+    }
+    if (!Number.isFinite(Number(s.start)) || !Number.isFinite(Number(s.dur))) {
+      throw new Error(`timeline.json shot "${s.shot}" needs numeric start and dur`);
+    }
+  }
+  return data;
+}
 
-if (!Array.isArray(timeline.shots) || timeline.shots.length === 0) {
-  throw new Error("timeline.json has no shots[]");
-}
-const TOTAL = Number(timeline.total);
-if (!Number.isFinite(TOTAL) || TOTAL <= 0) {
-  throw new Error(`timeline.json total is not a positive number (${timeline.total})`);
-}
+let timeline = null;
+let TOTAL = 0;
 
 /** Absolute seconds -> { i, local, p }. Clamps; never wraps. */
 function shotAt(t) {
@@ -117,7 +147,7 @@ function makeRenderer() {
     powerPreference: "high-performance",
   });
   renderer.setPixelRatio(1);
-  renderer.setSize(W, H, false);
+  renderer.setSize(BUF_W, BUF_H, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = TONE_EXPOSURE;
@@ -138,10 +168,10 @@ function makeRenderer() {
 async function loadAssets(renderer) {
   const assets = { root: null, parts: null, envTex: null, pmrem: null };
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
-  assets.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  assets.pmrem = pmrem;
+  // One PMREM environment shared by every shot (createStage caches per renderer).
+  const stage = createStage(THREE, renderer, { bg: COL_BG });
+  assets.envTex = stage.envTex;
+  assets.pmrem = stage.pmrem;
 
   let parts = null;
   try {
@@ -165,10 +195,16 @@ async function loadAssets(renderer) {
     });
     assets.root = root;
   }
+  assets.stage = stage;
   return assets;
 }
 
 async function init() {
+  timeline = await loadTimeline();
+  TOTAL = Number(timeline.total);
+  // Clamp the snapshot so a running page does not read a timeline that changed
+  // under it (the loader is a per-page singleton, but shots rely on it).
+  const tl = timeline;
   const renderer = makeRenderer();
   const assets = await loadAssets(renderer);
 
@@ -177,18 +213,18 @@ async function init() {
     throw new Error("scene.js must export `const shots = { s1: <module>, ... }`");
   }
 
-  const missing = timeline.shots
+  const missing = tl.shots
     .map((s) => s.shot)
     .filter((id) => !shots[id] || typeof shots[id].build !== "function");
   if (missing.length) {
     throw new Error(
       `scene.js has no shot module for: ${missing.join(", ")} ` +
-        `(timeline.json: ${timeline.shots.map((s) => s.shot).join(", ")})`,
+        `(timeline.json: ${tl.shots.map((s) => s.shot).join(", ")})`,
     );
   }
 
   const built = [];
-  for (const entry of timeline.shots) {
+  for (const entry of tl.shots) {
     const mod = shots[entry.shot];
     const scene = new THREE.Scene();
     const anim = {
@@ -206,6 +242,7 @@ async function init() {
       scene,
       anim,
       assets,
+      stage: assets.stage,
       THREE,
       renderer,
       W,
@@ -215,6 +252,7 @@ async function init() {
       aspect: W / H,
       shot: entry.shot,
       total: TOTAL,
+      duration: Number(entry.dur),
     };
 
     const res = await mod.build(THREE, ctx);
@@ -226,8 +264,8 @@ async function init() {
       bloomThreshold: res.bloomThreshold,
       fxaa: true,
       samples: AA ? 4 : 0,
-      w: W,
-      h: H,
+      w: BUF_W,
+      h: BUF_H,
     });
 
     built.push({ id: entry.shot, scene, anim, cam: res.cam, composer });
@@ -255,10 +293,12 @@ async function init() {
     w: W,
     h: H,
     ss: SS,
+    bufW: BUF_W,
+    bufH: BUF_H,
     antialias: AA,
     three: THREE.REVISION,
     bg: COL_BG,
-    shots: timeline.shots.map((s) => ({ shot: s.shot, start: Number(s.start), dur: Number(s.dur) })),
+    shots: tl.shots.map((s) => ({ shot: s.shot, start: Number(s.start), dur: Number(s.dur) })),
   };
 
   // Render one frame before declaring ready, so the first screenshot is never

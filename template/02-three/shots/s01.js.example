@@ -1,5 +1,5 @@
 /**
- * Shot s1 — template shot: one cube on the silver plate.
+ * Shot s1 — template shot: one object on the silver plate.
  *
  * This file is the reference for every real shot. It demonstrates the contract:
  *
@@ -11,49 +11,70 @@
  *      without a hitch at the seam.
  *   5. No text, no Math.random(), no requestAnimationFrame.
  *
- * Replace the cube with the model from `ctx.assets.root` (see parts.json) when
+ * Replace the block with the model from `ctx.assets.root` (see parts.json) when
  * authoring a real production shot.
+ *
+ * Framing note: the plate is 9:16, so the *width* is the tight dimension.
+ * `fill` is a fraction of the frame height; the visible width is only
+ * `fill * 0.5625` of that. A turning 0.55 m block therefore needs fill ≈ 0.46,
+ * not 0.55, or it leaves the frame at the sides.
  */
-import { COL_BG, createStage, BLOOM_THRESHOLD } from "@mgp/stage.js";
+import { BLOOM_THRESHOLD } from "@mgp/stage.js";
 import { rig } from "@mgp/rig.js";
 import { TAU, lerp } from "@mgp/util.js";
 
+const SIZE_X = 0.55;
+const SIZE_Y = 0.85;
+const SIZE_Z = 0.55;
+
 export default {
   build(THREE, ctx) {
-    const { scene, anim, W, H } = ctx;
+    const { scene, anim } = ctx;
 
-    // Shared studio: silver plate, three-point rig, RoomEnvironment IBL.
-    const stage = createStage(THREE, ctx.renderer, { bg: COL_BG });
-    stage.apply(scene, { key: 1.6, rim: 2.0, fill: 0.5, env: 0.35, hemi: 0.35, shadowSize: 0.6 });
+    // Shared studio: silver plate, three-point rig, RoomEnvironment IBL. The
+    // PMREM environment is cached per renderer, so this is cheap per shot.
+    ctx.stage.apply(scene, { key: 2.4, rim: 2.6, fill: 0.6, env: 0.4, hemi: 0.45, shadowSize: 0.8 });
 
-    // A neutral grey cube: darker than the plate so it does not disappear into
-    // the background, light enough to show the key/rim falloff.
-    const cube = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshStandardMaterial({ color: 0xa9b3c0, roughness: 0.34, metalness: 0.12 }),
+    // Mid grey-blue reads clearly darker than the silver plate, so the silhouette
+    // never dissolves into the background; roughness keeps highlights soft.
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(SIZE_X, SIZE_Y, SIZE_Z),
+      new THREE.MeshStandardMaterial({ color: 0x7d8794, roughness: 0.42, metalness: 0.18 }),
     );
-    cube.position.set(0, 0.5, 0);
-    cube.castShadow = true;
-    cube.receiveShadow = true;
-    cube.name = "TemplateCube";
-    scene.add(cube);
+    body.position.set(0, SIZE_Y / 2, 0);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    body.name = "TemplateBlock";
+    scene.add(body);
 
-    // Framing contract: 1 m subject filling 55% of the frame height.
-    const r = rig(ctx, { fov: 26, height: 1.0, fill: 0.55, az: -0.35, el: 0.22, target: [0, 0.5, 0] });
+    // A thin warm accent band shows that material contrast (not just value
+    // contrast) survives the plate's bright background.
+    const band = new THREE.Mesh(
+      new THREE.BoxGeometry(SIZE_X * 1.004, 0.07, SIZE_Z * 1.004),
+      new THREE.MeshStandardMaterial({ color: 0xc2703a, roughness: 0.35, metalness: 0.3 }),
+    );
+    band.position.y = 0.12;
+    band.castShadow = true;
+    body.add(band);
 
-    // The shot duration comes from the timeline through ctx.total; the loader
-    // passes absolute seconds into anim callbacks, so the template only needs to
-    // know its own local duration. `p` is already 0..1 over the shot.
+    // Framing contract: 0.85 m subject filling 46% of the frame height, lifted
+    // slightly above centre (positive offsetY moves the subject up the frame).
+    const r = rig(ctx, {
+      fov: 26, height: SIZE_Y, fill: 0.46,
+      az: -0.32, el: 0.16, target: [0, SIZE_Y / 2, 0], offsetY: 70,
+    });
+
+    // The loader passes shot-local seconds plus `p` (0..1 over the shot). `p` is
+    // the natural driver for looping motion because it is already normalised.
     anim.onUpdate((tLocal, p) => {
       // Cyclic camera arc: `sin` returns to 0 with the same slope at p=0 and p=1,
-      // so the seam has no positional or velocity jump. The poses are absolute.
+      // so the seam has no positional or velocity jump. Poses are absolute.
       const swing = Math.sin(TAU * p);
-      r.set(-0.35 + swing * 0.16, 0.22 + swing * 0.05, lerp(0.55, 0.58, (1 - Math.cos(TAU * p)) / 2), r.target);
+      r.set(-0.32 + swing * 0.14, 0.16 + swing * 0.04, lerp(0.46, 0.49, (1 - Math.cos(TAU * p)) / 2), r.target, 70);
 
-      // One full turn over the shot: constant angular velocity, and the angle
-      // wraps exactly to the start value — cyclic in value and velocity.
-      cube.rotation.y = TAU * p;
-      cube.rotation.x = Math.sin(TAU * p) * 0.08;
+      // One full oscillation over the shot: the block turns to +26° and back to
+      // 0 with matching velocity, so the loop seam is smooth in value and slope.
+      body.rotation.y = Math.sin(TAU * p) * 0.45;
     });
 
     // Bloom must start above the plate's luminance or the whole background glows.

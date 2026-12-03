@@ -118,7 +118,18 @@ try {
   });
   page.on("console", (m) => {
     const text = m.text();
+    // Chrome logs every failed subresource as a console error without naming it.
+    // Real 404s are caught by the `response` handler below, which knows the URL.
+    if (text.startsWith("Failed to load resource")) return;
     if (m.type() === "error" || text.startsWith("PLATE")) console.error(`CONSOLE ${text}`);
+  });
+  page.on("response", (res) => {
+    if (res.status() < 400) return;
+    const p = new URL(res.url()).pathname;
+    // Optional by design: parts.json is absent until stage 3 authors a GLB.
+    if (/\/(parts\.json|favicon\.ico)$/.test(p)) return;
+    console.error(`HTTP ${res.status()} ${p}`);
+    pageErrors.push(`HTTP ${res.status()} ${p}`);
   });
 
   const q = new URLSearchParams({ w: String(W), h: String(H), ss: "1", fps: "30" });
