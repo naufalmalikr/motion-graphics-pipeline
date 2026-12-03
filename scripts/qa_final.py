@@ -465,6 +465,32 @@ def _spoken_times(words_path: Path) -> list[float]:
     return result
 
 
+def _speech_bounds(words_path: Path) -> tuple[float | None, float | None]:
+    """First start and last end of the narration, in seconds.
+
+    `_spoken_times` gives midpoints, which are the right probe points for
+    "a caption must be visible here" but the wrong numbers for "the narration
+    has stopped": the last midpoint sits ~0.28 s before the last word ends, and
+    the final caption keeps drawing through its fade after that. The negative
+    control needs the real end of speech.
+    """
+    import json
+    try:
+        data = json.loads(words_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, None
+    starts, ends = [], []
+    for w in data.get("words") or []:
+        try:
+            starts.append(float(w["start"]))
+            ends.append(float(w["end"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not starts:
+        return None, None
+    return min(starts), max(ends)
+
+
 def check_caption_crops(video: Path, duration: float, qa_dir: Path,
                         words_path: Path | None = None) -> dict:
     from PIL import Image, ImageDraw
@@ -501,17 +527,32 @@ def check_caption_crops(video: Path, duration: float, qa_dir: Path,
 
     # Negative control: a probe where NO caption may appear. It is what keeps
     # the detector honest — one that always answers "caption present" would
-    # pass every positive probe. It needs a window before the first word or
-    # after the last one; when the narration runs from 0.0 s to the end (the
-    # last block is the loop line and stays visible), there is no such window
-    # and the control is skipped with a note instead of a fake failure.
+    # pass every positive probe. It needs a window where the narration has
+    # stopped *and* the last caption has finished fading.
+    #
+    # The probe is sampled at ±2 frames, so the window must hold 5 frames:
+    #   probe - 2/fps >= speech_end + FADE   and   probe + 2/fps <= duration
+    # `spoken` holds word MIDPOINTS, so `duration - tail` is not the silent
+    # time; using it put the probe at 59.97 s in the proof film, inside the
+    # final caption's fade (59.88–60.06), which read as a false positive.
+    # When no such window exists the control is skipped with a note —
+    # never turned into a fake failure.
+    lead_end, tail_end = _speech_bounds(words_path)
     lead = spoken[0] if spoken else None
-    tail = spoken[-1] if spoken else None
+    # The last caption block fades out over ~0.18 s after the last word. 0.30 s
+    # = that fade plus margin, measured from the built overlay of the proof
+    # film (`tl.to("#capN", {opacity:0, duration:0.18}, 59.88)` with the last
+    # word ending at 59.82). It is a lower bound, not a threshold for passing.
+    CAPTION_FADE = 0.30
+    HALF_SPAN = 2.0 / float(FPS) if FPS else 0.067
     blank_at = None
-    if lead is not None and lead > 0.7:
-        blank_at = lead / 2.0
-    elif tail is not None and duration - tail > 0.7:
-        blank_at = (tail + duration) / 2.0
+    if lead_end is not None and lead_end > 0.7:
+        blank_at = lead_end / 2.0
+    elif tail_end is not None:
+        lo = tail_end + CAPTION_FADE + HALF_SPAN
+        hi = duration - HALF_SPAN
+        if hi - lo > 0.05:
+            blank_at = (lo + hi) / 2.0
     elif not spoken:
         blank_at = max(0.5, duration - 2.8)
     if blank_at is not None:

@@ -112,3 +112,72 @@ class BoxCaptionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NegativeControlProbeTest(unittest.TestCase):
+    """The 'silence' probe must land where the caption has really gone.
+
+    Regression: `_spoken_times` returns word MIDPOINTS, and the old code used
+    the last midpoint as the end of speech. In the proof film that put the
+    probe at 59.97 s, inside the final caption's fade (59.88-60.06), so a
+    correct film was reported as "caption still visible after it should have
+    disappeared".
+    """
+
+    def _write_words(self, tmp, words):
+        import json
+        from pathlib import Path
+        p = Path(tmp) / "words.json"
+        p.write_text(json.dumps({"words": words}), encoding="utf-8")
+        return p
+
+    def test_speech_bounds_uses_real_start_and_end(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write_words(tmp, [
+                {"start": 0.0, "end": 0.4},
+                {"start": 59.26, "end": 59.82},
+            ])
+            start, end = qa_final._speech_bounds(Path(p))
+        self.assertEqual(start, 0.0)
+        self.assertEqual(end, 59.82)
+
+    def test_probe_clears_the_caption_fade(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self._write_words(tmp, [
+                {"start": 0.0, "end": 0.4},
+                {"start": 59.26, "end": 59.82},
+            ])
+            spoken = qa_final._spoken_times(Path(p))
+            start, end = qa_final._speech_bounds(Path(p))
+        duration = 60.402
+        fade = 0.30
+        half = 2.0 / qa_final.FPS
+        lo = end + fade + half
+        hi = duration - half
+        probe = (lo + hi) / 2.0
+        # The probe and its +-2 frame samples must sit after the fade and
+        # inside the film.
+        self.assertGreaterEqual(probe - half, end + fade)
+        self.assertLessEqual(probe + half, duration)
+        # And it must not be the old midpoint-of-a-midpoint value.
+        old = (max(spoken) + duration) / 2.0
+        self.assertGreater(probe, old)
+
+    def test_no_window_means_no_control_rather_than_a_fake_failure(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            # Speech runs to the end: there is no silent window.
+            p = self._write_words(tmp, [
+                {"start": 0.0, "end": 0.4},
+                {"start": 60.0, "end": 60.35},
+            ])
+            start, end = qa_final._speech_bounds(Path(p))
+        duration = 60.402
+        lo = end + 0.30 + 2.0 / qa_final.FPS
+        hi = duration - 2.0 / qa_final.FPS
+        self.assertLessEqual(hi - lo, 0.05)

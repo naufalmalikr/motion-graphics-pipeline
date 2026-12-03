@@ -300,7 +300,7 @@ There is no other loop mode. Every production uses a cyclic scene:
 | A beat feels different from the Gate 0 picture | `check_storyboard.py --strict`; re-detail that beat in `storyboard.md` (objects, motion, illustration, moving part, camera, surroundings); ask for human approval before rendering. |
 | Caption late/early | `words.json`, `script.json`/`sentences`, `labels.json` anchors, `check_labels.py --strict`. |
 | Caption cropped | `qa-final.json` → `caption_crops`; `CAPTION_BOTTOM`; human still review. |
-| `caption_crops` WARN `after-disappear` | Check the last word in `words.json`; the `duration−2.8 s` heuristic can be a false positive when the narration runs to the end. Do not change the threshold; explain it in the report. |
+| `caption_crops` WARN `after-disappear` | The `silence` probe must sit after the last caption's fade. It used to be computed from the last word *midpoint*, which landed inside the fade and produced a false positive on a correct film (fixed: the probe now uses the real end of speech and requires a 5-frame window, otherwise the control is skipped with a note). If it still fires, the caption really is visible after the narration — check the last block in `05-overlay/index.html`. Do not change the band or the threshold. |
 | Loudness fails | `qa/loudness.txt`: source TP, mode, limiter, result. |
 | True peak > −1.5 dBTP | Limiter retry in the log; fix the source, not the threshold. |
 | Black/suspect frame | `qa_frames.py`, `scan.json`, crops; then `02_render_plate.sh --range A-B`. |

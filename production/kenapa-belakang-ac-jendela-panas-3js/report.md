@@ -36,7 +36,7 @@ production).
 | Video | h264 1080×1920 30/1 yuv420p bt709 | `qa-final.json` |
 | Audio | aac 48000 Hz 1 ch | `qa-final.json` |
 | Loudness | **−16.2 LUFS**; TP **−1.9 dBTP** | `qa/loudness.txt` |
-| QA status | **WARN** (1 known false positive, see below) | `qa-final.json` |
+| QA status | **PASS** (`qa_final.py --sync --colour`) | `qa-final.json` |
 
 ## Measured numbers
 
@@ -98,7 +98,7 @@ Comparison with the retired Blender path (same film, same narration):
 | 5 | `qa_frames.py` | PASS — 1813 frames, no near-black |
 | 3 | `check_labels.py --strict` | PASS |
 | 3 | `hyperframes lint` | 0 errors, 7 warnings (identical to the approved film) |
-| 4 | `qa_final.py --sync --colour` | **WARN** — see below |
+| 4 | `qa_final.py --sync --colour` | **PASS** — see the detector note below |
 
 DoD #1 (`run.py <slug> --from 3` reaching `film-final.mp4` with no Blender
 render) was exercised on this production: `run.py <slug> --from 4 --yes` drove
@@ -106,19 +106,28 @@ stages 4→8 to `film-final.mp4`, with the part/timeline contracts and frame/sea
 QA as hard stops between them. Gate 2 (`--only 3`) was exercised separately.
 
 
-### The only WARN, stated plainly
+### The WARN that was a detector bug (now PASS)
 
-`qa_final.py` reports `caption_crops … silence — caption still visible after it
-should have disappeared` at t = 59.97 s.
+The first full run reported `caption_crops … silence — caption still visible
+after it should have disappeared` at t = 59.97 s. It was recorded at the time as
+a known false positive because the approved Blender film had the same WARN.
 
-This is **the same WARN the approved Blender film has**, on the same frame and
-the same heuristic (`duration − 2.8 s`): the narration runs to the end, so the
-last caption block is legitimately still visible when the narration stops.
-`docs/RUNBOOK.md` §7 documents this as a known false positive: *"Do not change
-the threshold; explain it in the report."* The other five probe frames are
-`suspect: false`.
+That reading was wrong, and the WARN is now gone. The negative-control probe was
+computed from the last word **midpoint** (`spoken[-1]`), so
+`(59.54 + 60.40) / 2 = 59.97 s`. The last caption block fades out from 59.88 s
+over 0.18 s, so the probe sampled the middle of the fade and correctly found
+caption pixels. A correct film was being reported as defective, and "the old
+film had it too" only meant the old film was measured with the same broken probe.
 
-It is not a regression and it is not fixed by changing the renderer.
+Fix: the probe now uses the real end of speech (`_speech_bounds`) and needs a
+5-frame window after the fade (`probe ± 2 frames`). It lands at 60.26 s, where
+the caption is genuinely gone. If no such window exists — narration right to the
+end — the control is skipped with a note instead of becoming a fake failure.
+
+The control still fails when the caption really is visible: forcing the speech
+end to 20 s moves the probe to 40.35 s and reproduces
+`caption_crops: silence — caption still visible`, WARN.
+`qa_final.py --sync --colour` is now **PASS**.
 
 ## 3D and audio assets
 
