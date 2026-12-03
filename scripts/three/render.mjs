@@ -151,6 +151,44 @@ const framePath = (dir, n) => path.join(dir, `f_${String(n).padStart(4, "0")}.pn
 const exists = (p) => fs.existsSync(p) && fs.statSync(p).size > 0;
 
 /**
+ * A frame is only "already rendered" if it is a complete PNG of the plate size.
+ *
+ * Two failure modes were accepted silently before:
+ *  - a truncated file, because `exists()` only asked for size > 0. A 400-byte
+ *    fragment still carries a valid IHDR, so checking the header alone is not
+ *    enough: the file must also end with the IEND chunk.
+ *  - a frame from another plate size or anti-aliasing setting, which spliced
+ *    two rasterisations into one plate.
+ *
+ * PNG layout: 8-byte signature, then length(4) + "IHDR"(4) + width(4)
+ * height(4) big-endian. The final 12 bytes of a complete file are
+ * length=0, "IEND", and a fixed CRC (ae 42 60 82).
+ */
+const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const PNG_IEND = Buffer.from([0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
+                              0xae, 0x42, 0x60, 0x82]);
+const isPngOfSize = (p, w, h) => {
+  let fd;
+  try {
+    fd = fs.openSync(p, "r");
+    const size = fs.fstatSync(fd).size;
+    if (size < 24 + PNG_IEND.length) return false;
+    const head = Buffer.alloc(24);
+    if (fs.readSync(fd, head, 0, 24, 0) < 24) return false;
+    if (!head.subarray(0, 8).equals(PNG_SIG)) return false;
+    if (head.toString("latin1", 12, 16) !== "IHDR") return false;
+    if (head.readUInt32BE(16) !== w || head.readUInt32BE(20) !== h) return false;
+    const tail = Buffer.alloc(PNG_IEND.length);
+    fs.readSync(fd, tail, 0, PNG_IEND.length, size - PNG_IEND.length);
+    return tail.equals(PNG_IEND);
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+};
+
+/**
  * Hash everything that can change a frame: the page, the loader, the shot
  * modules, the timing, and the model. Sorted, so a filesystem reorder cannot
  * change the hash.
@@ -340,13 +378,48 @@ if (args.resume) {
   if (Number(prev.frames) !== FRAMES) problems.push(`frames ${prev.frames} ≠ ${FRAMES}`);
   if (Number(prev.fps) !== FPS) problems.push(`fps ${prev.fps} ≠ ${FPS}`);
   if (Number(prev.samples) !== SS) problems.push(`samples ${prev.samples} ≠ ${SS}`);
+  // Geometry and anti-aliasing change the pixels without changing the frame
+  // count, so a plate rendered at another size would otherwise be "resumed"
+  // and encoded as a mix of two rasterisations.
+  if (prev.width !== undefined && Number(prev.width) !== W) {
+    problems.push(`width ${prev.width} ≠ ${W}`);
+  }
+  if (prev.height !== undefined && Number(prev.height) !== H) {
+    problems.push(`height ${prev.height} ≠ ${H}`);
+  }
+  if (prev.antialias !== undefined && Number(prev.antialias) !== args.antialias) {
+    problems.push(`antialias ${prev.antialias} ≠ ${args.antialias}`);
+  }
+  if (prev.first !== undefined && Number(prev.first) !== FIRST) {
+    problems.push(`first ${prev.first} ≠ ${FIRST}`);
+  }
+  if (prev.last !== undefined && Number(prev.last) !== LAST) {
+    problems.push(`last ${prev.last} ≠ ${LAST}`);
+  }
   if (prev.partial === true) problems.push("manifest marks the plate partial");
   if (problems.length) {
     console.error(`ERROR: --resume cannot continue: ${problems.join("; ")}.`);
     console.error("       The shell script should archive the old frames and do a full render.");
     process.exit(1);
   }
-  renderFrames = renderFrames.filter((n) => !exists(framePath(OUT_DIR, n)));
+  // A frame counts as present only if it is a non-empty PNG of the plate size.
+  // A 400-byte truncated file used to satisfy `exists()`, and the encoder would
+  // then fail on it much later; a frame from another plate size used to be
+  // accepted silently.
+  const rejected = [];
+  renderFrames = renderFrames.filter((n) => {
+    const p = framePath(OUT_DIR, n);
+    if (!exists(p)) return true;
+    if (!isPngOfSize(p, W, H)) {
+      rejected.push(n);
+      return true;
+    }
+    return false;
+  });
+  if (rejected.length) {
+    console.log(`→ resume: ${rejected.length} frame(s) are not ${W}×${H} PNGs and will be re-rendered ` +
+      `(${rejected.slice(0, 5).join(", ")}${rejected.length > 5 ? ", …" : ""})`);
+  }
   resumeStartedAt = prev.started_at || null;
   if (renderFrames.length === 0) {
     console.log(`✅ resume: all ${FRAMES} frames exist and the manifest matches. Nothing rendered.`);
