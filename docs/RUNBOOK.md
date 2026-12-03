@@ -165,7 +165,7 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 ### 6.6 Temporary files and `.venv`
 
 - `06_finalize.sh` writes `.film-final.tmp.mp4` and `.loudnorm-*.log`; `trap` removes them.
-- `02_render_plate.sh` writes `manifest.json.tmp.$$`; `qa_frames.py` uses `03-plate/.qa-cache.json`.
+- `render.mjs` writes `03-plate/.manifest.json.tmp.<pid>` then renames it, so a crash never leaves a half manifest; `qa_frames.py` uses `03-plate/.qa-cache.json`.
 - In a worktree, the `.venv` symlink shows as `?? .venv`; do not `git add`.
 - `RuntimeWarning: Unexpected value in sys.prefix` when calling `../../.venv/bin/python` on Python 3.14 = a path warning, not a failure.
 - Check `git status --short --ignored` before committing; do not commit `.DS_Store`.

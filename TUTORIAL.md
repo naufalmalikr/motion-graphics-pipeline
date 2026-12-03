@@ -72,7 +72,7 @@ tail -n 20 production/<slug>/06-output/logs/stage4.log
 | Stage | Mode |
 |---|---|
 | 4 plate render (WebGL, ~7 min; budget 10–15 min cold) | always background; one heavy job at a time |
-| 2 TTS, 3 scene, 7 HyperFrames | background if the harness timeout is shorter than the job |
+| 2 TTS, 3 author/stills, 7 HyperFrames | background if the harness timeout is shorter than the job |
 | 5 encode, 6 overlay, 8 finalize | foreground (short) |
 
 While stage 4 runs, the main agent can dispatch read-only work (QA triage, report draft, docs/tests) and review them. Do not start stage 5 before the render exits and `qa_frames.py` + `check_loop.py` pass.
@@ -402,9 +402,10 @@ the pipeline.
 
 ### 7.3 Shots: `scene.js` + `shots/sN.js`
 
-`02-three/index.html` is the shared thin loader (from the template) and knows
-nothing about a film. It reads `timeline.json`, imports `scene.js`, builds one
-`THREE.Scene` + composer per shot, and exposes `window.renderAt(t)`.
+`02-three/index.html` is the same file as `scripts/three/index.html` (the loader is
+shared; `run.py --new` copies it in). It knows nothing about a film: it reads
+`timeline.json`, imports `scene.js`, builds one `THREE.Scene` + composer per
+shot, and exposes `window.renderAt(t)`.
 
 `02-three/scene.js` registers the shots; the key must equal `timeline.json`'s
 `shots[].shot`:

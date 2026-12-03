@@ -150,6 +150,19 @@ Production default: **no music, with SFX** (`SFX_DEFAULT=1`). If
 | `docs/` | `RUNBOOK.md`, `MODEL3D.md`, production note templates |
 | `tests/` | unit tests + selftest |
 
+Inside `production/<slug>/`:
+
+| Path | Contents | Generated? |
+|---|---|---|
+| `02-blender/author.py` | geometry, materials, pivots, shape keys → one GLB | source |
+| `02-three/scene.js` | shot registry (`s1`, `s2`, …) | source |
+| `02-three/shots/*.js` | one shot each: camera, lighting, motion | source |
+| `02-three/beats.json` | shot id → beat SIDs | source |
+| `02-three/index.html` | shared thin loader | source (from the template) |
+| `02-three/assets/scene.glb` | the one export | **generated** (stage 3) |
+| `02-three/parts.json` | name → role/pivot/bbox/anchors | **generated** (stage 3) |
+| `02-three/timeline.json` | shot start/dur + SID offsets | **generated** (stage 3) |
+
 ## What is committed
 
 | In git | Not in git |
