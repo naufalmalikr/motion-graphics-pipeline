@@ -6,10 +6,10 @@ For the AI operator. Operating rules: `AGENTS.md`. Per-stage steps: `TUTORIAL.md
 
 | Principle | Consequence |
 |---|---|
-| **Deterministic** | Frames come from scene code + data, not a video generator. Same input → same frame; the Blender/HyperFrames versions are still recorded. |
+| **Deterministic** | Frames come from shot code + data, not a video generator. Same input → same frame; the `three`/Chrome versions are recorded in `manifest.json`. |
 | **Single process** | One Chrome/WebGL2 plate render on a GTX 1050 Ti 4 GB; Blender only authors. No GPU rental or parallel render. |
-| **Audio first** | Stage 2 before 3–4. Scene/plate duration comes from `words.json`, not a guess. |
-| **Plate and overlay are separate** | Wrong caption → re-render the overlay (seconds), not Blender (hours). |
+| **Audio first** | Stage 2 before 3–4. Plate duration comes from `words.json`, not a guess. |
+| **Plate and overlay are separate** | Wrong caption → re-render the overlay (seconds), not the plate (minutes). |
 | **Human gates** | AI measures numbers, stills, and logs. The human listens, watches, decides. |
 | **Single source of numbers** | `job.env` + `words.json` via `scripts/jobcfg.py`; do not hardcode FPS/duration/frames. |
 | **No auto-post** | Only the final file approved by the human gets posted. |
@@ -42,7 +42,7 @@ flowchart LR
 |---|---|---|---|
 | 1 | approved topic | `01-research/narration.txt`, `facts.md`, `storyboard.md` (detailed beats), `caption.txt`, `spelling.json`, `labels.json` | `check_narration.py`, `check_storyboard.py` |
 | 2 | narration, spelling | `narration.wav`, `narration-clean.wav`, `words.json`, `script.json` | Gate 1 |
-| 3 | `words.json`, audio | `02-three/assets/scene.glb`, `02-three/parts.json`, `02-three/timeline.json` | `check_parts.py`, `three_timeline.py`, `qa_three.py` |
+| 3 | `models.json` cache, `words.json` + `beats.json` | `02-three/assets/scene.glb`, `02-three/parts.json`, `02-three/timeline.json` | `check_parts.py`, `three_timeline.py`, `qa_three.py` |
 | 4 | `02-three/` + `timeline.json` (render N+1) | `03-plate/f_*.png` (1..N+1; N+1 guard), `manifest.json` | `qa_frames.py`, `check_loop.py` |
 | 5 | PNG frames | `plate.mp4` (N frames; guard N+1 not encoded) | `check_loop.py` |
 | 6 | `words.json`, narration, plate, labels, optional music | `index.html` | `check_labels.py`, `hyperframes lint` |
@@ -106,7 +106,7 @@ python scripts/check_labels.py --production production/<slug> --strict
 # Gate 2
 python scripts/check_parts.py --production production/<slug>
 python scripts/qa_three.py --production production/<slug> --strict
-python scripts/check_loop.py --production production/<slug> --range A-B
+python scripts/check_loop.py --production production/<slug> --range 1-B   # must include frame 1
 
 # Before encoding
 python scripts/qa_frames.py --production production/<slug>

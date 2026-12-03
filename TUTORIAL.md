@@ -392,9 +392,15 @@ Rules, all reported together: every SID in `words.json` is covered exactly once
 and in order, beats are contiguous, shot ids match `^s[0-9]+$` and are unique,
 and the shot durations sum to `DUR` within one frame. `timeline.json` holds
 `schema`, `total`, `fps`, `words_sha256`, `beats_sha256`, and `shots[]` with
-`shot`, `start`, `dur`, and per-SID `start`/`end`/`offset`. Shot timing is never
-hardcoded, so a narration edit changes the shot list without touching the shot
-modules.
+`shot`/`start`/`dur`, and per-SID `start`/`end`/`offset`. The shot list itself is
+never hardcoded: a narration edit changes it without editing `scene.js`.
+
+One honest caveat: the loader passes `shot`, `duration`, `total`, but **not**
+`timeline`, so a shot cannot read beat times at runtime. The proof production
+copies a beat's fraction into the shot as a named constant with a comment
+(`const BEAT_S05 = 4.58 / 9.56;`). That constant is a copy of `timeline.json`,
+so re-running `three_timeline.py` after a narration edit means re-checking it
+(`qa_three` stills at the SID starts make the mismatch visible).
 
 `run.py` runs both checks as hard contracts after stage 3 (and again before a
 stage-4-only run): `parts.json` ↔ GLB, then the timeline. Either failure stops
@@ -481,7 +487,8 @@ timed by `ctx.total`/`ctx.duration` and by beat fractions it derives from
 with a comment naming the SID). No shot may read the clock or invent a duration
 that `three_timeline.py` did not produce. A label/cue anchor that is not found is
 a hard failure in `check_labels.py`; a SID not covered by `beats.json` is a hard
-failure in `three_timeline.py`.
+failure in `three_timeline.py`. Beat constants are a copy — after a narration
+edit, re-check them against the regenerated `timeline.json`.
 
 Orchestration at stage 3: a coding subagent may write `02-blender/author.py` and
 `02-three/{scene.js,shots/*.js}` from the approved storyboard. Give it the SIDs,
@@ -559,13 +566,14 @@ bash ../../scripts/02_render_plate.sh --range 420-480   # re-render a window
 bash ../../scripts/02_render_plate.sh --dry-run         # plan only, no Chrome
 ```
 
-There is no separate `rerender_plate.sh` any more: a window is a `--range` flag
-on the same script, and it archives the frames it replaces.
+There is no separate re-render script any more: a window is a `--range` flag on
+the same script, and it archives the frames it replaces.
 
 A range render is marked `partial=true` in the manifest: frames outside the
 window come from an earlier run, so a later `--resume` must not trust the plate
-and the encoder must not run until a full render replaces it. `check_loop.py
---range A-B` reads the seam of that sample before the full render.
+and `run.py` refuses to encode it until a full render replaces the flag.
+`check_loop.py --range 1-B` reads the guard identity of that sample before the
+full render (the sample must include frame 1: the guard is rendered at `t=0`).
 
 Frame QA before encoding:
 
