@@ -1,0 +1,54 @@
+# Render and audio output (regenerable via run.py)
+02-blender/*
+!02-blender/.gitkeep
+!02-blender/scene.py
+!02-blender/scene.py.example
+!02-blender/author.py
+!02-blender/author.py.example
+# Open-source 3D model cache: regenerable via scripts/model_kit.py.
+02-blender/assets/models/*
+
+# Three.js plate renderer: authored sources stay, generated artifacts do not.
+02-three/assets/*
+!02-three/assets/.gitkeep
+02-three/timeline.json
+02-three/parts.json
+
+03-plate/*
+!03-plate/.gitkeep
+03-plate.old/
+03-plate.control/
+
+04-audio/*
+!04-audio/.gitkeep
+!04-audio/words.json
+!04-audio/script.json
+
+05-overlay/.hyperframes/
+05-overlay/assets/plate.mp4
+
+# Licensed music/SFX assets belong to the production: NOT committed (P2-3).
+# music.json (cue data) stays committed; the audio files do not.
+05-overlay/assets/music/*
+!05-overlay/assets/music/.gitkeep
+05-overlay/assets/sfx/*
+!05-overlay/assets/sfx/.gitkeep
+# The README + manifest carry kit provenance/licensing; the audio files stay
+# uncommitted.
+!05-overlay/assets/sfx/README.md
+!05-overlay/assets/sfx/manifest.json
+
+06-output/*
+!06-output/.gitkeep
+# The judge score is a decision, not regenerable output. Keep it in the repo
+# so the report/history can be verified (P0-5).
+!06-output/judge/
+!06-output/judge/*.json
+
+# Versioned output (P2-1) — everything in 06-output is regenerable.
+# These patterns are explicit so versioned file names are never committed.
+06-output/*-v*.mp4
+06-output/*-phone.mp4
+06-output/*-nomusic.mp4
+
+# history.md is deliberately NOT ignored: the version record is committed.

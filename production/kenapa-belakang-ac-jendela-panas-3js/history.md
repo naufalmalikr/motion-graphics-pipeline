@@ -1,0 +1,16 @@
+# Production version history
+
+One row = one finalization. Written automatically by
+`scripts/06_finalize.sh` via `scripts/history.py`; do not delete old rows.
+The version is pinned through `VERSION` in `job.env` (finalizing again
+updates the same row), or raised automatically from the last version + 1.
+
+- **Duration** and **Words** are measured, not estimated.
+- **Judge score** is filled from the latest `06-output/judge/judge-v<N>.json`
+  (content / technical average + verdict); empty if not scored yet.
+- **Output** is the file in `06-output/` produced by that version.
+- `RIWAYAT_CATATAN` fills the **Changes** column at finalization
+  (default: `finalize`).
+
+| Version | Date | Duration | Words | Changes | Judge score | Output | Notes |
+|---:|---|---:|---:|---|---|---|---|
