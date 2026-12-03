@@ -3,7 +3,7 @@
 Status: **finished (v1) — human Gate 4 approved 2026-12-04** (the AI did not watch or listen; see the Gate 4 record in `CHECKPOINTS.md`)
 Slug: `kenapa-belakang-ac-jendela-panas-3js`
 Renderer: **Chrome headless + Three.js WebGL2** (Blender authors only)
-Format: vertical 1080×1920, 30 fps, **60.402 s**, AAC 48 kHz mono,
+Format: vertical 1080×1920, 30 fps, **60.400 s**, AAC 48 kHz mono,
 **−16.2 LUFS**, Bahasa Indonesia.
 
 This production is the migration proof (plan `threejs-plate-renderer-migration.md`
@@ -31,7 +31,7 @@ production).
 
 | Item | Value | Source |
 |---|---|---|
-| Final duration | 60.402 s | `ffprobe` / `qa-final.json` |
+| Final duration | 60.400 s | `ffprobe` / `qa-final.json` |
 | Frames | 1812 video (+ 1 guard, not encoded) | `qa-final.json` |
 | Video | h264 1080×1920 30/1 yuv420p bt709 | `qa-final.json` |
 | Audio | aac 48000 Hz 1 ch | `qa-final.json` |
@@ -71,14 +71,15 @@ From `06-output/timing.json`, written by a single
 
 This table is from a **single** `run.py <slug> --from 3 --yes` invocation, which
 ran stages 3→8 to `film-final.mp4` with no human step in between — DoD 1's
-wording exactly. The timestamps are continuous (`04:01:51` → `04:04:05`), unlike
+wording exactly. The timestamps are continuous (`04:15:37` → `04:17:51`), unlike
 the earlier hand-driven stages.
 
 Stage 4 shows 2.6 s because that run was a verified no-op resume. The real full
 render was **414 s** (measured separately, `06-output/logs/render-plate.log`), so
 the honest full-chain total for a cold run is **539.1 s** (1.2 + 414 + 30.9 +
-0.7 + 72.1 + 20.2). The retired Blender production measured the same six
-stages at **1843.90 s** total (`report.md` of the deleted
+0.7 + 72.1 + 20.2). The retired Blender production measured stages 3–8 at **1817.20 s**
+total (its 1843.90 s figure includes stage 2, audio and alignment, which this
+run's stage range excludes) (`report.md` of the deleted
 `kenapa-belakang-ac-jendela-panas`, reachable via `git show 653f072^`), so
 chain-to-chain this is **3.4× faster**; its plate render alone was 1687.39 s
 against 414 s here.
@@ -89,7 +90,7 @@ Comparison with the retired Blender path (same film, same narration):
 | Item | Blender EEVEE (approved) | Three.js (this) |
 |---|---|---|
 | Plate render | 1687.39 s | **414 s** |
-| Full chain, stages 3–8 | 1843.90 s | **539.1 s** (cold; 3.4× faster) |
+| Full chain, stages 3–8 | 1817.20 s | **539.1 s** (cold; 3.4× faster) |
 | Plate disk | 2.7 GB | **659 MB** (659,257,520 B) |
 | Iteration (one still) | ~45 s build + ~1 s/frame | **1.9 s** (0.65 s marginal) |
 
@@ -99,11 +100,11 @@ Comparison with the retired Blender path (same film, same narration):
 |---|---|---|
 | 0 | `check_narration.py --strict` | PASS (1 warning, inherited from the approved narration) |
 | 0 | `check_storyboard.py --strict` | PASS — 13 ok / 0 warn / 0 fail (visual loop + loop pose) |
-| 0 | `three_timeline.py --check` | PASS — 6 shots, 60.402 s |
+| 0 | `three_timeline.py --check` | PASS — 6 shots, 60.402 s at the timeline (film 60.400 s) |
 | 0 | `check_labels.py --strict` | PASS — 24 ok |
 | 0 | `check_brand.py` | clean (no "bedah") |
 | 1 | **inherited** | `narration-clean.wav` + `words.json` sha256-identical to the approved production; no new take |
-| 2 | `check_parts.py` | PASS — 182 checks, 0 warn/fail |
+| 2 | `check_parts.py` | PASS — 216 checks, 0 warn/fail (182 before the bbox-provenance fix added 34 per-object geometry checks) |
 | 2 | `qa_three.py` | PASS — 17 stills, 0 critical, contact sheet |
 | 2 | `check_loop.py` | PASS — frame 1 vs guard 1813 **max 0** |
 | 5 | `qa_frames.py` | PASS — 1813 frames, no near-black |
@@ -173,8 +174,11 @@ following are the human's Gate 4 checks, not claims:
    plan's sizing (`setSize(W,H)` + CSS `W/SS` + `deviceScaleFactor SS`) is a 1:1
    map, so SS=2 was measured **byte-identical** to SS=1. The runtime now draws at
    `W*SS` in a `W/SS` CSS box; the PNG stays exactly W×H. SS=2 vs SS=1 measured
-   through `render.mjs` at 1080×1920 differs on 4.61 % of pixels (>2) at frame 30
-   and 2.63 % at frame 600. Everything else in plan §4.2 is unchanged.
+   through `render.mjs` at 1080×1920 differs on 4.61 % of pixels (>2 in any
+   channel) at frame 30 and 2.63 % at frame 600. Reproduce: render the same
+   frame at `--supersample 1` and `--supersample 2` into two dirs, then count
+   pixels whose max channel delta exceeds 2 over 1080×1920 = 2,073,600.
+   Everything else in plan §4.2 is unchanged.
 2. **Guard frame rendered at `t=0`.** `render.mjs` originally used
    `t=(frame-1)/FPS` for every frame, which put guard N+1 at `p≈1` of the last
    shot (frame 1 vs guard `max 36`, a Gate 4 failure). Fixed to the plan's §3.1
@@ -212,9 +216,11 @@ following are the human's Gate 4 checks, not claims:
    caught pivot/bbox mistakes before any render.
 5. **The plate encode is byte-deterministic; the final mux is not.** Re-running
    `03_encode_plate.sh` from the same PNGs produces a byte-identical
-   `plate.mp4` (md5 `63042b855ced621c397f67ba2cc2bdd1` both times). Re-running
-   the whole finalization produced a film that differs by at most 3–4 LSB on
-   7 % of pixels — x264 thread scheduling in the final encode, well below the
-   `qa_final` colour tolerance (mean 10.67 / max 48.21 against the plate). Do
-   not treat a re-finalized `film-final.mp4` as a bit-identical artifact; judge
-   it with `qa_final.py`, not `cmp`.
+   `plate.mp4` (md5 `63042b855ced621c397f67ba2cc2bdd1` both times). The final mux
+   is not: comparing two re-finalizes of the same plate across 7 sampled
+   frames, some frames are byte-identical and others differ by up to 29 LSB
+   on up to 23 % of pixels (frame 1700; frame 600 was 6.5 %, frame 1100 11 %).
+   x264 thread scheduling in the final encode, still far below the `qa_final`
+   colour tolerance (mean 10.68 / max 48.22 against the plate). Do not treat a
+   re-finalized `film-final.mp4` as a bit-identical artifact; judge it with
+   `qa_final.py`, not `cmp`.
