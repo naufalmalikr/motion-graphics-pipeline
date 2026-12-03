@@ -542,8 +542,9 @@ The page is `02-three/index.html` → `02-three/scene.js` → `02-three/shots/s1
 `--width/--height/--supersample/--antialias` come from `job.env`
 (`PLATE_WIDTH`, `PLATE_HEIGHT`, `SUPERSAMPLE`, `ANTIALIAS`). `SUPERSAMPLE` draws
 `PLATE_WIDTH × SS` pixels into a `PLATE_WIDTH / SS` CSS box, so the PNG stays
-exactly `PLATE_WIDTH × PLATE_HEIGHT`; the measured difference SS=2 vs SS=1 is
-2.9 % of pixels, and `SUPERSAMPLE=1` is the production default.
+exactly `PLATE_WIDTH × PLATE_HEIGHT`; measured through `render.mjs` at
+1080×1920, SS=2 vs SS=1 differs on 4.61 % of pixels (>2) at frame 30 and
+2.63 % at frame 600, and `SUPERSAMPLE=1` is the production default.
 
 The plate renders **N+1 frames**: `1..N` go into the video, frame `N+1` is a guard
 that must equal frame 1 and is not encoded. `FRAMES` (from `jobcfg.py`) stays

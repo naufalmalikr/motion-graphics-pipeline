@@ -150,8 +150,9 @@ following are the human's Gate 4 checks, not claims:
 1. **`SUPERSAMPLE` semantics changed** from the plan's literal formula. The
    plan's sizing (`setSize(W,H)` + CSS `W/SS` + `deviceScaleFactor SS`) is a 1:1
    map, so SS=2 was measured **byte-identical** to SS=1. The runtime now draws at
-   `W*SS` in a `W/SS` CSS box; the PNG stays exactly W×H and SS=2 changes ~2.9 %
-   of pixels. Everything else in plan §4.2 is unchanged.
+   `W*SS` in a `W/SS` CSS box; the PNG stays exactly W×H. SS=2 vs SS=1 measured
+   through `render.mjs` at 1080×1920 differs on 4.61 % of pixels (>2) at frame 30
+   and 2.63 % at frame 600. Everything else in plan §4.2 is unchanged.
 2. **Guard frame rendered at `t=0`.** `render.mjs` originally used
    `t=(frame-1)/FPS` for every frame, which put guard N+1 at `p≈1` of the last
    shot (frame 1 vs guard `max 36`, a Gate 4 failure). Fixed to the plan's §3.1

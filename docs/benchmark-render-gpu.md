@@ -52,9 +52,12 @@ time bash ../../scripts/02_render_plate.sh --range 1-60
 bash ../../scripts/02_render_plate.sh --dry-run
 ```
 
-`SUPERSAMPLE=2` was measured against SS=1 on the same film: **2.9 % of pixels
-differ, max channel diff 49**. The PNG size does not change — the drawing buffer
-is `W*SS × H*SS` inside a `W/SS` CSS box. SS=1 is the production default.
+`SUPERSAMPLE=2` was measured against SS=1 through `render.mjs` on two frames of
+the proof film at the real 1080×1920 size: frame 30 differs on **4.61 %** of
+pixels by more than 2 (max channel diff 70, mean 0.37), frame 600 on **2.63 %**
+(max 145, mean 0.21). The PNG size does not change — the drawing buffer is
+`W*SS × H*SS` inside a `W/SS` CSS box. SS=1 is the production default, so SSAA
+is available when wanted but is not relied on.
 
 `PCFSoftShadowMap` was removed in three r186; the loader (`scripts/three/index.html`) selects `PCFShadowMap` on r186+ and `PCFSoftShadowMap` on older revisions. A software renderer (SwiftShader/llvmpipe) is refused by `scripts/three/probe.mjs`.
 
