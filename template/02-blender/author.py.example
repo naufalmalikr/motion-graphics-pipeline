@@ -1,0 +1,89 @@
+"""
+Minimal Blender authoring file for one production (example, not film content).
+
+Copy this file to `production/<slug>/02-blender/author.py`, then replace the
+shapes. Blender's job is authoring only: geometry, materials, object names,
+pivots, shape keys → one GLB + `02-three/parts.json`. There is no camera, no
+light, no animation, and no render here; the Three.js runtime (`02-three/`)
+frames, animates, lights, and renders the plate.
+
+Duration/FPS come from `job.env` via `scripts/jobcfg.py` (`DUR = OFFSET +
+words.dur + TAIL`). `words.json` is not required: the model does not know
+narration timing; `02-three/timeline.json` owns shot timing.
+
+Modes (arguments after `--`):
+
+    blender -b --python .../author.py                # build (default)
+    blender -b --python .../author.py -- none      # validate, write nothing
+    blender -b --python .../author.py -- --preview # + 02-blender/preview.png
+    blender -b --python .../author.py -- --dump /tmp/author.json
+    blender -b --python .../author.py -- --required Body,Floor
+
+`--required` (or `kit.require(...)`) names the meshes the shots depend on.
+A missing name fails before the GLB is written, so a rename cannot silently
+break a shot.
+
+Output (relative to the production folder):
+    02-three/assets/scene.glb    one GLB, named nodes, no animation
+    02-three/parts.json          roles/pivots/bbox/anchors/morph targets
+"""
+
+import sys
+from pathlib import Path
+
+FILE = Path(__file__).resolve()
+for _parent in [FILE.parent, *FILE.parent.parents]:
+    if (_parent / "scripts" / "author_kit.py").is_file():
+        sys.path.insert(0, str(_parent / "scripts"))
+        break
+else:
+    raise SystemExit("ERROR: scripts/author_kit.py not found.")
+
+from author_kit import run  # noqa: E402
+
+
+def build(kit, ctx):
+    """Example content: floor + one open-source model, beveled, one name kept.
+
+    Prefer an open-source model: fill `01-research/models.json`, run
+    `python scripts/model_kit.py -p production/<slug> prepare`, then call
+    `kit.model(...)`. The cube is a temporary fallback for an empty manifest
+    (e.g. an offline selftest), not the real main object.
+    """
+    kit.world((0.85, 0.87, 0.90), 1.0)
+
+    floor = kit.cube((6.0, 6.0, 0.1), (0, 0, -0.05),
+                     kit.material("Floor", (0.92, 0.93, 0.95), 0.65))
+    floor.name = "Floor"
+    floor.data.name = "Floor"
+
+    model_id = "benda"  # replace with an id from 01-research/models.json
+    if kit.has_model(model_id):
+        ref = kit.model(model_id, location=(0, 0, 0), size=1.8)
+        # Split a multi-material shell by material and keep stable names:
+        #   for i, part in enumerate(kit.model_objects(ref)):
+        #       part.name = f"Body_{i:02d}"
+        body = kit.join(kit.model_objects(ref), "Body")
+        print(f"[OK] model 3D: {ref.model.title} ({ref.model.license_name})")
+    else:
+        print("[!] models.json is empty: fallback cube for the example.")
+        body = kit.cube((1.4, 1.4, 1.6), (0, 0, 0.8),
+                        kit.material("Body", (0.065, 0.070, 0.085), 0.30,
+                                     metallic=0.65))
+        body.name = "Body"
+        body.data.name = "Body"
+
+    kit.bevel(body, 0.03, segments=3)
+    # Imported model origins are often outside the mesh bbox; parts.json
+    # requires the pivot inside it. origin_to() fixes the rotation pivot.
+    kit.origin_to(body, kit.bbox_center(body))
+
+    # The shots address this name; validate it before the GLB is written.
+    kit.require("Body")
+    kit.role(body, "static")
+    # Optional: a named point (Blender world space) for a runtime callout.
+    # kit.anchor(body, "front", (0, -0.7, 0.9))
+
+
+if __name__ == "__main__":
+    run(build, __file__)
