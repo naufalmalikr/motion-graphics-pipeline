@@ -80,7 +80,7 @@ Comparison with the retired Blender path (same film, same narration):
 |---|---|---|
 | Plate render | 1687 s | **414 s** |
 | Plate disk | 2.7 GB | **659 MB** |
-| Iteration (one still) | ~45 s build + ~1 s/frame | **< 1 s** |
+| Iteration (one still) | ~45 s build + ~1 s/frame | **1.9 s** (0.65 s marginal) |
 
 ## What was checked
 

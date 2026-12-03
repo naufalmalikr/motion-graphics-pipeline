@@ -586,8 +586,9 @@ neighbour differences = advisory. Result in `06-output/qa/scan.json`, crops
 `frame-suspect-*.jpg`. Exit 0 even with a suspect; the decision is the human's.
 
 Time budget: GTX 1050 Ti Max-Q, 1080×1920, ss=1, aa=1, measured 414 s for 1,813
-frames (4.4–6.1 fps) and 659 MB of PNG. One still via `still.mjs` is under a
-second, so look development happens on stills, not on a full render.
+frames (4.4–6.1 fps) and 659 MB of PNG. One still via `still.mjs` is 1.9 s
+including Chrome and server start (0.65 s each for six in one call), so look
+development happens on stills, not on a full render.
 
 ## 9. Stage 5 — encode plate
 

@@ -333,7 +333,7 @@ Context: GTX 1050 Ti Max-Q 4 GB, Chrome headless + Three.js WebGL2, 1080×1920, 
 | Item | Budget |
 |---|---|
 | Render plate | **414 s measured** for 1,813 frames (4.4–6.1 fps); budget 10–15 minutes on a cold start or a slower GPU |
-| One still (`still.mjs`) | under 1 s |
+| One still (`still.mjs`, 1080×1920) | 1.9 s incl. startup; 0.65 s marginal |
 | Render HyperFrames 60 s | ~2–4 minutes |
 | Encode plate | ~1 minute |
 | Author 3D (Blender → GLB) | seconds–minutes |

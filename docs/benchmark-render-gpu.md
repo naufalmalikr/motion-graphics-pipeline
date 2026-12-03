@@ -32,7 +32,7 @@ audio as the Blender film). Source: `06-output/logs/render-plate.log`,
 | Renderer string | `three` r186 · Chrome 158.0.8127.107 |
 | GPU | GTX 1050 Ti Max-Q, driver 580.196.07 |
 | Platform | Node 26.13.1, Blender 4.5.16 (authoring only), 12 cores |
-| One still (`still.mjs`) | under 1 s |
+| One still (`still.mjs`, 1080×1920) | **1.9 s** incl. Chrome+server start; ~0.65 s each for 6 in one call |
 
 Same film, same narration, retired Blender path:
 
@@ -40,7 +40,7 @@ Same film, same narration, retired Blender path:
 |---|---|---|
 | Plate render | 1687 s | **414 s** |
 | Plate disk | 2.7 GB | **659 MB** |
-| Iteration (one still) | ~45 s build + ~1 s/frame | **< 1 s** |
+| Iteration (one still) | ~45 s build + ~1 s/frame | **1.9 s** (0.65 s marginal) |
 
 Reproduce (do not run during another heavy job):
 
