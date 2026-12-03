@@ -256,6 +256,7 @@ class DocsConsistencyTest(unittest.TestCase):
             text = self._read(ROOT / name)
             with self.subTest(doc=name):
                 self.assertIn("02_render_plate.sh", text)
+                self.assertNotIn("rerender_plate.sh", text)
 
 
 if __name__ == "__main__":

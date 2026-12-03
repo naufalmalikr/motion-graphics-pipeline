@@ -135,6 +135,8 @@ a mesh that already has shape keys.
 
 ## `02-three/parts.json` (produced by `author_kit.write_parts`)
 
+Document *shape* only — the numbers below are illustrative, not a measurement:
+
 ```json
 {
   "schema": 1,
@@ -146,9 +148,9 @@ a mesh that already has shape keys.
   "objects": {
     "Unit_Body": {
       "role": "static",
-      "pivot": [0.0, 0.314, -0.061],
-      "bbox": [[-0.42, 0.0, -0.23], [0.42, 0.63, 0.11]],
-      "anchors": {"indoor": [0.0, 0.32, 0.11], "outdoor": [0.0, 0.32, -0.23]},
+      "pivot": [0.0, 0.5, 0.0],
+      "bbox": [[-1.0, 0.0, -1.0], [1.0, 1.0, 1.0]],
+      "anchors": {"indoor": [0.0, 0.5, 1.0]},
       "morph_targets": [],
       "shape_keys": []
     }

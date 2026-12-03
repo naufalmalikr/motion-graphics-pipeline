@@ -56,7 +56,7 @@ bash ../../scripts/02_render_plate.sh --dry-run
 differ, max channel diff 49**. The PNG size does not change — the drawing buffer
 is `W*SS × H*SS` inside a `W/SS` CSS box. SS=1 is the production default.
 
-`pcFSoftShadowMap` was removed in three r186; the loader (`scripts/three/index.html`) selects `PCFShadowMap` on r186+ and `PCFSoftShadowMap` on older revisions. A software renderer (SwiftShader/llvmpipe) is refused by `scripts/three/probe.mjs`.
+`PCFSoftShadowMap` was removed in three r186; the loader (`scripts/three/index.html`) selects `PCFShadowMap` on r186+ and `PCFSoftShadowMap` on older revisions. A software renderer (SwiftShader/llvmpipe) is refused by `scripts/three/probe.mjs`.
 
 ---
 
