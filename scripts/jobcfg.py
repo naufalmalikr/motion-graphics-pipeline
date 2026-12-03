@@ -27,6 +27,19 @@ stored as a string, not INT/FLOAT: `1` (default) trims pauses to 0.12/0.30 s
 atempo/loudnorm. `run.py` passes this value through to the stage scripts via
 the environment unchanged.
 
+Plate renderer numbers (Three.js / Chrome WebGL2, plan §4.2):
+
+- `PLATE_WIDTH` × `PLATE_HEIGHT` = the exact PNG size the renderer writes
+  (default 1080×1920, i.e. the final vertical format).
+- `SUPERSAMPLE` (SS, ≥ 1) multiplies the pixels Chrome draws without enlarging
+  the PNG: SS=2 raises edge quality, the output file stays `PLATE_WIDTH` ×
+  `PLATE_HEIGHT`. SS=1 is the default.
+- `ANTIALIAS` (0 or 1) toggles MSAA on the composer target.
+
+`AUTHOR` points at the per-production Blender authoring file
+(`02-blender/author.py`): Blender builds the shapes, exports one GLB, and
+stops. It is no longer a scene/render script.
+
 Usage:
 
     python scripts/jobcfg.py --production production/<slug>        # JSON
@@ -61,7 +74,7 @@ from prodpaths import production_root  # noqa: E402
 # This order is also the --shell output order.
 DEFAULTS = {
     "NAME": "production-title",
-    "SCENE": "02-blender/scene.py",
+    "AUTHOR": "02-blender/author.py",
     "OVERLAY": "05-overlay/build.py",
     "FPS": "30",
     "OFFSET": "0.0",
@@ -78,15 +91,28 @@ DEFAULTS = {
     # 1 = create the default music.json (label tick + punchline thump) when
     # that file does not exist yet.
     "SFX_DEFAULT": "1",
-    "SPP": "16",
+    # Plate renderer (Three.js): exact PNG size, supersampling, MSAA.
+    "PLATE_WIDTH": "1080",
+    "PLATE_HEIGHT": "1920",
+    "SUPERSAMPLE": "1",
+    "ANTIALIAS": "1",
 }
 
 JOB_KEYS = list(DEFAULTS)
 
+# DEPRECATED, temporary: `scripts/scene_kit.py` (the retired Blender renderer,
+# deleted in plan Phase 5) still reads `cfg["SPP"]`. SPP is no longer a
+# job.env key — Chrome/Three.js uses SUPERSAMPLE/ANTIALIAS instead — and it is
+# deliberately NOT in DEFAULTS/JOB_KEYS, so it is never exported to the stage
+# scripts or parsed from job.env. This one value only keeps the deprecated
+# module importable until Phase 5 removes it.
+LEGACY_SCENE_KIT_SAMPLES = 16
+
 # Values that must become numbers (not strings) in JSON.
 INT_KEYS = {
     "FPS", "CAPTION_MAX_WORDS", "CAPTION_MAX_CHARS",
-    "CAPTION_BOTTOM", "SPP",
+    "CAPTION_BOTTOM", "PLATE_WIDTH", "PLATE_HEIGHT",
+    "SUPERSAMPLE", "ANTIALIAS",
 }
 FLOAT_KEYS = {"OFFSET", "TAIL", "TARGET_DUR"}
 
@@ -162,6 +188,32 @@ def _to_float(key: str, raw: str) -> float:
         sys.exit(f"ERROR: {key}={raw!r} is not a number.")
 
 
+def _validate_plate(cfg: dict) -> None:
+    """Reject plate numbers that cannot produce a sane frame.
+
+    Chrome screenshots `PLATE_WIDTH/SS` × `PLATE_HEIGHT/SS` CSS pixels at
+    `deviceScaleFactor = SS`, so SS=0 would divide by zero and a fractional
+    AA switch is meaningless. Fail with the offending key and value instead of
+    silently clamping (a render is 60–90 minutes; a typo must not survive it).
+    """
+    for key in ("PLATE_WIDTH", "PLATE_HEIGHT"):
+        if cfg[key] <= 0:
+            raise ValueError(
+                f"ERROR: {key}={cfg[key]} must be positive "
+                "(the plate is the exact PNG size in pixels)."
+            )
+    if cfg["SUPERSAMPLE"] < 1:
+        raise ValueError(
+            f"ERROR: SUPERSAMPLE={cfg['SUPERSAMPLE']} must be >= 1 "
+            "(SS=1 renders 1× the PNG size; SS=2 raises edge quality)."
+        )
+    if cfg["ANTIALIAS"] not in (0, 1):
+        raise ValueError(
+            f"ERROR: ANTIALIAS={cfg['ANTIALIAS']} must be 0 or 1 "
+            "(MSAA on the composer target)."
+        )
+
+
 @contextlib.contextmanager
 def _production_active(production: Path):
     """Temporarily force production_root() so importing align_captions is safe.
@@ -222,6 +274,7 @@ def load(production: Path | None = None) -> dict:
             cfg[key] = _to_float(key, raw)
         else:
             cfg[key] = raw
+    _validate_plate(cfg)
 
     words_dur, words_info = _duration_words(root / "04-audio" / "words.json")
     if words_dur is None:
@@ -233,6 +286,8 @@ def load(production: Path | None = None) -> dict:
     cfg["FRAMES"] = int(round(dur * cfg["FPS"]))
     cfg["RENDER_FRAMES"] = cfg["FRAMES"] + 1
     cfg["words"] = words_info
+    # Compatibility only for the retired Blender kit (see LEGACY_* above).
+    cfg.setdefault("SPP", LEGACY_SCENE_KIT_SAMPLES)
     return cfg
 
 

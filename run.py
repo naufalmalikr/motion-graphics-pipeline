@@ -17,7 +17,7 @@ Usage:
     python run.py <slug> --skip-check-storyboard # skip storyboard check (Gate 0)
     python run.py <slug> --skip-qa           # skip frame QA before encoding
     python run.py <slug> --skip-check-labels  # skip the labels.json check
-    python run.py <slug> --skip-qa-scene     # skip scene QA (Gate 2)
+    python run.py <slug> --skip-qa-scene     # skip Gate 2 (qa_three) after stage 3
     python run.py <slug> --only 4 --range 100-200   # render part of the frames
     python run.py <slug> --tts-engine edge   # fallback engine
     python run.py <slug> --pause 2,3,6,8     # stop at the checkpoints
@@ -27,8 +27,8 @@ Usage:
 Stages:
     1  research & narration  (manual / LLM — not automated)
     2  voice + align         python 04_tts_align.py
-    3  3D model              blender 02-blender/scene.py
-    4  render plate          blender -a
+    3  author 3D & GLB       blender 02-blender/author.py
+    4  render plate          scripts/02_render_plate.sh (Chrome + Three.js)
     5  encode plate          ffmpeg
     6  build overlay         python 05-overlay/build.py
     7  render final          hyperframes render
@@ -36,6 +36,11 @@ Stages:
 
 Audio deliberately runs BEFORE the 3D render. That way the plate length
 follows the narration duration automatically, so there is no freeze at the end.
+
+Blender only authors geometry (one GLB + `02-three/parts.json`); it never
+renders. The plate is rendered by Chrome headless + Three.js WebGL2, from
+`02-three/{index.html,scene.js,shots/*.js}` and `02-three/timeline.json`
+(derived from `words.json` by `scripts/three_timeline.py`).
 """
 
 import argparse
@@ -78,10 +83,13 @@ BUILTIN_CHECKLIST = {
         "- [ ] words.json word count matches the narration.",
     ],
     3: [
-        "- [ ] Open 02-blender/preview.png and 3–5 stills.",
+        "- [ ] Open 06-output/qa/preview/contact-sheet.jpg and 3–5 stills.",
         "- [ ] Composition and camera are right; nothing is cropped.",
-        "- [ ] Labels stay out of the top 10% / bottom 20%.",
-        "- [ ] qa_scene.py has been run (when available).",
+        "- [ ] Labels stay out of the top 10% / bottom 20% (safe area).",
+        "- [ ] Seam: frame 1 vs guard N+1 equal, velocity continuous.",
+        "- [ ] check_parts.py and qa_three.py have been run (no critical).",
+        "- [ ] Camera travel, jumps, flash peaks, HUD children are "
+        "human-checked.",
     ],
     4: [
         "- [ ] Check 3–5 frames in 03-plate/f_*.png.",
@@ -658,23 +666,53 @@ def check_production_brand(production: Path) -> None:
 
 
 def prepare_production_models(production: Path) -> None:
-    """Download open-source 3D models before the Blender scene runs."""
+    """Download open-source 3D models before the Blender authoring runs."""
     try:
         prepare_model_3d(production)
     except ModelError as err:
         sys.exit(f"ERROR: model 3D: {err}")
 
 
+def node_module(name: str) -> Path | None:
+    """Locate a node dependency installed at the repo root, or None.
+
+    Checks the package manifest rather than the directory: an empty folder
+    left by a failed install is not a usable dependency.
+    """
+    path = ROOT / "node_modules" / name
+    if (path / "package.json").is_file():
+        return path
+    return None
+
+
+def node_dependency_problems() -> list[str]:
+    """One problem line per missing node dependency (npm install hint)."""
+    missing = [name for name in ("three", "puppeteer-core")
+               if node_module(name) is None]
+    if not missing:
+        return []
+    return [
+        "  - node_modules/" + ", node_modules/".join(missing)
+        + " is missing (run `npm install` at the repo root; the plate "
+        "renderer imports three and drives Chrome through puppeteer-core)"
+    ]
+
+
+def chrome_binary() -> str | None:
+    """Chrome/Chromium executable for the WebGL plate renderer."""
+    return shutil.which("google-chrome") or shutil.which("chromium")
+
+
 def check_prerequisites(production: Path, order: list[int],
                   skip_tts: bool,
-                  scene_rel: str = "02-blender/scene.py",
+                  author_rel: str = "02-blender/author.py",
                   overlay_rel: str = "05-overlay/build.py") -> None:
     """Ensure the input files & tools required by the selected stages exist."""
     narration = production / "01-research" / "narration.txt"
     narration_raw = production / "04-audio" / "narration.wav"
     narration_clean = production / "04-audio" / "narration-clean.wav"
     words_json = production / "04-audio" / "words.json"
-    scene_blend = production / "02-blender" / "scene.blend"
+    three = production / "02-three"
     plate_mp4 = production / "05-overlay" / "assets" / "plate.mp4"
     index_html = production / "05-overlay" / "index.html"
     film_silent = production / "06-output" / "film-silent.mp4"
@@ -699,10 +737,14 @@ def check_prerequisites(production: Path, order: list[int],
     if needs(3):
         if not shutil.which("blender"):
             problem.append("  - blender is not on PATH")
-        if not (production / scene_rel).is_file():
+        if not (production / author_rel).is_file():
             problem.append(
-                f"  - {production / scene_rel} (a per-production scene is required)"
+                f"  - {production / author_rel} "
+                "(a per-production authoring file is required)"
             )
+        if not shutil.which("node"):
+            problem.append("  - node is not on PATH")
+        problem.extend(node_dependency_problems())
         if not words_json.exists() and not narration_clean.exists():
             warning.append(
                 "  - No narration yet: the plate duration uses TARGET_DUR from "
@@ -711,13 +753,29 @@ def check_prerequisites(production: Path, order: list[int],
             )
 
     if needs(4):
-        if not shutil.which("blender"):
-            problem.append("  - blender is not on PATH")
-        if not scene_blend.exists() and not needs(3):
+        if not shutil.which("node"):
+            problem.append("  - node is not on PATH")
+        if not chrome_binary():
             problem.append(
-                f"  - {scene_blend} (run stage 3 / "
-                f"blender -b --python {scene_rel}, from the production folder)"
+                "  - google-chrome (or chromium) is not on PATH; the plate "
+                "renderer is Chrome headless + WebGL2"
             )
+        problem.extend(node_dependency_problems())
+        for rel in ("index.html", "scene.js", "beats.json"):
+            path = three / rel
+            if not path.is_file():
+                problem.append(
+                    f"  - {path} (02-three needs the shared loader, the shot "
+                    "registry, and beats.json)"
+                )
+        if not needs(3):
+            for rel in ("assets/scene.glb", "parts.json", "timeline.json"):
+                path = three / rel
+                if not path.is_file():
+                    problem.append(
+                        f"  - {path} (run stage 3: blender -b --python "
+                        f"02-blender/author.py, then three_timeline.py)"
+                    )
 
     if needs(6):
         if not (production / overlay_rel).is_file():
@@ -946,11 +1004,51 @@ def check_overlay_labels(production: Path, py: str) -> None:
         sys.exit(result.returncode)
 
 
-def check_qa_scene(production: Path, py: str, strict: bool) -> None:
-    """Gate 2: scene QA + preview ladder after stage 3."""
-    script = SCRIPTS / "qa_scene.py"
+def run_three_contract(production: Path, py: str, *,
+                       timeline_check: bool) -> None:
+    """Run the hard 02-three contracts: parts.json ↔ GLB, then the timeline.
+
+    These are not warnings. A missing/renamed part or a timeline that does not
+    match `words.json`/`beats.json` renders the wrong film for 60–90 minutes,
+    so the pipeline stops here. Used after stage 3 (writes timeline.json) and
+    again before stage 4 alone (`--check`, so a stale file cannot render).
+    """
+    steps = [
+        ("PART CONTRACT: parts.json ↔ GLB", [
+            py, str(SCRIPTS / "check_parts.py"),
+            "--production", str(production),
+        ]),
+        ("TIMELINE CONTRACT: words.json + beats.json → timeline.json", [
+            py, str(SCRIPTS / "three_timeline.py"),
+            "--production", str(production),
+            *(["--check"] if timeline_check else []),
+        ]),
+    ]
+    for title, cmd in steps:
+        print("")
+        print("=" * 64)
+        print(f"  {title}")
+        print("=" * 64)
+        result = subprocess.run(cmd, cwd=ROOT)
+        if result.returncode != 0:
+            print("")
+            print(f"❌ {title.split(':')[0]} failed (exit {result.returncode}).")
+            print("   This is a hard contract failure, not a warning: fix the "
+                  "authoring file / beats.json / words.json and rerun stage 3.")
+            sys.exit(result.returncode)
+
+
+def check_qa_three(production: Path, py: str, strict: bool) -> None:
+    """Gate 2: renderer stills + part/timeline contracts after stage 3.
+
+    `qa_three.py` renders real stills through Chrome + Three.js and checks
+    near-black frames, still size, and the colour grid. Camera travel, camera
+    jumps, flash peaks, and HUD children are no longer analysed by a tool:
+    they are checked by a human opening the contact sheet.
+    """
+    script = SCRIPTS / "qa_three.py"
     if not script.exists():
-        print("⚠️  scripts/qa_scene.py is missing; Gate 2 skipped.")
+        print("⚠️  scripts/qa_three.py is missing; Gate 2 skipped.")
         return
 
     cmd = [py, str(script), "--production", str(production)]
@@ -959,25 +1057,18 @@ def check_qa_scene(production: Path, py: str, strict: bool) -> None:
 
     print("")
     print("=" * 64)
-    print("  GATE 2: scene QA + preview (before the expensive render)")
+    print("  GATE 2: WebGL stills + QA (before the expensive render)")
     print("=" * 64)
 
     result = subprocess.run(cmd, cwd=ROOT)
     if result.returncode == 2:
-        print("⚠️  Scene QA unavailable (blender failed/missing). "
-              "Gate 2 must be checked by a human; do not treat it as passed.")
+        print("⚠️  Gate 2 could not be evaluated (still.mjs/Chrome failed). "
+              "A human must check the stills; do not treat it as passed.")
         return
     if result.returncode != 0:
-        print("❌ Gate 2 failed: critical scene defect. "
-              "Fix the scene, or use --skip-qa-scene.")
+        print("❌ Gate 2 failed: critical still defect. "
+              "Fix 02-three/, or use --skip-qa-scene.")
         sys.exit(result.returncode)
-
-    preview = SCRIPTS / "preview_cues.py"
-    if preview.exists():
-        subprocess.run(
-            [py, str(preview), "--production", str(production)],
-            cwd=ROOT,
-        )
 
 
 def main():
@@ -1027,11 +1118,12 @@ def main():
     )
     parser.add_argument(
         "--skip-qa-scene", action="store_true",
-        help="skip scene QA + preview after stage 3 (Gate 2)",
+        help="skip Gate 2 (qa_three WebGL stills + part/timeline contracts) "
+             "after stage 3",
     )
     parser.add_argument(
         "--strict-qa-scene", action="store_true",
-        help="treat a scene QA warning as a failure",
+        help="treat a qa_three advisory warning as a failure",
     )
     parser.add_argument(
         "--range", dest="frame_range", metavar="A-B", default=None,
@@ -1083,12 +1175,12 @@ def main():
     production = select_production(args)
     slug = production.name
 
-    # Read job.env before any stage runs. SCENE/OVERLAY must point to
+    # Read job.env before any stage runs. AUTHOR/OVERLAY must point to
     # per-production files; there is no fallback content.
     cfg = load_jobcfg(production)
-    scene_rel = cfg["SCENE"]
+    author_rel = cfg["AUTHOR"]
     overlay_rel = cfg["OVERLAY"]
-    scene_file = production / scene_rel
+    author_file = production / author_rel
     overlay_file = production / overlay_rel
 
     if args.only:
@@ -1113,7 +1205,7 @@ def main():
     try:
         ensure_overlay_assets(production)
         check_prerequisites(production, order, args.skip_tts,
-                      scene_rel=scene_rel, overlay_rel=overlay_rel)
+                      author_rel=author_rel, overlay_rel=overlay_rel)
         if str(cfg.get("BRAND_GUARD", "1")) == "1":
             check_production_brand(production)
 
@@ -1156,10 +1248,10 @@ def main():
 
         stage = {
             2: ("Voice + alignment", tts_cmd),
-            3: ("3D model", [
-                "blender", "-b", "--python", str(scene_file),
+            3: ("Author 3D & export GLB", [
+                "blender", "-b", "--python", str(author_file),
             ]),
-            4: ("Render plate", [
+            4: ("Render plate (WebGL)", [
                 "bash", str(SCRIPTS / "02_render_plate.sh"),
                 "--resume", "--force",
             ]),
@@ -1177,6 +1269,8 @@ def main():
             stage[4][1].extend(["--range", args.frame_range])
 
         (production / "02-blender").mkdir(exist_ok=True)
+        # Stage 3 writes the GLB + parts.json here; the loader/shots live here.
+        (production / "02-three").mkdir(exist_ok=True)
 
         env = os.environ.copy()
         env["MGP_PRODUCTION"] = str(production)
@@ -1216,12 +1310,19 @@ def main():
                 check_overlay_labels(production, py)
             name, cmd = stage[number]
             cwd = production / "05-overlay" if number == 7 else production
+            if number == 4 and 3 not in order:
+                # A stale or missing contract must never start a long render.
+                run_three_contract(production, py, timeline_check=True)
             note = run(number, name, cmd, cwd=cwd, env=env,
                                recording=recording)
             if number == 2:
                 prepare_default_sfx(production, cfg)
-            if number == 3 and not args.skip_qa_scene:
-                check_qa_scene(production, py, args.strict_qa_scene)
+            if number == 3:
+                # Hard contracts first (parts ↔ GLB, then timeline), then
+                # Gate 2 stills. --skip-qa-scene only skips the stills.
+                run_three_contract(production, py, timeline_check=False)
+                if not args.skip_qa_scene:
+                    check_qa_three(production, py, args.strict_qa_scene)
             if number in list_pause:
                 wait_at_checkpoint(
                     number, name, production, recording,

@@ -1,36 +1,46 @@
 #!/usr/bin/env bash
-# 02_render_plate.sh — render plate frames from scene.blend
+# 02_render_plate.sh — render plate frames with Chrome headless + Three.js
 #
 # Usage (from the production folder):
 #   bash ../../scripts/02_render_plate.sh                  # full render
 #   bash ../../scripts/02_render_plate.sh --resume         # continue an interrupted render
 #   bash ../../scripts/02_render_plate.sh --range 6-6      # render one range only
-#   bash ../../scripts/02_render_plate.sh --dry-run ...    # print the plan, do not render
+#   bash ../../scripts/02_render_plate.sh --dry-run        # print the plan, do not render
 #
 # Options:
 #   --resume      Skip frames that already exist, ONLY when the manifest matches:
-#                 sha256 of scene.blend + frame count + fps + samples equal, and
-#                 the plate is not marked partial. No manifest = full render
-#                 (with a warning).
-#   --range A-B   Render only frames A–B. Earlier frames in that range are moved
-#                 to 03-plate.old/<timestamp>/ before rendering (not deleted).
-#   --dry-run     Print the plan: frames rendered, archive, manifest contents.
-#                 It does not move frames, does not render, does not write the
-#                 manifest. Scene metadata is still read through Blender.
-#   --force       Allow a non-interactive full render when the scene hash
-#                 changed, and allow --clean-old. Without this, a hash change on
+#                 scene hash + frame count + fps + supersample equal, and the
+#                 plate is not marked partial. No manifest = full render.
+#   --range A-B   Render only frames A–B. Frames already in that range are
+#                 archived to 03-plate.old/<utc>/ first (not deleted). The
+#                 result is marked partial; run check_loop.py afterwards.
+#   --dry-run     Print the plan: frames, size, disk, renderer, archive plan,
+#                 manifest keys. It does not launch Chrome or write frames.
+#   --force       Allow a non-interactive full render when the manifest does
+#                 not match, and allow --clean-old. Without this, a mismatch on
 #                 a TTY asks for confirmation; on a non-TTY the script stops.
 #   --clean-old   Delete the previous frames instead of archiving. Only valid
 #                 together with --force.
 #   -h, --help    Help.
 #
-# Manifest: 03-plate/manifest.json (written atomically), containing:
-#   scene_sha256, frames, fps, samples, first, last, started_at, finished_at,
-#   blender, mode ("full" | "range" | "resume"), partial, ranges.
-#   partial=true means a mixed plate (some frames from the previous scene), so a
-#   later --resume must not skip frames.
+# The actual rendering is delegated to `scripts/three/render.mjs` (one Chrome
+# page, one screenshot per frame). This script owns the operational concerns:
+# GPU preflight, the static server, the archive decision, and a readable log.
 #
-# Output: 03-plate/f_0001.png, f_0002.png, ...
+# Manifest: 03-plate/manifest.json (written by render.mjs, atomically):
+#   scene_sha256, frames, video_frames, guard_frame, fps, samples (supersample),
+#   antialias, first, last, renderer: "three", three, chrome, gpu, mode,
+#   partial, ranges, started_at, finished_at, width, height.
+#   partial=true means frames from two different scenes are mixed, so a later
+#   --resume must not skip them and the encoder must not run.
+#
+# The scene hash is computed by `render.mjs` (`--dry-run` for the comparison,
+# a real render for the manifest), so there is exactly one implementation and
+# it cannot drift from `--resume`. The shell reads the hash back from that
+# dry-run and compares it with the manifest's `scene_sha256`; it never walks
+# the scene files itself.
+#
+# Output: 03-plate/f_0001.png, f_0002.png, …
 
 set -euo pipefail
 
@@ -38,6 +48,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
 
+REPO="$SCRIPT_DIR/.."
 PY="$SCRIPT_DIR/../.venv/bin/python"
 [[ -x "$PY" ]] || PY="${PYTHON:-python3}"
 
@@ -48,7 +59,7 @@ DRY_RUN=0
 RANGES=()
 
 usage() {
-  sed -n '2,37p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,43p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [[ $# -gt 0 ]]; do
@@ -68,7 +79,7 @@ done
 
 if [[ ${#RANGES[@]} -gt 1 ]]; then
   echo "ERROR: only one --range per invocation." >&2
-  echo "For several ranges at once use: bash ../../scripts/rerender_plate.sh --range A-B --range C-D" >&2
+  echo "Run the script again for another range; each run marks the plate partial." >&2
   exit 1
 fi
 if [[ ${#RANGES[@]} -eq 1 && $RESUME -eq 1 ]]; then
@@ -92,54 +103,44 @@ if [[ ${#RANGES[@]} -eq 1 ]]; then
 fi
 
 ROOT="$(production_root)"
-BLEND="$ROOT/02-blender/scene.blend"
+SCENE_DIR="$ROOT/02-three"
 OUT_DIR="$ROOT/03-plate"
 MANIFEST="$OUT_DIR/manifest.json"
 ARCHIVE_ROOT="$ROOT/03-plate.old"
+LOG_DIR="$ROOT/06-output/logs"
+SERVER_LOG="$LOG_DIR/server.log"
 
-if [[ ! -f "$BLEND" ]]; then
-  if (( DRY_RUN )); then
-    echo "⚠️  $BLEND is missing — dry-run continues without scene metadata." >&2
-  else
-    echo "ERROR: $BLEND is missing." >&2
-    echo "Run first: blender -b --python 02-blender/scene.py" >&2
+for key in FPS FRAMES RENDER_FRAMES PLATE_WIDTH PLATE_HEIGHT SUPERSAMPLE ANTIALIAS; do
+  eval "$key=\$("$PY" "$SCRIPT_DIR/jobcfg.py" --production "$ROOT" --key "$key")"
+done
+
+for f in "$SCENE_DIR/index.html" "$SCENE_DIR/scene.js" "$SCENE_DIR/timeline.json" \
+         "$SCENE_DIR/parts.json"; do
+  if [[ ! -f "$f" ]]; then
+    echo "ERROR: $f is missing." >&2
+    echo "       Run stage 3 first: blender -b --python 02-blender/author.py" >&2
+    echo "       then: .venv/bin/python scripts/three_timeline.py --production \"$ROOT\"" >&2
     exit 1
   fi
+done
+if [[ ! -f "$SCENE_DIR/assets/scene.glb" ]]; then
+  echo "ERROR: $SCENE_DIR/assets/scene.glb is missing (Blender export)." >&2
+  exit 1
 fi
 
-mkdir -p "$OUT_DIR"
-MANIFEST_TMP="$MANIFEST.tmp.$$"
-cleanup() { rm -f "$MANIFEST_TMP"; }
-trap cleanup EXIT
+mkdir -p "$OUT_DIR" "$LOG_DIR"
 
 now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
-scene_sha() {
-  if [[ -f "$BLEND" ]]; then
-    sha256sum "$BLEND" | awk '{print $1}'
+human_bytes() {
+  local n=$1
+  if (( n >= 1000000000 )); then
+    awk -v n="$n" 'BEGIN { printf "%.2f GB", n/1e9 }'
+  elif (( n >= 1000000 )); then
+    awk -v n="$n" 'BEGIN { printf "%.1f MB", n/1e6 }'
   else
-    echo ""
+    awk -v n="$n" 'BEGIN { printf "%.0f kB", n/1e3 }'
   fi
-}
-
-blender_version() {
-  if command -v blender >/dev/null 2>&1; then
-    blender --version 2>/dev/null | head -n 1 || true
-  fi
-}
-
-# Read first/last/fps/samples from scene.blend with a single Blender load.
-# Returns 1 when the metadata cannot be read.
-detect_meta() {
-  command -v blender >/dev/null 2>&1 || return 1
-  [[ -f "$BLEND" ]] || return 1
-  local raw
-  raw=$(blender -b "$BLEND" --python-expr \
-    'import bpy; s=bpy.context.scene; print("MGP_META", s.frame_start, s.frame_end, s.render.fps, getattr(s.eevee, "taa_render_samples", 0))' \
-    2>/dev/null | awk '/^MGP_META /{print $2, $3, $4, $5}' | tail -n 1) || true
-  [[ -n "$raw" ]] || return 1
-  read -r META_FIRST META_LAST META_FPS META_SAMPLES <<<"$raw"
-  [[ "$META_FIRST" =~ ^[0-9]+$ && "$META_LAST" =~ ^[0-9]+$ ]] || return 1
 }
 
 manifest_get() {
@@ -164,21 +165,17 @@ else:
 PY
 }
 
-# The manifest matches when hash, frame count, fps, and samples are equal and
-# the plate is not marked mixed.
 manifest_matches() {
   [[ -f "$MANIFEST" ]] || return 1
-  local mh mf mfp ms mp
-  mh=$(manifest_get scene_sha256 || true)
-  mf=$(manifest_get frames || true)
-  mfp=$(manifest_get fps || true)
-  ms=$(manifest_get samples || true)
-  mp=$(manifest_get partial || true)
-  [[ "$mh" == "$SCENE_SHA" ]] || return 1
-  [[ "$mf" == "$FRAMES" ]] || return 1
-  [[ "$mfp" == "$FPS" ]] || return 1
-  [[ "$ms" == "$SAMPLES" ]] || return 1
-  [[ "$mp" != "true" ]] || return 1
+  [[ "$(manifest_get renderer || true)" == "three" ]] || return 1
+  [[ "$(manifest_get frames || true)" == "$RENDER_FRAMES" ]] || return 1
+  [[ "$(manifest_get fps || true)" == "$FPS" ]] || return 1
+  [[ "$(manifest_get samples || true)" == "$SUPERSAMPLE" ]] || return 1
+  [[ "$(manifest_get partial || true)" != "true" ]] || return 1
+  # The hash must be identical to what render.mjs writes, otherwise the shell
+  # would hand --resume a plate it is about to reject.
+  [[ -n "$SCENE_SHA" ]] || return 1
+  [[ "$(manifest_get scene_sha256 || true)" == "$SCENE_SHA" ]] || return 1
   return 0
 }
 
@@ -200,7 +197,8 @@ next_archive_dir() {
 }
 
 # Move (not delete) frames in range a–b to a new archive folder.
-# a=0,b=999999999 means every frame.
+# a=0,b=999999999 means every frame. Frames are MOVED, never copied, so a
+# 2.7 GB plate does not need a second 2.7 GB while archiving.
 archive_range() {
   local a=$1 b=$2 dest moved=0 f name num
   dest=$(next_archive_dir)
@@ -222,7 +220,10 @@ archive_range() {
   done
   if (( moved > 0 )); then
     echo "→ $moved previous frames archived to $dest/"
+  else
+    rmdir "$dest" 2>/dev/null || true
   fi
+  ARCHIVE_DEST="$dest"
 }
 
 delete_range() {
@@ -266,158 +267,269 @@ confirm_or_die() {
   exit 1
 }
 
-write_manifest() {
-  local mode=$1 partial=$2 started=$3 ranges_json=${4:-"[]"}
-  local finished
-  finished=$(now_iso)
-  local ver
-  ver=$(blender_version)
-  ver=${ver//\"/}
+# ---------------------------------------------------------------
+# Preflight: a software renderer must fail here, not after an hour
+# ---------------------------------------------------------------
+preflight() {
+  if ! command -v node >/dev/null 2>&1; then
+    echo "ERROR: node is not on PATH (the plate renderer runs scripts/three/render.mjs)." >&2
+    exit 1
+  fi
   if (( DRY_RUN )); then
-    echo "  [dry-run] write $MANIFEST:"
-    echo "    scene_sha256=$SCENE_SHA frames=$FRAMES fps=$FPS samples=$SAMPLES"
-    echo "    first=$FIRST last=$LAST video=$((FRAMES - 1)) guard=$LAST mode=$mode partial=$partial"
+    echo "  [dry-run] preflight skipped (probe.mjs launches Chrome)"
     return 0
   fi
-  cat >"$MANIFEST_TMP" <<JSON
-{
-  "scene_sha256": "$SCENE_SHA",
-  "frames": $FRAMES,
-  "video_frames": $((FRAMES - 1)),
-  "guard_frame": $LAST,
-  "fps": $FPS,
-  "samples": $SAMPLES,
-  "first": $FIRST,
-  "last": $LAST,
-  "started_at": "$started",
-  "finished_at": "$finished",
-  "blender": "$ver",
-  "mode": "$mode",
-  "partial": $partial,
-  "ranges": $ranges_json
-}
-JSON
-  mv -f "$MANIFEST_TMP" "$MANIFEST"
-  echo "→ Manifest: $MANIFEST"
-}
 
-render_full() {
-  local started=$1
-  echo "→ Render every frame ($FIRST–$LAST, ${FRAMES} frames, ${FPS}fps, ${SAMPLES} samples)"
-  if (( ! DRY_RUN )); then
-    blender -b "$BLEND" -o "$OUT_DIR/f_####" -F PNG --enable-autoexec -a
-  else
-    echo "  [dry-run] blender -b scene.blend -o 03-plate/f_#### -F PNG -a"
+  echo "→ Preflight: Chrome + WebGL2 GPU"
+  local probe_args=()
+  [[ -n "${CHROME:-}" ]] && probe_args+=(--chrome "$CHROME")
+  if ! node "$SCRIPT_DIR/three/probe.mjs" "${probe_args[@]}"; then
+    echo "" >&2
+    echo "❌ Preflight failed: Chrome fell back to a SOFTWARE renderer." >&2
+    echo "   SwiftShader/llvmpipe renders 10–50× slower than the GPU (a" >&2
+    echo "   60–90 minute film becomes many hours), so this render is refused." >&2
+    echo "   Fix the GPU/driver or the Chrome flags (--use-angle=gl-egl), then" >&2
+    echo "   run: node scripts/three/probe.mjs" >&2
+    exit 1
   fi
-  write_manifest "full" "false" "$started"
-}
-
-render_one_range() {
-  local a=$1 b=$2 started=$3
-  echo "→ Render frames $a–$b"
-  if (( ! DRY_RUN )); then
-    blender -b "$BLEND" -o "$OUT_DIR/f_####" -F PNG --enable-autoexec -s "$a" -e "$b" -a
-  else
-    echo "  [dry-run] blender -b scene.blend -o 03-plate/f_#### -F PNG -s $a -e $b -a"
-  fi
-  echo "  (manifest written after the render finishes)"
 }
 
 # ---------------------------------------------------------------
-# Scene metadata
+# Server: reuse only OUR loader, never a stale POC on the same port
 # ---------------------------------------------------------------
-SCENE_SHA=$(scene_sha)
-FIRST=1
-LAST=0
-FPS=30
-SAMPLES=0
+SERVER_PID=""
+PORT=""
+STARTED_SERVER=0
 
-if detect_meta; then
-  FIRST=$META_FIRST
-  LAST=$META_LAST
-  FPS=$META_FPS
-  SAMPLES=$META_SAMPLES
-elif [[ -f "$MANIFEST" ]]; then
-  FIRST=$(manifest_get first || echo 1)
-  LAST=$(manifest_get last || echo 0)
-  FPS=$(manifest_get fps || echo 30)
-  SAMPLES=$(manifest_get samples || echo 0)
-  echo "⚠️  Scene metadata unreadable; using the old manifest values." >&2
-else
-  echo "⚠️  Scene metadata unreadable (blender/scene.blend unavailable)." >&2
-  echo "    The frame/fps/samples values in the manifest will be 0/30/0." >&2
-fi
+stop_server() {
+  if (( STARTED_SERVER )) && [[ -n "$SERVER_PID" ]] \
+     && kill -0 "$SERVER_PID" 2>/dev/null; then
+    kill "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" 2>/dev/null || true
+    echo "→ Server stopped (pid $SERVER_PID)"
+  fi
+}
+trap 'stop_server' EXIT
 
-if ! [[ "$FIRST" =~ ^[0-9]+$ && "$LAST" =~ ^[0-9]+$ && "$FPS" =~ ^[0-9]+$ ]]; then
-  echo "ERROR: invalid scene metadata (first=$FIRST last=$LAST fps=$FPS)." >&2
+server_ok() {
+  local port=$1
+  node "$SCRIPT_DIR/three/server.mjs" --check --port "$port" >/dev/null 2>&1 || return 1
+  # A server can answer on the port and still be a different project (a stale
+  # POC). The shared loader has a stable sentence in its header; require it.
+  curl -sf "http://127.0.0.1:$port/scripts/three/index.html" 2>/dev/null \
+    | grep -qi "thin plate loader"
+}
+
+port_answers() {
+  local port=$1
+  if command -v timeout >/dev/null 2>&1 && command -v bash >/dev/null 2>&1; then
+    timeout 1 bash -c "exec 3<>/dev/tcp/127.0.0.1/$port" 2>/dev/null
+    return $?
+  fi
+  # No timeout available: fall back to the server check (may miss a foreign
+  # HTTP service, but never hangs).
+  node "$SCRIPT_DIR/three/server.mjs" --check --port "$port" >/dev/null 2>&1
+}
+
+find_port() {
+  local candidate base=${PORT:-8787}
+  (( base < 1 || base > 65535 )) && base=8787
+  for candidate in $(seq "$base" $((base + 10))); do
+    if (( candidate > 65535 )); then
+      break
+    fi
+    if server_ok "$candidate"; then
+      PORT=$candidate
+      echo "→ Reusing the server already on port $PORT (this repo's loader)"
+      return 0
+    fi
+    # Anything that accepts a connection but is not our loader is somebody
+    # else's server (a stale POC, an API proxy). Never share its port.
+    if port_answers "$candidate"; then
+      echo "⚠️  Port $candidate is answered by a server that is not this repo's loader; trying $((candidate + 1))" >&2
+      continue
+    fi
+    PORT=$candidate
+    return 0
+  done
+  echo "ERROR: no free port in ${base}–$((base + 10)); set PORT to a free port." >&2
   exit 1
-fi
-FRAMES=$((LAST - FIRST + 1))
-(( FRAMES > 0 )) || FRAMES=0
+}
+
+
+start_server() {
+  if (( DRY_RUN )); then
+    echo "  [dry-run] server would listen on port ${PORT:-8787} (not started)"
+    PORT="${PORT:-8787}"
+    return 0
+  fi
+  find_port
+  echo "→ Server: http://127.0.0.1:$PORT (log: ${SERVER_LOG#"$ROOT"/})"
+  node "$SCRIPT_DIR/three/server.mjs" --port "$PORT" >>"$SERVER_LOG" 2>&1 &
+  SERVER_PID=$!
+  STARTED_SERVER=1
+
+  local wait_s=0
+  while (( wait_s < 50 )); do
+    if server_ok "$PORT"; then
+      return 0
+    fi
+    if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+      echo "ERROR: server.mjs exited at startup; see $SERVER_LOG" >&2
+      tail -n 20 "$SERVER_LOG" >&2 || true
+      exit 1
+    fi
+    sleep 0.1
+    wait_s=$((wait_s + 1))
+  done
+  echo "ERROR: server on port $PORT did not answer within 5 s; see $SERVER_LOG" >&2
+  exit 1
+}
+
+# ---------------------------------------------------------------
+# Render plan
+# ---------------------------------------------------------------
+# One invocation definition for every mode: the numbers always come from
+# jobcfg, and extras (--resume / --range) are appended per mode.
+render_three() {
+  node "$SCRIPT_DIR/three/render.mjs" \
+    --scene "$SCENE_DIR" --out "$OUT_DIR" \
+    --first 1 --last "$RENDER_FRAMES" --fps "$FPS" \
+    --width "$PLATE_WIDTH" --height "$PLATE_HEIGHT" \
+    --supersample "$SUPERSAMPLE" --antialias "$ANTIALIAS" \
+    --port "$PORT" "$@"
+}
 
 EXISTING=$(count_existing)
-echo "→ Scene: ${FRAMES} frames (${FIRST}–${LAST}), ${FPS}fps, ${SAMPLES} samples"
-echo "   sha256: ${SCENE_SHA:-'(none)'}"
-echo "   frames in 03-plate: $EXISTING"
+PLANNED_FRAMES=$RENDER_FRAMES
+if [[ -n "$RANGE_A" ]]; then
+  PLANNED_FRAMES=$((RANGE_B - RANGE_A + 1))
+fi
+EST_BYTES=$((PLANNED_FRAMES * PLATE_WIDTH * PLATE_HEIGHT * 3))
+
+# Scene hash: `render.mjs --dry-run` computes it with the exact same function
+# it uses for the manifest and for --resume, so the shell never re-implements
+# the walk. It launches no Chrome and writes nothing. If it fails, leave the
+# hash empty so manifest_matches() reports a mismatch instead of guessing.
+SCENE_SHA=""
+if (( ! DRY_RUN )); then
+  SCENE_SHA=$(node "$SCRIPT_DIR/three/render.mjs" \
+    --scene "$SCENE_DIR" --out "$OUT_DIR" \
+    --first 1 --last "$RENDER_FRAMES" --fps "$FPS" \
+    --width "$PLATE_WIDTH" --height "$PLATE_HEIGHT" \
+    --supersample "$SUPERSAMPLE" --antialias "$ANTIALIAS" \
+    --port "${PORT:-8787}" --dry-run 2>/dev/null \
+    | sed -n 's/^ *scene sha *//p' | tail -n 1) || SCENE_SHA=""
+fi
+
+echo "→ Plate: ${PLANNED_FRAMES} frames, ${PLATE_WIDTH}×${PLATE_HEIGHT} @ ${FPS}fps"
+echo "   renderer: Chrome headless + Three.js WebGL2 (supersample ${SUPERSAMPLE}, antialias ${ANTIALIAS})"
+echo "   guard: f_$(printf '%04d' "$RENDER_FRAMES") (not encoded); frames in 03-plate: $EXISTING"
+[[ -n "$SCENE_SHA" ]] && echo "   scene sha256: ${SCENE_SHA:0:12}…"
+
+MODE="full"
+if [[ -n "$RANGE_A" ]]; then
+  MODE="range"
+elif (( RESUME )); then
+  MODE="resume"
+fi
+
+HASHMATCH=0
+if manifest_matches; then
+  HASHMATCH=1
+fi
+
+archive_plan() {
+  if (( CLEAN_OLD )); then
+    echo "   previous frames: deleted (--clean-old --force)"
+  else
+    echo "   previous frames: archived to 03-plate.old/<utc>/ (not deleted)"
+  fi
+}
+
+# ---------------------------------------------------------------
+# Dry run: print everything, touch nothing
+# ---------------------------------------------------------------
+if (( DRY_RUN )); then
+  echo "→ Mode: dry-run"
+  echo "   frames      ${PLANNED_FRAMES}"
+  if [[ -n "$RANGE_A" ]]; then
+    echo "   range       $RANGE_A–$RANGE_B"
+  else
+    echo "   range       1–$RENDER_FRAMES (${FRAMES} video + 1 guard)"
+  fi
+  echo "   size        ${PLATE_WIDTH}×${PLATE_HEIGHT} px"
+  echo "   disk        ~$(human_bytes "$EST_BYTES") raw (${EST_BYTES} bytes: frames × W × H × 3)"
+  echo "   renderer    three (Chrome/WebGL2), ss=${SUPERSAMPLE}, aa=${ANTIALIAS}"
+  if (( EXISTING > 0 )); then
+    archive_plan
+  else
+    echo "   archive     nothing (03-plate is empty)"
+  fi
+  echo "   manifest    keys: scene_sha256, frames, video_frames, guard_frame,"
+  echo "               fps, samples, antialias, first, last, renderer, three,"
+  echo "               chrome, gpu, mode, partial, ranges, started_at,"
+  echo "               finished_at, width, height"
+  echo ""
+  echo "   [dry-run] nothing rendered, no frames written, Chrome not launched."
+  exit 0
+fi
+
+# ---------------------------------------------------------------
+# Preflight + server (both modes need them)
+# ---------------------------------------------------------------
+preflight
+
+if [[ -n "$RANGE_A" ]]; then
+  if (( RANGE_A < 1 || RANGE_B > RENDER_FRAMES )); then
+    echo "⚠️  Range $RANGE_A–$RANGE_B is outside the scene frames (1–$RENDER_FRAMES)." >&2
+  fi
+fi
+
+# A resume with nothing left to do must not launch Chrome or a server.
+if (( RESUME )) && (( HASHMATCH )) && (( EXISTING >= RENDER_FRAMES )); then
+  MISSING=0
+  for ((n = 1; n <= RENDER_FRAMES; n++)); do
+    [[ -f "$(frame_path "$n")" ]] || MISSING=$((MISSING + 1))
+  done
+  if (( MISSING == 0 )); then
+    echo "✅ Resume: all $RENDER_FRAMES frames exist and the manifest matches. Nothing rendered."
+    exit 0
+  fi
+fi
+
+start_server
 
 # ---------------------------------------------------------------
 # Mode: range
 # ---------------------------------------------------------------
 if [[ -n "$RANGE_A" ]]; then
-  if (( FRAMES > 0 && (RANGE_A < FIRST || RANGE_B > LAST) )); then
-    echo "⚠️  Range $RANGE_A–$RANGE_B is outside the scene frames ($FIRST–$LAST)." >&2
-  fi
-
-  HASH_MATCH=0
-  if [[ -f "$MANIFEST" ]]; then
-    MH=$(manifest_get scene_sha256 || true)
-    MF=$(manifest_get frames || true)
-    MFP=$(manifest_get fps || true)
-    MS=$(manifest_get samples || true)
-    if [[ "$MH" == "$SCENE_SHA" && "$MF" == "$FRAMES" && "$MFP" == "$FPS" && "$MS" == "$SAMPLES" ]]; then
-      HASH_MATCH=1
-    fi
-  fi
-
   echo "→ Mode: range $RANGE_A–$RANGE_B"
-  if (( CLEAN_OLD )); then
-    echo "   Previous frames in the range will be deleted (--clean-old --force)."
-  else
-    echo "   Previous frames in the range are archived to 03-plate.old/ first."
+  if (( CLEAN_OLD )) && (( ! FORCE )); then
+    echo "ERROR: --clean-old needs --force (so nothing is deleted by accident)." >&2
+    exit 1
   fi
   if (( CLEAN_OLD )); then
-    if (( ! FORCE )); then
-      echo "ERROR: --clean-old needs --force (so nothing is deleted by accident)." >&2
-      exit 1
-    fi
     delete_range "$RANGE_A" "$RANGE_B"
   else
     archive_range "$RANGE_A" "$RANGE_B"
   fi
 
-  STARTED=$(now_iso)
-  render_one_range "$RANGE_A" "$RANGE_B" "$STARTED"
+  START=$SECONDS
+  render_three --range "$RANGE_A-$RANGE_B"
+  WALL=$((SECONDS - START))
 
-  if (( HASH_MATCH )) && (( ! (RANGE_A <= FIRST && RANGE_B >= LAST) )); then
-    PARTIAL="false"
-  elif (( RANGE_A <= FIRST && RANGE_B >= LAST )); then
-    PARTIAL="false"
-  else
-    PARTIAL="true"
-    echo "⚠️  The plate becomes mixed: frames outside $RANGE_A–$RANGE_B come from the previous scene." >&2
-    echo "    Do not encode before a full render if the scene really changed." >&2
+  COUNT=$(count_existing)
+  PARTIAL=$(manifest_get partial || true)
+  echo ""
+  echo "✅ Range done. $COUNT frames in 03-plate ($WALL s)."
+  if [[ "$PARTIAL" == "true" ]]; then
+    echo "⚠️  manifest partial=true: frames outside $RANGE_A–$RANGE_B come from the previous scene."
   fi
-
-  write_manifest "range" "$PARTIAL" "$STARTED" "[[$RANGE_A, $RANGE_B]]"
-
-  if (( ! DRY_RUN )); then
-    COUNT=$(count_existing)
-    echo ""
-    echo "✅ Done. $COUNT frames in $OUT_DIR"
-    echo "Next step:"
-    echo "  bash ../../scripts/rerender_plate.sh --range $RANGE_A-$RANGE_B   # when a control frame is needed"
-    echo "  bash ../../scripts/03_encode_plate.sh"
-  fi
+  echo ""
+  echo "Next step (a range render is not a finished plate):"
+  echo "  .venv/bin/python ../../scripts/check_loop.py --production ."
+  echo "  # then a full render if partial=true"
   exit 0
 fi
 
@@ -428,89 +540,52 @@ if (( RESUME )); then
   if [[ ! -f "$MANIFEST" ]]; then
     echo "⚠️  --resume: no manifest at $MANIFEST." >&2
     echo "    Cannot confirm the previous frames match; full render." >&2
-    STARTED=$(now_iso)
     if (( EXISTING > 0 )); then
       archive_range 0 999999999
     fi
-    render_full "$STARTED"
-    if (( ! DRY_RUN )); then
-      echo ""
-      echo "✅ Done. $(count_existing) frames in $OUT_DIR"
-    fi
-    exit 0
-  fi
-
-  if ! manifest_matches; then
-    MH=$(manifest_get scene_sha256 || true)
-    echo "⚠️  --resume cannot be used: the manifest does not match." >&2
-    echo "    manifest : sha=${MH:0:12} frames=$(manifest_get frames || true) fps=$(manifest_get fps || true) samples=$(manifest_get samples || true) partial=$(manifest_get partial || true)" >&2
-    echo "    now      : sha=${SCENE_SHA:0:12} frames=$FRAMES fps=$FPS samples=$SAMPLES" >&2
-    if [[ "$MH" != "$SCENE_SHA" ]]; then
-      confirm_or_die "The scene changed (different hash). Full render and archive the previous frames?"
-    fi
-    STARTED=$(now_iso)
-    if (( EXISTING > 0 )); then
-      archive_range 0 999999999
-    fi
-    render_full "$STARTED"
-    if (( ! DRY_RUN )); then
-      echo ""
-      echo "✅ Done. $(count_existing) frames in $OUT_DIR"
-    fi
-    exit 0
-  fi
-
-  STARTED=$(manifest_get started_at || true)
-  [[ -n "$STARTED" ]] || STARTED=$(now_iso)
-
-  MISSING=()
-  if (( FRAMES > 0 )); then
-    for ((n = FIRST; n <= LAST; n++)); do
-      [[ -f "$(frame_path "$n")" ]] || MISSING+=("$n")
-    done
-  fi
-
-  if (( ${#MISSING[@]} == 0 )); then
-    echo "✅ Resume: all $FRAMES frames exist and the manifest matches. Nothing rendered."
-    if (( ! DRY_RUN )); then
-      # Refresh finished_at so it is clear when it was last checked.
-      write_manifest "resume" "false" "$STARTED"
-    fi
-    exit 0
-  fi
-
-  echo "→ Mode: resume — ${#MISSING[@]} missing of $FRAMES frames"
-  RUNS=()
-  i=0
-  while (( i < ${#MISSING[@]} )); do
-    run_start=${MISSING[i]}
-    run_end=$run_start
-    i=$((i + 1))
-    while (( i < ${#MISSING[@]} && MISSING[i] == run_end + 1 )); do
-      run_end=${MISSING[i]}
-      i=$((i + 1))
-    done
-    RUNS+=("$run_start-$run_end")
-  done
-  echo "   ranges to render: ${RUNS[*]}"
-
-  for run in "${RUNS[@]}"; do
-    a=${run%-*}
-    b=${run#*-}
-    render_one_range "$a" "$b" "$STARTED"
-  done
-
-  if (( ! DRY_RUN )); then
-    COUNT=$(count_existing)
-    if (( COUNT < FRAMES )); then
-      echo "⚠️  Frames still missing: $COUNT/$FRAMES. Run --resume again." >&2
-    fi
-  fi
-  write_manifest "resume" "false" "$STARTED"
-  if (( ! DRY_RUN )); then
+    START=$SECONDS
+    render_three
+    WALL=$((SECONDS - START))
     echo ""
-    echo "✅ Done. $(count_existing) frames in $OUT_DIR"
+    echo "✅ Done. $(count_existing) frames in 03-plate ($WALL s)."
+    exit 0
   fi
+
+  if (( ! HASHMATCH )); then
+    echo "⚠️  --resume cannot be used: the manifest does not match." >&2
+    echo "    manifest : frames=$(manifest_get frames || true) fps=$(manifest_get fps || true) samples=$(manifest_get samples || true) partial=$(manifest_get partial || true) renderer=$(manifest_get renderer || true)" >&2
+    echo "    now      : frames=$RENDER_FRAMES fps=$FPS samples=$SUPERSAMPLE renderer=three" >&2
+    confirm_or_die "The scene/config changed. Full render and archive the previous frames?"
+    if (( EXISTING > 0 )); then
+      archive_range 0 999999999
+    fi
+    START=$SECONDS
+    render_three
+    WALL=$((SECONDS - START))
+    echo ""
+    echo "✅ Done. $(count_existing) frames in 03-plate ($WALL s)."
+    exit 0
+  fi
+
+  echo "→ Mode: resume"
+  START=$SECONDS
+  render_three --resume
+  WALL=$((SECONDS - START))
+
+  COUNT=$(count_existing)
+  if (( COUNT < RENDER_FRAMES )) || [[ "$(manifest_get partial || true)" == "true" ]]; then
+    echo ""
+    echo "❌ Resume incomplete: $COUNT/$RENDER_FRAMES frames, partial=$(manifest_get partial || true)." >&2
+    echo "   Run --resume again; do not encode this plate." >&2
+    exit 1
+  fi
+  echo ""
+  echo "✅ Done. $COUNT frames in 03-plate ($WALL s)."
+  echo ""
+  echo "Next step:"
+  echo "  .venv/bin/python ../../scripts/qa_frames.py --production ."
+  echo "  .venv/bin/python ../../scripts/check_loop.py --production ."
+  echo "  bash ../../scripts/03_encode_plate.sh"
   exit 0
 fi
 
@@ -523,24 +598,18 @@ if (( EXISTING > 0 )); then
     echo "ERROR: --clean-old needs --force (so nothing is deleted by accident)." >&2
     exit 1
   fi
-  if (( CLEAN_OLD )); then
-    FRAME_ACTION="deleted (--clean-old --force)"
-  else
-    FRAME_ACTION="archived to 03-plate.old/ (not deleted)"
-  fi
-  if [[ -f "$MANIFEST" ]]; then
-    MH=$(manifest_get scene_sha256 || true)
-    if [[ "$MH" != "$SCENE_SHA" ]]; then
-      echo "⚠️  scene.blend changed since the last render." >&2
-      echo "    previous: ${MH:0:12}…  new: ${SCENE_SHA:0:12}…" >&2
-      echo "    Previous frames will be $FRAME_ACTION." >&2
-      confirm_or_die "Full re-render? $EXISTING previous frames will be $FRAME_ACTION."
+  if (( ! HASHMATCH )); then
+    if [[ -f "$MANIFEST" ]]; then
+      echo "⚠️  02-three changed since the last render, or the manifest is from the old Blender renderer." >&2
     else
-      echo "→ Scene hash matches the manifest; previous frames are still archived before rendering."
+      echo "⚠️  No manifest; the state of the previous frames is unknown." >&2
     fi
+    if (( ! FORCE )); then
+      echo "    $EXISTING previous frames will be $( (( CLEAN_OLD )) && echo 'deleted' || echo 'archived to 03-plate.old/ (not deleted)' )." >&2
+    fi
+    confirm_or_die "Full re-render? $EXISTING previous frames will be replaced."
   else
-    echo "⚠️  No manifest; the state of the previous frames is unknown." >&2
-    echo "    Previous frames will be $FRAME_ACTION." >&2
+    echo "→ Scene/config matches the manifest; previous frames are still archived before rendering."
   fi
 
   if (( CLEAN_OLD )); then
@@ -550,15 +619,26 @@ if (( EXISTING > 0 )); then
   fi
 fi
 
-STARTED=$(now_iso)
-render_full "$STARTED"
+START=$SECONDS
+render_three
+WALL=$((SECONDS - START))
 
-if (( ! DRY_RUN )); then
-  COUNT=$(count_existing)
+COUNT=$(count_existing)
+PARTIAL=$(manifest_get partial || true)
+LAST=$(manifest_get last || true)
+if (( COUNT < RENDER_FRAMES )) || [[ "$PARTIAL" == "true" ]]; then
   echo ""
-  echo "✅ Done. $COUNT frames in $OUT_DIR"
-  echo ""
-  echo "Next step:"
-  echo "  .venv/bin/python ../../scripts/qa_frames.py --production ."
-  echo "  bash ../../scripts/03_encode_plate.sh"
+  echo "❌ Full render did not finish cleanly: $COUNT/$RENDER_FRAMES frames, partial=$PARTIAL." >&2
+  echo "   Run --resume before encoding." >&2
+  exit 1
 fi
+
+echo ""
+echo "✅ Done. $COUNT frames in 03-plate"
+echo "   wall time: ${WALL} s"
+echo "   frames:    1–$LAST (${FPS}fps, ${PLATE_WIDTH}×${PLATE_HEIGHT}, ss=${SUPERSAMPLE}, aa=${ANTIALIAS})"
+echo ""
+echo "Next step:"
+echo "  .venv/bin/python ../../scripts/qa_frames.py --production ."
+echo "  .venv/bin/python ../../scripts/check_loop.py --production ."
+echo "  bash ../../scripts/03_encode_plate.sh"

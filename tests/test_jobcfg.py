@@ -65,12 +65,12 @@ class TestPriority(JobCfgBase):
         self.assertEqual(cfg["OFFSET"], 0.0)
 
     def test_file_wins_over_default(self):
-        self.write_job_env(FPS=25, SPP=32, CAPTION_MAX_WORDS=7)
+        self.write_job_env(FPS=25, SUPERSAMPLE=2, CAPTION_MAX_WORDS=7)
 
         cfg = jobcfg.load(self.dir)
 
         self.assertEqual(cfg["FPS"], 25)
-        self.assertEqual(cfg["SPP"], 32)
+        self.assertEqual(cfg["SUPERSAMPLE"], 2)
         self.assertEqual(cfg["CAPTION_MAX_WORDS"], 7)
         # Values not in the file stay at the default.
         self.assertEqual(cfg["CAPTION_MAX_CHARS"], 34)
@@ -97,7 +97,7 @@ class TestPriority(JobCfgBase):
             "\n"
             "FPS='25'\n"
             'NAME="judul dua kata"\n'
-            "SPP=8  \n",
+            "SUPERSAMPLE=2  \n",
             encoding="utf-8",
         )
 
@@ -105,7 +105,7 @@ class TestPriority(JobCfgBase):
 
         self.assertEqual(cfg["FPS"], 25)
         self.assertEqual(cfg["NAME"], "judul dua kata")
-        self.assertEqual(cfg["SPP"], 8)
+        self.assertEqual(cfg["SUPERSAMPLE"], 2)
 
 
 class TestShell(JobCfgBase):
@@ -151,6 +151,58 @@ class TestShell(JobCfgBase):
             capture_output=True, text=True, check=True, cwd=str(ROOT),
         ).stdout.strip()
         self.assertEqual(key_dur, "45.0")
+
+
+class TestPlateKeys(JobCfgBase):
+    """Phase 3: AUTHOR replaces SCENE; plate size/quality are job.env numbers."""
+
+    def test_author_defined_and_scene_gone(self):
+        self.assertIn("AUTHOR", jobcfg.JOB_KEYS)
+        self.assertEqual(jobcfg.DEFAULTS["AUTHOR"], "02-blender/author.py")
+        self.assertNotIn("SCENE", jobcfg.DEFAULTS)
+        self.assertNotIn("SCENE", jobcfg.JOB_KEYS)
+        self.assertNotIn("SPP", jobcfg.DEFAULTS)
+        self.assertNotIn("SPP", jobcfg.JOB_KEYS)
+
+    def test_plate_defaults_are_ints(self):
+        cfg = jobcfg.load(self.dir)
+
+        self.assertEqual(cfg["PLATE_WIDTH"], 1080)
+        self.assertEqual(cfg["PLATE_HEIGHT"], 1920)
+        self.assertEqual(cfg["SUPERSAMPLE"], 1)
+        self.assertEqual(cfg["ANTIALIAS"], 1)
+        for key in ("PLATE_WIDTH", "PLATE_HEIGHT", "SUPERSAMPLE",
+                    "ANTIALIAS"):
+            self.assertIsInstance(cfg[key], int, key)
+
+    def test_plate_values_from_file(self):
+        self.write_job_env(PLATE_WIDTH=270, PLATE_HEIGHT=480,
+                           SUPERSAMPLE=2, ANTIALIAS=0)
+
+        cfg = jobcfg.load(self.dir)
+
+        self.assertEqual((cfg["PLATE_WIDTH"], cfg["PLATE_HEIGHT"]),
+                         (270, 480))
+        self.assertEqual(cfg["SUPERSAMPLE"], 2)
+        self.assertEqual(cfg["ANTIALIAS"], 0)
+
+    def test_supersample_zero_rejected(self):
+        self.write_job_env(SUPERSAMPLE=0)
+        with self.assertRaises(ValueError) as ctx:
+            jobcfg.load(self.dir)
+        self.assertIn("SUPERSAMPLE", str(ctx.exception))
+
+    def test_antialias_other_than_0_or_1_rejected(self):
+        self.write_job_env(ANTIALIAS=2)
+        with self.assertRaises(ValueError) as ctx:
+            jobcfg.load(self.dir)
+        self.assertIn("ANTIALIAS", str(ctx.exception))
+
+    def test_plate_size_must_be_positive(self):
+        self.write_job_env(PLATE_WIDTH=0)
+        with self.assertRaises(ValueError) as ctx:
+            jobcfg.load(self.dir)
+        self.assertIn("PLATE_WIDTH", str(ctx.exception))
 
 
 class TestWordsSchema(JobCfgBase):

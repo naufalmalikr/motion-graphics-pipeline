@@ -34,7 +34,10 @@ class CreateProductionTest(unittest.TestCase):
                 "CHECKPOINTS.md",
                 "report.md",
                 "job.env",
-                "02-blender/scene.py",
+                "02-blender/author.py",
+                "02-three/index.html",
+                "02-three/scene.js",
+                "02-three/beats.json",
                 "05-overlay/build.py",
                 "01-research/labels.json",
                 "01-research/storyboard.md",
@@ -47,7 +50,9 @@ class CreateProductionTest(unittest.TestCase):
             self.assertIn("NAME=tes-judul", job_env)
             self.assertNotIn("NAME=production-title", job_env)
             # Only the NAME line is replaced; other values stay from the template.
-            self.assertIn("SCENE=02-blender/scene.py", job_env)
+            self.assertIn("AUTHOR=02-blender/author.py", job_env)
+            self.assertNotIn("SCENE=", job_env)
+            self.assertNotIn("SPP=", job_env)
             self.assertIn("TARGET_DUR=60", job_env)
             self.assertIn("AUDIO_PREP=1", job_env)
             self.assertIn("BRAND_GUARD=1", job_env)
@@ -112,11 +117,16 @@ class CheckPrerequisitesTest(unittest.TestCase):
     def _production(self, tmp: str) -> Path:
         production = Path(tmp) / "produksi"
         (production / "02-blender").mkdir(parents=True)
-        (production / "02-blender" / "scene.py").write_text(
-            "# scene\n", encoding="utf-8")
+        (production / "02-blender" / "author.py").write_text(
+            "# author\n", encoding="utf-8")
+        three = production / "02-three"
+        three.mkdir()
+        for name in ("index.html", "scene.js", "beats.json"):
+            (three / name).write_text("// x\n", encoding="utf-8")
         return production
 
-    def test_stage_4_hint_uses_production_scene(self):
+    def test_stage_4_hint_is_the_webgl_path(self):
+        """A missing GLB must point at stage 3 / Blender authoring, not a blend."""
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             output = io.StringIO()
@@ -128,25 +138,45 @@ class CheckPrerequisitesTest(unittest.TestCase):
 
             self.assertEqual(ctx.exception.code, 1)
             message = output.getvalue()
-            self.assertIn("blender -b --python 02-blender/scene.py", message)
+            self.assertIn("02-three/assets/scene.glb", message)
+            self.assertIn("blender -b --python 02-blender/author.py", message)
+            self.assertNotIn("scene.blend", message)
 
-    def test_stage_4_hint_follows_scene_rel(self):
+    def test_missing_node_deps_name_npm_install(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = self._production(tmp)
             output = io.StringIO()
             with mock.patch.object(
                 run.shutil, "which", return_value="/usr/bin/tool"
-            ), redirect_stdout(output):
+            ), mock.patch.object(run, "node_module", return_value=None), \
+                    redirect_stdout(output):
                 with self.assertRaises(SystemExit):
-                    run.check_prerequisites(
-                        production, [4], False,
-                        scene_rel="02-blender/scene-khusus.py",
-                    )
+                    run.check_prerequisites(production, [4], False)
 
-            self.assertIn(
-                "blender -b --python 02-blender/scene-khusus.py",
-                output.getvalue(),
-            )
+            message = output.getvalue()
+            self.assertIn("npm install", message)
+            self.assertIn("node_modules/three", message)
+            self.assertIn("node_modules/puppeteer-core", message)
+            self.assertNotIn("scene.blend", message)
+
+    def test_stage_4_requires_chrome_and_three_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = self._production(tmp)
+
+            def which(name):
+                # node is there, Chrome is not: the plate needs Chrome.
+                return "/usr/bin/node" if name == "node" else None
+
+            output = io.StringIO()
+            with mock.patch.object(run.shutil, "which", side_effect=which), \
+                    redirect_stdout(output):
+                with self.assertRaises(SystemExit):
+                    run.check_prerequisites(production, [4], False)
+
+            message = output.getvalue()
+            self.assertIn("google-chrome", message)
+            self.assertIn("WebGL2", message)
+            self.assertNotIn("scene.blend", message)
 
     def test_stage_3_warning_mentions_target_dur(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -161,6 +191,21 @@ class CheckPrerequisitesTest(unittest.TestCase):
             self.assertIn("TARGET_DUR", message)
             self.assertIn("job.env", message)
             self.assertNotIn("8 detik", message)
+
+    def test_stage_3_requires_author_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = self._production(tmp)
+            (production / "02-blender" / "author.py").unlink()
+            output = io.StringIO()
+            with mock.patch.object(
+                run.shutil, "which", return_value="/usr/bin/tool"
+            ), redirect_stdout(output):
+                with self.assertRaises(SystemExit):
+                    run.check_prerequisites(production, [3], False)
+
+            message = output.getvalue()
+            self.assertIn("02-blender/author.py", message)
+            self.assertNotIn("scene.blend", message)
 
     def test_stage_2_message_uses_150_158_words(self):
         with tempfile.TemporaryDirectory() as tmp:
