@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>plate</title>
+<link rel="icon" href="data:," />
+<style>
+  /* The canvas fills the viewport exactly; the page colour only matters if the
+     WebGL context dies, and then the plate colour is the honest fallback. */
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #e9ebee; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #stage > canvas { display: block; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/",
+    "@mgp/": "/scripts/three/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<script type="module">
+/**
+ * Thin plate loader — shared by the template and every production.
+ *
+ * It knows nothing about a specific film: it reads `timeline.json`, imports
+ * `scene.js`, builds one Scene + composer per shot, and exposes a time -> frame
+ * function. All look development lives in `shots/*.js`. All text lives in
+ * HyperFrames, never here.
+ *
+ * Sizing contract (SUPERSAMPLE without 4x PNGs):
+ *   renderer buffer = W x H, canvas CSS box = W/SS x H/SS, pixelRatio = 1,
+ *   camera.aspect = W/H. Chrome screenshots the CSS box at deviceScaleFactor
+ *   SS, so a 1080x1920 PNG is produced while the GPU draws at 1080x1920.
+ */
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { makeComposer, COL_BG, TONE_EXPOSURE } from "@mgp/stage.js";
+
+const q = new URLSearchParams(location.search);
+const num = (key, fallback) => {
+  const raw = q.get(key);
+  const v = raw === null || raw === "" ? NaN : Number(raw);
+  return Number.isFinite(v) ? v : fallback;
+};
+
+const W = Math.max(1, Math.round(num("w", 1080)));
+const H = Math.max(1, Math.round(num("h", 1920)));
+const SS = Math.max(1, Math.round(num("ss", 1)));
+const AA = num("aa", 1) ? 1 : 0;
+const FPS = num("fps", 30);
+
+const CSS_W = W / SS;
+const CSS_H = H / SS;
+
+const stageEl = document.getElementById("stage");
+
+window.__error = null;
+window.__ready = false;
+window.__loopOn = false;
+window.__lastT = 0;
+
+const fail = (e) => {
+  const msg = String(e && e.stack ? e.stack : e);
+  console.error("PLATE INIT FAILED", e);
+  window.__error = msg;
+};
+
+const timeline = await fetch("./timeline.json", { cache: "no-store" })
+  .then((r) => {
+    if (!r.ok) throw new Error(`timeline.json: HTTP ${r.status}`);
+    return r.json();
+  })
+  .catch((e) => {
+    // A missing timeline is fatal: without it there is no frame -> shot map.
+    throw new Error(`cannot read ./timeline.json next to index.html: ${e.message}`);
+  });
+
+if (!Array.isArray(timeline.shots) || timeline.shots.length === 0) {
+  throw new Error("timeline.json has no shots[]");
+}
+const TOTAL = Number(timeline.total);
+if (!Number.isFinite(TOTAL) || TOTAL <= 0) {
+  throw new Error(`timeline.json total is not a positive number (${timeline.total})`);
+}
+
+/** Absolute seconds -> { i, local, p }. Clamps; never wraps. */
+function shotAt(t) {
+  const tt = Math.min(Math.max(Number.isFinite(t) ? t : 0, 0), TOTAL);
+  let i = timeline.shots.length - 1;
+  for (let k = 0; k < timeline.shots.length; k++) {
+    const s = timeline.shots[k];
+    const end = Number(s.start) + Number(s.dur);
+    if (tt < end - 1e-9) {
+      i = k;
+      break;
+    }
+  }
+  const s = timeline.shots[i];
+  const start = Number(s.start);
+  const dur = Math.max(0, Number(s.dur));
+  const local = Math.min(Math.max(tt - start, 0), dur);
+  // The guard frame (t == TOTAL) lands in the last shot with local == dur, p == 1.
+  const p = dur > 0 ? Math.min(1, Math.max(0, local / dur)) : 1;
+  return { i, local, p, shot: s.shot };
+}
+
+function makeRenderer() {
+  const renderer = new THREE.WebGLRenderer({
+    antialias: AA === 1,
+    preserveDrawingBuffer: true,
+    powerPreference: "high-performance",
+  });
+  renderer.setPixelRatio(1);
+  renderer.setSize(W, H, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = TONE_EXPOSURE;
+  renderer.shadowMap.enabled = true;
+  // three r186 removed PCFSoftShadowMap (it silently degrades to PCF with a
+  // warning). Use PCFSoft on older revisions, PCF on r186+ so the page stays
+  // quiet and renders what the code says.
+  renderer.shadowMap.type = Number(THREE.REVISION) < 186 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  // The CSS box is smaller than the drawing buffer when SS > 1; the screenshot
+  // reads the CSS box with deviceScaleFactor SS and lands on exactly W x H.
+  renderer.domElement.style.width = `${CSS_W}px`;
+  renderer.domElement.style.height = `${CSS_H}px`;
+  stageEl.appendChild(renderer.domElement);
+  return renderer;
+}
+
+/** parts.json is written by the Blender authoring stage; it may be absent. */
+async function loadAssets(renderer) {
+  const assets = { root: null, parts: null, envTex: null, pmrem: null };
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  assets.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  assets.pmrem = pmrem;
+
+  let parts = null;
+  try {
+    const res = await fetch("./parts.json", { cache: "no-store" });
+    if (res.ok) parts = await res.json();
+  } catch {
+    parts = null;
+  }
+  assets.parts = parts;
+
+  const glb = parts && typeof parts.glb === "string" ? parts.glb.trim() : "";
+  if (glb) {
+    const url = new URL(glb, location.href).href;
+    const gltf = await new GLTFLoader().loadAsync(url);
+    const root = gltf.scene;
+    // Imported models should participate in the studio lighting by default.
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+    });
+    assets.root = root;
+  }
+  return assets;
+}
+
+async function init() {
+  const renderer = makeRenderer();
+  const assets = await loadAssets(renderer);
+
+  const { shots } = await import("./scene.js");
+  if (!shots || typeof shots !== "object") {
+    throw new Error("scene.js must export `const shots = { s1: <module>, ... }`");
+  }
+
+  const missing = timeline.shots
+    .map((s) => s.shot)
+    .filter((id) => !shots[id] || typeof shots[id].build !== "function");
+  if (missing.length) {
+    throw new Error(
+      `scene.js has no shot module for: ${missing.join(", ")} ` +
+        `(timeline.json: ${timeline.shots.map((s) => s.shot).join(", ")})`,
+    );
+  }
+
+  const built = [];
+  for (const entry of timeline.shots) {
+    const mod = shots[entry.shot];
+    const scene = new THREE.Scene();
+    const anim = {
+      cbs: [],
+      onUpdate(fn) {
+        if (typeof fn !== "function") throw new Error(`${entry.shot}: anim.onUpdate needs a function`);
+        this.cbs.push(fn);
+        return fn;
+      },
+      run(tLocal, p) {
+        for (const cb of this.cbs) cb(tLocal, p);
+      },
+    };
+    const ctx = {
+      scene,
+      anim,
+      assets,
+      THREE,
+      renderer,
+      W,
+      H,
+      SS,
+      fps: FPS,
+      aspect: W / H,
+      shot: entry.shot,
+      total: TOTAL,
+    };
+
+    const res = await mod.build(THREE, ctx);
+    if (!res || !res.cam) throw new Error(`shot ${entry.shot}: build() must return { cam }`);
+
+    const composer = makeComposer(THREE, renderer, scene, res.cam, {
+      bloom: res.bloom ?? 0.35,
+      bloomRadius: res.bloomRadius ?? 0.45,
+      bloomThreshold: res.bloomThreshold,
+      fxaa: true,
+      samples: AA ? 4 : 0,
+      w: W,
+      h: H,
+    });
+
+    built.push({ id: entry.shot, scene, anim, cam: res.cam, composer });
+  }
+
+  const renderIndex = (i, tLocal, p) => {
+    const shot = built[i];
+    shot.anim.run(tLocal, p);
+    shot.composer.render();
+    return shot;
+  };
+
+  /** Render absolute time t and return where it landed. */
+  window.renderAt = (t) => {
+    const s = shotAt(t);
+    window.__lastT = t;
+    renderIndex(s.i, s.local, s.p);
+    return { shot: s.shot, local: s.local, p: s.p, t };
+  };
+
+  window.__shotAt = shotAt;
+  window.__meta = {
+    total: TOTAL,
+    fps: FPS,
+    w: W,
+    h: H,
+    ss: SS,
+    antialias: AA,
+    three: THREE.REVISION,
+    bg: COL_BG,
+    shots: timeline.shots.map((s) => ({ shot: s.shot, start: Number(s.start), dur: Number(s.dur) })),
+  };
+
+  // Render one frame before declaring ready, so the first screenshot is never
+  // an empty buffer even if the rAF loop has not ticked yet.
+  window.renderAt(0);
+  window.__loopOn = true;
+  window.__ready = true;
+
+  /**
+   * Headless Chrome can screenshot a cleared WebGL buffer. Re-render the last
+   * requested time every animation frame so a screenshot always lands on a
+   * fully drawn frame. This loop is a *presentation* loop only: it never
+   * accumulates animation state, it just repeats renderAt(the same t).
+   */
+  const loop = () => {
+    if (window.__loopOn) {
+      const s = shotAt(window.__lastT || 0);
+      const shot = built[s.i];
+      shot.anim.run(s.local, s.p);
+      shot.composer.render();
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+
+  return true;
+}
+
+try {
+  await init();
+} catch (e) {
+  fail(e);
+}
+</script>
+</body>
+</html>

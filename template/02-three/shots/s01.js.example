@@ -1,0 +1,62 @@
+/**
+ * Shot s1 — template shot: one cube on the silver plate.
+ *
+ * This file is the reference for every real shot. It demonstrates the contract:
+ *
+ *   1. build(THREE, ctx) returns { cam } (plus optional bloom overrides).
+ *   2. All animation happens inside ctx.anim.onUpdate((tLocal, p) => …).
+ *   3. Every value is a pure function of time: no state is carried between
+ *      frames, so frame 900 can be rendered without frames 1–899.
+ *   4. Motion is cyclic in VALUE and VELOCITY over the shot, so the film loops
+ *      without a hitch at the seam.
+ *   5. No text, no Math.random(), no requestAnimationFrame.
+ *
+ * Replace the cube with the model from `ctx.assets.root` (see parts.json) when
+ * authoring a real production shot.
+ */
+import { COL_BG, createStage, BLOOM_THRESHOLD } from "@mgp/stage.js";
+import { rig } from "@mgp/rig.js";
+import { TAU, lerp } from "@mgp/util.js";
+
+export default {
+  build(THREE, ctx) {
+    const { scene, anim, W, H } = ctx;
+
+    // Shared studio: silver plate, three-point rig, RoomEnvironment IBL.
+    const stage = createStage(THREE, ctx.renderer, { bg: COL_BG });
+    stage.apply(scene, { key: 1.6, rim: 2.0, fill: 0.5, env: 0.35, hemi: 0.35, shadowSize: 0.6 });
+
+    // A neutral grey cube: darker than the plate so it does not disappear into
+    // the background, light enough to show the key/rim falloff.
+    const cube = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0xa9b3c0, roughness: 0.34, metalness: 0.12 }),
+    );
+    cube.position.set(0, 0.5, 0);
+    cube.castShadow = true;
+    cube.receiveShadow = true;
+    cube.name = "TemplateCube";
+    scene.add(cube);
+
+    // Framing contract: 1 m subject filling 55% of the frame height.
+    const r = rig(ctx, { fov: 26, height: 1.0, fill: 0.55, az: -0.35, el: 0.22, target: [0, 0.5, 0] });
+
+    // The shot duration comes from the timeline through ctx.total; the loader
+    // passes absolute seconds into anim callbacks, so the template only needs to
+    // know its own local duration. `p` is already 0..1 over the shot.
+    anim.onUpdate((tLocal, p) => {
+      // Cyclic camera arc: `sin` returns to 0 with the same slope at p=0 and p=1,
+      // so the seam has no positional or velocity jump. The poses are absolute.
+      const swing = Math.sin(TAU * p);
+      r.set(-0.35 + swing * 0.16, 0.22 + swing * 0.05, lerp(0.55, 0.58, (1 - Math.cos(TAU * p)) / 2), r.target);
+
+      // One full turn over the shot: constant angular velocity, and the angle
+      // wraps exactly to the start value — cyclic in value and velocity.
+      cube.rotation.y = TAU * p;
+      cube.rotation.x = Math.sin(TAU * p) * 0.08;
+    });
+
+    // Bloom must start above the plate's luminance or the whole background glows.
+    return { cam: r.cam, bloom: 0.3, bloomRadius: 0.45, bloomThreshold: BLOOM_THRESHOLD };
+  },
+};
