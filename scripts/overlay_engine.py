@@ -1068,9 +1068,12 @@ def run(build, production=None, argv=None, description=None) -> Result:
 
     plate = overlay_dir / "assets" / "plate.mp4"
     # Do not trust an old plate that is shorter than the narration: it may be
-    # left over from a previous film render. Use the longest one against DUR
-    # from jobcfg (OFFSET + words.dur + TAIL).
-    total = max(duration_plate(plate) or 0.0, configuration["DUR"])
+    # left over from a previous film render. Use the longest one against the
+    # frame-quantized DUR from jobcfg (OFFSET + words.dur + TAIL), never the raw
+    # seconds: a DUR of 60.41 at 30 fps is 1812 frames (60.40 s), and using the
+    # raw value would append a duplicate last frame after the plate ends.
+    frame_dur = configuration["FRAMES"] / configuration["FPS"]
+    total = max(duration_plate(plate) or 0.0, frame_dur)
 
     context = Context(
         production=root,

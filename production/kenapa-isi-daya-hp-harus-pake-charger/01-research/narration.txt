@@ -1,0 +1,17 @@
+# Narration — "Kenapa isi daya HP harus pake charger?"
+# Exact text from the human. One sentence per line; prefixes are SIDs.
+S01|HP low batt bikin kita panik nyari charger.
+S02|Tapi kenapa HP butuh charger, gak bisa dicolok langsung kayak lampu?
+S03|Baterai di dalam HP nyimpen listrik satu arah, namanya arus DC.
+S04|Kalau listrik rumah arahnya bolak-balik, namanya arus AC.
+S05|Lampu memang didesain untuk arus AC, kalau baterai untuk arus DC.
+S06|Kalau dicolok langsung ke stopkontak, arus AC yang bolak-balik bikin sel baterai panas dan rusak.
+S07|Charger ada di tengah sebagai penerjemah dari AC jadi DC.
+S08|Di dalamnya, dioda mengubah arus AC jadi arus DC.
+S09|Kapasitor ngeratain gelombang arus DC itu jadi lebih halus.
+S10|Arus dipotong cepat, trafo nurunin tegangannya, lalu dirapiin jadi 5 volt DC.
+S11|Rangkaian di dalam HP nurunin lagi tegangannya sesuai kebutuhan baterai.
+S12|Rangkaian itu juga mengatur arus, kencang di awal lalu melambat pas mau penuh.
+S13|Pas baterai penuh, pengisian berhenti biar sel baterai gak terus terbebani.
+S14|Kalau gak ada charger, bisa pake powerbank, isinya juga baterai berarus DC.
+S15|Kalau powerbank gak ada juga, siap-siap nanti ketika...
