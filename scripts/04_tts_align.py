@@ -37,6 +37,10 @@ Output:
           "words": [{"sid": "S01", "word": "Coba", "start": 0.0, "end": 0.48}]
         }
 
+    Before overwriting, existing narration.wav / narration-clean.wav are
+    renamed to narration.backup-N.wav / narration-clean.backup-N.wav.
+    N increments; an existing backup is never overwritten.
+
 Environment:
     TARGET_DUR   target narration duration in seconds (default 60)
     AUDIO_PREP   active by default (1): trim pauses to 0.12/0.30 s, atempo
@@ -292,6 +296,44 @@ def apply_spelling(text: str) -> str:
 
     print(f"→ Spelling: {len(mapping)} terms replaced")
     return text
+
+
+# ------------------------------------------------------------
+# 1b. Audio backup
+# ------------------------------------------------------------
+def backup_number(paths: list[Path]) -> int:
+    """Next free .backup-N number, shared by all given audio files."""
+    used: set[int] = set()
+    for path in paths:
+        pattern = re.compile(
+            rf"^{re.escape(path.stem)}\.backup-(\d+){re.escape(path.suffix)}$"
+        )
+        for candidate in path.parent.iterdir():
+            match = pattern.match(candidate.name)
+            if match and candidate.is_file():
+                used.add(int(match.group(1)))
+    return max(used, default=0) + 1
+
+
+def backup_audio(paths: list[Path]) -> list[Path]:
+    """Rename existing audio files to <stem>.backup-N<ext> before a rewrite.
+
+    Files do not overwrite an existing backup: N is one higher than every
+    backup number already used by the given paths, so a raw/clean pair from
+    the same take shares the same suffix.
+    """
+    existing = [path for path in paths if path.is_file()]
+    if not existing:
+        return []
+
+    number = backup_number(paths)
+    backups: list[Path] = []
+    for path in existing:
+        target = path.with_name(f"{path.stem}.backup-{number}{path.suffix}")
+        path.rename(target)
+        print(f"→ Backup: {path.name} → {target.name}")
+        backups.append(target)
+    return backups
 
 
 # ------------------------------------------------------------
@@ -952,6 +994,7 @@ def main():
     target = kfg["TARGET_DUR"]
 
     if not args.skip_tts:
+        backup_audio([NARRATION, NARRATION_CLEAN])
         if args.engine == "edge":
             tts_edge(text_ucap)
         elif args.engine == "google":
@@ -974,6 +1017,9 @@ def main():
                 tighten_pauses(prep=prep)
             else:
                 sys.exit("ERROR: --skip-tts but the narration does not exist yet.")
+        elif prep:
+            # --skip-tts still re-runs loudnorm on the existing clean audio.
+            backup_audio([NARRATION_CLEAN])
 
     if prep:
         vo_prep(target=target)

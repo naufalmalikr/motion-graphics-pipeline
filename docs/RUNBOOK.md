@@ -41,7 +41,7 @@ flowchart LR
 | Stage | Input | Output | Check |
 |---|---|---|---|
 | 1 | approved topic | `01-research/narration.txt`, `facts.md`, `storyboard.md` (detailed beats), `caption.txt`, `spelling.json`, `labels.json` | `check_narration.py`, `check_storyboard.py` |
-| 2 | narration, spelling | `narration.wav`, `narration-clean.wav`, `words.json`, `script.json` | Gate 1 |
+| 2 | narration, spelling | `narration.wav`, `narration-clean.wav` (old take kept as `*.backup-N.wav`), `words.json`, `script.json` | Gate 1 |
 | 3 | `models.json` cache, `words.json` + `beats.json` | `02-three/assets/scene.glb`, `02-three/parts.json`, `02-three/timeline.json` | `check_parts.py`, `three_timeline.py`, `qa_three.py` |
 | 4 | `02-three/` + `timeline.json` (render N+1) | `03-plate/f_*.png` (1..N+1; N+1 guard), `manifest.json` | `qa_frames.py`, `check_loop.py` |
 | 5 | PNG frames | `plate.mp4` (N frames; guard N+1 not encoded) | `check_loop.py` |

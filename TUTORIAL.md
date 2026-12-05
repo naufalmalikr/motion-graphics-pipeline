@@ -235,8 +235,11 @@ Output:
 |---|---|
 | `narration.wav` | raw TTS audio. |
 | `narration-clean.wav` | 48 kHz mono, pauses trimmed, loudnorm prep. |
+| `narration.backup-N.wav`, `narration-clean.backup-N.wav` | previous take, renamed before the new one is written. |
 | `words.json` | `{dur, offset, tail, sentences, words}`; every word has a `sid`. |
 | `script.json` | sentences + SIDs; written by stage 2 by default. |
+
+Before a new take is written, the previous `narration.wav` / `narration-clean.wav` are renamed to `*.backup-N.wav`. N is one higher than the highest existing backup, so the raw/clean pair of one take shares the same suffix; an existing backup is never overwritten. `--skip-tts` with `AUDIO_PREP=1` also backs up `narration-clean.wav`, because loudnorm rewrites it.
 
 `AUDIO_PREP=1` (default): trim pauses 0.12/0.30 s, atempo max 1.10×, one-pass loudnorm to −16 LUFS. Set `0` to disable prep. If it is still >65 s after prep, the script stops; trim the narration, do not force the tempo.
 
