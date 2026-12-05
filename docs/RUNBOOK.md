@@ -67,6 +67,7 @@ flowchart LR
 | Default caption | `CAPTION_BOTTOM=300` | The caption is still in the UI area (15.6% from the bottom). A human-approved exception, not a full safe area. |
 | Audio | default: no music, label SFX + punchline (`SFX_DEFAULT=1`); music is opt-in | `music.gain_db` max **−18 dB**; assets are not committed; a missing SFX anchor = hard failure. |
 | Narrator | one voice, one request | Max 2 takes without approval. |
+| Audio loop gap | tail ≈**0.30 s** after the last heard word (head silence stays) → gap ≈**0.6 s**, about one sentence gap | No script; measured by hand on `film-final.mp4` (RMS 20 ms, −45 dBFS). Under ≈0.27 s the loop-out fade starts on the last word. See §6.14. |
 
 Note: `check_narration.py` hard-fails words >165 and estimated duration >65 s; `--strict` also fails CTA/opening/numbers without a source. The structure check (fact → question → hanging loop) is a WARN, not a fail. The contract stays 150–158 words and 58–62 s; do not use the script thresholds as permission. Target pace ~154 WPM (edge-tts `--rate +15%`).
 
@@ -292,6 +293,62 @@ There is no other loop mode. Every production uses a cyclic scene:
   `build()` that does not return `{ cam }` lands there, and `render.mjs` prints
   it before failing. Check that first, not the PNG.
 
+### 6.14 Audio loop gap: the seam the picture does not show
+
+`check_loop.py` only proves the *picture* is cyclic. The **audio** seam is
+measured separately, and it is what the ear hears when the film loops:
+
+    audio gap (loop) = head silence + tail silence
+    tail silence     = natural tail of narration-clean.wav (after the last
+                       heard word) + TAIL + one frame of rounding
+
+Measured on the two finished films (RMS 20 ms, −45 dBFS, on `film-final.mp4`,
+not on `words.json`):
+
+| Production | head | tail | **loop gap** | frames |
+|---|---:|---:|---:|---:|
+| `kenapa-belakang-ac-jendela-panas-3js` | 0.30 s | 0.59 s | **0.89 s** | 27 |
+| `kenapa-isi-daya-hp-harus-pake-charger` | 0.28 s | 0.51 s | **0.79 s** | 24 |
+
+Both are ~2.5× the median gap between two sentences inside the same film
+(0.29 s AC, 0.34 s HP), and both last sentences are a hanging fragment completed
+by sentence 1, so the seam should read as one sentence, not as a pause. Where the
+time comes from (AC example, total 60.40 s): 0.30 s head + ~0.20 s natural tail
+of the WAV + 0.40 s `TAIL` + frame rounding. HP: 0.28 s head + ~0.11 s natural
+tail at −45 dBFS + 0.40 s `TAIL` + rounding — "ketika…" fades slowly, so at
+−35 dBFS the same tail reads ~0.31 s and the gap ~0.99 s.
+
+Reading `words.json` alone understates the gap: `first.start` is `0.000` while
+the voice starts at 0.28–0.30 s, and `last.end` is Whisper's word end, not the
+end of audible speech. Measure the file.
+
+Decision for the next production (human, 4 Dec 2026):
+
+- **Keep the head silence.** It frames the hook; do not trim the start of the
+  narration.
+- **Trim the tail**: remove the trailing silence of `narration-clean.wav` after
+  the last heard word (keep ~0.05 s), and lower `TAIL` to ≈0.25. That alone takes
+  the AC film from 0.89 s to ≈0.60 s (head 0.30 + tail ≈0.30), inside the
+  58–62 s contract.
+- **The tail has a floor of ≈0.30 s.** Two things compete for it. Per block,
+  `caption_clips()` keeps a caption alive until `last word end + 0.24`;
+  `loop_out()` then fades `.caption, .card, …` over 0.22 s ending 0.05 s before
+  the end, i.e. it starts at `total − 0.27`. So under ≈0.30 s the last caption
+  is faded 0.03 s after its word instead of lingering 0.24 s, and below 0.24 s it
+  is cut while the last word is still on screen. Going lower is a
+  caption-contract change (shorten the fade, review a still at Gate 3), not a
+  `TAIL` tweak. Realistic target: ≈0.30 s tail on top of the 0.28–0.30 s head —
+  loop gap ≈0.60 s, down from 0.79–0.89 s. Anything below 0.27 s needs a separate
+  `loop_out(fade=…)` decision.
+- `silenceremove` in `04_tts_align.py` uses `stop_periods` only, so it never
+  touches the start or the end of the file; this is a new step, not a flag.
+- Any duration change re-aligns `words.json` and re-renders the whole plate
+  (1812 frames + guard). Do not patch a finished film's audio only: the overlay,
+  the caption blocks and the SFX anchors all follow `words.json`.
+- Keep the punchline thump legal: it starts with the last sentence (S15), not at
+  `total`, so a shorter tail does not truncate it. Re-check if a future cue is
+  anchored to `END`.
+
 ## 7. Symptom → check
 
 | Symptom | Check first |
@@ -308,6 +365,7 @@ There is no other loop mode. Every production uses a cyclic scene:
 | Black/suspect frame | `qa_frames.py`, `scan.json`, crops; then `02_render_plate.sh --range A-B`. |
 | Guard N+1 missing / encoding refuses | `jobcfg --key RENDER_FRAMES`; `render.mjs --dry-run` (last = total×fps + 1); manifest `last`; `check_loop.py`. |
 | Loop feels like it stops at the seam | `check_loop.py` compares the N→1 step vs 1→2; fix the curve in the shot (`sin(2*pi*p)`, cyclic value + velocity), do not patch with a still. |
+| Loop pauses too long between the last word and the first | Measure `film-final.mp4` (RMS 20 ms, −45 dBFS): head + tail silence = the audio loop gap. `check_loop.py` does not test audio. See §6.14; the fix is the tail (`narration-clean.wav` trailing silence + `TAIL`), not a cut of the head. |
 | Composition/camera wrong | `qa_three.py` stills + `06-output/qa/preview/contact-sheet.jpg`; the human checks travel/jumps/crops. |
 | Plate renders blank/black | `node scripts/three/probe.mjs` (GPU preflight); `06-output/logs/server.log`; `window.__error` in the render log; `parts.json`/`timeline.json` 404. |
 | 3D model missing/pink texture | `model_kit.py prepare`; check glTF `includes`; `sha256`/`md5`. |

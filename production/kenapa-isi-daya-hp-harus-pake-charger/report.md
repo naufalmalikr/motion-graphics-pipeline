@@ -254,3 +254,12 @@ the narration or watch the film.
    dim the lamp pool before judging exposure.
 8. A green PCB substrate at a phone cutout reads as a mint artifact at the
    corners. Keep the substrate dark and let the IC carry the circuit read.
+9. **The audio seam is not the picture seam.** `check_loop.py` passes (frame 1 =
+   guard N+1) while the ear still hears a pause: measured on `film-final.mp4`
+   (RMS 20 ms, −45 dBFS) the loop gap is **0.79 s** (up to 0.99 s at −35 dB,
+   because "ketika…" fades out slowly) — 0.28 s head + ~0.11 s natural tail at
+   −45 dBFS (~0.31 s at −35 dBFS) + 0.40 s `TAIL` + frame rounding — versus a
+   0.34 s sentence gap inside the film. The last sentence is a hanging fragment
+   completed by sentence 1, so the
+   seam should read as one sentence. Next production: keep the head silence,
+   trim the tail (see `docs/RUNBOOK.md` §6.14). Not re-rendered here; v2 stands.

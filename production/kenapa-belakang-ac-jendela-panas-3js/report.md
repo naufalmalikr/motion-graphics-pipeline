@@ -243,3 +243,11 @@ following are the human's Gate 4 checks, not claims:
    colour tolerance (mean 10.68 / max 48.22 against the plate). Do not treat a
    re-finalized `film-final.mp4` as a bit-identical artifact; judge it with
    `qa_final.py`, not `cmp`.
+6. **The audio seam is not the picture seam.** `check_loop.py` passes (frame 1 =
+   guard N+1) while the ear still hears a pause: measured on `film-final.mp4`
+   (RMS 20 ms, −45 dBFS) the loop gap is **0.89 s** — 0.30 s head + ~0.20 s
+   natural tail + 0.40 s `TAIL` + frame rounding — versus a 0.29 s sentence gap
+   inside the film. `words.json` hides it (`first.start = 0.000`, `last.end` is
+   Whisper's word end, not the end of audible speech). Next production: keep the
+   head silence, trim the tail (see `docs/RUNBOOK.md` §6.14). Not re-rendered
+   here; v1 stands as approved.
