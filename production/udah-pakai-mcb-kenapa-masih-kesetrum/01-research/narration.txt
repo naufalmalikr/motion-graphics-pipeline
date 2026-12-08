@@ -1,0 +1,19 @@
+# Narration — Udah pakai MCB, kenapa masih kesetrum?
+# Structure: S01 = daily-life fact; S02 = the one core question; S03–S15 =
+# cause + mechanism + answer; S16 = hanging fragment completed by S01 on loop.
+S01|Listrik rumah jepret kalo kita nyalain banyak elektronik sekaligus.
+S02|Tapi kenapa gak jepret pas kita kesetrum lagi ganti bohlam lampu?
+S03|Sebenarnya yang bikin jepret itu MCB, Miniature Circuit Breaker.
+S04|MCB cuma mengukur besar arus, lalu memutus kalau kelewat besar.
+S05|Pas korsleting, arusnya melonjak jauh di atas batas MCB, jadi langsung jepret.
+S06|Beda dengan kesetrum, arus ke tubuh jauh di bawah batas MCB.
+S07|Bagi MCB, arus cuma puluhan miliampere itu masih normal.
+S08|Makanya MCB diam aja gak jepret, padahal otot kita udah kaku.
+S09|Kita butuh alat lain buat atasi kesetrum: GFCI, ELCB, atau RCBO.
+S10|Alat ini mendeteksi arus bocor, penyebab sensasi kesetrum.
+S11|Caranya membandingkan arus masuk dengan arus balik.
+S12|Kalau ada selisih, berarti ada arus bocor ke tanah.
+S13|Begitu selisihnya nyentuh 30 miliampere, ELCB atau RCBO langsung jepret.
+S14|MCB cuma melindungi kabel, GFCI, ELCB, dan RCBO melindungi nyawa.
+S15|RCBO paling praktis, gabungan MCB dan pelindung arus bocor.
+S16|Jadi, pasang MCB aja belum cukup biar aman dari kesetrum, padahal...

@@ -1,0 +1,64 @@
+{
+  "sfx": [
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S03 MCB",
+      "offset": 0.0,
+      "gain_db": -8.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S05 korsleting",
+      "offset": 0.0,
+      "gain_db": -8.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S10 bocor",
+      "offset": 0.0,
+      "gain_db": -8.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S09 GFCI",
+      "offset": 0.0,
+      "gain_db": -8.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S09 ELCB",
+      "offset": 0.0,
+      "gain_db": -8.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S09 RCBO",
+      "offset": 0.0,
+      "gain_db": -8.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S13 30",
+      "offset": 0.0,
+      "gain_db": -8.0
+    },
+    {
+      "file": "assets/sfx/thump-punch.wav",
+      "anchor": "S16",
+      "offset": 0.02,
+      "gain_db": -8.0
+    },
+    {
+      "file": "assets/sfx/zap-shock.wav",
+      "anchor": "S02 kesetrum",
+      "offset": 0.0,
+      "gain_db": -6.0
+    },
+    {
+      "file": "assets/sfx/zap-shock.wav",
+      "anchor": "S06 kesetrum",
+      "offset": 0.0,
+      "gain_db": -6.0
+    }
+  ]
+}
