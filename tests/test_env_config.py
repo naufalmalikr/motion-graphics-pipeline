@@ -90,8 +90,8 @@ class EnvFileTest(unittest.TestCase):
         self.assertEqual(cfg["OPENROUTER_API_KEY"], "")
 
     def test_tts_config_keeps_api_key_from_file(self) -> None:
-        self.write_env("OPENROUTER_API_KEY=file-key\n")
-        self.assertEqual(tts_config(self.dir)["OPENROUTER_API_KEY"], "file-key")
+        self.write_env("OPENROUTER_API_KEY=test-key\n")
+        self.assertEqual(tts_config(self.dir)["OPENROUTER_API_KEY"], "test-key")
 
     def test_load_machine_env_does_not_override_existing_chrome(self) -> None:
         self.write_env("CHROME=/from/dot-env\nPORT=9000\nTTS_ENGINE=edge\n")
@@ -113,7 +113,7 @@ class EnvFileTest(unittest.TestCase):
         self.assertEqual(applied, {})
 
     def test_load_machine_env_does_not_load_tts_keys(self) -> None:
-        self.write_env("TTS_ENGINE=edge\nOPENROUTER_API_KEY=file-key\n")
+        self.write_env("TTS_ENGINE=edge\nOPENROUTER_API_KEY=test-key\n")
         with mock.patch.dict(os.environ, {}, clear=False):
             for key in TTS_KEYS:
                 os.environ.pop(key, None)
