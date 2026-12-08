@@ -258,6 +258,61 @@ class DocsConsistencyTest(unittest.TestCase):
                 self.assertIn("02_render_plate.sh", text)
                 self.assertNotIn("rerender_plate.sh", text)
 
+    # ------------------------------------------------- TTS config / public main
+    def test_docs_have_no_removed_tts_flags(self) -> None:
+        """TTS config is `.env` only; the old CLI flags must not be documented."""
+        poisoned = (
+            "--tts-engine",
+            "--openrouter-key",
+            "--openrouter-voice",
+            "--openrouter-model",
+            "--openrouter-language",
+            "--piper-model",
+        )
+        docs = (
+            "README.md",
+            "TUTORIAL.md",
+            "AGENTS.md",
+            "docs/RUNBOOK.md",
+            "docs/MODEL3D.md",
+            "docs/TRANSLATION-NOTES.md",
+            "requirements.txt",
+        )
+        for name in docs:
+            text = self._read(ROOT / name)
+            for flag in poisoned:
+                with self.subTest(doc=name, flag=flag):
+                    self.assertNotIn(flag, text)
+
+    def test_docs_point_tts_to_dot_env_not_legacy_key(self) -> None:
+        for name in ("README.md", "TUTORIAL.md", "AGENTS.md", "docs/RUNBOOK.md"):
+            text = self._read(ROOT / name)
+            with self.subTest(doc=name):
+                self.assertIn(".env", text)
+                self.assertNotIn("tts/openrouter/api-key", text)
+
+    def test_main_has_no_development_record_paths(self) -> None:
+        """Development records live on the `development` branch, not on main."""
+        poisoned = (
+            "docs/" + "verification/",
+            "docs/" + "archive/",
+            "docs/" + "benchmark-render-gpu.md",
+        )
+        files = (
+            "README.md",
+            "TUTORIAL.md",
+            "AGENTS.md",
+            "docs/RUNBOOK.md",
+            "docs/MODEL3D.md",
+            "docs/TRANSLATION-NOTES.md",
+            "scripts/check_loop.py",
+        )
+        for name in files:
+            text = self._read(ROOT / name)
+            for path in poisoned:
+                with self.subTest(file=name, path=path):
+                    self.assertNotIn(path, text)
+
 
 if __name__ == "__main__":
     unittest.main()

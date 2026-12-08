@@ -8,7 +8,7 @@ the N -> 1 step is a normal motion step, not a jump.
 What is measured:
 1. Pixel identity of frame 1 vs frame N+1 (max, mean, p99.9). A small
    tolerance is used because GPU output is not byte-identical (see
-   docs/benchmark-render-gpu.md).
+   `docs/RUNBOOK.md` §6.12).
 2. The size of steps 1->2, N->1, and N-1->N. A seam step far larger or far
    smaller than its neighbours is a warning; motion direction is still
    checked by a human on the contact sheet, not from pixel averages.

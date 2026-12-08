@@ -4,6 +4,11 @@
   "private": true,
   "description": "Vertical explainer pipeline — Three.js plate renderer (Chrome headless/WebGL2)",
   "type": "commonjs",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": "github:naufalmalikr/motion-graphics-pipeline",
   "scripts": {
     "probe": "node scripts/three/probe.mjs",
     "render": "node scripts/three/render.mjs"

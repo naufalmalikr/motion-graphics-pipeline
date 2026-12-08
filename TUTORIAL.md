@@ -9,7 +9,7 @@ For the AI operator (main agent = orchestrator) and its subagents. Hard rules: `
 - Deterministic: frames come from scene code + data, not a video generator. Open-source 3D models are cached locally and checksum-verified before render.
 - Audio first: stage 2 before 3–4; scene/plate duration comes from `words.json`.
 - Plate and overlay are separate: wrong caption → re-render the overlay only.
-- One heavy job at a time on a GTX 1050 Ti: Blender authors, Chrome/WebGL2 renders the plate; no parallel render.
+- One heavy job at a time on the baseline GTX 1050 Ti 4 GB: Blender authors, Chrome/WebGL2 renders the plate; no parallel render.
 - Main agent orchestrates; subagents do bounded work; long renders run in the background.
 
 ```mermaid
@@ -44,7 +44,7 @@ Never run two `run.py` processes at once (`06-output/timing.json` is shared). Re
 ### 1.2 Subagent brief template
 
 ```text
-Repo: /home/malik/Projects/motion-graphics-pipeline
+Repo: <repo-root>
 Production: production/<slug>/          # read job.env via scripts/jobcfg.py
 Task: <one bounded deliverable>
 Read first: AGENTS.md, TUTORIAL.md §<n>, <input files>
@@ -87,7 +87,7 @@ While stage 4 runs, the main agent can dispatch read-only work (QA triage, repor
 | Chrome/Chromium | 120+ | headless WebGL2 plate render |
 | FFmpeg | 6+ | encode, mux, loudness |
 | faster-whisper | latest | per-word timestamps |
-| GPU | 4 GB VRAM | WebGL2 in Chrome; driver current |
+| GPU | NVIDIA dGPU 4 GB (baseline GTX 1050 Ti) | WebGL2 in Chrome; driver current |
 
 ```bash
 python3 -m venv .venv
@@ -108,14 +108,14 @@ difference no longer matters. The optional `-- --preview` uses a viewport render
 for debugging and can refuse in a headless Blender; that is not a plate frame.
 `faster-whisper` downloads the `small` model (~150 MB) on first use.
 
-TTS:
+TTS (`.env` at the repo root; copy `.env.example`; no TTS CLI flags):
 
-| Engine | Command | Note |
+| Engine | `.env` | Note |
 |---|---|---|
-| OpenRouter (default) | `--tts-engine openrouter --openrouter-voice bram` | HeyGen; key in `tts/openrouter/api-key` or `OPENROUTER_API_KEY`. |
-| Edge | `--tts-engine edge` | Free, needs internet. |
-| Google Cloud | `--tts-engine google` | Service account; `id-ID-Wavenet-A`. |
-| Piper | `--tts-engine piper` | Offline, lower quality. |
+| OpenRouter (default) | `TTS_ENGINE=openrouter`, `OPENROUTER_API_KEY=...`, `OPENROUTER_VOICE=bram` | HeyGen; the key is read only from `.env`. |
+| Edge | `TTS_ENGINE=edge` | Free, needs internet. |
+| Google Cloud | `TTS_ENGINE=google`, `GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json` | Service account; `id-ID-Wavenet-A`. |
+| Piper | `TTS_ENGINE=piper`, `PIPER_MODEL=id_ID-voice.onnx` | Offline, lower quality. |
 
 OpenRouter voices: `nadine`, `tabitha`, `bram`, `gareth`, `noelle`, `meredith`, `sabrina`, `lucian`, `weston`, `vincent`. Default model `heygen/heygen-voice-1-turbo`; on `429` → wait for the reset or switch to a paid model.
 
@@ -222,11 +222,11 @@ Orchestration at stage 1: after the human approves the question, a writing subag
 ## 6. Stage 2 — TTS + alignment
 
 ```bash
-# from the repo root
+# from the repo root; TTS settings come from .env
 cd production/<slug>
-../../.venv/bin/python ../../scripts/04_tts_align.py --engine openrouter --openrouter-voice bram
+../../.venv/bin/python ../../scripts/04_tts_align.py
 # or via the orchestrator:
-../../.venv/bin/python ../../run.py <slug> --only 2 --tts-engine openrouter
+../../.venv/bin/python ../../run.py <slug> --only 2
 ```
 
 Output:
@@ -594,7 +594,7 @@ Near-black (`dark_ratio ≥ 0.98` and `mean ≤ 16`) = critical and blocks encod
 neighbour differences = advisory. Result in `06-output/qa/scan.json`, crops
 `frame-suspect-*.jpg`. Exit 0 even with a suspect; the decision is the human's.
 
-Time budget: GTX 1050 Ti Max-Q, 1080×1920, ss=1, aa=1, measured 414 s for 1,813
+Time budget: baseline GTX 1050 Ti Max-Q 4 GB, 1080×1920, ss=1, aa=1, measured 414 s for 1,813
 frames (4.4–6.1 fps) and 659 MB of PNG. One still via `still.mjs` is 1.9 s
 including Chrome and server start (0.65 s each for six in one call), so look
 development happens on stills, not on a full render.
@@ -788,7 +788,7 @@ AI cannot judge pace, feel, spelling, composition, label timing, or loop. Contac
 | Word sync fails | `qa_final.py --sync`; `words.json` schema; do not pass a dict to `transcript_tokens`. |
 | Version output overwritten | `VERSION` in `job.env`/env; `history.md`. |
 | `?? .venv` | Worktree symlink; do not commit. |
-| `check_secrets.sh` finding | Remove the key from tracked files; move it to `tts/openrouter/api-key`/env. |
+| `check_secrets.sh` finding | Remove the key from tracked files; move it to `.env` (gitignored). |
 
 ## 15. Cost & time
 
@@ -799,7 +799,7 @@ AI cannot judge pace, feel, spelling, composition, label timing, or loop. Contac
 | Google Cloud TTS | ~$16/1 million characters; a 60 s film ~800–900 characters |
 | LLM | ~$0.05–0.20 per film |
 
-| Stage (60 s film, GTX 1050 Ti) | Time |
+| Stage (60 s film, baseline GTX 1050 Ti 4 GB) | Time |
 |---|---|
 | Research & narration | 10–20 minutes |
 | TTS + alignment | 3–5 minutes |

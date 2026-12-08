@@ -1,6 +1,26 @@
 # 3D Explainer Video Pipeline
 
-Vertical explainer pipeline **1080×1920, 30 fps, Bahasa Indonesia**. Blender authors the 3D geometry (one GLB + `parts.json`), Chrome headless + Three.js WebGL2 renders the plate locally, narration comes from TTS, overlay from HyperFrames, finalized with ffmpeg. No video generator, no cloud render, no auto-post.
+> [!WARNING]
+> **Hardware compatibility.** This pipeline was developed and measured on a
+> laptop with an Intel i7-8750H, NVIDIA GTX 1050 Ti Max-Q (4 GB VRAM),
+> 14 GB RAM, Ubuntu 26.04, Chrome 158, and Blender 4.5.16. The defaults
+> (1080×1920, `SUPERSAMPLE=1`, `ANTIALIAS=1`) are tuned for that 4 GB dGPU.
+>
+> - **No NVIDIA dGPU:** Chrome/WebGL2 may fall back to SwiftShader/llvmpipe;
+>   `scripts/three/probe.mjs` intentionally rejects software renderers. The
+>   supported workaround is a manual cloud GPU VM (Linux + NVIDIA driver +
+>   Chrome) running the same commands. There is no built-in cloud renderer.
+> - **Better GPU:** try `SUPERSAMPLE=2` and measure. The plate size stays
+>   1080×1920. Render time is also CPU/PNG/ffmpeg-bound, so a faster GPU is
+>   not a linear speedup.
+> - **Other OS:** set `CHROME` in `.env`.
+>
+> The film content is Bahasa Indonesia; code and docs are English. The
+> 1080×1920 / 30 fps / 58–62 s / 150–158 word contract is opinionated.
+> No 3D model, audio, or video assets are committed. `npx hyperframes` may
+> resolve a different version; record it. Gates 1 and 4 still require a human.
+
+Vertical explainer pipeline **1080×1920, 30 fps, Bahasa Indonesia**. Blender authors the 3D geometry (one GLB + `parts.json`), Chrome headless + Three.js WebGL2 renders the plate locally, narration comes from TTS, overlay from HyperFrames, finalized with ffmpeg. No video generator, no built-in cloud render service (a manual cloud GPU VM is a portability workaround), no auto-post.
 
 ```mermaid
 flowchart TD
@@ -29,14 +49,25 @@ The scene renders **N+1 frames**: frames `1..N` go into the video, frame `N+1` i
 
 One video = one folder `production/<slug>/`. A new production is created from `template/`.
 
+## Branches
+
+| Branch | Contents |
+|---|---|
+| `main` | pipeline only; no personal productions, no development-history docs |
+| `production` | `main` + the owner's productions |
+| `development` | `main` + verification/benchmark/archive records |
+
+`production/` is ignored on `main`. Create a local production with `run.py --new`, or switch to the `production` branch to get the owner's films.
+
 ## Getting started
 
-Prerequisites: Blender 4.5 LTS (5.3 is also supported — authoring only), Chrome/Chromium 120+, Node 22+, Python 3.11+, FFmpeg 6+, 4 GB GPU. Rendering uses Chrome headless WebGL2, one process.
+Prerequisites: Blender 4.5 LTS (5.3 is also supported — authoring only), Chrome/Chromium 120+, Node 22+, Python 3.11+, FFmpeg 6+, NVIDIA dGPU 4 GB (baseline GTX 1050 Ti). Rendering uses Chrome headless WebGL2, one process.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 npm install                      # three + puppeteer-core, used by the plate renderer
+cp .env.example .env             # TTS + machine config; .env is gitignored
 
 .venv/bin/python run.py --new "Kenapa kompas selalu menunjuk utara?"
 # fill production/<slug>/01-research/narration.txt, facts.md, caption.txt, spelling.json
@@ -147,7 +178,7 @@ Production default: **no music, with SFX** (`SFX_DEFAULT=1`). If
 | `production/<slug>/` | narration, 3D authoring + shots, overlay, output for one film |
 | `scripts/` | shared pipeline engine |
 | `prompts/` | `NARRATION.md`, `NARRATION_STYLE.md`, `AI_JUDGE.md`, `REFERENCES.md` |
-| `docs/` | `RUNBOOK.md`, `MODEL3D.md`, production note templates |
+| `docs/` | `RUNBOOK.md`, `MODEL3D.md`, `TRANSLATION-NOTES.md`, `production-record.md.example` |
 | `tests/` | unit tests + selftest |
 
 Inside `production/<slug>/`:
@@ -165,6 +196,14 @@ Inside `production/<slug>/`:
 
 ## What is committed
 
+| Branch | Committed |
+|---|---|
+| `main` | pipeline, `template/`, `scripts/`, current docs, tests, package files |
+| `production` | `main` + the production sources below |
+| `development` | `main` + the verification, benchmark, and archive records |
+
+On the `production` branch, inside `production/<slug>/`:
+
 | In git | Not in git |
 |---|---|
 | `01-research/` (narration, facts, storyboard, caption, spelling, labels, `models.json`) | `02-blender/assets/models/`, `02-three/assets/scene.glb` |
@@ -176,9 +215,12 @@ Inside `production/<slug>/`:
 
 `06-output/judge/*.json` is the exception: scoring results are committed too.
 
+Generated outputs stay ignored on every branch. Audio, video, and 3D model
+caches are never committed.
+
 ## TTS
 
-The default is `--tts-engine openrouter` (HeyGen Voice Turbo); the key goes in `tts/openrouter/api-key` or `OPENROUTER_API_KEY`. For the free fallback, use `--tts-engine edge`. Other choices: `google`, `piper`.
+Copy `.env.example` to `.env` (gitignored) and set `TTS_ENGINE`: `openrouter` (default, HeyGen Voice Turbo), `edge` (free fallback), `google`, or `piper`. For OpenRouter, set `OPENROUTER_API_KEY` in `.env`. TTS settings are read only from `.env`; there are no TTS CLI flags.
 
 ## Agent documentation
 
@@ -186,4 +228,8 @@ Operating rules: `AGENTS.md` (main agent = orchestrator, delegation map, backgro
 
 ## License
 
-The code is written from scratch based on observing reference channels; none of their assets are used. GPL-licensed references are used as patterns, not copied. Third-party assets (3D models, audio, textures) must include the license and attribution in the caption and `report.md`.
+The pipeline code is MIT-licensed (see `LICENSE`). Third-party assets and
+fetched docs keep their own licenses; see `THIRD_PARTY.md`. GPL-licensed
+references are used as patterns, not copied. Third-party assets (3D models,
+audio, textures) must include the license and attribution in the caption and
+`report.md`.

@@ -1,6 +1,6 @@
 # AGENTS.md — AI runbook
 
-Repo: vertical explainer pipeline 1080×1920, 30 fps, Bahasa Indonesia. Local render: Blender authors the 3D (one GLB + `parts.json`), Chrome headless + Three.js WebGL2 renders the plate, HyperFrames + ffmpeg finish the film. No video generator, no cloud render, no auto-post.
+Repo: vertical explainer pipeline 1080×1920, 30 fps, Bahasa Indonesia. Local render: Blender authors the 3D (one GLB + `parts.json`), Chrome headless + Three.js WebGL2 renders the plate, HyperFrames + ffmpeg finish the film. No video generator, no built-in cloud render service (a manual cloud GPU VM is a portability workaround), no auto-post.
 
 This document is enough to run the next production: roles, 8 stages, 6 creative stages, hard rules, Gates 0–4, and when to stop. Technical details live in `TUTORIAL.md`; numeric limits and pitfalls in `docs/RUNBOOK.md`.
 
@@ -53,7 +53,7 @@ Rules:
 
 Long commands must not hold the main agent. Run them with the harness background mode; if there is none, redirect to a log and record the PID.
 
-| Stage | Typical (GTX 1050 Ti) | Mode |
+| Stage | Typical (baseline GTX 1050 Ti 4 GB) | Mode |
 |---|---|---|
 | 2 TTS + align | 3–5 min | foreground; background if the harness timeout is shorter |
 | 3 author 3D + GLB | seconds–minutes | foreground; background when it also renders stills |
@@ -77,10 +77,6 @@ Long commands must not hold the main agent. Run them with the harness background
 4. `TUTORIAL.md` — how each stage works.
 5. `docs/RUNBOOK.md` — numeric limits, gates, pitfalls, troubleshooting.
 6. `docs/MODEL3D.md` — `models.json` schema, licenses, model import, caption credit.
-7. `docs/verification/` — independent per-phase verification records for the
-   Three.js migration (`phase-0.md` … `phase-7.md`). Each states its verdict,
-   what was checked, and what could not be verified. Read these before trusting
-   a claim about the renderer's contract.
 
 ## 3. Map of the 8 stages
 
@@ -157,9 +153,9 @@ Casual tone: "gak", "kayak", "bikin", "cuma", "pas", "biar", "ngatur", "nurunin"
 | Audio | Production default: **no music, with SFX** label tick + punchline thump (`SFX_DEFAULT=1`). Audio assets are **not committed**; the local kit is in `template/05-overlay/assets/sfx/` (gitignored) with provenance/license in its README. Do not add assets without a clear license and a human decision. |
 | Frame rate | **30 fps**. Do not change to 24 fps. |
 | Loop | The scene renders **N+1 frames**; frame N+1 = guard, must be identical to frame 1, and is not encoded. `plate.mp4` is exactly N frames. No still frame, no `LOOP_MODE`. The scene must be cyclic in value **and** velocity. |
-| Secrets | API keys/passwords must not appear in prompts, commits, or tracked files. `tts/openrouter/api-key` is ignored. |
+| Secrets | API keys/passwords must not appear in prompts, commits, or tracked files. `.env` is ignored and is the only TTS config source; there are no TTS CLI flags. |
 | Posting | **No auto-post.** The human posts. |
-| Render | Local, **single process**: Chrome headless + Three.js WebGL2 for the plate, Blender only for authoring, GTX 1050 Ti. No GPU rental, no parallel render, no Blender engine for the plate. |
+| Render | Local, **single process**: Chrome headless + Three.js WebGL2 for the plate, Blender only for authoring, baseline GTX 1050 Ti 4 GB. No cloud render service by default; a manual cloud GPU VM is a portability workaround, not a built-in renderer. No parallel render, no Blender engine for the plate. |
 | Plate keys | `job.env`: `AUTHOR`, `PLATE_WIDTH`, `PLATE_HEIGHT`, `SUPERSAMPLE`, `ANTIALIAS`. `SCENE` and `SPP` are retired; `SUPERSAMPLE` is the SSAA factor, the PNG stays `PLATE_WIDTH × PLATE_HEIGHT`. |
 | Architecture | Do not overhaul the render flow that has already been proven. |
 
@@ -271,4 +267,4 @@ Write the numbers as they are. A QA `WARN` is not `PASS`; do not round or loosen
 
 ## 11. License
 
-The reference repo `~/Projects/3d-engineering-video-claude-skills` is licensed **GPL-3.0-or-later**. Take patterns and ideas, rewrite the implementation; do not copy GPL code. Third-party assets (NVIDIA SimReady, Google Scanned Objects, Poly Haven, ambientCG) must be attributed in `report.md`.
+The GPL-3.0-or-later reference repo is used only for patterns and ideas; rewrite the implementation; do not copy GPL code. Third-party assets (NVIDIA SimReady, Google Scanned Objects, Poly Haven, ambientCG) must be attributed in `report.md`.

@@ -7,7 +7,7 @@ For the AI operator. Operating rules: `AGENTS.md`. Per-stage steps: `TUTORIAL.md
 | Principle | Consequence |
 |---|---|
 | **Deterministic** | Frames come from shot code + data, not a video generator. Same input → same frame; the `three`/Chrome versions are recorded in `manifest.json`. |
-| **Single process** | One Chrome/WebGL2 plate render on a GTX 1050 Ti 4 GB; Blender only authors. No GPU rental or parallel render. |
+| **Single process** | One Chrome/WebGL2 plate render on the baseline GTX 1050 Ti 4 GB; Blender only authors. No cloud render service by default (a manual cloud GPU VM is a portability workaround), no parallel render. |
 | **Audio first** | Stage 2 before 3–4. Plate duration comes from `words.json`, not a guess. |
 | **Plate and overlay are separate** | Wrong caption → re-render the overlay (seconds), not the plate (minutes). |
 | **Human gates** | AI measures numbers, stills, and logs. The human listens, watches, decides. |
@@ -190,7 +190,7 @@ python scripts/jobcfg.py --production production/<slug> --key FRAMES
 
 ### 6.8.1 House style: silver plate, gold spoken word, full-word chips
 
-Changed after the first film (v2 AC window). A production created before this
+Changed after the first film (v2 window). A production created before this
 change must be updated before stage 6; the failures are deliberate, not bugs.
 
 | Surface | Rule | If an old production still has the old value |
@@ -305,16 +305,16 @@ measured separately, and it is what the ear hears when the film loops:
 Measured on the two finished films (RMS 20 ms, −45 dBFS, on `film-final.mp4`,
 not on `words.json`):
 
-| Production | head | tail | **loop gap** | frames |
+| Film | head | tail | **loop gap** | frames |
 |---|---:|---:|---:|---:|
-| `kenapa-belakang-ac-jendela-panas-3js` | 0.30 s | 0.59 s | **0.89 s** | 27 |
-| `kenapa-isi-daya-hp-harus-pake-charger` | 0.28 s | 0.51 s | **0.79 s** | 24 |
+| Film A | 0.30 s | 0.59 s | **0.89 s** | 27 |
+| Film B | 0.28 s | 0.51 s | **0.79 s** | 24 |
 
 Both are ~2.5× the median gap between two sentences inside the same film
-(0.29 s AC, 0.34 s HP), and both last sentences are a hanging fragment completed
+(0.29 s Film A, 0.34 s Film B), and both last sentences are a hanging fragment completed
 by sentence 1, so the seam should read as one sentence, not as a pause. Where the
-time comes from (AC example, total 60.40 s): 0.30 s head + ~0.20 s natural tail
-of the WAV + 0.40 s `TAIL` + frame rounding. HP: 0.28 s head + ~0.11 s natural
+time comes from (Film A example, total 60.40 s): 0.30 s head + ~0.20 s natural tail
+of the WAV + 0.40 s `TAIL` + frame rounding. Film B: 0.28 s head + ~0.11 s natural
 tail at −45 dBFS + 0.40 s `TAIL` + rounding — "ketika…" fades slowly, so at
 −35 dBFS the same tail reads ~0.31 s and the gap ~0.99 s.
 
@@ -328,7 +328,7 @@ Decision for the next production (human, 4 Dec 2026):
   narration.
 - **Trim the tail**: remove the trailing silence of `narration-clean.wav` after
   the last heard word (keep ~0.05 s), and lower `TAIL` to ≈0.25. That alone takes
-  the AC film from 0.89 s to ≈0.60 s (head 0.30 + tail ≈0.30), inside the
+  the Film A example from 0.89 s to ≈0.60 s (head 0.30 + tail ≈0.30), inside the
   58–62 s contract.
 - **The tail has a floor of ≈0.30 s.** Two things compete for it. Per block,
   `caption_clips()` keeps a caption alive until `last word end + 0.24`;
@@ -382,13 +382,13 @@ Decision for the next production (human, 4 Dec 2026):
 | Version overwritten | `VERSION` in `job.env`/env; `history.md`. |
 | Phone version not made | `06_finalize.sh` log; ffmpeg `scale=720:1280`; disk space. |
 | `?? .venv` | Worktree symlink; do not commit. |
-| `check_secrets.sh` finding | Remove the key from tracked files; move it to `tts/openrouter/api-key`/env. |
+| `check_secrets.sh` finding | Remove the key from tracked files; move it to `.env` (gitignored). |
 | Production folder not found | Wrong cwd or a relative `--production`; run from the production folder or the root. |
 | Music/SFX not audible | `music.json`, `SFX_DEFAULT`, asset files in `assets/sfx/`, SFX anchors, `qa/loudness-nomusic.txt`. |
 
 ## 8. Time budget
 
-Context: GTX 1050 Ti Max-Q 4 GB, Chrome headless + Three.js WebGL2, 1080×1920, 30 fps, ss=1, aa=1.
+Context: baseline GTX 1050 Ti Max-Q 4 GB, Chrome headless + Three.js WebGL2, 1080×1920, 30 fps, ss=1, aa=1.
 
 | Item | Budget |
 |---|---|
