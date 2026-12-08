@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "_catatan": "List of open-source 3D models for this production. Fill it via `python scripts/model_kit.py -p production/<slug> add-polyhaven <slug>`, or write it by hand. Model files are downloaded to 02-blender/assets/models/ and are not committed. Accepted licenses: CC0-1.0, CC-BY-4.0, CC-BY-3.0, CC-BY-2.5, PUBLIC-DOMAIN. See docs/MODEL3D.md.",
+  "models": [
+    {
+      "id": "meja",
+      "title": "Wooden Table 02",
+      "author": "Serhii Khromov",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/wooden_table_02",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/wooden_table_02/wooden_table_02_1k.gltf",
+      "file": "wooden_table_02_1k.gltf",
+      "md5": "957c5d94784eed976cb4c6f0256a85e7",
+      "includes": {
+        "textures/wooden_table_02_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_table_02/wooden_table_02_diff_1k.jpg",
+        "textures/wooden_table_02_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_table_02/wooden_table_02_nor_gl_1k.jpg",
+        "wooden_table_02.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/wooden_table_02/wooden_table_02.bin",
+        "textures/wooden_table_02_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/wooden_table_02/wooden_table_02_arm_1k.jpg"
+      },
+      "changes": "Diskalakan dan ditempatkan sebagai meja kayu; tinggi meja 0,80 m.",
+      "usage": "Meja kayu tempat HP, charger, powerbank, dan lampu.",
+      "credit": true
+    },
+    {
+      "id": "lampu",
+      "title": "Industrial Pipe Lamp",
+      "author": "Mateusz Sadek",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/industrial_pipe_lamp",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/industrial_pipe_lamp/industrial_pipe_lamp_1k.gltf",
+      "file": "industrial_pipe_lamp_1k.gltf",
+      "md5": "d8bbade589e987381efdab60b09edfa8",
+      "includes": {
+        "textures/industrial_pipe_lamp_emission_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_pipe_lamp/industrial_pipe_lamp_emission_1k.jpg",
+        "textures/industrial_pipe_lamp_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_pipe_lamp/industrial_pipe_lamp_nor_gl_1k.jpg",
+        "textures/industrial_pipe_lamp_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_pipe_lamp/industrial_pipe_lamp_diff_1k.jpg",
+        "textures/industrial_pipe_lamp_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/industrial_pipe_lamp/industrial_pipe_lamp_arm_1k.jpg",
+        "industrial_pipe_lamp.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/industrial_pipe_lamp/industrial_pipe_lamp.bin"
+      },
+      "changes": "Diskalakan dan ditempatkan di atas meja; tinggi 36 cm.",
+      "usage": "Lampu meja di sisi kanan meja.",
+      "credit": true
+    },
+    {
+      "id": "hp",
+      "title": "6.7 inch slab smartphone",
+      "author": "Innerscene - original model",
+      "license": "CC0-1.0",
+      "source": "https://www.innerscene.com/tools/library/3d-parts/6-7-inch-slab-smartphone-d0178b86",
+      "url": "https://www.innerscene.com/api/library/6-7-inch-slab-smartphone-d0178b86/download",
+      "file": "hp.glb",
+      "changes": "Dirotasi tidur di atas meja, layar menghadap ke atas; ukuran asli 78,45 x 9,71 x 160,9 mm.",
+      "usage": "HP utama di atas meja pada semua shot.",
+      "credit": true
+    },
+    {
+      "id": "charger",
+      "title": "USB wall charger, 3 ports",
+      "author": "Innerscene - original model",
+      "license": "CC0-1.0",
+      "source": "https://www.innerscene.com/tools/library/3d-parts/usb-wall-charger-3-ports-5ee4b24b",
+      "url": "https://www.innerscene.com/api/library/usb-wall-charger-3-ports-5ee4b24b/download",
+      "file": "charger.glb",
+      "changes": "Diletakkan di atas meja dengan kabel terpasang; ukuran asli 52 x 36 x 40 mm.",
+      "usage": "Charger eksterior dan dasar cutaway.",
+      "credit": true
+    },
+    {
+      "id": "powerbank",
+      "title": "Power bank 10000 mAh with USB-A and USB-C ports",
+      "author": "Innerscene - original model",
+      "license": "CC0-1.0",
+      "source": "https://www.innerscene.com/tools/library/3d-parts/power-bank-10000-mah-with-usb-a-and-usb-c-ports-fb53412a",
+      "url": "https://www.innerscene.com/api/library/power-bank-10000-mah-with-usb-a-and-usb-c-ports-fb53412a/download",
+      "file": "powerbank.glb",
+      "changes": "Diletakkan di atas meja; ukuran asli 140 x 70 x 15,3 mm.",
+      "usage": "Powerbank pada hook, S14, dan loop.",
+      "credit": true
+    },
+    {
+      "id": "kabel",
+      "title": "Charging cable USB-C to USB-C, coiled",
+      "author": "Innerscene - original model",
+      "license": "CC0-1.0",
+      "source": "https://www.innerscene.com/tools/library/3d-parts/charging-cable-usb-c-to-usb-c-coiled-5ad77dbe",
+      "url": "https://www.innerscene.com/api/library/charging-cable-usb-c-to-usb-c-coiled-5ad77dbe/download",
+      "file": "kabel.glb",
+      "changes": "Diletakkan sebagai kabel cadangan di atas meja; ukuran asli 111,74 x 104,99 x 7,25 mm.",
+      "usage": "Kabel cadangan; kabel aktif dimodelkan sebagai tube agar bisa tersambung.",
+      "credit": true
+    },
+    {
+      "id": "stopkontak",
+      "title": "Wall plate 1-gang with duplex receptacle, white",
+      "author": "Innerscene - original model",
+      "license": "CC0-1.0",
+      "source": "https://www.innerscene.com/tools/library/3d-parts/wall-plate-1-gang-with-duplex-receptacle-white-66e5a6b1",
+      "url": "https://www.innerscene.com/api/library/wall-plate-1-gang-with-duplex-receptacle-white-66e5a6b1/download",
+      "file": "stopkontak.glb",
+      "changes": "Dipasang di dinding pada ketinggian 1,20 m; ukuran asli 70 x 7,4 x 115 mm.",
+      "usage": "Stop kontak di dinding, di atas meja.",
+      "credit": true
+    }
+  ]
+}

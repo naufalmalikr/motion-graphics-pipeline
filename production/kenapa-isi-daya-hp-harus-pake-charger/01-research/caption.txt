@@ -1,0 +1,7 @@
+HP low batt bikin kita panik nyari charger. 🔋
+
+Tapi kenapa HP butuh charger, gak bisa dicolok langsung kayak lampu? Karena listrik rumah itu arus AC yang arahnya bolak-balik, sementara baterai HP cuma bisa menyimpan arus DC satu arah. Charger ada di tengah buat mengubah AC jadi DC, menurunkan tegangannya, dan mengatur arus biar sel baterai aman.
+
+Kalau charger dan powerbank gak ada, siap-siap panik lagi waktu HP low batt. 👇
+
+#elektronika #chargerhp #arusac #arusdc #teknologiseharihari #fyp

@@ -1,0 +1,65 @@
+{
+  "sentences": [
+    {
+      "sid": "S01",
+      "text": "HP low batt bikin kita panik nyari charger."
+    },
+    {
+      "sid": "S02",
+      "text": "Tapi kenapa HP butuh charger, gak bisa dicolok langsung kayak lampu?"
+    },
+    {
+      "sid": "S03",
+      "text": "Baterai di dalam HP nyimpen listrik satu arah, namanya arus DC."
+    },
+    {
+      "sid": "S04",
+      "text": "Kalau listrik rumah arahnya bolak-balik, namanya arus AC."
+    },
+    {
+      "sid": "S05",
+      "text": "Lampu memang didesain untuk arus AC, kalau baterai untuk arus DC."
+    },
+    {
+      "sid": "S06",
+      "text": "Kalau dicolok langsung ke stopkontak, arus AC yang bolak-balik bikin sel baterai panas dan rusak."
+    },
+    {
+      "sid": "S07",
+      "text": "Charger ada di tengah sebagai penerjemah dari AC jadi DC."
+    },
+    {
+      "sid": "S08",
+      "text": "Di dalamnya, dioda mengubah arus AC jadi arus DC."
+    },
+    {
+      "sid": "S09",
+      "text": "Kapasitor ngeratain gelombang arus DC itu jadi lebih halus."
+    },
+    {
+      "sid": "S10",
+      "text": "Arus dipotong cepat, trafo nurunin tegangannya, lalu dirapiin jadi 5 volt DC."
+    },
+    {
+      "sid": "S11",
+      "text": "Rangkaian di dalam HP nurunin lagi tegangannya sesuai kebutuhan baterai."
+    },
+    {
+      "sid": "S12",
+      "text": "Rangkaian itu juga mengatur arus, kencang di awal lalu melambat pas mau penuh."
+    },
+    {
+      "sid": "S13",
+      "text": "Pas baterai penuh, pengisian berhenti biar sel baterai gak terus terbebani."
+    },
+    {
+      "sid": "S14",
+      "text": "Kalau gak ada charger, bisa pake powerbank, isinya juga baterai berarus DC."
+    },
+    {
+      "sid": "S15",
+      "text": "Kalau powerbank gak ada juga, siap-siap nanti ketika..."
+    }
+  ],
+  "text": "hape lo bet bikin kita panik nyari carjer. Tapi kenapa hape butuh carjer, gak bisa dicolok langsung kayak lampu? Baterai di dalam hape nyimpen listrik satu arah, namanya arus disi. Kalau listrik rumah arahnya bolak-balik, namanya arus esi. Lampu memang didesain untuk arus esi, kalau baterai untuk arus disi. Kalau dicolok langsung ke stop kontak, arus esi yang bolak-balik bikin sel baterai panas dan rusak. carjer ada di tengah sebagai penerjemah dari esi jadi disi. Di dalamnya, dioda mengubah arus esi jadi arus disi. Kapasitor ngeratain gelombang arus disi itu jadi lebih halus. Arus dipotong cepat, trafo nurunin tegangannya, lalu dirapiin jadi lima volt disi. Rangkaian di dalam hape nurunin lagi tegangannya sesuai kebutuhan baterai. Rangkaian itu juga mengatur arus, kencang di awal lalu melambat pas mau penuh. Pas baterai penuh, pengisian berhenti biar sel baterai gak terus terbebani. Kalau gak ada carjer, bisa pake pawerbeng, isinya juga baterai berarus disi. Kalau pawerbeng gak ada juga, siap-siap nanti ketika..."
+}

@@ -1,0 +1,46 @@
+{
+  "sfx": [
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S01 belakang",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S02 dinginnya",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S08 Evaporator",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S09 kompresor",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S11 kondensor",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S12 Katup ekspansi",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/thump-punch.wav",
+      "anchor": "S15",
+      "offset": 0.02,
+      "gain_db": -14.0
+    }
+  ]
+}
