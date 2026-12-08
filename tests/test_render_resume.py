@@ -30,12 +30,21 @@ FIRST, LAST = 30, 39
 
 
 def have_fixture() -> bool:
-    return RENDER.is_file() and SCENE.is_dir() and all(
-        (PLATE / f"f_{n:04d}.png").is_file() for n in (FIRST, 30, LAST))
+    # `production/` is ignored on main; a stale 03-plate output folder can
+    # survive a branch switch while the tracked scene sources are absent.
+    # Require a tracked scene file so the test skips on a pipeline-only
+    # checkout instead of failing on a half-present fixture.
+    return (
+        RENDER.is_file()
+        and (SCENE / "index.html").is_file()
+        and all(
+            (PLATE / f"f_{n:04d}.png").is_file() for n in (FIRST, 30, LAST)
+        )
+    )
 
 
 @unittest.skipUnless(shutil.which("node") and have_fixture(),
-                     "needs node and the committed production plate")
+                     "needs node and the production fixture")
 class ResumeGateTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="resume-gate-"))
@@ -107,7 +116,7 @@ if __name__ == "__main__":
 
 
 @unittest.skipUnless(shutil.which("node") and have_fixture(),
-                     "needs node and the committed production plate")
+                     "needs node and the production fixture")
 class GuardFieldTest(unittest.TestCase):
     """The manifest must not call an arbitrary last frame the guard.
 
