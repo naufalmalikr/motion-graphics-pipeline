@@ -4,10 +4,17 @@
 
 Usage:
     cd production/<slug>
-    python ../../scripts/04_tts_align.py                       # OpenRouter (default)
-    python ../../scripts/04_tts_align.py --engine edge         # edge-tts
-    python ../../scripts/04_tts_align.py --engine google       # Google Cloud
-    python ../../scripts/04_tts_align.py --engine piper        # Piper offline
+    python ../../scripts/04_tts_align.py
+
+    TTS settings come from `.env` at the repo root (copied from
+    `.env.example`); there are no TTS CLI flags:
+        TTS_ENGINE=openrouter      # openrouter | edge | google | piper
+        OPENROUTER_API_KEY=...     # required for TTS_ENGINE=openrouter
+        OPENROUTER_MODEL=heygen/heygen-voice-1-turbo
+        OPENROUTER_VOICE=bram
+        OPENROUTER_LANGUAGE=id
+        PIPER_MODEL=id_ID-voice.onnx
+        GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
 
 Narration format (01-research/narration.txt):
     S01|Coba dekatkan mata ke layar.
@@ -63,16 +70,15 @@ Environment:
     equivalent to final QA.
 
 OpenRouter:
-    The API key is read from OPENROUTER_API_KEY, or the file
-    tts/openrouter/api-key.
-    Default model: heygen/heygen-voice-1-turbo
+    The API key is read only from OPENROUTER_API_KEY in `.env`.
+    Default model: heygen/heygen-voice-1-turbo (OPENROUTER_MODEL)
     Voice: nadine, tabitha, bram, gareth, noelle, meredith, sabrina,
-           lucian, weston, vincent
+           lucian, weston, vincent (OPENROUTER_VOICE)
 
 Requires:
     pip install faster-whisper
-    pip install edge-tts            (when --engine edge)
-    pip install google-cloud-texttospeech  (when --engine google)
+    pip install edge-tts            (when TTS_ENGINE=edge)
+    pip install google-cloud-texttospeech  (when TTS_ENGINE=google)
 """
 
 import argparse
@@ -92,21 +98,18 @@ from prodpaths import REPO_ROOT, production_root  # noqa: E402
 from align_captions import (  # noqa: E402
     normalize, align, transcript_tokens,
 )
+from envfile import tts_config, VALID_TTS_ENGINES  # noqa: E402
 from jobcfg import load as load_jobcfg  # noqa: E402
 
 ROOT = production_root()
 AUDIO_DIR = ROOT / "04-audio"
 NARRATION_TEXT = ROOT / "01-research" / "narration.txt"
 SPELLING_FILE = ROOT / "01-research" / "spelling.json"
-OPENROUTER_KEY = REPO_ROOT / "tts" / "openrouter" / "api-key"
 
 NARRATION = AUDIO_DIR / "narration.wav"
 NARRATION_CLEAN = AUDIO_DIR / "narration-clean.wav"
 SCRIPT_JSON = AUDIO_DIR / "script.json"
 WORDS_JSON = AUDIO_DIR / "words.json"
-
-OPENROUTER_DEFAULT_MODEL = "heygen/heygen-voice-1-turbo"
-OPENROUTER_DEFAULT_VOICE = "bram"
 
 LIMIT_HARD_DUR = 65.0
 MIN_DURATION_WORD = 0.04
@@ -374,29 +377,24 @@ def tts_edge(text: str) -> None:
     mp3.unlink(missing_ok=True)
 
 
-def _read_key_openrouter(path: Path) -> str:
-    key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+def _read_key_openrouter(cfg: dict) -> str:
+    """The OpenRouter key from `.env`, or a clear error before any request."""
+    key = cfg.get("OPENROUTER_API_KEY", "").strip()
     if key:
         return key
 
-    path = path if path.is_absolute() else ROOT / path
-    if not path.exists():
-        sys.exit(
-            f"ERROR: the OpenRouter API key is missing at {path}.\n"
-            "Put the key in that file, or set OPENROUTER_API_KEY."
-        )
-
-    key = path.read_text(encoding="utf-8").strip()
-    if not key:
-        sys.exit(f"ERROR: the API key file is empty: {path}")
-    return key
+    sys.exit(
+        "ERROR: OPENROUTER_API_KEY is empty.\n"
+        "Set it in .env (copy .env.example to .env), or set "
+        "TTS_ENGINE=edge in .env for the free fallback."
+    )
 
 
-def tts_openrouter(text: str, model: str, voice: str, key_path: Path,
+def tts_openrouter(text: str, model: str, voice: str, cfg: dict,
                    language: str | None = None) -> None:
     """OpenRouter /api/v1/audio/speech — default HeyGen Voice Turbo (free)."""
     print(f"→ TTS: OpenRouter ({model}, voice={voice})")
-    key = _read_key_openrouter(key_path)
+    key = _read_key_openrouter(cfg)
 
     payload = {
         "model": model,
@@ -434,8 +432,8 @@ def tts_openrouter(text: str, model: str, voice: str, key_path: Path,
                 when_local = when.astimezone()
                 print(f"  The daily free limit is used up. Reset: "
                       f"{when_local:%d %b %H:%M} local time.")
-            print("  Wait for the reset, or use a paid model:")
-            print("    --openrouter-model heygen/heygen-voice-1-turbo")
+            print("  Wait for the reset, or edit OPENROUTER_MODEL in .env "
+                  "to use a paid model.")
         sys.exit(f"ERROR: OpenRouter HTTP {err.code}: {detail[:800]}")
     except urllib.error.URLError as err:
         sys.exit(f"ERROR: cannot reach OpenRouter: {err.reason}")
@@ -930,35 +928,12 @@ def align_word(script: dict | None = None,
 # MAIN
 # ------------------------------------------------------------
 def main():
+    cfg = tts_config(REPO_ROOT)
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--production", metavar="DIR",
         help="Production folder (default: MGP_PRODUCTION or the active folder)",
-    )
-    parser.add_argument(
-        "--engine", choices=["edge", "google", "piper", "openrouter"],
-        default="openrouter",
-        help="TTS engine (default: openrouter)",
-    )
-    parser.add_argument(
-        "--piper-model", default="id_ID-voice.onnx",
-        help="Piper model path (with --engine piper)",
-    )
-    parser.add_argument(
-        "--openrouter-model", default=OPENROUTER_DEFAULT_MODEL,
-        help=f"OpenRouter model (default: {OPENROUTER_DEFAULT_MODEL})",
-    )
-    parser.add_argument(
-        "--openrouter-voice", default=OPENROUTER_DEFAULT_VOICE,
-        help=f"OpenRouter voice (default: {OPENROUTER_DEFAULT_VOICE})",
-    )
-    parser.add_argument(
-        "--openrouter-key", default=str(OPENROUTER_KEY),
-        help="OpenRouter API key file path (or set OPENROUTER_API_KEY)",
-    )
-    parser.add_argument(
-        "--openrouter-language", default="id",
-        help="Language code for the HeyGen provider (default: id).",
     )
     parser.add_argument(
         "--skip-tts", action="store_true",
@@ -994,21 +969,31 @@ def main():
     target = kfg["TARGET_DUR"]
 
     if not args.skip_tts:
+        engine = cfg["TTS_ENGINE"]
+        if engine not in VALID_TTS_ENGINES:
+            sys.exit(
+                f"ERROR: TTS_ENGINE={engine!r} is not valid; set TTS_ENGINE "
+                f"to one of {', '.join(VALID_TTS_ENGINES)} in .env."
+            )
+
         backup_audio([NARRATION, NARRATION_CLEAN])
-        if args.engine == "edge":
+        if engine == "edge":
             tts_edge(text_ucap)
-        elif args.engine == "google":
+        elif engine == "google":
+            credentials = cfg["GOOGLE_APPLICATION_CREDENTIALS"].strip()
+            if credentials:
+                os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = credentials
             tts_google(text_ucap)
-        elif args.engine == "openrouter":
+        elif engine == "openrouter":
             tts_openrouter(
                 text_ucap,
-                model=args.openrouter_model,
-                voice=args.openrouter_voice,
-                key_path=Path(args.openrouter_key),
-                language=args.openrouter_language,
+                model=cfg["OPENROUTER_MODEL"],
+                voice=cfg["OPENROUTER_VOICE"],
+                cfg=cfg,
+                language=cfg["OPENROUTER_LANGUAGE"] or None,
             )
         else:
-            tts_piper(text_ucap, args.piper_model)
+            tts_piper(text_ucap, cfg["PIPER_MODEL"])
 
         tighten_pauses(prep=prep)
     else:

@@ -9,8 +9,8 @@ numpy>=2.0
 av>=11,<19
 
 # Optional — install only when using the related engine:
-#   google-cloud-texttospeech   (--engine google)
-#   piper-tts                   (--engine piper)
+#   google-cloud-texttospeech   (TTS_ENGINE=google)
+#   piper-tts                   (TTS_ENGINE=piper)
 
 # QA — contact sheet and caption crop in scripts/qa_final.py
 pillow>=10

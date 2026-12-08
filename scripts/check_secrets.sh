@@ -21,9 +21,12 @@
 # Remove it again with: rm .git/hooks/pre-commit
 #
 # Notes:
-# - `tts/openrouter/api-key` is never scanned. If it exists, the script only
-#   reports that the file exists and is (hopefully) ignored; its contents are
-#   not printed.
+# - `.env` (global TTS/machine config) is never scanned; only reported as an
+#   ignored file when it exists. `.env.example` is scanned (it must not hold a
+#   real key).
+# - `tts/openrouter/api-key` is legacy, no longer used by the pipeline. It is
+#   never scanned; if it exists, the script only reports that the file exists
+#   and is (hopefully) ignored; its contents are not printed.
 # - Findings are printed as file:line + pattern name + first 8 masked
 #   characters. The full token is never shown.
 # - Allowlisted placeholders: sk-contoh, xxxx, {...}, <...>, example,
@@ -107,6 +110,7 @@ is_ignored() {
     production/*/06-output/*) return 0 ;;
     */05-overlay/.hyperframes/*) return 0 ;;
     improvement-plan.md|*/improvement-plan.md) return 0 ;;
+    .env|*/.env) return 0 ;;
     tts/openrouter/api-key) return 0 ;;
     *.mp4|*.wav|*.png|*.jpg|*.jpeg|*.blend|*.blend1) return 0 ;;
     *.mp3|*.webm|*.mov|*.gif|*.ico|*.woff|*.woff2|*.ttf|*.otf) return 0 ;;
@@ -291,12 +295,23 @@ for i in "${!LABELS[@]}"; do
   done < <(search "$re")
 done
 
-# --- local key file --------------------------------------------------------
+# --- local env files -------------------------------------------------------
+
+ENVFILE=".env"
+if [ -f "$ROOT/$ENVFILE" ]; then
+  if [ "$IS_GIT" -eq 1 ] && git -C "$ROOT" check-ignore -q "$ENVFILE" 2>/dev/null; then
+    echo "INFO: $ENVFILE exists and is ignored (contents not scanned)." >&2
+  else
+    echo "WARNING: $ENVFILE exists and is NOT ignored; do not commit this file." >&2
+  fi
+fi
+
+# --- local key file (legacy) ------------------------------------------------
 
 KEYFILE="tts/openrouter/api-key"
 if [ -f "$ROOT/$KEYFILE" ]; then
   if [ "$IS_GIT" -eq 1 ] && git -C "$ROOT" check-ignore -q "$KEYFILE" 2>/dev/null; then
-    echo "INFO: $KEYFILE exists and is ignored (contents not scanned)." >&2
+    echo "INFO: $KEYFILE exists and is ignored (legacy, no longer used by the pipeline; contents not scanned)." >&2
   else
     echo "WARNING: $KEYFILE exists and is NOT ignored; do not commit this file." >&2
   fi

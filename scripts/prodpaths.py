@@ -14,9 +14,18 @@ import os
 import sys
 from pathlib import Path
 
+try:  # direct script imports (`sys.path` already has scripts/) and package imports
+    from envfile import load_machine_env
+except ImportError:  # pragma: no cover - tests importing `scripts.prodpaths`
+    from scripts.envfile import load_machine_env
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE_DIR = REPO_ROOT / "template"
 PRODUCTION_DIR = REPO_ROOT / "production"
+
+# Machine-only settings (CHROME, PORT) from `.env`; TTS keys stay file-only
+# and are read by the TTS code through `scripts/envfile.py:tts_config()`.
+load_machine_env(REPO_ROOT)
 
 
 def _from_argument() -> Path | None:

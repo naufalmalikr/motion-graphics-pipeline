@@ -69,6 +69,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from envfile import read_env_file  # noqa: E402,F401  (kept importable here)
 from prodpaths import production_root  # noqa: E402
 
 # This order is also the --shell output order.
@@ -124,33 +125,6 @@ raised automatically from the last version.
 | Version | Date | Duration | Words | Changes | Judge score | Output | Notes |
 |---:|---|---:|---:|---|---|---|---|
 """
-
-
-def read_env_file(path: Path) -> dict[str, str]:
-    """Read `KEY=VALUE`; `#` comments, empty lines, and quotes are ignored."""
-    result: dict[str, str] = {}
-    if not path.exists():
-        return result
-
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("export "):
-            line = line[len("export "):].lstrip()
-        if "=" not in line:
-            continue
-
-        key, value = line.split("=", 1)
-        key = key.strip()
-        if not key:
-            continue
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-            value = value[1:-1]
-        result[key] = value
-
-    return result
 
 
 def read_configuration(production: Path | None = None) -> dict[str, str]:

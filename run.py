@@ -19,7 +19,7 @@ Usage:
     python run.py <slug> --skip-check-labels  # skip the labels.json check
     python run.py <slug> --skip-qa-three     # skip Gate 2 (qa_three) after stage 3
     python run.py <slug> --only 4 --range 100-200   # render part of the frames
-    python run.py <slug> --tts-engine edge   # fallback engine
+    # TTS settings live in .env (TTS_ENGINE=edge|google|piper|openrouter)
     python run.py <slug> --pause 2,3,6,8     # stop at the checkpoints
     python run.py <slug> --pause none        # no checkpoints
     python run.py <slug> --yes               # skip every checkpoint
@@ -64,6 +64,7 @@ VENV_PY = VENV_DIR / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 sys.path.insert(0, str(SCRIPTS))
 from check_brand import check as check_brand  # noqa: E402
+from envfile import tts_config, VALID_TTS_ENGINES  # noqa: E402
 from jobcfg import JOB_KEYS as ORDER_JOBCFG  # noqa: E402
 from jobcfg import load as load_jobcfg  # noqa: E402
 from jobcfg import last_version  # noqa: E402
@@ -352,11 +353,20 @@ def slugify(name: str) -> str:
 
 
 def list_productions() -> list[Path]:
+    """Production folders that look like a production (input + overlay).
+
+    The output folders of old runs are ignored and can survive a checkout; a
+    folder without `01-research/` and `05-overlay/` is not a production and
+    must not appear in `--list` on the public pipeline-only branch.
+    """
     if not PRODUCTIONS.is_dir():
         return []
     return sorted(
         p for p in PRODUCTIONS.iterdir()
-        if p.is_dir() and not p.name.startswith(".")
+        if p.is_dir()
+        and not p.name.startswith(".")
+        and (p / "01-research").is_dir()
+        and (p / "05-overlay").is_dir()
     )
 
 
@@ -701,7 +711,20 @@ def node_dependency_problems() -> list[str]:
 
 
 def chrome_binary() -> str | None:
-    """Chrome/Chromium executable for the WebGL plate renderer."""
+    """Chrome/Chromium executable for the WebGL plate renderer.
+
+    `CHROME` from `.env`/the environment may be a command name or a path. When
+    it is not set, keep auto-detecting the usual binaries.
+    """
+    configured = os.environ.get("CHROME", "").strip()
+    if configured:
+        found = shutil.which(configured)
+        if found:
+            return found
+        path = Path(configured).expanduser()
+        if path.is_file() and os.access(path, os.X_OK):
+            return str(path)
+        return None
     return shutil.which("google-chrome") or shutil.which("chromium")
 
 
@@ -733,8 +756,22 @@ def check_prerequisites(production: Path, order: list[int],
                     "  - --skip-tts needs 04-audio/narration-clean.wav "
                     "(or narration.wav)"
                 )
-        elif not narration.exists():
-            problem.append(f"  - {narration} (narration 150-158 words)")
+        else:
+            if not narration.exists():
+                problem.append(f"  - {narration} (narration 150-158 words)")
+            tts = tts_config(ROOT)
+            engine = tts["TTS_ENGINE"]
+            if engine not in VALID_TTS_ENGINES:
+                problem.append(
+                    f"  - TTS_ENGINE={engine!r} is not valid; set "
+                    f"TTS_ENGINE to one of {', '.join(VALID_TTS_ENGINES)} "
+                    "in .env"
+                )
+            elif engine == "openrouter" and not tts["OPENROUTER_API_KEY"]:
+                problem.append(
+                    "  - OPENROUTER_API_KEY is empty; set it in .env "
+                    "(copy .env.example to .env), or set TTS_ENGINE=edge."
+                )
 
     if needs(3):
         if not shutil.which("blender"):
@@ -1170,16 +1207,6 @@ def main():
         "-y", "--yes", action="store_true",
         help="skip all checkpoints (non-interactive mode)",
     )
-    parser.add_argument("--tts-engine", default="openrouter",
-                        choices=["edge", "google", "piper", "openrouter"],
-                        help="TTS engine (default: openrouter)")
-    parser.add_argument("--openrouter-model",
-                        default="heygen/heygen-voice-1-turbo",
-                        help="OpenRouter model (default: HeyGen free)")
-    parser.add_argument("--openrouter-voice", default="bram")
-    parser.add_argument("--openrouter-key",
-                        default=str(ROOT / "tts" / "openrouter" / "api-key"))
-    parser.add_argument("--openrouter-language", default="id")
     args = parser.parse_args()
 
     if args.list:
@@ -1251,18 +1278,7 @@ def main():
         if 3 in order:
             prepare_production_models(production)
 
-        tts_cmd = [
-            py, str(SCRIPTS / "04_tts_align.py"),
-            "--engine", args.tts_engine,
-        ]
-        if args.tts_engine == "openrouter":
-            tts_cmd += [
-                "--openrouter-model", args.openrouter_model,
-                "--openrouter-voice", args.openrouter_voice,
-                "--openrouter-key", args.openrouter_key,
-            ]
-            if args.openrouter_language:
-                tts_cmd += ["--openrouter-language", args.openrouter_language]
+        tts_cmd = [py, str(SCRIPTS / "04_tts_align.py")]
         if args.skip_tts:
             tts_cmd.append("--skip-tts")
 
