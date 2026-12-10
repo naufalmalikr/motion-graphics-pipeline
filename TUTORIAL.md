@@ -1,6 +1,6 @@
 # TUTORIAL — step-by-step production
 
-For the AI operator (main agent = orchestrator) and its subagents. Hard rules: `AGENTS.md`. Numeric limits and pitfalls: `docs/RUNBOOK.md`. The human is still the decider at every gate; AI cannot skip Gate 1 and Gate 4.
+For the AI operator (main agent = orchestrator) and its subagents. Hard rules: `AGENTS.md`. System design and file contracts: `ARCHITECTURE.md`. Creative contract: `DESIGN.md`. Numeric limits and pitfalls: `docs/RUNBOOK.md`. The human is still the decider at every gate; AI cannot skip Gate 1 and Gate 4.
 
 `python` = `.venv/bin/python` from the repo root. Production folder = `production/<slug>/`. Paths below are relative to the production folder unless marked otherwise.
 

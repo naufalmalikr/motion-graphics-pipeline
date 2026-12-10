@@ -2,7 +2,7 @@
 
 Repo: vertical explainer pipeline 1080×1920, 30 fps, Bahasa Indonesia. Local render: Blender authors the 3D (one GLB + `parts.json`), Chrome headless + Three.js WebGL2 renders the plate, HyperFrames + ffmpeg finish the film. No video generator, no built-in cloud render service (a manual cloud GPU VM is a portability workaround), no auto-post.
 
-This document is enough to run the next production: roles, 8 stages, 6 creative stages, hard rules, Gates 0–4, and when to stop. Technical details live in `TUTORIAL.md`; numeric limits and pitfalls in `docs/RUNBOOK.md`.
+This document is enough to run the next production: roles, 8 stages, 6 creative stages, hard rules, Gates 0–4, and when to stop. System design and file contracts live in `ARCHITECTURE.md`; the creative contract and visual theme in `DESIGN.md`; step-by-step commands in `TUTORIAL.md`; numeric limits and pitfalls in `docs/RUNBOOK.md`.
 
 Every `python` below = `.venv/bin/python` from the repo root. Production path = `production/<slug>/`.
 
@@ -72,12 +72,14 @@ Long commands must not hold the main agent. Run them with the harness background
 ## 2. Reading order
 
 1. `AGENTS.md` (this file).
-2. `production/<slug>/job.env` — single source of numbers; read it via `scripts/jobcfg.py`.
-3. `production/<slug>/01-research/` — narration, facts, caption, spelling, labels.
-4. `TUTORIAL.md` — how each stage works.
-5. `docs/RUNBOOK.md` — numeric limits, gates, pitfalls, troubleshooting.
-6. `docs/MODEL3D.md` — `models.json` schema, licenses, model import, caption credit.
-7. `docs/verification/` — independent per-phase verification records for the
+2. `ARCHITECTURE.md` — system design, stages, data flow, file contracts, outputs.
+3. `DESIGN.md` — creative contract, visual system, theme changes.
+4. `production/<slug>/job.env` — single source of numbers; read it via `scripts/jobcfg.py`.
+5. `production/<slug>/01-research/` — narration, facts, caption, spelling, labels.
+6. `TUTORIAL.md` — how each stage works.
+7. `docs/RUNBOOK.md` — numeric limits, gates, pitfalls, troubleshooting.
+8. `docs/MODEL3D.md` — `models.json` schema, licenses, model import, caption credit.
+9. `docs/verification/` — independent per-phase verification records for the
    Three.js migration (`phase-0.md` … `phase-7.md`). Each states its verdict,
    what was checked, and what could not be verified. Read these before trusting
    a claim about the renderer's contract.
@@ -154,7 +156,7 @@ Casual tone: "gak", "kayak", "bikin", "cuma", "pas", "biar", "ngatur", "nurunin"
 | Storyboard | `01-research/storyboard.md` is mandatory: one row per beat (SID, object, action, role). Beats must be detailed — objects, motion, illustration, moving part, camera, and surrounding objects — so Gate 0 can picture the frame. The hook object must appear again in the last beat; the last beat must also mention the camera/pose returning to the first frame. Checked by `check_storyboard.py --strict`. |
 | Loudness | **−16 LUFS ±1**; true peak **≤ −1.5 dBTP**. |
 | Safe area | Top 10% and bottom 20% are not places for critical text. |
-| Audio | Production default: **no music, with SFX** label tick + punchline thump (`SFX_DEFAULT=1`). Audio assets are **not committed**; the local kit is in `template/05-overlay/assets/sfx/` (gitignored) with provenance/license in its README. Do not add assets without a clear license and a human decision. |
+| Audio | Production default: **no music, with SFX** label tick + punchline thump (`SFX_DEFAULT=1`). Audio assets are **not committed**; the local kit is in `template/05-overlay/assets/sfx/` (gitignored) with provenance/license in its README. The README demo film in `assets/` is the only committed media exception. Do not add assets without a clear license and a human decision. |
 | Frame rate | **30 fps**. Do not change to 24 fps. |
 | Loop | The scene renders **N+1 frames**; frame N+1 = guard, must be identical to frame 1, and is not encoded. `plate.mp4` is exactly N frames. No still frame, no `LOOP_MODE`. The scene must be cyclic in value **and** velocity. |
 | Secrets | API keys/passwords must not appear in prompts, commits, or tracked files. `.env` is ignored and is the only TTS config source; there are no TTS CLI flags. |
