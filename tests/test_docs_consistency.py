@@ -1,8 +1,8 @@
 """Consistency of the main documents with the current pipeline architecture.
 
-These tests deliberately scan only the main documents (README, TUTORIAL, AGENTS,
-template/README). Historical notes in `report.md` are not scanned because the
-numbers there are part of the production history.
+These tests deliberately scan only the main documents (README, ARCHITECTURE,
+DESIGN, TUTORIAL, AGENTS, template/README). Historical notes in `report.md` are
+not scanned because the numbers there are part of the production history.
 """
 
 from __future__ import annotations
@@ -14,6 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAIN_DOCS = (
     "README.md",
+    "ARCHITECTURE.md",
+    "DESIGN.md",
     "TUTORIAL.md",
     "AGENTS.md",
     "template/README.md",
@@ -187,6 +189,16 @@ class DocsConsistencyTest(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text)
+
+    def test_agents_reads_architecture_and_design(self) -> None:
+        """The runbook and README point at the detailed design docs."""
+        for name in ("AGENTS.md", "README.md"):
+            text = self._read(ROOT / name)
+            for doc in ("ARCHITECTURE.md", "DESIGN.md"):
+                with self.subTest(source=name, doc=doc):
+                    self.assertIn(f"`{doc}`", text)
+        for doc in ("ARCHITECTURE.md", "DESIGN.md"):
+            self.assertTrue((ROOT / doc).is_file(), f"{doc} is missing")
 
     def test_tutorial_explains_orchestrator_and_background(self) -> None:
         text = self._read(ROOT / "TUTORIAL.md")
