@@ -39,9 +39,21 @@ See `requirements.txt`. Packages such as `faster-whisper`, `edge-tts`,
 and `piper-tts` keep their own licenses; installs are not vendored in this
 repository.
 
-## Models, audio, and video
+## Models, audio, and production video
 
-No 3D model, audio, music, SFX, frame, or video asset is committed. Each
-production records the source and license of the assets it downloads in
+Production 3D models, audio, music, SFX, frames, and videos are not committed.
+Each production records the source and license of the assets it downloads in
 `01-research/models.json`, `report.md`, and the posting caption. Accepted model
 licenses are CC0, CC BY, and Public Domain (see `docs/MODEL3D.md`).
+
+## Example film
+
+- Files: `assets/example-final-video.mp4`, `assets/example-final-cover.jpg`.
+- Source: the repository owner's production *"Udah pakai MCB, kenapa masih
+  kesetrum?"* (v3, 64.9 s, approved duration exception).
+- Purpose: a README demo of the pipeline output. It is not an input asset.
+- Copyright: © the repository owner. The film is **not** MIT-licensed; the MIT
+  license covers the pipeline code.
+- Third-party material inside the film keeps its own license: CC0 3D models
+  (see that production's `models.json`) and Mixkit/Kenney SFX. The film is not
+  a redistribution of those source assets.
