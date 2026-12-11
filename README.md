@@ -70,7 +70,7 @@ No commands to memorize. Your AI agent runs them.
 |---|---|
 | OS | Linux (Ubuntu tested) |
 | GPU | NVIDIA dGPU, 4 GB VRAM (GTX 1050 Ti baseline) |
-| Tools | Blender 4.5+, Chrome 120+, Node 22+, Python 3.11+, FFmpeg 6+ |
+| Tools | Blender 5.3.1+, Chrome 120+, Node 22+, Python 3.11+, FFmpeg 6+ |
 
 > **No NVIDIA dGPU?** Chrome may fall back to software WebGL; the pipeline rejects software renderers. The supported workaround is a manual cloud GPU VM. **Better GPU?** Try `SUPERSAMPLE=2` and measure.
 

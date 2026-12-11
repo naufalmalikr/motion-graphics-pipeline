@@ -168,7 +168,7 @@ python run.py --new "Kenapa kompas selalu menunjuk utara?"
 
 | Layer | Tool | Role |
 |---|---|---|
-| 3D authoring | Blender 4.5 LTS (5.3 tested) | Geometry, materials, pivots, shape keys → GLB. No render. |
+| 3D authoring | Blender 5.3.1 (default) | Geometry, materials, pivots, shape keys → GLB. No render. |
 | Plate | Chrome headless + Three.js + `puppeteer-core` | One screenshot per frame via WebGL2. |
 | Overlay | HyperFrames + GSAP | Karaoke caption, labels, cards, animation. |
 | Finish | FFmpeg | Encode, mux, loudness, cover, versions. |

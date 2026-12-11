@@ -63,6 +63,12 @@ VENV_DIR = ROOT / ".venv"
 VENV_PY = VENV_DIR / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 sys.path.insert(0, str(SCRIPTS))
+from blender_version import (  # noqa: E402
+    find as find_blender,
+    problem as blender_version_problem,
+    version_of as blender_version_of,
+    version_text as blender_version_text,
+)
 from check_brand import check as check_brand  # noqa: E402
 from envfile import tts_config, VALID_TTS_ENGINES  # noqa: E402
 from jobcfg import JOB_KEYS as ORDER_JOBCFG  # noqa: E402
@@ -774,8 +780,9 @@ def check_prerequisites(production: Path, order: list[int],
                 )
 
     if needs(3):
-        if not shutil.which("blender"):
-            problem.append("  - blender is not on PATH")
+        blender_issue = blender_version_problem()
+        if blender_issue:
+            problem.append(blender_issue)
         if not (production / author_rel).is_file():
             problem.append(
                 f"  - {production / author_rel} "
@@ -1328,6 +1335,13 @@ def main():
         print(f"→ Configuration: {origin_cfg} (FPS {cfg['FPS']}, "
               f"DUR {cfg['DUR']:.2f}s{origin_dur}, {cfg['FRAMES']} video frames "
               f"+ guard = {cfg['RENDER_FRAMES']} rendered)")
+        if 3 in order:
+            blender_path = find_blender()
+            blender_ver = (blender_version_of(blender_path)
+                           if blender_path else None)
+            if blender_ver:
+                print(f"→ Blender: {blender_version_text(blender_ver)} "
+                      f"({blender_path})")
         print(f"→ Running stages: {', '.join(map(str, order))}")
         if list_pause:
             active = sorted(list_pause & set(order))

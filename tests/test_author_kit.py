@@ -12,6 +12,8 @@ import ast
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
@@ -83,6 +85,23 @@ class TestModuleSurface(unittest.TestCase):
         self.assertEqual(ak.NAME_PATTERN, check_parts.NAME_PATTERN.pattern)
         for name in ("write_parts", "parts_document", "export_glb"):
             self.assertTrue(hasattr(ak.Kit, name), name)
+
+
+class BlenderVersionGuardTest(unittest.TestCase):
+    """Direct `blender -b --python author.py` must enforce the 5.3.1 pin."""
+
+    def test_old_blender_is_rejected(self):
+        fake = SimpleNamespace(app=SimpleNamespace(version=(4, 5, 16)))
+        with mock.patch.object(ak, "bpy", fake):
+            with self.assertRaises(SystemExit) as ctx:
+                ak._check_blender_version()
+        self.assertIn("5.3.1+ is required", str(ctx.exception))
+        self.assertIn("4.5.16", str(ctx.exception))
+
+    def test_531_is_accepted(self):
+        fake = SimpleNamespace(app=SimpleNamespace(version=(5, 3, 1)))
+        with mock.patch.object(ak, "bpy", fake):
+            self.assertIsNone(ak._check_blender_version())
 
 
 class TestAxisConversion(unittest.TestCase):

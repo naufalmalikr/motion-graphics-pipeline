@@ -104,8 +104,10 @@ still an auditable record.
 ## Import in Blender (authoring only)
 
 Blender imports the model, makes it part of the one exported GLB, and stops.
-There is no camera, light, or render step: the plate is rendered later by
-Chrome + Three.js from `02-three/parts.json`.
+Authoring uses the pipeline default **Blender 5.3.1+**; older versions are
+rejected by the stage 3 preflight and by `author_kit` itself. There is no
+camera, light, or render step: the plate is rendered later by Chrome + Three.js
+from `02-three/parts.json`.
 
 ```python
 ref = kit.model("kettle", location=(0, 0, 0), size=2.0)

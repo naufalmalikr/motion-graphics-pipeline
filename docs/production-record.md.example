@@ -20,7 +20,7 @@
 | Final duration (`ffprobe`) | {seconds} s |
 | Resolution / fps | 1080×1920 / 30 fps |
 | Narrator / voice | {voice name} / {TTS engine} |
-| Blender | {version, e.g. 4.5.16 LTS} |
+| Blender | {version, e.g. 5.3.1} |
 | HyperFrames | {version, e.g. 0.9.100} |
 | FFmpeg | {version} |
 | Render hardware | {GPU/CPU, VRAM, RAM} |

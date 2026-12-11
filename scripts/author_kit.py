@@ -77,6 +77,25 @@ def _need_bpy() -> None:
         )
 
 
+def _check_blender_version() -> None:
+    """Fail fast when a directly invoked Blender is older than the pin.
+
+    `run.py` checks `blender --version` before stage 3, but the documented
+    direct command (`blender -b --python .../author.py`) skips that preflight.
+    Keep both paths on the same minimum so a stale Blender cannot author a
+    GLB with different exporter/bpy behaviour.
+    """
+    from blender_version import MIN_VERSION, MIN_VERSION_TEXT, version_text
+
+    running = tuple(int(part) for part in bpy.app.version[:3])
+    if running < MIN_VERSION:
+        raise SystemExit(
+            f"ERROR: Blender {MIN_VERSION_TEXT}+ is required for authoring "
+            f"(running {version_text(running)}); use the pipeline default "
+            f"Blender {MIN_VERSION_TEXT}."
+        )
+
+
 def find_repo(start: Path) -> Path:
     """Walk up until `scripts/jobcfg.py` is found (the repo root)."""
     for p in [Path(start), *Path(start).parents]:
@@ -874,6 +893,7 @@ class Kit:
     def run(self, build) -> None:
         """Run `build(kit, context)` and, in build mode, export GLB + parts."""
         _need_bpy()
+        _check_blender_version()
         scene = self.reset()
 
         duration = float(self.konfigurasi["DUR"])

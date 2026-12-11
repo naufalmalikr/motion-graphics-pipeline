@@ -144,6 +144,7 @@ Casual tone: "gak", "kayak", "bikin", "cuma", "pas", "biar", "ngatur", "nurunin"
 | Narration structure | Sentence 1 = a daily-life fact the audience already knows; sentence 2 = the one core question; middle = cause + mechanism + answer; effect; last sentence = a hanging fragment completed by sentence 1 on loop. Casual tone (`gak`, `kayak`, `bikin`), but no `sangat`/`sekali`/`banget`. Checked by `check_narration.py` (warning) and the human at Gate 0. |
 | Brand word | **The word "bedah" and its derivatives are forbidden** in the narration, caption, overlay labels, cover, and 3D text for productions (`BRAND_GUARD=1`). Use neutral words: dibongkar, dibuka, dijelaskan. |
 | 3D model | The main object must come from an open-source model (CC0/CC BY/Public Domain) when available; primitives only for sets, text, and graphics. Metadata in `01-research/models.json`; credit is added to the caption automatically. |
+| Blender | **5.3.1** is the authoring default; stage 3 preflight requires **5.3.1+** and rejects older builds. Blender authors the GLB only, never the plate. |
 | Karaoke caption | Max **6 words / 34 characters per block**. Do not change the style (`cards`/`phrases` are forbidden). A block never crosses a sentence. Unspoken word bronze `#a97142`, spoken word gold `#e8b923`, 6 px obsidian outline. |
 | Narrator | **One narrator, one TTS request**. Max **2 takes** without human approval. |
 | CTA | No follow/like/subscribe in the narration and film; no logo card at the end. |
