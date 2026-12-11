@@ -6,9 +6,13 @@ AI does the research, 3D, render, and edit. You approve the film at five gates a
 
 One question → one **1080×1920, 30 fps, ~60-second Bahasa Indonesia** explainer.
 
+<details>
+<summary><strong>Example film</strong> · 720×1280 preview · 30 fps · Bahasa Indonesia</summary>
+
 https://github.com/user-attachments/assets/a3c4bfb5-92f3-4a6a-a89a-3de6e33c7e11
 
-▶ [Download example film Full HD](assets/example-final-video.mp4)
+▶ [Download original Full HD version](https://github.com/naufalmalikr/motion-graphics-pipeline/raw/refs/heads/main/assets/example-final-video.mp4)
+</details>
 
 ## How it works
 
