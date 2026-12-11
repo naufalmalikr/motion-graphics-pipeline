@@ -6,11 +6,9 @@ AI does the research, 3D, render, and edit. You approve the film at five gates a
 
 One question → one **1080×1920, 30 fps, ~60-second Bahasa Indonesia** explainer.
 
-<img src="assets/example-final-cover.jpg" width="320" alt="Example output: Udah pakai MCB, kenapa masih kesetrum?">
-
 https://github.com/user-attachments/assets/a3c4bfb5-92f3-4a6a-a89a-3de6e33c7e11
 
-▶ **Example film** · 720×1280 preview · 30 fps · Bahasa Indonesia · [1080×1920 master, 22 MB download](assets/example-final-video.mp4)
+▶ [Download example film Full HD](assets/example-final-video.mp4)
 
 ## How it works
 
