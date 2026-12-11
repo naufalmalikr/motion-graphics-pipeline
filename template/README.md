@@ -10,8 +10,8 @@ python run.py --new "new video title"
 `run.py --new` copies `template/` to `production/<slug>/`, renames the
 `.example` suffix to the real file name (except `music.json.example`), then
 immediately produces the contract files the pipeline uses: `CHECKPOINTS.md`,
-`report.md`, `job.env`, `02-blender/author.py`, `02-three/{index.html,scene.js,
-beats.json,shots/s1.js}`, `05-overlay/build.py`,
+`report.md`, `production-record.md`, `job.env`, `02-blender/author.py`,
+`02-three/{index.html,scene.js,beats.json,shots/s1.js}`, `05-overlay/build.py`,
 `01-research/labels.json`, `01-research/storyboard.md`, `01-research/spelling.json`,
 `01-research/models.json`, and `history.md`. Fill in the narration, facts,
 storyboard, caption, and model first; do not run stage 2 before Gate 0.
@@ -31,6 +31,7 @@ to create a production). Example from a production folder:
 cp ../../template/CHECKPOINTS.md.example CHECKPOINTS.md
 cp ../../template/job.env.example job.env
 cp ../../template/report.md.example report.md
+cp ../../template/production-record.md.example production-record.md
 cp ../../template/02-blender/author.py.example 02-blender/author.py
 cp ../../template/05-overlay/build.py.example 05-overlay/build.py
 ```
@@ -52,6 +53,7 @@ What must be filled in before running the pipeline:
 |---|---|---|
 | `CHECKPOINTS.md` | Gate 0–4 checklist for this production | `template/CHECKPOINTS.md.example` |
 | `report.md` | production report | `template/report.md.example` |
+| `production-record.md` | measured per-film record, filled in after the film is finished | `template/production-record.md.example` |
 | `job.env` | single source of numbers: `FPS`, `TAIL`, `TARGET_DUR`, `CAPTION_*`, `BRAND_GUARD`, `SFX_DEFAULT`, `PLATE_WIDTH/HEIGHT`, `SUPERSAMPLE`, `ANTIALIAS`; `FRAMES`/`RENDER_FRAMES` are computed by `jobcfg.py` | `template/job.env.example` |
 | `02-blender/author.py` | Blender authoring: geometry → one GLB + `02-three/parts.json` (no camera/light/render) | `template/02-blender/author.py.example` |
 | `05-overlay/build.py` | minimal overlay content | `template/05-overlay/build.py.example` |
@@ -146,7 +148,7 @@ Per production, only sources are committed: narration, research, caption,
 `words.json`, `script.json`, authoring (`02-blender/author.py`),
 `02-three/{scene.js,shots/*.js,beats.json}`, overlay content
 (`05-overlay/build.py`), the generated `05-overlay/index.html`,
-`CHECKPOINTS.md`, and the report. Audio, frames, the GLB, `parts.json`,
+`CHECKPOINTS.md`, the report, and the production record. Audio, frames, the GLB, `parts.json`,
 `timeline.json`, video, cover, and `06-output/` are ignored because they can be
 regenerated; `06-output/judge/*.json` is still committed as a decision artifact
 when it exists.
