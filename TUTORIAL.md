@@ -81,7 +81,7 @@ While stage 4 runs, the main agent can dispatch read-only work (QA triage, repor
 
 | Tool | Version | Purpose |
 |---|---|---|
-| Blender | 4.5 LTS (5.3 tested) | authoring only (geometry → GLB) |
+| Blender | **5.3.1** (default; 5.3.1+) | authoring only (geometry → GLB) |
 | Python | 3.11+ | orchestration |
 | Node.js | 22+ | HyperFrames + the plate renderer (`three`, `puppeteer-core`) |
 | Chrome/Chromium | 120+ | headless WebGL2 plate render |
@@ -102,10 +102,16 @@ blender --version && node --version && google-chrome --version && ffmpeg --versi
 plate will use. On a headless/VM host Chrome may need `--no-sandbox`, which
 `render.mjs` already passes.
 
+The pipeline's default Blender is **5.3.1**. Stage 3 preflight runs
+`blender --version` and rejects anything older than 5.3.1, so put that build
+first on `PATH`. The Linux x64 build is at
+`https://download.blender.org/release/Blender5.3/`; verify it against
+`blender-5.3.1.sha256` before extracting.
+
 Blender needs no render device any more; it only runs `author.py` in background
-mode. A `.blend` is never written by the pipeline, so the 4.5/5.3 file-format
-difference no longer matters. The optional `-- --preview` uses a viewport render
-for debugging and can refuse in a headless Blender; that is not a plate frame.
+mode. A `.blend` is never written by the pipeline. The optional `-- --preview`
+uses a viewport render for debugging and can refuse in a headless Blender; that
+is not a plate frame.
 `faster-whisper` downloads the `small` model (~150 MB) on first use.
 
 TTS (`.env` at the repo root; copy `.env.example`; no TTS CLI flags):

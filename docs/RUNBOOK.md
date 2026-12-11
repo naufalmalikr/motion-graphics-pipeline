@@ -368,6 +368,7 @@ Decision for the next production (human, 4 Dec 2026):
 | Loop pauses too long between the last word and the first | Measure `film-final.mp4` (RMS 20 ms, −45 dBFS): head + tail silence = the audio loop gap. `check_loop.py` does not test audio. See §6.14; the fix is the tail (`narration-clean.wav` trailing silence + `TAIL`), not a cut of the head. |
 | Composition/camera wrong | `qa_three.py` stills + `06-output/qa/preview/contact-sheet.jpg`; the human checks travel/jumps/crops. |
 | Plate renders blank/black | `node scripts/three/probe.mjs` (GPU preflight); `06-output/logs/server.log`; `window.__error` in the render log; `parts.json`/`timeline.json` 404. |
+| Blender too old / stage 3 preflight fails | Install the default Blender 5.3.1 and put it first on `PATH` (`blender --version`); the preflight rejects older builds. |
 | 3D model missing/pink texture | `model_kit.py prepare`; check glTF `includes`; `sha256`/`md5`. |
 | Model giant/tilted | `kit.model(size=...)`; `rotation` in radians; check the bounding box. |
 | Caption has no model credit | `models.json` empty, `credit: false`, or the block already exists; check `model-credits.txt`. |
