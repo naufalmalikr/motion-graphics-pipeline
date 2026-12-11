@@ -224,6 +224,12 @@ class DocsConsistencyTest(unittest.TestCase):
             with self.subTest(doc=name):
                 self.assertIn("Chrome headless", text)
 
+    def test_main_docs_pin_blender_531(self) -> None:
+        """The authoring default is part of the contract, not a footnote."""
+        for name in ("README.md", "ARCHITECTURE.md", "TUTORIAL.md", "AGENTS.md"):
+            with self.subTest(doc=name):
+                self.assertIn("5.3.1", self._read(ROOT / name))
+
     def test_main_docs_do_not_say_eevee_renders(self) -> None:
         for name in MAIN_DOCS:
             text = self._read(ROOT / name)

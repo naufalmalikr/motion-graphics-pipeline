@@ -201,6 +201,8 @@ class CheckPrerequisitesTest(unittest.TestCase):
             output = io.StringIO()
             with mock.patch.object(
                 run.shutil, "which", return_value="/usr/bin/tool"
+            ), mock.patch.object(
+                run, "blender_version_problem", return_value=None
             ), redirect_stdout(output):
                 run.check_prerequisites(production, [3], False)
 
@@ -216,6 +218,8 @@ class CheckPrerequisitesTest(unittest.TestCase):
             output = io.StringIO()
             with mock.patch.object(
                 run.shutil, "which", return_value="/usr/bin/tool"
+            ), mock.patch.object(
+                run, "blender_version_problem", return_value=None
             ), redirect_stdout(output):
                 with self.assertRaises(SystemExit):
                     run.check_prerequisites(production, [3], False)
@@ -223,6 +227,24 @@ class CheckPrerequisitesTest(unittest.TestCase):
             message = output.getvalue()
             self.assertIn("02-blender/author.py", message)
             self.assertNotIn("scene.blend", message)
+
+    def test_stage_3_rejects_an_old_blender(self):
+        """Stage 3 authoring pins Blender >= 5.3.1."""
+        with tempfile.TemporaryDirectory() as tmp:
+            production = self._production(tmp)
+            output = io.StringIO()
+            with mock.patch.object(
+                run.shutil, "which", return_value="/usr/bin/tool"
+            ), mock.patch.object(
+                run, "blender_version_problem",
+                return_value="  - Blender 5.3.1+ is required (found 4.5.16)",
+            ), redirect_stdout(output):
+                with self.assertRaises(SystemExit):
+                    run.check_prerequisites(production, [3], False)
+
+            message = output.getvalue()
+            self.assertIn("Blender 5.3.1+ is required", message)
+            self.assertIn("4.5.16", message)
 
     def test_stage_2_message_uses_150_158_words(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -367,6 +389,8 @@ class StageThreeNeedsChromeTest(unittest.TestCase):
             present = {"blender": "/usr/bin/blender", "node": "/usr/bin/node"}
             with mock.patch.object(run.shutil, "which",
                                    side_effect=lambda n: present.get(n)), \
+                    mock.patch.object(run, "blender_version_problem",
+                                      return_value=None), \
                     mock.patch.object(run, "node_dependency_problems",
                                       return_value=[]), \
                     mock.patch.object(run, "chrome_binary",

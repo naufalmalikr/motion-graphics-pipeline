@@ -3,9 +3,10 @@ Minimal Blender authoring file for one production (example, not film content).
 
 Copy this file to `production/<slug>/02-blender/author.py`, then replace the
 shapes. Blender's job is authoring only: geometry, materials, object names,
-pivots, shape keys → one GLB + `02-three/parts.json`. There is no camera, no
-light, no animation, and no render here; the Three.js runtime (`02-three/`)
-frames, animates, lights, and renders the plate.
+pivots, shape keys → one GLB + `02-three/parts.json`. The pipeline default is
+Blender 5.3.1+ (enforced by `author_kit`); there is no camera, no light, no
+animation, and no render here. The Three.js runtime (`02-three/`) frames,
+animates, lights, and renders the plate.
 
 Duration/FPS come from `job.env` via `scripts/jobcfg.py` (`DUR = OFFSET +
 words.dur + TAIL`). `words.json` is not required: the model does not know
