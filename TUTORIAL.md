@@ -831,4 +831,4 @@ Creative time (new scene, overlay, narration iteration) can add several hours. "
 
 No excessive transitions, particles, motion blur, or dramatic music.
 
-Supporting tools: `scripts/ref_teardown.py` + `prompts/REFERENCES.md`, `scripts/performance.py` (metrics), `docs/production-record.md.example` (per-film notes).
+Supporting tools: `scripts/ref_teardown.py` + `prompts/REFERENCES.md`, `scripts/performance.py` (metrics), `template/production-record.md.example` (per-film notes).

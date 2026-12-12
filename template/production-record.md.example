@@ -1,8 +1,10 @@
 # Production Record — {film title}
 
-> Copy this file to `production/<slug>/production-record.md` after the film is
-> finished. `report.md` remains the narrative and decision document; this record
-> is a summary of measured data that can be compared between films.
+> Fill this file in after the film is finished. `report.md` remains the
+> narrative and decision document; this record is a summary of measured data
+> that can be compared between films. If it is missing from an existing
+> production, copy `template/production-record.md.example` to
+> `production/<slug>/production-record.md`.
 >
 > Rule: **do not invent numbers**. If something has not been measured, write
 > `not measured`. If a stage was not run, write `not run`,
