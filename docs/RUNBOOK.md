@@ -55,7 +55,7 @@ flowchart LR
 
 | Item | Target | Fail / note |
 |---|---|---|
-| Final duration | **58–62 s** | **>65 s = FAIL**. 62–65 = WARN, not PASS. |
+| Final duration | **58–60 s normal** | 60–75 s = WARN (slower explainer); 75–90 s = WARN + explicit human approval; >90 s = FAIL. |
 | Narration | **150–158 words** | **>165 = FAIL**; 140–149 and 159–165 = WARN in `check_narration.py` but still outside the target. |
 | Narration structure | sentence 1 = known daily fact; sentence 2 = the one core question; last sentence = a hanging fragment completed by sentence 1 | `check_narration.py` WARN, read at Gate 0; the human judges whether the fact is familiar and the loop lands. |
 | Narration source | `01-research/narration.txt` is the single source; inline TTS tags (`[serious]`, `[pause]`) live in the same `S01\|` lines | Tags are lowercase English, inline only, with a space after the tag. Only a HeyGen TTS request sees them; `words.json`, captions, labels, and `script.json` strip them. |
@@ -70,7 +70,7 @@ flowchart LR
 | Narrator | one voice, one request | Max 2 takes without approval. |
 | Audio loop gap | tail ≈**0.30 s** after the last heard word (head silence stays) → gap ≈**0.6 s**, about one sentence gap | No script; measured by hand on `film-final.mp4` (RMS 20 ms, −45 dBFS). Under ≈0.27 s the loop-out fade starts on the last word. See §6.14. |
 
-Note: `check_narration.py` hard-fails words >165 and estimated duration >65 s; `--strict` also fails CTA/opening/numbers without a source. The structure check (fact → question → hanging loop) is a WARN, not a fail. The contract stays 150–158 words and 58–62 s; do not use the script thresholds as permission. Target pace ~154 WPM (edge-tts `--rate +15%`).
+Note: `check_narration.py` hard-fails words >165 and estimated duration >90 s; `--strict` also fails CTA/opening/numbers without a source. The structure check (fact → question → hanging loop) is a WARN, not a fail. The contract is 150–158 words and 58–60 s normal / 60–75 s warn / 75–90 s long with explicit human approval; do not use the script thresholds as permission. The normal pace is ~154 WPM (edge-tts `--rate +15%`); a slower natural pace is allowed in the warn band. Do not speed up a take that is already ≤75 s.
 
 ## 4. Gates and exit codes
 
@@ -330,7 +330,7 @@ Decision for the next production (human, 4 Dec 2026):
 - **Trim the tail**: remove the trailing silence of `narration-clean.wav` after
   the last heard word (keep ~0.05 s), and lower `TAIL` to ≈0.25. That alone takes
   the Film A example from 0.89 s to ≈0.60 s (head 0.30 + tail ≈0.30), inside the
-  58–62 s contract.
+  normal duration band.
 - **The tail has a floor of ≈0.30 s.** Two things compete for it. Per block,
   `caption_clips()` keeps a caption alive until `last word end + 0.24`;
   `loop_out()` then fades `.caption, .card, …` over 0.22 s ending 0.05 s before

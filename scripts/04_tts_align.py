@@ -60,11 +60,12 @@ Output:
 Environment:
     TARGET_DUR   target narration duration in seconds (default 60)
     AUDIO_PREP   active by default (1): trim pauses to 0.12/0.30 s, atempo
-                 max 1.10x when > TARGET_DUR, then one-pass loudnorm to
-                 -16 LUFS. Set AUDIO_PREP=0/false/no/off to disable prep:
-                 trim pauses to 0.15/0.4 without atempo/loudnorm.
-                 If it is still >65 s after prep, the script stops and asks
-                 the human to trim the narration — the tempo is not forced.
+                 max 1.10x only when the clean audio is above 75 s, then
+                 one-pass loudnorm to -16 LUFS. Set AUDIO_PREP=0/false/no/off
+                 to disable prep: trim pauses to 0.15/0.4 without
+                 atempo/loudnorm. If it is still >90 s after prep, the script
+                 stops and asks the human to trim the narration — the tempo is
+                 not forced.
     OFFSET       offset metadata in words.json (default 0.0)
     TAIL         tail metadata in words.json (default 0.4)
 
@@ -108,6 +109,10 @@ from align_captions import (  # noqa: E402
     normalize, align, transcript_tokens,
 )
 from envfile import tts_config, VALID_TTS_ENGINES  # noqa: E402
+from duration_contract import (  # noqa: E402
+    ATEMPO_MAX, ATEMPO_TRIGGER_DUR, DUR_LONG_MAX, DUR_NORMAL_MAX,
+    DUR_WARN_MAX,
+)
 from jobcfg import load as load_jobcfg  # noqa: E402
 from narration_tags import (  # noqa: E402
     TAG_RE, extract_tags, strip_tags, validate_tags,
@@ -123,18 +128,20 @@ NARRATION_CLEAN = AUDIO_DIR / "narration-clean.wav"
 SCRIPT_JSON = AUDIO_DIR / "script.json"
 WORDS_JSON = AUDIO_DIR / "words.json"
 
-LIMIT_HARD_DUR = 65.0
+LIMIT_HARD_DUR = DUR_LONG_MAX
 MIN_DURATION_WORD = 0.04
 GAP_MAX = 0.12
 
-# Narration contract for a ~60 s film (AGENTS.md). The warnings below are
-# information for the human only; the script does not stop TTS over word count.
+# Narration word-count contract (AGENTS.md). The duration bands live in
+# `duration_contract.py`. The warnings below are information for the human
+# only; the script does not stop TTS over word count.
 TARGET_WORD_MIN = 150
 TARGET_WORD_MAX = 158
 LIMIT_HARD_WORD = 165
 
 # Pace 154 WPM measured on a 150-word sample narration: 58.34 s. If it is too
-# fast after Gate 1, drop to +10% and measure again; do not add a take.
+# fast after Gate 1, drop to +10% and measure again; do not add a take. A
+# natural-pace take in the 60-75 s band is not sped up; see duration_contract.py.
 EDGE_RATE = "+15%"
 GOOGLE_SPEAKING_RATE = 1.15
 
@@ -230,14 +237,15 @@ def parse_narration(text: str, source: Path | None = None) -> list[dict]:
 def word_count_message(count: int) -> tuple[str, str]:
     """Level + narration word-count message; intentionally non-fatal.
 
-    Contract for a ~60 s film: target 150–158 words, hard fail >165. The human
-    decides; the script only gives a warning/information.
+    Contract: target 150–158 words, hard fail >165. The duration bands live in
+    `duration_contract.py`. The human decides; the script only gives a
+    warning/information.
     """
     if count < TARGET_WORD_MIN:
         return (
             "warn",
             f"{count} words — below target {TARGET_WORD_MIN}–"
-            f"{TARGET_WORD_MAX} words (60 s).",
+            f"{TARGET_WORD_MAX} words.",
         )
     if count > LIMIT_HARD_WORD:
         return (
@@ -255,7 +263,7 @@ def word_count_message(count: int) -> tuple[str, str]:
     return (
         "info",
         f"{count} words — within target {TARGET_WORD_MIN}–"
-        f"{TARGET_WORD_MAX} words (60 s).",
+        f"{TARGET_WORD_MAX} words.",
     )
 
 
@@ -670,22 +678,28 @@ def audio_prep_enabled(value: str | None = None) -> bool:
 
 
 def atempo_factor(duration: float, target: float) -> float:
-    """At most 1.10x atempo; 1.0 when already within the target."""
+    """At most ATEMPO_MAX; 1.0 when already within the target."""
     if duration <= target:
         return 1.0
-    return min(1.10, duration / target)
+    return min(ATEMPO_MAX, duration / target)
+
+
+def rescue_atempo_factor(duration: float) -> float:
+    """Atempo only for audio above the 75 s warn ceiling."""
+    return atempo_factor(duration, ATEMPO_TRIGGER_DUR)
 
 
 def vo_prep(target: float) -> None:
-    """Atempo (max 1.10x) + one-pass loudnorm for narration-clean.wav."""
+    """Atempo rescue (max 1.10x, only >75 s) + one-pass loudnorm."""
     if target <= 0:
         sys.exit(f"ERROR: TARGET_DUR={target} must be greater than 0.")
 
     dur_start = audio_duration(NARRATION_CLEAN)
-    faktor = atempo_factor(dur_start, target)
+    faktor = rescue_atempo_factor(dur_start)
 
     if faktor > 1.001:
-        print(f"→ Audio prep: {dur_start:.2f}s > target {target:.2f}s, "
+        print(f"→ Audio prep: {dur_start:.2f}s > "
+              f"{ATEMPO_TRIGGER_DUR:.0f}s warn ceiling, "
               f"atempo {faktor:.3f}x")
         atempo(NARRATION_CLEAN, faktor)
     else:
@@ -698,7 +712,8 @@ def vo_prep(target: float) -> None:
     print(f"  Start duration : {dur_start:.2f} s")
     print(f"  Atempo factor  : {faktor:.3f}x")
     print(f"  Final duration : {dur_end:.2f} s")
-    print(f"  Target         : {target:.2f} s")
+    print(f"  Target         : {target:.2f} s (normal)")
+    print(f"  Atempo trigger : {ATEMPO_TRIGGER_DUR:.2f} s")
     print("  Loudness       : -16.0 LUFS (one pass)")
 
     if dur_end > LIMIT_HARD_DUR:
@@ -708,9 +723,17 @@ def vo_prep(target: float) -> None:
             "Ask the human to trim the narration; do not force the tempo."
         )
 
-    if dur_end > target:
+    if dur_end > DUR_WARN_MAX:
+        print(f"  Verdict        : ⚠️  {dur_end:.2f} s is in the "
+              f"{DUR_WARN_MAX:.0f}-{LIMIT_HARD_DUR:.0f} s long band; "
+              "explicit human approval is required.")
+    elif dur_end > DUR_NORMAL_MAX:
+        print(f"  Verdict        : ⚠️  {dur_end:.2f} s is in the "
+              f"{DUR_NORMAL_MAX:.0f}-{DUR_WARN_MAX:.0f} s warn band; "
+              "natural pace, human pace check at Gate 1.")
+    elif dur_end > target:
         print(f"  Verdict        : ⚠️  {dur_end - target:+.2f} s above "
-              "target, still below the 65 s hard limit.")
+              f"the {target:.2f} s target, still inside the normal ceiling.")
     else:
         print("  Verdict        : ✅ within target")
 
@@ -1070,6 +1093,14 @@ def main():
 
     if prep:
         vo_prep(target=target)
+    else:
+        dur_final = audio_duration(NARRATION_CLEAN)
+        if dur_final > LIMIT_HARD_DUR:
+            sys.exit(
+                f"ERROR: the narration is {dur_final:.2f} s after prep "
+                f"(hard limit {LIMIT_HARD_DUR:.0f} s).\n"
+                "Ask the human to trim the narration; do not force the tempo."
+            )
 
     align_word(script, cfg=kfg)
 

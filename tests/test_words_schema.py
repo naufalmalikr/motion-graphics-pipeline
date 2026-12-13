@@ -174,6 +174,17 @@ class TestAtempoFactor(unittest.TestCase):
     def test_factor_follows_ratio(self):
         self.assertAlmostEqual(tts.atempo_factor(63.0, 60.0), 1.05)
 
+    def test_natural_warn_band_is_not_sped_up(self):
+        for duration in (60.0, 65.0, 72.39, 75.0):
+            with self.subTest(duration=duration):
+                self.assertEqual(tts.rescue_atempo_factor(duration), 1.0)
+
+    def test_rescue_starts_above_75(self):
+        self.assertAlmostEqual(tts.rescue_atempo_factor(80.0), 80.0 / 75.0)
+
+    def test_rescue_is_clamped_to_110(self):
+        self.assertAlmostEqual(tts.rescue_atempo_factor(100.0), 1.10)
+
 
 class TestNarrationSplitting(unittest.TestCase):
     def test_split_per_sentence(self):

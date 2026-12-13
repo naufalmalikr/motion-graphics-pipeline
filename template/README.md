@@ -141,8 +141,9 @@ not copy the karaoke caption or the timeline. The caption stays karaoke, max
 `05-overlay/build.py`; if it is missing, the build fails with a clear message.
 
 
-Hard limits that must not be broken: final duration **58–62 s**
-(hard fail >65 s) and narration **150–158 words** (hard fail >165 words).
+Hard limits that must not be broken: final duration **≤90 s** (58–60 s
+normal, 60–75 s warn, 75–90 s long with explicit human approval) and narration
+**150–158 words** (hard fail >165 words).
 
 Per production, only sources are committed: narration, research, caption,
 `words.json`, `script.json`, authoring (`02-blender/author.py`),

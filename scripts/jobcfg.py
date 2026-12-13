@@ -23,9 +23,14 @@ and `words` is `null` (not an error).
 
 `AUDIO_PREP` is the audio prep switch in `scripts/04_tts_align.py` and is
 stored as a string, not INT/FLOAT: `1` (default) trims pauses to 0.12/0.30 s
-+ atempo max 1.10x + loudnorm prep; `0` trims pauses to 0.15/0.4 without
-atempo/loudnorm. `run.py` passes this value through to the stage scripts via
-the environment unchanged.
++ atempo max 1.10x only when the clean audio is above 75 s + loudnorm prep;
+`0` trims pauses to 0.15/0.4 without atempo/loudnorm. `run.py` passes this
+value through to the stage scripts via the environment unchanged.
+
+The film-duration bands live in `scripts/duration_contract.py`: 58-60 s
+normal, 60-75 s warn, 75-90 s long (explicit human approval), >90 s fail.
+`TARGET_DUR` is the normal-pace fallback used before `words.json` exists; it
+is not the atempo trigger.
 
 Plate renderer numbers (Three.js / Chrome WebGL2, plan §4.2):
 
