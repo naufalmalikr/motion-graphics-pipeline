@@ -7,7 +7,9 @@ facts.md, questions, source labels, the forbidden brand word, and the new
 structure (sentence 1 = known fact, sentence 2 = hook question, last sentence
 = hanging loop). The structure check is a WARN, not a FAIL: whether the fact is
 really familiar and whether the loop lands is the human's job at Gate 0/Gate 4.
-The caption is checked too when `BRAND_GUARD=1`.
+Inline TTS tags (`[serious]`, `[pause]`) are allowed in `narration.txt`; they
+are validated and stripped before word counts and structure checks. The caption
+is checked too when `BRAND_GUARD=1`.
 
 Examples:
     python scripts/check_narration.py --production production/<slug>
@@ -36,10 +38,11 @@ import sys
 from pathlib import Path
 
 try:  # imported as `scripts.check_narration` (unit tests)
-    from scripts import brand_guard, jobcfg, prodpaths
+    from scripts import brand_guard, jobcfg, narration_tags, prodpaths
 except ImportError:  # run directly: python scripts/check_narration.py
     import brand_guard
     import jobcfg
+    import narration_tags
     import prodpaths
 
 # --- Rule limits (one place, easy to check) --------------------------------
@@ -122,7 +125,13 @@ def read_narration(path: Path) -> tuple[str, bool]:
 
 
 def parse_narration(raw: str) -> tuple[str, bool]:
-    """Parse the narration. Supports ID-less paragraphs and `S01|...` line prefixes."""
+    """Parse the narration, stripping SIDs and inline TTS tags.
+
+    `narration.txt` is the single source and may carry HeyGen tags such as
+    `[serious]`/`[pause]`. Tags are sent only to TTS; every check and caption
+    uses the clean text returned here. `analyze()` separately validates the
+    raw tags so a malformed tag is still a Gate 0 failure.
+    """
     baris: list[str] = []
     use_prefix = False
     for line in raw.splitlines():
@@ -133,6 +142,7 @@ def parse_narration(raw: str) -> tuple[str, bool]:
         if m:
             use_prefix = True
             text_2 = text_2[m.end():].strip()
+        text_2 = narration_tags.strip_tags(text_2)
         if text_2:
             baris.append(text_2)
     return " ".join(baris), use_prefix
@@ -759,7 +769,8 @@ def analyze(
     facts = ""
     if facts_path.is_file():
         facts = facts_path.read_text(encoding="utf-8-sig")
-    text, use_prefix = read_narration(narration_path)
+    raw_narration = narration_path.read_text(encoding="utf-8-sig")
+    text, use_prefix = parse_narration(raw_narration)
     report = lint_text(
         text,
         facts=facts,
@@ -771,6 +782,23 @@ def analyze(
     report["production"] = str(production)
     report["narration_path"] = str(narration_path)
     report["fakta_path"] = str(facts_path) if facts_path.is_file() else None
+
+    # Inline TTS tags are allowed in narration.txt, but malformed tags are a
+    # hard failure: they would be sent to HeyGen and could corrupt the take.
+    tag_errors = narration_tags.validate_tags(raw_narration)
+    tags = narration_tags.extract_tags(raw_narration)
+    report["metrics"]["inline_tags"] = len(tags)
+    report["checks"].append(
+        _check(
+            "tts_tags",
+            "Inline TTS tags",
+            "fail" if tag_errors else "ok",
+            _cut_list(tag_errors) if tag_errors else (
+                f"{len(tags)} inline TTS tags valid" if tags
+                else "no inline TTS tags"
+            ),
+        )
+    )
 
     # The posting caption is checked too when BRAND_GUARD=1.
     try:
@@ -791,12 +819,12 @@ def analyze(
             )
         )
         report["caption_path"] = str(caption_path)
-        report["summary"] = _summary(report["checks"])
-        report["verdict"] = (
-            "FAIL" if report["summary"]["fail"] else "PASS"
-        )
-        report["exit_code"] = 1 if report["summary"]["fail"] else 0
 
+    # The extra checks above are appended after lint_text(); refresh the
+    # verdict so a bad tag or caption cannot leave a stale PASS behind.
+    report["summary"] = _summary(report["checks"])
+    report["verdict"] = "FAIL" if report["summary"]["fail"] else "PASS"
+    report["exit_code"] = 1 if report["summary"]["fail"] else 0
     return report
 
 
@@ -809,6 +837,9 @@ def print_human_report(report: dict) -> None:
     print(f"Mode       : {mode}")
     if report.get("line_prefix"):
         print("Format     : S01|... line prefix detected (ignored when counting words)")
+    inline_tags = report["metrics"].get("inline_tags", 0)
+    if inline_tags:
+        print(f"TTS tags   : {inline_tags} inline tags (not counted as words)")
     m = report["metrics"]
     print(
         "Measure    : "

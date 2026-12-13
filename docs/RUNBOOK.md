@@ -58,6 +58,7 @@ flowchart LR
 | Final duration | **58–62 s** | **>65 s = FAIL**. 62–65 = WARN, not PASS. |
 | Narration | **150–158 words** | **>165 = FAIL**; 140–149 and 159–165 = WARN in `check_narration.py` but still outside the target. |
 | Narration structure | sentence 1 = known daily fact; sentence 2 = the one core question; last sentence = a hanging fragment completed by sentence 1 | `check_narration.py` WARN, read at Gate 0; the human judges whether the fact is familiar and the loop lands. |
+| Narration source | `01-research/narration.txt` is the single source; inline TTS tags (`[serious]`, `[pause]`) live in the same `S01\|` lines | Tags are lowercase English, inline only, with a space after the tag. Only a HeyGen TTS request sees them; `words.json`, captions, labels, and `script.json` strip them. |
 | Karaoke caption | max **6 words / 34 characters** | Checked at build and Gate 3, not a separate numeric gate. |
 | Loudness | **−16 LUFS ±1** | `qa_final.py` ±1 LU; `06_finalize.sh` tighter ±0.5 LU. |
 | True peak | **≤ −1.5 dBTP** | Above the limit = FAIL; fix the source, do not raise the threshold. |

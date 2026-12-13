@@ -18,6 +18,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from narration_tags import plain_narration, strip_tags  # noqa: E402
 from prodpaths import production_root  # noqa: E402
 
 ROOT = production_root()
@@ -51,11 +52,12 @@ def normalize(word: str) -> str:
 
 
 def narration_tokens(text: str) -> list[str]:
-    """Narration words, without the `S01|` line prefixes or `#` comments.
+    """Narration words without SIDs, comments, or inline TTS tags.
 
-    `narration.txt` may prefix each sentence with `S01|`. Stage 2 strips the
-    prefix before counting, but `load()` reads the raw file, so without this
-    the prefix would leak into the karaoke caption as a spoken word.
+    `narration.txt` may prefix each sentence with `S01|` and may carry HeyGen
+    tags such as `[serious]`/`[pause]`. Stage 2 strips both before counting,
+    but `load()` reads the raw file, so without this the prefix or tag would
+    leak into the karaoke caption as a spoken word.
     """
     tokens = []
     for line in text.splitlines():
@@ -64,6 +66,7 @@ def narration_tokens(text: str) -> list[str]:
             continue
         stripped = re.sub(r"^S\d{1,3}\s*[|:]\s*", "", stripped,
                           flags=re.IGNORECASE)
+        stripped = strip_tags(stripped)
         tokens.extend(w for w in stripped.split() if w.strip())
     return tokens
 
@@ -251,7 +254,9 @@ def load_words(words_path: Path = WORDS_JSON) -> tuple[list[dict], dict]:
 
 def load(narration_path: Path = NARRATION_TEXT,
          words_path: Path = WORDS_JSON) -> tuple[list[dict], str]:
-    narration = narration_path.read_text(encoding="utf-8").strip()
+    narration = plain_narration(
+        narration_path.read_text(encoding="utf-8")
+    )
     words, _ = load_words(words_path)
     return align(narration, words), narration
 

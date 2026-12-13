@@ -577,7 +577,9 @@ if [[ -f "$CAPTION_SRC" ]]; then
   echo "→ Caption from 01-research/caption.txt"
 elif [[ -f "$NARRATION" ]]; then
   {
-    cat "$NARRATION"
+    # narration.txt may carry inline TTS tags and S01| prefixes; neither is
+    # spoken text for a posting caption.
+    "$PYTHON" "$SCRIPT_DIR/narration_tags.py" --file "$NARRATION" --plain
     echo
     echo
     echo "What else should we cover? 👇"
