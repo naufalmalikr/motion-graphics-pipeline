@@ -248,6 +248,8 @@ Output:
 
 `01-research/narration.txt` is the single narration source. Inline HeyGen tags (`[serious]`, `[calm]`, `[pause]`) sit on the same `S01|` lines as the spoken text. Stage 2 sends the tagged text only to a HeyGen request; `words.json`, captions, labels, and the sentence text in `script.json` use the same text with the tags removed. Tags are inline (no `[/tag]`), lowercase English, and need a space after the tag. They require `TTS_ENGINE=openrouter` with a `heygen/` model; other engines/models strip them with a warning. A malformed tag stops stage 2 before the TTS request.
 
+The OpenRouter/HeyGen request sends only `model`, `input`, `voice`, `response_format`, and `provider.options.heygen.language`. `pitch_shift`, `pitch_variance`, `expressiveness_boost`, and `seed` are not exposed; adding them is a pipeline change and needs a human decision.
+
 Before a new take is written, the previous `narration.wav` / `narration-clean.wav` are renamed to `*.backup-N.wav`. N is one higher than the highest existing backup, so the raw/clean pair of one take shares the same suffix; an existing backup is never overwritten. `--skip-tts` with `AUDIO_PREP=1` also backs up `narration-clean.wav`, because loudnorm rewrites it.
 
 `AUDIO_PREP=1` (default): trim pauses 0.12/0.30 s, atempo max 1.10×, one-pass loudnorm to −16 LUFS. Set `0` to disable prep. If it is still >65 s after prep, the script stops; trim the narration, do not force the tempo.
