@@ -80,7 +80,7 @@ numbers and the text of `words.json`; pace, spelling, and pauses must be judged
 by a human ear.
 
 - [ ] Listen to the narration on a phone, not a laptop speaker.
-- [ ] Pace feels natural for a ~60-second film.
+- [ ] Pace feels natural for a short explainer (normal ≤60 s; slower allowed with approval).
 - [ ] Technical terms are pronounced per `01-research/spelling.json`.
 - [ ] Pauses between sentences are not too long or cut off.
 - [ ] The word count of `04-audio/words.json` matches `narration.txt`.

@@ -40,6 +40,7 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import duration_contract  # noqa: E402
 from prodpaths import REPO_ROOT, production_root  # noqa: E402
 
 # ---------------------------------------------------------------
@@ -54,8 +55,10 @@ AUDIO_CODEC, AUDIO_RATE, AUDIO_CHANNELS = "aac", 48000, 1
 LOUDNESS_TARGET = -16.0
 LOUDNESS_TOL = 1.0          # LU
 TRUE_PEAK_MAX = -1.5        # dBTP
-DUR_MIN, DUR_MAX_OK = 58.0, 62.0
-DUR_HARD_MAX = 65.0
+DUR_MIN = duration_contract.DUR_MIN
+DUR_NORMAL_MAX = duration_contract.DUR_NORMAL_MAX
+DUR_WARN_MAX = duration_contract.DUR_WARN_MAX
+DUR_LONG_MAX = duration_contract.DUR_LONG_MAX
 FRAME_TOL = 2
 
 CAPTION_BAND = (60, 1440, 1020, 1760)   # x1, y1, x2, y2 (1080x1920)
@@ -222,13 +225,14 @@ def check_format(video: Path) -> dict:
 
     if duration is None:
         warn.append("format: duration unreadable")
-    elif duration > DUR_HARD_MAX:
-        fail.append(
-            f"format: duration {duration:.2f}s > {DUR_HARD_MAX:.0f}s (hard fail)")
-    elif not (DUR_MIN <= duration <= DUR_MAX_OK):
-        warn.append(
-            f"format: duration {duration:.2f}s outside {DUR_MIN:.0f}-"
-            f"{DUR_MAX_OK:.0f}s (still under {DUR_HARD_MAX:.0f}s)")
+    else:
+        duration_band = duration_contract.band(duration)
+        if duration_band == "fail":
+            fail.append(
+                f"format: duration {duration_contract.detail(duration)}")
+        elif duration_band in ("warn", "long"):
+            warn.append(
+                f"format: duration {duration_contract.detail(duration)}")
 
     if frame_harap is not None:
         if not frame_aktual:

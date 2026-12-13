@@ -252,7 +252,7 @@ The OpenRouter/HeyGen request sends only `model`, `input`, `voice`, `response_fo
 
 Before a new take is written, the previous `narration.wav` / `narration-clean.wav` are renamed to `*.backup-N.wav`. N is one higher than the highest existing backup, so the raw/clean pair of one take shares the same suffix; an existing backup is never overwritten. `--skip-tts` with `AUDIO_PREP=1` also backs up `narration-clean.wav`, because loudnorm rewrites it.
 
-`AUDIO_PREP=1` (default): trim pauses 0.12/0.30 s, atempo max 1.10×, one-pass loudnorm to −16 LUFS. Set `0` to disable prep. If it is still >65 s after prep, the script stops; trim the narration, do not force the tempo.
+`AUDIO_PREP=1` (default): trim pauses 0.12/0.30 s, atempo max 1.10× only when the clean audio is above 75 s, one-pass loudnorm to −16 LUFS. Set `0` to disable prep. If it is still >90 s after prep, the script stops; trim the narration, do not force the tempo. Audio in the 60–75 s band keeps its natural pace.
 
 Check:
 
@@ -767,7 +767,7 @@ Without `--sync`/`--colour`, the verdict is `PASS (partial)` — write "not chec
 | 3 | `hyperframes lint/preview`, `check_labels.py` | Manual + lint. |
 | 4 | `qa_final.py`, `ebur128` | 0 PASS/partial/WARN; 1 FAIL. |
 
-`qa_frames.py`: 0 finished (suspects may exist; `run.py` blocks critical); 1 input frames missing. `check_loop.py` (run by `run.py` after `qa_frames.py`, before encoding): compares frame 1 vs guard N+1 (tolerance max 4, mean 0.10, p99.9 2.0) and reports the steps 1→2, N→1, N−1→N; a different guard = exit 1, an odd step = warning (`--strict` fails). The tolerance stays because WebGL output is not guaranteed byte-identical across GPUs/drivers; on the proof production it measured `max 0`. `--range A-B` reads a sample before the full render. `check_narration.py`: hard fail on words >165 and estimated duration >65 s; `--strict` also fails CTA/opening/numbers without a source. The contract stays 58–62 s and 150–158 words. `qa_final.py` uses the final limits: 58–62, hard fail >65.
+`qa_frames.py`: 0 finished (suspects may exist; `run.py` blocks critical); 1 input frames missing. `check_loop.py` (run by `run.py` after `qa_frames.py`, before encoding): compares frame 1 vs guard N+1 (tolerance max 4, mean 0.10, p99.9 2.0) and reports the steps 1→2, N→1, N−1→N; a different guard = exit 1, an odd step = warning (`--strict` fails). The tolerance stays because WebGL output is not guaranteed byte-identical across GPUs/drivers; on the proof production it measured `max 0`. `--range A-B` reads a sample before the full render. `check_narration.py`: hard fail on words >165 and estimated duration >90 s; `--strict` also fails CTA/opening/numbers without a source. The contract is 58–60 s normal, 60–75 s warn, 75–90 s long with explicit human approval, and 150–158 words. `qa_final.py` uses the same bands.
 
 AI cannot judge pace, feel, spelling, composition, label timing, or loop. Contact sheets/crops are stills, not playback.
 

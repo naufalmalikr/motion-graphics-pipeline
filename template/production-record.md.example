@@ -40,9 +40,9 @@
 | Words per second | {words} /s | words ÷ film duration |
 | Syllables per second | {syllables} /s | syllables ÷ film duration |
 | Narration target | 150–158 words | `AGENTS.md` |
-| Duration target | 58–62 s | `AGENTS.md` |
+| Duration target | 58–60 s normal; 60–75 s warn; 75–90 s long (explicit approval); >90 s fail | `AGENTS.md` |
 
-Note: `check_narration.py` gives an **estimate** of duration from a pace of 2.57 words/s + tail; the final number still comes from `ffprobe`. The judge rubric uses the 4.0–4.6 syllables/s benchmark, but that is not a hard fail.
+Note: `check_narration.py` gives an **estimate** of duration from a pace of 2.57 words/s + tail; the final number still comes from `ffprobe`. The judge rubric uses the 4.5–5.8 syllables/s benchmark, but that is not a hard fail.
 
 ## 3. Machine time vs human time
 
@@ -112,8 +112,9 @@ into 6+5; write the rubric used.
 | {e.g. caption bottom 384 px} | {e.g. 300 px} | {still in the UI area; compromise} | {date/initials} |
 | {e.g. colour QA} | {not measured} | {plate/overlay not ready} | {…} |
 
-Deviations that change facts, numbers, a duration >65 s, or the caption style must
-be stopped and raised with the human before a re-render.
+Deviations that change facts, numbers, a duration in the 75–90 s long band
+without approval, or >90 s, or the caption style must be stopped and raised
+with the human before a re-render.
 
 ## 7. What AI cannot check
 

@@ -1,10 +1,14 @@
 # Narration Prompt
 
-Prompt for producing 60-second explainer narration.
+Prompt for producing short explainer narration.
 
 | Film | Target words | Hard fail |
 |---|---|---|
-| **60 seconds** | **150–158 words** | **>165 words** |
+| **Short explainer** | **150–158 words** | **>165 words** |
+
+Duration: **58–60 s normal; 60–75 s warn (slower explainer, human pace check);
+75–90 s long (explicit human approval); >90 s fail**. The word count stays
+150–158; the longer bands are for pace and pauses, not for cramming more words.
 
 ## Quick check before TTS
 
@@ -26,8 +30,9 @@ words/pace, not render output.
 
 ## Research + narration prompt (one shot)
 
-Target: **60-second film, 150–158 words**. Target pace ~154 WPM (edge-tts
-`--rate +15%`).
+Target: **150–158 words** for a short explainer. The normal pace is ~154 WPM
+(edge-tts `--rate +15%`); a slower natural pace is allowed (60–75 s warn,
+75–90 s long with explicit human approval).
 
 ```
 You write narration for short educational videos in Bahasa Indonesia. Style: dense,
@@ -44,9 +49,10 @@ TASK:
    - DIMODELKAN: your own calculation (must NOT be written as fact on screen)
 
 2. CHOOSE ONE QUESTION. Not "everything about X". One question that can be
-   answered completely in 60 seconds.
+   answered completely in one short explainer.
 
-3. WRITE 150-158 WORDS OF NARRATION for a 60-second film. Structure:
+3. WRITE 150-158 WORDS OF NARRATION for a short explainer (normal ≤60 s;
+   slower pace allowed with approval). Structure:
    - KNOWN FACT (sentence 1, first 8 words at most): a daily-life fact the
      audience already knows. State it casually, no question, no number. This
      sentence is the loop target: the last sentence must point back to it.
@@ -91,8 +97,8 @@ REPLY with the format:
 | ... | ... | RESMI/MEDIA/DIMODELKAN | ... |
 
 ## NARRATION
-<narration, 150-158 words for 60 seconds, one sentence per line with S01|,
-S02|, ... in Bahasa Indonesia; the last line ends with "...">
+<narration, 150-158 words for a short explainer, one sentence per line with
+S01|, S02|, ... in Bahasa Indonesia; the last line ends with "...">
 
 ## TTS SPELLING
 ```json
@@ -102,7 +108,7 @@ S02|, ... in Bahasa Indonesia; the last line ends with "...">
 ```
 
 ## NOTES
-- word count: <n> (target 150-158 for 60 seconds)
+- word count: <n> (target 150-158)
 - estimated duration: <n> seconds
 - technical terms explained: <list>
 ```
@@ -118,7 +124,7 @@ English.
 ## Narration validation prompt (after getting a draft)
 
 ```
-You are a strict editor. This is the narration for a 60-second video:
+You are a strict editor. This is the narration for a short explainer video:
 
 {narration}
 
@@ -134,7 +140,8 @@ Check it, and reply with the list of violations ONLY (if none, write "clean"):
 7. Is there a sentence > 18 words (except the hanging last fragment)?
 8. Is there a number without a unit?
 9. Is there a claim without a checkable source?
-10. How many words? (150-158 for 60 seconds; hard fail >165)
+10. How many words? (150-158; hard fail >165). Also flag the duration band:
+    58-60 normal, 60-75 warn, 75-90 long with approval, >90 fail.
 
 Reply format:
 - [number] problematic sentence → suggested fix
@@ -152,7 +159,7 @@ CRITERIA for each topic:
 - An object found in almost every Indonesian home
 - Priced below Rp500 thousand (viewers feel this is about them)
 - Has an interesting internal mechanism when taken apart
-- Can be answered in 60 seconds
+- Can be answered in one short explainer
 - Has one surprising number that can be checked
 
 For each topic, give:
@@ -188,12 +195,17 @@ input, not a guarantee — do not promise views in the narration or caption.
 
 ## Notes
 
-- **60-second film:** narration **150-158 words**; **hard fail >165 words**.
-  The working estimate uses a pace of **2.57 words/second** (154 WPM) + a 0.4 s
-  tail, and still has to be re-measured from the actual audio/render.
+- **Short explainer:** narration **150-158 words**; **hard fail >165 words**.
+- **Duration:** 58-60 s normal; 60-75 s warn; 75-90 s long with explicit human
+  approval; >90 s fail. The word count does not rise with the longer bands;
+  they are for a slower pace and pauses.
+- The working estimate uses **2.57 words/second** (154 WPM) + a 0.4 s tail.
+  That is the normal-pace planning number, not a promise. A natural 127 WPM
+  take of 154 words is about 72 s; measure the actual audio after TTS.
 - 154 WPM was measured from edge-tts `id-ID-ArdiNeural --rate +15%`: 150 words
-  became 58.34 seconds. If the audio is still too long, check the word count and
-  `spelling.json` first; do not immediately raise the tempo. If it is too short,
-  lower `--rate` to +10% after a human check.
+  became 58.34 seconds. If the audio is in the warn band, do not force `atempo`;
+  the human checks pace at Gate 1. If it is still too long, check the word count
+  and `spelling.json` first. If it is too short, lower `--rate` to +10% after a
+  human check.
 - Keep every narration ever written. After 20 films, you can see which patterns
   perform well.
