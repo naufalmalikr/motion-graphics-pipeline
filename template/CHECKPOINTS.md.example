@@ -35,6 +35,10 @@ running stage 2. If anything changes after Gate 0, repeat this check.
       daily-life fact the audience already knows; sentence 2 is the one core
       question; the last sentence is a hanging fragment that sentence 1
       completes on loop.
+- [ ] Inline TTS tags, if any, live in `01-research/narration.txt` (no separate
+      file). Tags are lowercase English, inline only, and have a space after
+      the tag; `check_narration.py --strict` reports them and fails malformed
+      tags.
 - [ ] Every number in the narration is in `01-research/facts.md` with the
       RESMI / MEDIA / DIMODELKAN label.
 - [ ] The on-screen label plan is written and every label has an anchor word.

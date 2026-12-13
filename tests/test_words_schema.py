@@ -99,6 +99,17 @@ class TestWordsSchema(unittest.TestCase):
         with self.assertRaises(ValueError):
             ac.align("satu dua", [], sids=["S01"])
 
+    def test_narration_tokens_strip_sids_comments_and_tags(self):
+        raw = (
+            "# a comment with an example [pause]\n"
+            "S01|[serious] Satu dua [pause] tiga.\n"
+            "S02|Empat lima.\n"
+        )
+        self.assertEqual(
+            ac.narration_tokens(raw),
+            ["Satu", "dua", "tiga.", "Empat", "lima."],
+        )
+
 
 class TestWordValidation(unittest.TestCase):
     def test_non_monotonic_time_detected(self):
@@ -202,6 +213,74 @@ class TestNarrationSplitting(unittest.TestCase):
         text = " ".join(k["text"] for k in sentence)
         self.assertEqual(text, "Halo. Dunia!")
         self.assertNotIn("S01|", text)
+
+
+class TestTtsDirection(unittest.TestCase):
+    """Inline tags in narration.txt: TTS sees them, every other consumer does not."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write(self, text: str) -> Path:
+        path = self.dir / "narration.txt"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_strip_tags(self):
+        self.assertEqual(
+            tts.strip_tags("[serious] AC [pause] biasa."),
+            "AC biasa.",
+        )
+
+    def test_read_script_keeps_tags_only_in_tts_text(self):
+        path = self._write(
+            "# direction\n"
+            "S01|[serious] AC biasa [pause] karena kompresornya mati.\n"
+        )
+        with contextlib.redirect_stdout(io.StringIO()):
+            script = tts.read_script(path)
+        self.assertEqual(
+            script["sentences"],
+            [{"sid": "S01", "text": "AC biasa karena kompresornya mati."}],
+        )
+        self.assertEqual(script["text"], "AC biasa karena kompresornya mati.")
+        self.assertEqual(
+            script["tts_text"],
+            "[serious] AC biasa [pause] karena kompresornya mati.",
+        )
+        self.assertEqual(script["tags"], 2)
+
+    def test_read_script_without_tags_is_unchanged(self):
+        path = self._write("S01|AC biasa.\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            script = tts.read_script(path)
+        self.assertEqual(script["sentences"], [{"sid": "S01", "text": "AC biasa."}])
+        self.assertEqual(script["tts_text"], "AC biasa.")
+        self.assertEqual(script["tags"], 0)
+
+    def test_closing_tag_is_rejected(self):
+        path = self._write("S01|[serious] AC biasa.[/serious]\n")
+        with self.assertRaises(SystemExit):
+            tts.read_script(path)
+
+    def test_missing_space_after_tag_is_rejected(self):
+        path = self._write("S01|[serious]AC biasa.\n")
+        with self.assertRaises(SystemExit):
+            tts.read_script(path)
+
+    def test_uppercase_tag_is_rejected(self):
+        path = self._write("S01|[Serious] AC biasa.\n")
+        with self.assertRaises(SystemExit):
+            tts.read_script(path)
+
+    def test_stacked_tags_are_rejected(self):
+        path = self._write("S01|[serious][pause] AC biasa.\n")
+        with self.assertRaises(SystemExit):
+            tts.read_script(path)
 
 
 if __name__ == "__main__":

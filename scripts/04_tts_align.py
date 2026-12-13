@@ -25,10 +25,19 @@ Narration format (01-research/narration.txt):
     automatically. Comment lines starting with # are ignored. Paragraphs
     without IDs are also supported (split per sentence).
 
-    The IDs and sentence text are written to 04-audio/script.json:
+    `narration.txt` is the single source. A line may carry inline HeyGen
+    delivery tags, e.g. "[serious] ... [pause] ...". The tags are sent only
+    to a HeyGen TTS request; alignment, words.json, captions, labels, and
+    script.json use the same text with the tags removed. Tags require
+    TTS_ENGINE=openrouter with a heygen/ model; other engines/models strip
+    them with a warning. HeyGen tags are inline (no [/tag] closing form),
+    lowercase English, and need a space after the tag.
+
+    The IDs and clean sentence text are written to 04-audio/script.json:
         {"sentences": [{"sid": "S01", "text": "..."}], "text": "..."}
-    ``text`` is the joined text without IDs used for TTS (already passed
-    through spelling.json). Use --no-script-json to skip it.
+    ``text`` is the joined clean narration without IDs or tags; the TTS
+    request may additionally pass through spelling.json. Use
+    --no-script-json to skip it.
     Use --script-only to write only script.json from the narration (e.g. a
     production whose words.json is already approved); the narration and
     words.json are left untouched.
@@ -100,6 +109,9 @@ from align_captions import (  # noqa: E402
 )
 from envfile import tts_config, VALID_TTS_ENGINES  # noqa: E402
 from jobcfg import load as load_jobcfg  # noqa: E402
+from narration_tags import (  # noqa: E402
+    TAG_RE, extract_tags, strip_tags, validate_tags,
+)
 
 ROOT = production_root()
 AUDIO_DIR = ROOT / "04-audio"
@@ -173,14 +185,15 @@ def split_sentences(text: str) -> list[str]:
     return result
 
 
-def parse_narration(text: str) -> list[dict]:
+def parse_narration(text: str, source: Path | None = None) -> list[dict]:
     """Return [{"sid", "text"}] from prefixed narration or paragraphs w/o ID."""
+    source = Path(source) if source is not None else NARRATION_TEXT
     line = [
         b.strip() for b in text.splitlines()
         if b.strip() and not b.strip().startswith("#")
     ]
     if not line:
-        sys.exit(f"ERROR: {NARRATION_TEXT} is empty.")
+        sys.exit(f"ERROR: {source} is empty.")
 
     berprefix = [bool(PREFIX_SENTENCE.match(b)) for b in line]
     sentence = []
@@ -192,11 +205,11 @@ def parse_narration(text: str) -> list[dict]:
             sid = f"S{number:02d}"
             content = m.group(2).strip()
             if not content:
-                sys.exit(f"ERROR: sentence {sid} is empty in {NARRATION_TEXT}.")
+                sys.exit(f"ERROR: sentence {sid} is empty in {source}.")
             sentence.append({"sid": sid, "text": content})
     elif any(berprefix):
         sys.exit(
-            f"ERROR: {NARRATION_TEXT} mixes ID lines and lines without IDs.\n"
+            f"ERROR: {source} mixes ID lines and lines without IDs.\n"
             "Use S01|... for every line, or no IDs at all."
         )
     else:
@@ -205,11 +218,11 @@ def parse_narration(text: str) -> list[dict]:
             sentence.append({"sid": f"S{i:02d}", "text": content})
 
     if not sentence:
-        sys.exit(f"ERROR: no readable sentences in {NARRATION_TEXT}.")
+        sys.exit(f"ERROR: no readable sentences in {source}.")
 
     sids = [k["sid"] for k in sentence]
     if len(set(sids)) != len(sids):
-        sys.exit(f"ERROR: duplicate SIDs in {NARRATION_TEXT}: {sids}")
+        sys.exit(f"ERROR: duplicate SIDs in {source}: {sids}")
 
     return sentence
 
@@ -246,19 +259,48 @@ def word_count_message(count: int) -> tuple[str, str]:
     )
 
 
-def read_script() -> dict:
-    """Read the narration, return {"sentences", "text"} (original text)."""
-    if not NARRATION_TEXT.exists():
+def clean_sentences(sentences: list[dict]) -> list[dict]:
+    """Drop inline TTS tags from each sentence for non-TTS consumers."""
+    return [
+        {"sid": s["sid"], "text": strip_tags(s["text"])}
+        for s in sentences
+    ]
+
+
+def read_script(path: Path | None = None) -> dict:
+    """Read narration.txt and return clean text plus tag-only TTS text.
+
+    The returned `sentences` and `text` are clean and safe for words.json,
+    captions, labels, and script.json. `tts_text` is the same narration with
+    inline tags preserved; only the TTS request should use it.
+    """
+    path = Path(path) if path is not None else NARRATION_TEXT
+    if not path.exists():
         sys.exit(
-            f"ERROR: {NARRATION_TEXT} is missing. Write the 150-158 word "
+            f"ERROR: {path} is missing. Write the 150-158 word "
             "narration first."
         )
 
-    sentence = parse_narration(NARRATION_TEXT.read_text(encoding="utf-8"))
+    raw = path.read_text(encoding="utf-8")
+    tagged = parse_narration(raw, path)
+    errors = validate_tags(raw)
+    if errors:
+        sys.exit(
+            f"ERROR: {path} has invalid inline TTS tags:\n  - "
+            + "\n  - ".join(errors)
+        )
+
+    sentence = clean_sentences(tagged)
     text = " ".join(k["text"] for k in sentence)
+    tts_text = " ".join(k["text"] for k in tagged)
+    tags = extract_tags(raw)
     word_count = len(text.split())
 
-    print(f"→ Narration: {word_count} words, {len(sentence)} sentences")
+    tag_note = f", {len(tags)} inline tags" if tags else ""
+    print(
+        f"→ Narration: {word_count} words, {len(sentence)} sentences"
+        f"{tag_note}"
+    )
     for k in sentence:
         if len(split_sentences(k["text"])) > 1:
             print(f"  ⚠️  {k['sid']} holds more than one sentence; "
@@ -267,13 +309,18 @@ def read_script() -> dict:
     icon = "⚠️" if level == "warn" else "i️"
     print(f"  {icon}  {message}")
 
-    return {"sentences": sentence, "text": text}
+    return {
+        "sentences": sentence,
+        "text": text,
+        "tts_text": tts_text,
+        "tags": len(tags),
+    }
 
 
-def write_script_json(script: dict, text_tts: str) -> None:
+def write_script_json(script: dict) -> None:
     data = {
         "sentences": script["sentences"],
-        "text": text_tts,
+        "text": script["text"],
     }
     SCRIPT_JSON.write_text(
         json.dumps(data, ensure_ascii=False, indent=2),
@@ -283,19 +330,24 @@ def write_script_json(script: dict, text_tts: str) -> None:
 
 
 def apply_spelling(text: str) -> str:
-    """Replace terms the TTS often misreads."""
+    """Replace terms the TTS often misreads, outside inline tags."""
     if not SPELLING_FILE.exists():
         return text
 
     mapping = json.loads(SPELLING_FILE.read_text(encoding="utf-8"))
-    for written, spoken in mapping.items():
-        # case-insensitive, whole-word
-        text = re.sub(
-            rf"\b{re.escape(written)}\b",
-            spoken,
-            text,
-            flags=re.IGNORECASE,
-        )
+    # Split on tags so a spelling entry can never rewrite `[pause]` or a
+    # delivery tag. Even indexes are spoken text; odd indexes are tags.
+    parts = re.split(f"({TAG_RE.pattern})", text)
+    for i in range(0, len(parts), 2):
+        for written, spoken in mapping.items():
+            # case-insensitive, whole-word
+            parts[i] = re.sub(
+                rf"\b{re.escape(written)}\b",
+                spoken,
+                parts[i],
+                flags=re.IGNORECASE,
+            )
+    text = "".join(parts)
 
     print(f"→ Spelling: {len(mapping)} terms replaced")
     return text
@@ -956,9 +1008,19 @@ def main():
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
     script = read_script()
-    text_ucap = apply_spelling(script["text"])
+    tts_text = script["tts_text"]
+    heygen_model = (
+        cfg["TTS_ENGINE"] == "openrouter"
+        and cfg["OPENROUTER_MODEL"].lower().startswith("heygen/")
+    )
+    if script["tags"] and not heygen_model:
+        print("⚠️  Inline TTS tags are HeyGen-only; stripped for "
+              f"TTS_ENGINE={cfg['TTS_ENGINE']}, "
+              f"model={cfg['OPENROUTER_MODEL']}.")
+        tts_text = strip_tags(tts_text)
+    text_ucap = apply_spelling(tts_text)
     if not args.no_script_json:
-        write_script_json(script, text_ucap)
+        write_script_json(script)
 
     if args.script_only:
         print("✅ script.json done (narration/words.json untouched).")

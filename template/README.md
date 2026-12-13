@@ -40,7 +40,7 @@ What must be filled in before running the pipeline:
 
 | File | Content |
 |---|---|
-| `01-research/narration.txt` | narration, **150–158 words** (hard fail >165) |
+| `01-research/narration.txt` | narration, **150–158 words** (hard fail >165); inline TTS tags allowed |
 | `01-research/facts.md` | facts + sources + labels |
 | `01-research/storyboard.md` | beat-by-beat storyboard: SID, object, action, role; every beat must be detailed (objects, motion, illustration, moving part, camera, surroundings) |
 | `01-research/models.json` | open-source 3D model + license + source |

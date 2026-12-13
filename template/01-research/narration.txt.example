@@ -4,3 +4,8 @@
 # Format: one sentence per line. The prefix S01|, S02|, ... is optional.
 # Without a prefix, the text is split per sentence (. ? !) and IDs are made automatically.
 # Comment lines starting with # are ignored. Paragraphs without an ID are also supported.
+# Optional inline TTS tags: [serious], [pause], etc. Keep them in this file;
+# checks, words.json, captions, and labels see the text with the tags removed.
+# Tags are lowercase English, have no closing form (no [/serious]), and need a
+# space after the tag. They are sent only to HeyGen via OpenRouter; other
+# engines/models strip them with a warning.
