@@ -111,7 +111,7 @@ are English now: `metrics`, `summary`, `beat_count`, `label_count`,
 `storyboard_path`, `narration_path`, `facts_path`, and the `metrics` sub-keys
 (`word`, `syllables`, `estimated_seconds`, `tail_seconds`, `numbers_checked`,
 `numbers_missing`, `important_numbers_missing`, `unit_numbers_missing`,
-`numbers_ignored`, `longest_sentence_words`).
+`numbers_ignored`, `longest_sentence_words`, `inline_tags`).
 
 `tests/test_report_keys.py` runs the three real CLIs against the selftest
 fixtures and fails if a read points at a key nothing writes. Keep that test:

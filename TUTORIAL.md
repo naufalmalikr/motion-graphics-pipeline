@@ -156,7 +156,7 @@ Flags:
 
 | Path | Contents | Commit |
 |---|---|---|
-| `01-research/narration.txt` | narration, 150–158 words | yes |
+| `01-research/narration.txt` | narration, 150–158 words; inline TTS tags allowed | yes |
 | `01-research/facts.md` | facts + numbers + labels + sources | yes |
 | `01-research/storyboard.md` | storyboard per beat (SID, object, action, role) | yes |
 | `01-research/caption.txt` | posting caption + hashtags | yes |
@@ -201,8 +201,9 @@ Minimum facts table: `| Fact | Number / value | Label | Source |`.
 
 Narration:
 
-- 150–158 words; hard fail >165.
+- 150–158 words; hard fail >165. Inline TTS tags are not counted as words.
 - One sentence per line, prefix `S01|`, `S02|`, …; `#` comments are ignored. Without a prefix, SIDs are generated automatically from `. ? !`.
+- Optional inline TTS tags (`[serious]`, `[pause]`, …) live in the same `narration.txt` lines. This is the single source; there is no separate `narration-tts.txt`. Tags are lowercase English, have no closing form (`[/serious]` is invalid), and need a space after the tag. `check_narration.py --strict` validates them at Gate 0.
 - Structure: sentence 1 = a daily-life fact the audience already knows; sentence 2 = the one core question; middle = cause + mechanism + answer; effect; last sentence = a deliberately hanging fragment that sentence 1 completes on loop.
 - Casual tone: `gak`, `kayak`, `bikin`, `cuma`, `pas`, `biar`, `ngatur`, `nurunin`. No `sangat`, `sekali`, `banget`.
 - Short sentences, one technical term per sentence. The hanging last sentence is the exception: it is a fragment.
@@ -244,6 +245,8 @@ Output:
 | `narration.backup-N.wav`, `narration-clean.backup-N.wav` | previous take, renamed before the new one is written. |
 | `words.json` | `{dur, offset, tail, sentences, words}`; every word has a `sid`. |
 | `script.json` | sentences + SIDs; written by stage 2 by default. |
+
+`01-research/narration.txt` is the single narration source. Inline HeyGen tags (`[serious]`, `[calm]`, `[pause]`) sit on the same `S01|` lines as the spoken text. Stage 2 sends the tagged text only to a HeyGen request; `words.json`, captions, labels, and the sentence text in `script.json` use the same text with the tags removed. Tags are inline (no `[/tag]`), lowercase English, and need a space after the tag. They require `TTS_ENGINE=openrouter` with a `heygen/` model; other engines/models strip them with a warning. A malformed tag stops stage 2 before the TTS request.
 
 Before a new take is written, the previous `narration.wav` / `narration-clean.wav` are renamed to `*.backup-N.wav`. N is one higher than the highest existing backup, so the raw/clean pair of one take shares the same suffix; an existing backup is never overwritten. `--skip-tts` with `AUDIO_PREP=1` also backs up `narration-clean.wav`, because loudnorm rewrites it.
 

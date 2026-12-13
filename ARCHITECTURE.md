@@ -43,7 +43,7 @@ flowchart LR
 
 | Stage | Input | Output | Check |
 |---|---|---|---|
-| 1 | approved topic | `01-research/narration.txt`, `facts.md`, `storyboard.md`, `caption.txt`, `spelling.json`, `labels.json`, `models.json` | `check_narration.py`, `check_storyboard.py` |
+| 1 | approved topic | `01-research/narration.txt` (with optional inline TTS tags), `facts.md`, `storyboard.md`, `caption.txt`, `spelling.json`, `labels.json`, `models.json` | `check_narration.py`, `check_storyboard.py` |
 | 2 | narration, spelling | `narration.wav`, `narration-clean.wav`, `words.json`, `script.json` | Gate 1 |
 | 3 | `models.json` cache, `words.json` + `beats.json` | `scene.glb`, `parts.json`, `timeline.json` | `check_parts.py`, `three_timeline.py`, `qa_three.py` |
 | 4 | `02-three/` + `timeline.json` | `03-plate/f_*.png` (1..N+1), `manifest.json` | `qa_frames.py`, `check_loop.py` |
@@ -68,6 +68,7 @@ flowchart LR
 
 - One narrator, one TTS request. Max two takes without human approval.
 - TTS settings come only from `.env`; there are no TTS CLI flags.
+- `narration.txt` is the single narration source and may carry inline HeyGen tags such as `[serious]`/`[pause]`. Tags are sent only to a HeyGen TTS request; `words.json`, captions, labels, and `script.json` use the tag-stripped text. There is no separate `narration-tts.txt`.
 - `words.json` holds per-word timestamps and sentence metadata. `script.json` holds the sentence/beat map.
 - Do not hand-edit `words.json`; re-run TTS/alignment instead.
 

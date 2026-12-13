@@ -152,7 +152,7 @@ Data sent (paths relative to `production/<slug>/`):
 |---|---|---|
 | `{title}` | film title | yes |
 | `{duration}` | final duration from `ffprobe` | yes |
-| `{narration}` | `01-research/narration.txt` | yes |
+| `{narration}` | `01-research/narration.txt` (inline TTS tags removed) | yes |
 | `{words_json}` | `04-audio/words.json` | yes |
 | `{labels_json}` | `01-research/labels.json` (labels + seconds) | optional |
 | `{facts_md}` | `01-research/facts.md` | yes, for accuracy |

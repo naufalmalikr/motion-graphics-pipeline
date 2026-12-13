@@ -112,6 +112,50 @@ class TestNarrationCheck(unittest.TestCase):
         self.assertTrue(prefix)
         self.assertEqual(check_narration.word_list(text), ["Satu", "dua", "tiga", "Empat", "lima"])
 
+    def test_inline_tags_are_not_counted_as_words(self):
+        text, prefix = check_narration.parse_narration(
+            "S01|[serious] Satu dua [pause] tiga.\n"
+            "S02|Empat lima."
+        )
+
+        self.assertTrue(prefix)
+        self.assertEqual(
+            check_narration.word_list(text),
+            ["Satu", "dua", "tiga", "Empat", "lima"],
+        )
+
+    def test_valid_inline_tags_are_reported_and_ignored_for_word_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp) / "produksi"
+            (production / "01-research").mkdir(parents=True)
+            (production / "01-research" / "narration.txt").write_text(
+                "S01|[serious] AC biasa boros listrik [pause] karena "
+                "kompresornya mati.\n"
+                "S02|Ini pertanyaan?\n"
+                "S03|Ini penutup...\n",
+                encoding="utf-8",
+            )
+            report = check_narration.analyze(production, mode="strict")
+        self.assertEqual(check(report, "tts_tags")["status"], "ok")
+        self.assertEqual(report["metrics"]["word"], 11)
+        self.assertEqual(report["metrics"]["inline_tags"], 2)
+
+    def test_malformed_inline_tag_fails_gate_0(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            production = Path(tmp) / "produksi"
+            (production / "01-research").mkdir(parents=True)
+            (production / "01-research" / "narration.txt").write_text(
+                "S01|[serious]AC biasa [pause] karena kompresornya mati.\n"
+                "S02|Ini pertanyaan?\n"
+                "S03|Ini penutup...\n",
+                encoding="utf-8",
+            )
+            report = check_narration.analyze(production, mode="strict")
+        tags = check(report, "tts_tags")
+        self.assertEqual(tags["status"], "fail")
+        self.assertEqual(report["verdict"], "FAIL")
+        self.assertEqual(report["metrics"]["inline_tags"], 2)
+
     def test_cli_tail_read_from_job_env(self):
         with tempfile.TemporaryDirectory() as tmp:
             production = Path(tmp) / "produksi"
