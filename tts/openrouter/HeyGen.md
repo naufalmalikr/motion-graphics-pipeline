@@ -7,14 +7,12 @@ tags, timestamps, audio formats, pricing, limits, and the usual traps.
 - **Last verified:** 2026-12-13
 - **Scope:** `heygen/heygen-voice-1`, `heygen/heygen-voice-1-turbo`, and the
   `:free` variant mentioned in OpenRouter's docs.
-- **Used by this repo:** `heygen/heygen-voice-1-turbo`, voice `bram`,
-  `language: "id"`, `response_format: "pcm"`.
 - **Rule of precedence:** if this document conflicts with the official
   OpenRouter or HeyGen docs, the official docs win. Update the **Sources**
   section and the verification date after re-checking.
 
-The prose is English. The quoted narration snippets are Indonesian test
-material from this production, not the document language.
+The prose is English. Examples use generic Indonesian sentences to
+demonstrate `language: "id"`; they are not from a specific video.
 
 ---
 
@@ -23,10 +21,8 @@ material from this production, not the document language.
 | Item | Value |
 |---|---|
 | Endpoint | `POST https://openrouter.ai/api/v1/audio/speech` |
-| Repo default model | `heygen/heygen-voice-1-turbo` |
+| Turbo model | `heygen/heygen-voice-1-turbo` |
 | Standard model | `heygen/heygen-voice-1` |
-| Repo default voice | `bram` |
-| Production language | `id` (ISO 639-1) |
 | Format via OpenRouter | `pcm` only, 44.1 kHz mono, PCM16 little-endian |
 | Speed via OpenRouter | Not available; `speed != 1` can return `400` |
 | Pitch/seed/boost | Via `provider.options.heygen` (pass-through; see caveats) |
@@ -45,7 +41,7 @@ material from this production, not the document language.
 
 | OpenRouter model | Voices | Notes |
 |---|---|---|
-| `heygen/heygen-voice-1-turbo` | Public + instant clone | Repo default; faster; US$4/1M characters |
+| `heygen/heygen-voice-1-turbo` | Public + instant clone | Faster; US$4/1M characters |
 | `heygen/heygen-voice-1` | Public + instant + professional clone | US$15/1M characters; supports professional voices |
 | `heygen/heygen-voice-1-turbo:free` | Public + instant | Mentioned in OpenRouter docs, but **not listed** by `GET /api/v1/audio/speech/models` on 2026-12-13 (direct lookup returned 404). Do not assume it exists; re-check. |
 
@@ -77,7 +73,7 @@ Check the HTTP status before writing the body to a file.
 ```json
 {
   "model": "heygen/heygen-voice-1-turbo",
-  "input": "AC biasa boros listrik karena kompresornya cuma bisa nyala penuh atau mati.",
+  "input": "Ini contoh kalimat untuk menguji suara Bahasa Indonesia.",
   "voice": "bram",
   "response_format": "pcm",
   "provider": {
@@ -97,7 +93,7 @@ curl --fail https://openrouter.ai/api/v1/audio/speech \
   --output narration.pcm \
   -d '{
     "model": "heygen/heygen-voice-1-turbo",
-    "input": "AC biasa boros listrik karena kompresornya cuma bisa nyala penuh atau mati.",
+    "input": "Ini contoh kalimat untuk menguji suara Bahasa Indonesia.",
     "voice": "bram",
     "response_format": "pcm",
     "provider": {"options": {"heygen": {"language": "id"}}}
@@ -120,7 +116,7 @@ HeyGen does not support multi-speaker `input` arrays. Send one string and one
 voice per request.
 
 Always set `voice` explicitly. OpenRouter may allow a provider default for
-HeyGen, but relying on it makes a production non-reproducible.
+HeyGen, but relying on it makes a run non-reproducible.
 
 ---
 
@@ -163,7 +159,7 @@ Marielle, Corinne, Noelle, Iona, Cecily, Felicity, Meredith, Sabrina; male =
 Jonah, Soren, Vincent, Lucian, Kieran, Hugh, Bram, Ewan, Simon, Weston, Gareth,
 Rory.
 
-**Important for Indonesian productions:** the 24 public voices are
+**Important for Indonesian narration:** the 24 public voices are
 English-native according to the style/gender mirror above; check
 `language`/`locale` in the HeyGen API to confirm. `language: "id"` makes a voice
 speak Indonesian, but it does not guarantee a native Indonesian accent. Accent
@@ -187,7 +183,7 @@ Indonesian voice (requires permission and a human decision).
 OpenRouter supports `input_references` for stateless voice cloning. For HeyGen,
 OpenRouter documents `heygen/heygen-voice-1` with one `input_audio` reference
 (WAV/MP3; only the first 3 minutes are used) and an optional `image_url` scene
-image. This pipeline uses public voices, so cloning is out of scope. Do not
+image. This reference covers public voices; cloning is out of scope. Do not
 clone a voice without the speaker's permission and a human decision.
 
 ---
@@ -200,7 +196,7 @@ clone a voice without the speaker's permission and a human decision.
   the base code.
 - If `language` is set, HeyGen speaks that language and **does not** verify
   that the text matches it. A wrong language produces the wrong accent.
-- If `language` is omitted, HeyGen detects it from the text. For production,
+- If `language` is omitted, HeyGen detects it from the text. For a run,
   set `id` explicitly.
 - The direct HeyGen API returns a `Content-Language` header. OpenRouter's
   documented response headers are only `Content-Type` and `X-Generation-Id`,
@@ -235,7 +231,7 @@ changeable and re-test after provider updates.
 
 | Field | Range / default | Via OpenRouter | Notes |
 |---|---|---|---|
-| `language` | ISO 639-1; `id` | Officially documented | Always set explicitly in production |
+| `language` | ISO 639-1; `id` | Officially documented | Always set explicitly in each run |
 | `pitch_shift` | -4..+4 semitones; default 0 | Pass-through; **verified locally** | Negative = deeper, positive = higher |
 | `pitch_variance` | 0.5..2.0; default 1.0 | Pass-through; request 200, effect not separately measured | 1.0 preserves the voice's default variation |
 | `expressiveness_boost` | 0.0..1.0; default 1.0 | Pass-through; request 200, perceptual effect not judged | Public/instant voices only; professional rejects it |
@@ -260,7 +256,7 @@ changeable and re-test after provider updates.
 - Range: 0.5 to 2.0.
 - Default: 1.0 = the voice's default pitch variation.
 - Lower = flatter/more monotone; higher = more variation.
-- Not separately measured in this repo. Do not claim an effect without a
+- Not separately measured here. Do not claim an effect without a
   listening test.
 
 ### 6.3 `expressiveness_boost`
@@ -283,15 +279,15 @@ changeable and re-test after provider updates.
   bit-identical guarantee.
 - Local verification: the same seed, same text, and `pitch_shift` -4 vs +4
   produced identical duration **4.989 s**; the audio differed because of pitch.
-- Use seed for pitch/boost A/B tests, not to lock a production take forever.
+- Use seed for pitch/boost A/B tests, not to lock a final take forever.
 
 ### 6.5 `speed`
 
 - Direct HeyGen API: 0.75 to 1.25.
 - OpenRouter: **no speed control**. OpenRouter's docs state that `speed != 1`
   for HeyGen can return `400`.
-- In this pipeline, the only speed lever is ffmpeg `atempo` (max 1.10 in
-  `04_tts_align.py`).
+- Without provider speed control, the remaining lever is post-processing with
+  ffmpeg `atempo`, which preserves pitch.
 - Do not smuggle `speed` into the OpenRouter payload; use `atempo` or move to
   the direct HeyGen API (an architecture change that needs a human decision).
 
@@ -316,8 +312,8 @@ changeable and re-test after provider updates.
 - Write tags in lowercase exactly as HeyGen lists them. `[serious]` is valid;
   `[Very Serious]` is not.
 - Put a **space after the tag**: `[serious] AC ...`. Without a space, the
-  parser can corrupt the first word. Local test: `[serious]AC ...` turned
-  "AC biasa" into **"Asa"**.
+  parser can merge the tag with the first word and corrupt it. Local test:
+  `[serious]AC ...` corrupted the first words.
 - One tag per position. Do not stack tags: `[angry] [whispers]` is invalid.
 - Tags are not spoken. Other bracketed text is usually not spoken either; do
   not rely on that behavior.
@@ -351,24 +347,24 @@ There are **201 tags** in total. The full list and audio samples are at
 ### 7.4 Correct example
 
 ```text
-[serious] AC biasa boros listrik [pause] karena kompresornya cuma bisa nyala penuh [pause] atau mati.
+[serious] Ini kalimat pertama. [pause] Ini kalimat kedua.
 ```
 
 - `[serious]` lasts until the next span tag or about 17 seconds.
-- The two `[pause]` tags add brief pauses; they do not close `[serious]`.
+- The `[pause]` tag adds a brief pause; it does not close `[serious]`.
 - No `[/serious]`.
 
 Incorrect example:
 
 ```text
-[serious]AC biasa boros listrik[/serious] [pause] ...
+[serious]Ini kalimat pertama.[/serious] [pause] ...
 ```
 
 - No space after `[serious]` -> the first word can be corrupted.
 - `[/serious]` is not a tag; it is not spoken, but it adds a pause and can
   disrupt rhythm.
-- Local test with this exact string: 5.848 s, only **11/12** words recognized;
-  "AC biasa" became "Asa".
+- Local test: the closing-tag form lost a word and added an unnecessary
+  pause.
 
 ### 7.5 Interaction with `expressiveness_boost`
 
@@ -383,34 +379,26 @@ delivery through the voice/tag choice instead of boost.
 
 ### 7.6 Duration cost
 
-Tags are not spoken, but they can slow the delivery. Local S01 measurements:
-
-| Variant | Duration | Words |
-|---|---:|---:|
-| No tags | 4.908 s | 12/12 |
-| `[pause]` only | 5.117 s | 12/12 |
-| `[serious]` + 2 `[pause]` | 5.674 s | 12/12 |
-| Exact `[serious]AC...[/serious]` | 5.848 s | 11/12 ("Asa") |
-| Space + `[/serious]` | 6.522 s | 12/12 |
-
-For a 58-62 s film, a span tag that stretches across several sentences can add
-seconds. Measure the full narration after TTS; do not assume tags are free.
+Tags are not spoken, but span tags can slow delivery. In local tests on a
+12-word Indonesian sentence, adding `[serious]` plus two `[pause]` tags
+stretched the clip from about 4.9 s to about 5.7 s. Treat that as an
+order-of-magnitude warning, not a contract: measure the full narration after
+TTS, and do not assume tags are free.
 
 ---
 
 ## 8. Word/character timestamps
 
 OpenRouter can return timestamps directly from HeyGen. They are more reliable
-for word splitting than ASR, but **this pipeline does not use them yet**
-(`words.json` comes from faster-whisper, and `AUDIO_PREP` trims pauses and
-applies `atempo` after TTS).
+for word splitting than ASR, but the timings must be adjusted if the audio is
+later trimmed or tempo-changed.
 
 ### 8.1 Request
 
 ```json
 {
   "model": "heygen/heygen-voice-1-turbo",
-  "input": "AC biasa boros listrik karena kompresornya cuma bisa nyala penuh atau mati.",
+  "input": "Ini contoh kalimat untuk menguji suara Bahasa Indonesia.",
   "voice": "bram",
   "response_format": "pcm",
   "output_delivery": "url",
@@ -433,7 +421,7 @@ Important:
   or split the input. Do not assume `output_delivery: "url"` removes the cap.
 - HeyGen returns timestamps as **buffered JSON**, not SSE.
 
-### 8.2 Example response (local test, 2026-12-13)
+### 8.2 Example response
 
 ```json
 {
@@ -441,18 +429,9 @@ Important:
   "expires_at": 1797199027,
   "media_type": "audio/pcm;rate=44100;channels=1",
   "words": [
-    {"text": "AC", "start": 0.299, "end": 0.5547},
-    {"text": "biasa", "start": 0.597, "end": 0.981},
-    {"text": "boros", "start": 1.109, "end": 1.3227},
-    {"text": "listrik", "start": 1.408, "end": 1.792},
-    {"text": "karena", "start": 2.005, "end": 2.389},
-    {"text": "kompresornya", "start": 2.432, "end": 3.072},
-    {"text": "cuma", "start": 3.115, "end": 3.285},
-    {"text": "bisa", "start": 3.328, "end": 3.541},
-    {"text": "nyala", "start": 3.584, "end": 3.797},
-    {"text": "penuh", "start": 3.84, "end": 4.1387},
-    {"text": "atau", "start": 4.224, "end": 4.3947},
-    {"text": "mati.", "start": 4.437, "end": 4.83578231292517}
+    {"text": "Kata", "start": 0.0, "end": 0.4},
+    {"text": "contoh", "start": 0.45, "end": 0.9},
+    {"text": "pertama.", "start": 0.95, "end": 1.4}
   ],
   "characters": null
 }
@@ -460,9 +439,9 @@ Important:
 
 Notes:
 
-- `text` keeps punctuation (`"mati."`).
-- Word count matches the input (12/12), with no tags.
-- Test audio: 5.036 s; first word starts at 0.299 s; last word ends at 4.836 s.
+- `text` keeps punctuation (`"pertama."`).
+- The timestamps above are illustrative; the real response timing depends on
+  the voice and the submitted text.
 - If tags are added to the input, timestamps follow the submitted text. The
   direct HeyGen API includes tag characters in `original_characters`; strip
   tags before building captions.
@@ -532,98 +511,15 @@ file.
 | `502` | Upstream HeyGen failure | Retry with backoff |
 | `503` | Inference busy | Retry with backoff |
 
-For `429`, do not spam. Use exponential backoff. In production there is one
+For `429`, do not spam. Use exponential backoff. In a run there is one
 narration request; a network failure is not a reason to add takes without
 approval.
 
 ---
 
-## 12. Status in this repo
+## 12. Sources and cross-check
 
-### 12.1 Configuration
-
-`.env` (not committed):
-
-```dotenv
-TTS_ENGINE=openrouter
-OPENROUTER_MODEL=heygen/heygen-voice-1-turbo
-OPENROUTER_VOICE=bram
-OPENROUTER_LANGUAGE=id
-```
-
-`OPENROUTER_API_KEY` also lives in `.env`. Never put a key in a prompt, commit,
-or document. `.env` is the only TTS configuration source in this repo.
-
-### 12.2 What `scripts/04_tts_align.py` sends
-
-The current payload contains only:
-
-```json
-{
-  "model": "...",
-  "input": "...",
-  "voice": "...",
-  "response_format": "pcm",
-  "provider": {"options": {"heygen": {"language": "id"}}}
-}
-```
-
-This means:
-
-- `pitch_shift`, `pitch_variance`, `expressiveness_boost`, and `seed` are
-  **not exposed** in the pipeline. To use them in production, add them to
-  `tts_openrouter()` and configure them via `.env`/`envfile.py`. That is a
-  pipeline change and needs a human decision.
-- Inline tags live in `01-research/narration.txt`, the single narration source.
-  Stage 2 sends the tagged text only to HeyGen and uses the tag-stripped text
-  for `words.json`, captions, labels, and `script.json`. There is no separate
-  `narration-tts.txt`; `read_script()` validates the tags before the request.
-- `words.json` still comes from faster-whisper; provider timestamps are not
-  used. If they are adopted later, remember that `AUDIO_PREP` trims pauses and
-  applies `atempo`, so timings must be adjusted.
-
-### 12.3 Current production tags
-
-`01-research/narration.txt`:
-
-```text
-S01|[serious] AC biasa boros listrik [pause] karena kompresornya cuma bisa nyala penuh [pause] atau mati.
-S15|[serious] Jadi daya tidak dinyalakan-matikan, tapi disesuaikan terus-menerus. Sementara...
-```
-
-S02-S14 have no tags. `[serious]` on S01 lasts about 17 seconds, so it colors the
-opening/problem statement; S15 closes the loop. This is a creative decision, not
-a technical requirement.
-
----
-
-## 13. Local verification (2026-12-13)
-
-All numbers below are measurements, not "sounds good" judgments. The AI cannot
-hear; the final judgment belongs to the human at Gate 1.
-
-| Test | Result |
-|---|---|
-| S01, no tags | 4.908 s; 12/12 words |
-| S01, `[pause]` only | 5.117 s; 12/12 |
-| S01, `[serious]` + 2 `[pause]` | 5.674 s; 12/12 |
-| S01, exact `[serious]AC...[/serious]` | 5.848 s; 11/12; "AC biasa" -> "Asa" |
-| S01, space + `[/serious]` | 6.522 s; 12/12 |
-| `pitch_shift -4`, seed 1234 | 4.989 s; median F0 91.69 Hz |
-| `pitch_shift +4`, seed 1234 | 4.989 s; median F0 129.73 Hz |
-| Baseline, no pitch | median F0 about 103.9 Hz |
-| Timestamp `["word"]` | 12/12 words; example in §8.2 |
-| `[calm]` transition, S01+S02 | 12.315 s; tags not spoken; ASR produced 25 tokens because "naik-turun" split, not because of tags |
-| `expressiveness_boost` 0.0 vs 1.0 | 5.082 s vs 5.245 s; perceptual effect not judged |
-
-F0 method: autocorrelation on 40 ms frames, 10 ms hop, 70-300 Hz range; median
-over voiced frames. This is a rough estimator, not professional pitch analysis.
-
----
-
-## 14. Sources and cross-check
-
-### 14.1 Primary sources
+### 12.1 Primary sources
 
 | Source | URL | Used for |
 |---|---|---|
@@ -640,7 +536,7 @@ over voiced frames. This is a rough estimator, not professional pitch analysis.
 | HeyGen Voices | <https://developers.heygen.com/docs/voices/overview> | Public voice list, filters, previews |
 | HeyGen Changelog | <https://developers.heygen.com/docs/changelog> | Seed/pitch for instant clones (Nov 2026), audio tags |
 
-### 14.2 Third-party mirrors (not official)
+### 12.2 Third-party mirrors (not official)
 
 - Runware, "Choosing a public voice" (2026-10-23):
   <https://runware.ai/docs/models/heygen-voice-1-0/guides/public-voices> —
@@ -650,7 +546,7 @@ over voiced frames. This is a rough estimator, not professional pitch analysis.
 Use these only for shortlisting. The official source is the HeyGen
 playground/API.
 
-### 14.3 Quick checks when docs change
+### 12.3 Quick checks when docs change
 
 ```bash
 # Voice list and parameters (requires OPENROUTER_API_KEY)
@@ -679,8 +575,9 @@ curl -s https://openrouter.ai/api/v1/audio/speech/models/heygen/heygen-voice-1-t
 
 ---
 
-## 15. Document change log
+## 13. Document change log
 
 | Date | Change |
 |---|---|
-| 2026-12-13 | Initial document; based on OpenRouter docs, HeyGen docs, and local S01/pitch/timestamp tests |
+| 2026-12-13 | Initial document; based on OpenRouter docs, HeyGen docs, and local pitch/timestamp checks |
+| 2026-12-14 | Removed video-specific tag notes, local verification records, and pipeline integration notes; examples are generic. |
