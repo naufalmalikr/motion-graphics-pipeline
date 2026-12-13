@@ -53,6 +53,52 @@ class TestNarrationCheck(unittest.TestCase):
             check(report, "word_count")["status"], "warn"
         )
 
+    def test_duration_bands_use_the_shared_contract(self):
+        text = " ".join(["word"] * 150)
+        cases = (
+            (2.5, 60.0, "ok"),
+            (2.0, 75.0, "warn"),
+            (1.9, 78.95, "warn"),
+            (1.6, 93.75, "fail"),
+        )
+        for pace, expected_seconds, expected_status in cases:
+            with self.subTest(pace=pace):
+                report = check_narration.lint_text(
+                    text, pace=pace, tail=0.0
+                )
+                duration = check(report, "estimasi_durasi")
+                self.assertEqual(
+                    report["metrics"]["estimated_seconds"], expected_seconds
+                )
+                self.assertEqual(duration["status"], expected_status)
+
+    def test_long_band_is_pass_but_asks_for_human_approval(self):
+        report = check_narration.lint_text(
+            " ".join(["word"] * 150), pace=1.9, tail=0.0
+        )
+        duration = check(report, "estimasi_durasi")
+
+        self.assertEqual(duration["status"], "warn")
+        self.assertIn("human approval", duration["detail"])
+        self.assertEqual(report["verdict"], "PASS")
+
+    def test_syllable_rate_scales_with_duration(self):
+        text = " ".join(["kompresornya"] * 75)
+        fast = check_narration.lint_text(text, pace=2.57, tail=0.0)
+        slow = check_narration.lint_text(text, pace=1.0, tail=0.0)
+
+        self.assertEqual(check(fast, "syllables")["status"], "warn")
+        self.assertEqual(check(slow, "syllables")["status"], "ok")
+
+    def test_duration_over_90_fails(self):
+        report = check_narration.lint_text(
+            " ".join(["word"] * 150), pace=1.6, tail=0.0
+        )
+
+        self.assertEqual(check(report, "estimasi_durasi")["status"], "fail")
+        self.assertEqual(report["verdict"], "FAIL")
+        self.assertEqual(report["exit_code"], 1)
+
     def test_cta_and_opening_fail_at_strict(self):
         text = (
             "Hai guys, jangan lupa follow dan like video ini. "

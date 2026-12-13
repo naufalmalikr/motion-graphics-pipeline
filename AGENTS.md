@@ -143,7 +143,7 @@ Casual tone: "gak", "kayak", "bikin", "cuma", "pas", "biar", "ngatur", "nurunin"
 
 | Rule | Value |
 |---|---|
-| Final duration | **58–62 s**. **>65 s = fail**; fix it, do not publish. |
+| Final duration | **Normal 58–60 s; warn 60–75 s; long 75–90 s (explicit human approval); >90 s = fail**. |
 | Narration | **150–158 words**. **>165 words = fail**. |
 | Narration structure | Sentence 1 = a daily-life fact the audience already knows; sentence 2 = the one core question; middle = cause + mechanism + answer; effect; last sentence = a hanging fragment completed by sentence 1 on loop. Casual tone (`gak`, `kayak`, `bikin`), but no `sangat`/`sekali`/`banget`. Checked by `check_narration.py` (warning) and the human at Gate 0. |
 | Narration source | **`01-research/narration.txt` is the single source.** Inline TTS tags (`[serious]`, `[pause]`, …) live in the same `S01\|` lines; there is no `narration-tts.txt`. Tags are lowercase English, inline (no `[/tag]`), with a space after the tag. Only a HeyGen TTS request sees them; checks, `words.json`, captions, labels, and `script.json` use the tag-stripped text. |
@@ -169,7 +169,7 @@ Casual tone: "gak", "kayak", "bikin", "cuma", "pas", "biar", "ngatur", "nurunin"
 
 The default `CAPTION_BOTTOM=300` is a human-approved exception; do not change it without approval and a still review. The template only shows a progress bar at the top.
 
-Production narration is **150–158 words**. Target pace ~154 WPM: edge-tts `--rate +15%` (measured 150 words = 58.3 s). `check_narration.py` uses the same thresholds as the contract; it is not the only gate.
+Production narration is **150–158 words**. The normal pace is ~154 WPM (edge-tts `--rate +15%`; measured 150 words = 58.3 s), but a slower natural pace is allowed: 60–75 s is the warn band, 75–90 s needs explicit human approval. Comprehension wins; do not speed up a take that is already ≤75 s. `check_narration.py` uses the same thresholds as the contract; it is not the only gate.
 
 ## 6. Human gates
 
@@ -230,7 +230,7 @@ Stop, write a clear question, and wait for the human when:
 - The topic changes or the core question shifts.
 - Facts/numbers change without a source, or the source is unclear.
 - A full re-render is needed because the narration, duration, or scene changed.
-- The duration is outside 58–62 s after render, or exceeds 65 s.
+- The duration is outside 58–60 s without a recorded warning, is above 75 s without explicit human approval, or exceeds 90 s.
 - An on-screen number is not in `facts.md`, or the source label does not match.
 - The 3D model license is unclear, NC/ND/SA, or attribution is incomplete.
 - A caption style, font, color, or render architecture change is needed.

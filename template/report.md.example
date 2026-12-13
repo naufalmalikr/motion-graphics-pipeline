@@ -165,8 +165,9 @@ A 5-dimension rubric score must not be converted into 6+5; write the rubric.
 |---|---|---|---|
 |  |  |  |  |
 
-Deviations that change facts/numbers, a duration >65 s, caption style, or the
-render architecture must be stopped and raised with the human.
+Deviations that change facts/numbers, a duration in the 75–90 s long band
+without approval, or >90 s, the caption style, or the render architecture must
+be stopped and raised with the human.
 
 ## What AI cannot check
 

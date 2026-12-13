@@ -127,28 +127,39 @@ matter more than number density.
 | Fact + question hook (known fact first, question second) | Reference sentences, titles, and jokes |
 | One object, one mechanism, a chain of cause | Sensational/medical claims without a source |
 | Real part names | Reference numbers and facts without re-checking |
-| Short–long–short rhythm | 65–88 second duration |
+| Short–long–short rhythm | 65–88 s duration without a comprehension check |
 | Hanging closing completed by the first sentence | Endings that dangle on a specification |
-| Pace 145–160 WPM | Pace 175 WPM (too fast for technical terms) |
+| Pace 145–160 WPM (slower when terms need it) | Pace 175 WPM (too fast for technical terms) |
 | Object title + curiosity | Clickbait that promises something false |
 
 ---
 
-## 5. Adaptation to a 58–62 second film
+## 5. Adaptation to the current duration contract
 
-- 150–158 words for 58–62 seconds; pace **2.57 words/second** (154 WPM).
+- 150–158 words. Duration: **58–60 s normal; 60–75 s warn; 75–90 s long with
+  explicit human approval; >90 s fail**. The word count does not rise with the
+  longer bands; they are for a slower pace and more pauses.
+- The normal pace is **2.57 words/second** (154 WPM, the fast end of the
+  reference range). A natural pace around **127 WPM** is allowed in the warn
+  band when it helps technical terms land; the human judges it at Gate 1.
 - Structure: sentence 1 = known daily fact; sentence 2 = the one core
   question; middle = cause + mechanism + answer; last = a hanging fragment
   completed by sentence 1 on loop.
 - Measured with edge-tts `id-ID-ArdiNeural --rate +15%`: the 150-word sample
   narration becomes **58.34 seconds**. 158 words is about 61.4 seconds.
-- `NARRATION.md`, `check_narration.py`, `AGENTS.md`, and `04_tts_align.py` have
-  been adjusted.
-- Risk: technical terms are harder to digest; Gate 1 requires listening on a phone.
+- Measured with OpenRouter/HeyGen `bram` on 2026-12-14: a 154-word narration
+  at natural speed was **72.39 s** (127.6 WPM) after pause prep. The human
+  judged it more comfortable than the same take at 1.10x (65.8 s) and 1.21x
+  (61.4 s). Do not force `atempo` inside the 60–75 s band.
+- `NARRATION.md`, `check_narration.py`, `AGENTS.md`, `04_tts_align.py`, and
+  `qa_final.py` share the bands through `scripts/duration_contract.py`.
+- Risk: a slower pace lowers retention; a faster pace hurts comprehension.
+  Gate 1 (phone) and Gate 4 (watch twice) are the human checks.
 
 Evaluation plan: after 2–3 productions, compare retention and average watch
-between productions. If technical terms often fail to land, lower the pace
-to +10% before changing the narration structure.
+between films in the normal band and films in the warn band. If the slower
+films keep retention and land technical terms better, keep the slower pace;
+if they lose retention, shorten the script before raising the tempo.
 
 ---
 
@@ -206,13 +217,14 @@ rhythm demonstration. No sentence is from the reference.
 > yang menjalar ke tanganmu, tapi rantai tumbukan di dalam logam. Dan saat
 > kamu memegang gagang stainless, tanganmu sedang merasakan rantai itu.
 
-Word count: **150** (target 150–158 for 60 seconds at ~154 WPM).
+Word count: **150** (target 150–158; the normal pace is ~154 WPM).
 
 ---
 
 ## 8. Decisions already made
 
-1. **Pace/words:** 150–158 words, pace ~154 WPM, edge-tts `+15%`.
+1. **Pace/words:** 150–158 words; normal pace ~154 WPM (edge-tts `+15%`);
+   a slower natural pace is allowed in the 60–75 s warn band.
 2. **Hook:** three patterns — experience, pure question, or "bayangkan".
 3. **Loop:** "bukan X, tapi Y" reframe + callback to the hook object; the loop is
    still required, but it does not have to repeat the first sentence.
@@ -224,13 +236,15 @@ Word count: **150** (target 150–158 for 60 seconds at ~154 WPM).
 Changes already applied:
 
 - `prompts/NARRATION.md`: target 150–158, hard fail >165, new STYLE block.
-- `scripts/check_narration.py`: target/warn/fail, pace 2.57, duration 58–62/65,
-  syllables 345, sentence length 18.
+- `scripts/check_narration.py`: target/warn/fail, pace 2.57, duration bands
+  from `scripts/duration_contract.py`, syllable rate 5.8/s, sentence length 18.
 - `scripts/04_tts_align.py`: target 150–158, hard fail 165, edge rate +15%,
-  Google `speaking_rate=1.15`.
+  Google `speaking_rate=1.15`, atempo only above 75 s (max 1.10x).
+- `scripts/qa_final.py`: the same duration bands at Gate 4.
 - `AGENTS.md`, `README.md`, `TUTORIAL.md`, `docs/RUNBOOK.md`,
-  `template/README.md`: contract numbers aligned.
-- Word-limit tests updated.
+  `template/README.md`, `DESIGN.md`: contract numbers aligned.
+- Word-limit and duration-band tests updated.
 
-Not yet measured: whether a 154 WPM pace still sounds pleasant for technical
-terms. That is a human ear decision at Gate 1, not an AI claim.
+Listened on 2026-12-14 (human decision): the natural 72.39 s take was preferred
+over 1.10x (65.8 s) and 1.21x (61.4 s). The contract now allows the warn and
+long bands. AI cannot hear; the human made the pace decision at Gate 1.

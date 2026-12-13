@@ -7,7 +7,7 @@ What the film should feel like, and where to change it.
 - Numeric limits and pitfalls: `docs/RUNBOOK.md`
 - Narration prompt: `prompts/NARRATION.md`
 
-## 1. The 60-second shape
+## 1. The short-explainer shape
 
 | # | Beat | Job |
 |---|---|---|
@@ -24,7 +24,8 @@ The visual loop mirrors the script: the hook object returns in the last beat, an
 
 | Rule | Value |
 |---|---|
-| Length | **150–158 words**; hard fail >165 |
+| Words | **150–158 words**; hard fail >165 |
+| Duration | **58–60 s normal; 60–75 s warn; 75–90 s long (explicit human approval); >90 s fail** |
 | Tone | Casual Bahasa Indonesia: `gak`, `kayak`, `bikin`, `cuma`, `pas`, `biar`, `ngatur`, `nurunin` |
 | Avoid | `sangat`, `sekali`, `banget`; `hai guys`, `jadi gini`, `oke`, `nah` |
 | Structure | fact → question → cause → mechanism → effect → hanging fragment |

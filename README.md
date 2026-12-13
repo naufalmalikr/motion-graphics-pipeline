@@ -4,7 +4,7 @@
 
 AI does the research, 3D, render, and edit. You approve the film at five gates and post it yourself.
 
-One question → one **1080×1920, 30 fps, ~60-second Bahasa Indonesia** explainer.
+One question → one **1080×1920, 30 fps, Bahasa Indonesia** short explainer.
 
 <details>
 <summary><strong>Example film</strong> · 720×1280 preview · 30 fps · Bahasa Indonesia</summary>
@@ -80,7 +80,7 @@ Prefer the terminal? Every stage is scripted; `TUTORIAL.md` has the commands.
 
 | Rule | Value |
 |---|---|
-| Duration | **58–62 s**; hard fail >65 s |
+| Duration | **58–60 s normal; 60–75 s warn; 75–90 s long (explicit approval); >90 s fail** |
 | Narration | **150–158 words**; hard fail >165 |
 | Format | 1080×1920, 30 fps, H.264/AAC 48 kHz |
 | Loudness | **−16 LUFS ±1**; true peak **≤ −1.5 dBTP** |

@@ -230,8 +230,9 @@ CONTENT RUBRIC — score 1-10 for each dimension
 TECHNICAL RUBRIC — score 1-10 for each dimension
 
 1. tempo — no boring part.
-   Benchmark: no pause >0.8 seconds without an event; pace 5.3-5.8 syllables
-   per second (~154 WPM).
+   Benchmark: no pause >0.8 seconds without an event; pace 4.5-5.8 syllables
+   per second (~125-160 WPM). Slower is acceptable when technical terms are
+   explained; do not reward speed alone.
 2. kejelasan — every technical term is explained and the caption is readable.
    Benchmark: foreign terms are explained in the same sentence; caption >=28pt and
    sentences <=18 words.

@@ -38,9 +38,12 @@ import sys
 from pathlib import Path
 
 try:  # imported as `scripts.check_narration` (unit tests)
-    from scripts import brand_guard, jobcfg, narration_tags, prodpaths
+    from scripts import (
+        brand_guard, duration_contract, jobcfg, narration_tags, prodpaths,
+    )
 except ImportError:  # run directly: python scripts/check_narration.py
     import brand_guard
+    import duration_contract
     import jobcfg
     import narration_tags
     import prodpaths
@@ -54,15 +57,16 @@ WARN_MAX_WORD = 165
 FAIL_MAX_WORD = 165
 
 # 2.57 words/s = 154 WPM. Measured from edge-tts id-ID-ArdiNeural --rate +15%
-# on a 150-word sample narration: 58.34 s. See
-# prompts/NARRATION_STYLE.md.
+# on a 150-word sample narration: 58.34 s. This is the normal-pace planning
+# estimate, not a promise; a natural take may be slower. See
+# prompts/NARRATION_STYLE.md and scripts/duration_contract.py.
 DEFAULT_PACE = 2.57  # words/second
 DEFAULT_TAIL = 0.4  # seconds
-DURATION_WARN_MIN = 58.0
-DURATION_WARN_MAX = 62.0
-DURATION_FAIL_MAX = 65.0
 
-SYLLABLE_WORD_WARN = 345
+# 5.8 syllables/s is the fast end of the tempo benchmark in prompts/AI_JUDGE.md.
+# Use a rate, not a fixed count: a 362-syllable narration is dense at 60 s but
+# fine at 72 s.
+SYLLABLE_RATE_WARN = 5.8
 MAX_WORD_SENTENCE = 18
 OPENING_WORD = 12
 
@@ -359,17 +363,18 @@ def lint_text(
     checks.append(_check("word_count", "Word count", status, detail))
 
     # 2. Duration estimate
-    if duration > DURATION_FAIL_MAX:
+    duration_band = duration_contract.band(duration)
+    if duration_band == "fail":
         status = "fail"
         detail = (
-            f"{_fmt_number(duration)} s (estimate); hard fail "
-            f">{_fmt_number(DURATION_FAIL_MAX)} s"
+            f"{_fmt_number(duration)} s (estimate); "
+            f"{duration_contract.detail(duration)}"
         )
-    elif duration < DURATION_WARN_MIN or duration > DURATION_WARN_MAX:
+    elif duration_band in ("warn", "long"):
         status = "warn"
         detail = (
-            f"{_fmt_number(duration)} s (estimate); outside "
-            f"{_fmt_number(DURATION_WARN_MIN)}-{_fmt_number(DURATION_WARN_MAX)} s"
+            f"{_fmt_number(duration)} s (estimate); "
+            f"{duration_contract.detail(duration)}"
         )
     else:
         status = "ok"
@@ -380,19 +385,26 @@ def lint_text(
     checks.append(_check("estimasi_durasi", "Duration estimate", status, detail))
 
     # 3. Syllables
-    if syllable_word > SYLLABLE_WORD_WARN:
+    syllable_rate = syllable_word / duration if duration > 0 else 0.0
+    if syllable_rate > SYLLABLE_RATE_WARN:
         checks.append(
             _check(
                 "syllables",
                 "Syllables",
                 "warn",
-                f"{syllable_word} syllables; above {SYLLABLE_WORD_WARN} "
-                f"(high density for ~60 s)",
+                f"{syllable_word} syllables = {syllable_rate:.1f}/s at this "
+                f"planning pace; above {SYLLABLE_RATE_WARN:.1f}/s "
+                "(dense delivery)",
             )
         )
     else:
         checks.append(
-            _check("syllables", "Syllables", "ok", f"{syllable_word} syllables")
+            _check(
+                "syllables",
+                "Syllables",
+                "ok",
+                f"{syllable_word} syllables = {syllable_rate:.1f}/s",
+            )
         )
 
     # 4. CTA
