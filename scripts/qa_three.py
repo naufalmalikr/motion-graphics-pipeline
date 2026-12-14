@@ -128,18 +128,27 @@ def frame_from_time(seconds: float, fps: int) -> int:
 
 
 def sid_frame(shot: dict, sid: dict, fps: int) -> int:
-    """Frame of one SID start inside a shot.
+    """First frame at or after one SID start inside a shot.
 
     `timeline.json` stores `sids[].start` as an absolute time and
     `sids[].offset` as the time since the shot started, so both
     `shot.start + offset` and `sid.start` name the same instant. Prefer the
     offset (it survives a future timeline change that stores local times) and
     fall back to the absolute start.
+
+    The start often falls between frame times (e.g. 28.08 s at 30 fps, where
+    frame 843 is 28.0667 s and frame 844 is 28.1 s). Rounding would pick 843,
+    the last frame *before* the beat — and when a cut lands on the same instant
+    that frame belongs to the previous shot. Use the first frame at or after
+    the start so the still shows the beat the label has just entered.
     """
     start = float(shot.get("start", 0.0) or 0.0)
     if sid.get("offset") is not None:
-        return frame_from_time(start + float(sid["offset"]), fps)
-    return frame_from_time(float(sid.get("start", 0.0) or 0.0), fps)
+        seconds = start + float(sid["offset"])
+    else:
+        seconds = float(sid.get("start", 0.0) or 0.0)
+    steps = math.ceil(round(seconds * int(fps), 6))
+    return int(steps) + 1
 
 
 def build_still_plan(timeline: dict, frames: int, render_frames: int,
