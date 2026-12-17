@@ -37,7 +37,7 @@ The main agent keeps the human conversation, the plan, the gates, and the long j
 | Dispatch | Write a brief per deliverable (see 1.2); one subagent = one file scope | the brief |
 | Verify | Re-run the deciding command: `git diff --stat`, `check_*`, `qa_*`, `ffprobe`, frame count | command + exit code |
 | Integrate | Run stages 2–8; merge drafts into `report.md`/`history.md` | `timing.json`, `qa/`, gate record |
-| Pre-gate judge | Before Gates 0, 2, 3 (not Gate 1 or Gate 4: pure human listening/watching), dispatch matching fresh read-only `judge-gate<G>` subagent (`.opencode/agents/judge-gate<G>.md`); triage; owner fixes; re-run check; re-judge (max 5 rounds) | `06-output/judge/gate<G>-r<N>.json` |
+| Pre-gate judge | Before Gates 0, 2, 3 (not Gate 1 or Gate 4: pure human listening/watching), dispatch matching fresh `judge-gate<G>` subagent (`.opencode/agents/judge-gate<G>.md`) with `OUTPUT_FILE`; it writes `gate<G>-r<N>.json`; main agent reads/validates, triages; owner fixes; re-run check; re-judge (default max 5 rounds, more only with explicit human approval) | `06-output/judge/gate<G>-r<N>.json` (gitignored) |
 | Gate | Present evidence; human approves | `CHECKPOINTS.md` row + date |
 
 Never run two `run.py` processes at once (`06-output/timing.json` is shared). Report a subagent's claim as **claimed, not verified** until a command confirms it.
@@ -78,15 +78,15 @@ tail -n 20 production/<slug>/06-output/logs/stage4.log
 
 While stage 4 runs, the main agent can dispatch read-only work (QA triage, report draft, docs/tests) and review them. Do not start stage 5 before the render exits and `qa_frames.py` + `check_loop.py` pass.
 
-### 1.4 Pre-gate judge loop (Gates 0, 2, 3; max 5 rounds)
+### 1.4 Pre-gate judge loop (Gates 0, 2, 3; default max 5 rounds)
 
 Gate 1 has no judge (the human listens to the narration on a phone) and Gate 4 has no judge (the human watches the final film). Before pausing for Gates 0, 2, and 3, the main agent runs the judge loop:
 
 1. Run the gate's deciding checks and assemble its packet (`prompts/AI_JUDGE.md` → Pre-gate judge protocol).
-2. Dispatch the matching fresh read-only gate judge subagent (`judge-gate0`, `judge-gate2`, or `judge-gate3`) with the packet; it returns strict 6+5 rubric JSON with `konten`, `teknis`, `masalah`, `saran`, `putusan`, and `keyakinan_lanjut` (0–100% confidence to proceed on the evidence given).
-3. Save the answer as `06-output/judge/gate<G>-r<N>.json` (`N` = 1..5, never overwrite). Triage findings; delegate fixes to the file owner; never change facts/numbers/labels/caption style/thresholds/render architecture to satisfy the judge.
-4. Re-run the deciding command and re-judge. Stop early when there is no new actionable finding or no improvement; after round 5 stop and present open findings to the human.
-5. Present the latest judge JSON, `keyakinan_lanjut`, and open findings at the gate. The judge is advisory; the human still decides.
+2. Pick the next round `N` (starting at 1, never overwrite an earlier round). Rounds 1–5 are the default cap; `N > 5` needs explicit human approval. Ensure `06-output/judge/` exists, and dispatch the matching fresh gate judge subagent (`judge-gate0`, `judge-gate2`, or `judge-gate3`) with the packet and `OUTPUT_FILE: production/<slug>/06-output/judge/gate<G>-r<N>.json`. The judge writes only that file with the strict 6+5 rubric JSON (`konten`, `teknis`, `masalah`, `saran`, `putusan`, `keyakinan_lanjut` 0–100) and replies `Hasil sudah tertulis di <path>.`
+3. Read and validate the file, then triage findings; delegate fixes to the file owner; never change facts/numbers/labels/caption style/thresholds/render architecture to satisfy the judge. `06-output/judge/` is gitignored.
+4. Re-run the deciding command and re-judge. Stop early when there is no new actionable finding or no improvement; otherwise stop after round 5 and present open findings to the human. Do not run round 6 or later without explicit human approval.
+5. Present the latest judge JSON, `keyakinan_lanjut`, and open findings at the gate. The human decides: approve the gate, approve the next judge round based on the latest `saran`, or direct a manual correction. The judge is advisory; the human still decides.
 
 ## 2. Prerequisites & installation
 
@@ -192,11 +192,11 @@ Flags:
 | `05-overlay/assets/plate.mp4` | encoded plate | no |
 | `05-overlay/assets/music/*`, `assets/sfx/*` | licensed assets | no |
 | `06-output/` | film, cover, caption, QA, `timing.json` | no |
-| `06-output/judge/gate<G>-r<N>.json` | pre-gate judge rounds | yes |
+| `06-output/judge/gate<G>-r<N>.json` | pre-gate judge rounds | no |
 | `job.env` | production numbers | yes |
 | `CHECKPOINTS.md`, `report.md`, `history.md` | contract + notes | yes |
 
-`06-output/judge/*.json` stays committed (excluded from the ignore). Do not commit audio/frames/video.
+`06-output/judge/*.json` is gitignored like the rest of `06-output/`. Do not commit audio/frames/video.
 
 ## 5. Stage 1 — research & narration
 

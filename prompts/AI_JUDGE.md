@@ -1,10 +1,12 @@
 # AI Judge Protocol
 
-The judge prompts are read-only OpenCode subagents under `.opencode/agents/`.
-The main agent dispatches the matching gate judge before Gates 0, 2, and 3.
-They return JSON only and never edit files. Gate 1 (listen to TTS) and Gate 4
-(watch the final film) have no pre-gate judge: they are pure human listening and
-watching.
+The judge prompts are OpenCode subagents under `.opencode/agents/`. The main
+agent dispatches the matching gate judge before Gates 0, 2, and 3. Each judge is
+read-only except for writing its own gate JSON file to the `OUTPUT_FILE` path
+given by the caller (`production/<slug>/06-output/judge/gate<G>-r<N>.json`), then
+replies briefly; the main agent reads and validates that file. Gate 1 (listen to
+TTS) and Gate 4 (watch the final film) have no pre-gate judge: they are pure
+human listening and watching.
 
 | Agent | Gate | Used for | Output |
 |---|---|---|---|
@@ -12,24 +14,35 @@ watching.
 | `judge-gate2` (`judge-gate2.md`) | 2 | pre-gate review after stage 3: contact sheet, 3–5 stills, `qa-scene.json`, seam | 6+5 rubric JSON + verdict + confidence |
 | `judge-gate3` (`judge-gate3.md`) | 3 | pre-gate review after stage 6: labels, timing, caption rules, 3-second preview stills | 6+5 rubric JSON + verdict + confidence |
 
-## Pre-gate judge protocol (Gates 0, 2, 3; max 5 rounds)
+## Pre-gate judge protocol (Gates 0, 2, 3; default max 5 rounds)
 
 Before presenting Gates 0, 2, and 3 to the human, the main agent runs an internal
 review loop:
 
 1. Assemble the gate packet below and run the deciding checks.
-2. Dispatch a **fresh read-only gate judge subagent** (`judge-gate0`,
-   `judge-gate2`, or `judge-gate3`, matching the gate) with the packet. The
-   judge writes no files.
-3. The main agent saves the answer as
-   `production/<slug>/06-output/judge/gate<G>-r<N>.json` (`N` = 1..5; never
-   overwrite an earlier round), triages findings, and delegates fixes to the
-   file owner.
+2. Choose the next round number `N` (starting at 1; never overwrite an earlier
+   round). Rounds 1–5 are the default cap; `N > 5` requires explicit human
+   approval. Ensure `production/<slug>/06-output/judge/` exists, and dispatch a
+   **fresh gate judge subagent** (`judge-gate0`, `judge-gate2`, or
+   `judge-gate3`, matching the gate) with the packet and
+   `OUTPUT_FILE: production/<slug>/06-output/judge/gate<G>-r<N>.json`. The judge
+   writes only that JSON file and replies `Hasil sudah tertulis di <path>.`
+3. The main agent reads the file, validates the JSON, triages findings, and
+   delegates fixes to the file owner.
 4. Re-run the deciding command, then re-judge. Stop early when there is no new
    actionable finding or no improvement; otherwise stop after round 5 and
-   present the open findings to the human. No round 6.
+   present the open findings to the human. Do not run round 6 or later without
+   explicit human approval.
 5. Present the latest judge JSON, its `keyakinan_lanjut`, and any open findings
-   with the evidence at the gate. The judge is advisory; the human still decides.
+   with the evidence at the gate. The human decides: approve the gate, approve
+   the next judge round based on the latest `saran`, or direct a manual
+   correction. The judge is advisory; the human still decides.
+
+Rounds beyond 5 are one at a time: the human approves the next round based on
+the latest `saran`, then the loop stops and presents to the human again unless
+the human explicitly approves more. A manual correction is directed by the
+human outside the judge loop; record it in the gate notes and re-run the
+deciding check; do not add a judge round unless the human asks.
 
 Every judge JSON must include:
 
@@ -58,21 +71,25 @@ watching only.
 
 ## Storing the result
 
-- Save each round in `production/<slug>/06-output/judge/gate<G>-r<N>.json`
-  (`G` = 0, 2, or 3; `N` = 1..5). Do not overwrite an earlier round.
+- Each round is written directly by the judge subagent to
+  `production/<slug>/06-output/judge/gate<G>-r<N>.json` (`G` = 0, 2, or 3;
+  `N` = 1, 2, ...; default cap 5, beyond that only with explicit human
+  approval). Do not overwrite an earlier round. The judge's chat reply is only
+  `Hasil sudah tertulis di <path>.`; the main agent must read and validate the
+  file itself.
+- `06-output/judge/` is gitignored like the rest of `06-output/`: these are
+  local AI working files, not committed artifacts.
 - Summarize the rounds and latest `keyakinan_lanjut` in `report.md` under
   Quality gate. The JSON keys `konten`, `teknis`, `masalah`, `saran`, `putusan`,
   `detik`, `perbaikan`, `keyakinan_lanjut`, and the rubric dimension names are
   kept exactly as written in the gate judge subagents.
-- Example copy command (manual, not automatic):
+- Validate the written file before triaging:
 
 ```bash
-# from the repo root; save the judge JSON to /tmp/opencode/judge.json first
+# from the repo root
 PROD=production/<slug>
 G=3
 N=1
-mkdir -p "$PROD/06-output/judge"
-cp /tmp/opencode/judge.json "$PROD/06-output/judge/gate$G-r$N.json"
 python3 -m json.tool "$PROD/06-output/judge/gate$G-r$N.json" > /dev/null \
   && echo "JSON valid: $PROD/06-output/judge/gate$G-r$N.json"
 ```
@@ -89,8 +106,8 @@ python3 -m json.tool "$PROD/06-output/judge/gate$G-r$N.json" > /dev/null \
     -vsync 0 frame_%02d.jpg
   ```
 
-- Keep every judge round in `06-output/judge/`. After 10 films, you have data
-  to see which dimensions correlate most with performance.
+- Keep every judge round locally in `06-output/judge/` (gitignored). After 10
+  films, you have data to see which dimensions correlate most with performance.
 - **The AI judge is not the truth.** It is fast, not right. You decide.
 
 ## Evidence checklist before scoring

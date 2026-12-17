@@ -88,14 +88,17 @@ were not run. `qa_final.py` skips both by default and writes
 
 Rubric: `judge-gate0`, `judge-gate2`, `judge-gate3` subagents
 (`.opencode/agents/judge-gate*.md`, protocol `prompts/AI_JUDGE.md`); latest
-results in `06-output/judge/gate<G>-r<N>.json`.
+local (gitignored) results in `06-output/judge/gate<G>-r<N>.json`.
 
-| Gate | Rounds | `keyakinan_lanjut` | Open findings |
-|---|---:|---:|---|
-| Gate 0 (before stage 2) | {n}/5 | {0–100}% | {...} |
-| Gate 2 (after stage 3) | {n}/5 | {0–100}% | {...} |
-| Gate 3 (after stage 6) | {n}/5 | {0–100}% | {...} |
+| Gate | Rounds | `keyakinan_lanjut` | Open findings | Human decision |
+|---|---:|---:|---|---|
+| Gate 0 (before stage 2) | {n} | {0–100}% | {...} | {approve / next round / manual correction} |
+| Gate 2 (after stage 3) | {n} | {0–100}% | {...} | {approve / next round / manual correction} |
+| Gate 3 (after stage 6) | {n} | {0–100}% | {...} | {approve / next round / manual correction} |
 
+Default cap is 5 rounds per gate; rounds >5 only with explicit human approval.
+When the loop stops, the human decides: approve the gate, continue the next
+round based on the latest `saran`, or make a manual correction.
 Gate 1 and Gate 4 have no pre-gate judge: human listening/watching only.
 `narator` and other dimensions without evidence at a gate are marked neutral 5
 in `masalah` and excluded from the average; they are not passing scores.

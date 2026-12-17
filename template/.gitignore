@@ -40,10 +40,7 @@
 
 06-output/*
 !06-output/.gitkeep
-# Pre-gate judge rounds are decision artifacts, not regenerable output. Keep
-# them in the repo so the report can be verified (P0-5).
-!06-output/judge/
-!06-output/judge/*.json
+# Pre-gate judge rounds in 06-output/judge/ are local AI working files, not committed.
 
 # Versioned output (P2-1) — everything in 06-output is regenerable.
 # These patterns are explicit so versioned file names are never committed.
