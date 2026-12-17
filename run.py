@@ -1410,8 +1410,8 @@ def main():
         # Only an actual final film is "ready to review"; an author-only run
         # (--only 3) must not tell the human to watch a film that was not made.
         if 8 in order and film_final.exists():
-            print("  Before posting: watch twice, check the numbers, save the "
-                  "judge v4 score, then a human decides Gate 4.")
+            print("  Before posting: watch twice, check the numbers, then a "
+                  "human decides Gate 4.")
             print("  AI cannot approve publishing.")
     finally:
         recording.finished()

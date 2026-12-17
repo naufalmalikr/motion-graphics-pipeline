@@ -85,16 +85,17 @@ narration. Keep the patterns and their literal alternatives.
 
 ## 7. Judge verdict values
 
-`prompts/AI_JUDGE.md` defines the verdict values:
+`.opencode/agents/judge-gate0.md`, `judge-gate2.md`, and `judge-gate3.md`
+(protocol in `prompts/AI_JUDGE.md`) define the verdict values:
 
 ```
 PUBLISH | FIX | REJECT
 ```
 
-`scripts/history.py` prints whatever string is stored in the judge JSON. The
-values are part of the judge output contract. Keep them exactly. The other
+The values are part of the judge output contract. Keep them exactly. The other
 judge JSON keys and rubric dimension names (e.g. `konten`, `teknis`, `putusan`,
-`masalah`) are still Indonesian data; see `AI_JUDGE.md`.
+`masalah`) are still Indonesian data; see `.opencode/agents/judge-gate*.md` and
+`prompts/AI_JUDGE.md`.
 
 ## Rule of thumb
 

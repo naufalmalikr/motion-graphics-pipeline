@@ -63,7 +63,7 @@ FAIL_MAX_WORD = 165
 DEFAULT_PACE = 2.57  # words/second
 DEFAULT_TAIL = 0.4  # seconds
 
-# 5.8 syllables/s is the fast end of the tempo benchmark in prompts/AI_JUDGE.md.
+# 5.8 syllables/s is the fast end of the tempo benchmark in the judge gate prompts (.opencode/agents/judge-gate*.md).
 # Use a rate, not a fixed count: a 362-syllable narration is dense at 60 s but
 # fine at 72 s.
 SYLLABLE_RATE_WARN = 5.8

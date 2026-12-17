@@ -82,6 +82,15 @@ Note: `check_narration.py` hard-fails words >165 and estimated duration >90 s; `
 | 3 | `check_labels.py --strict`, `hyperframes lint/preview` | Check labels/anchors, caption not overlapping, 3-second test render. |
 | 4 | `qa_final.py`, `ebur128` | Watch twice; check hook, tempo, loop, numbers, caption, cover, loudness/format. |
 
+Before presenting Gates 0, 2, and 3, the main agent runs the pre-gate judge
+loop (`judge-gate0`, `judge-gate2`, or `judge-gate3` subagent; protocol
+`prompts/AI_JUDGE.md`, max 5 rounds): fresh read-only judge subagent → triage →
+owner fix → re-run deciding check → re-judge. Rounds are saved as
+`06-output/judge/gate<G>-r<N>.json`; every judge JSON includes
+`keyakinan_lanjut` (0–100% confidence to proceed on the evidence given). The
+judge is advisory; Gate 1 (human listening) and Gate 4 (human watching) have no
+judge, there is no final AI score, and the human still decides every gate.
+
 | Tool | Exit 0 | Exit 1 | Exit 2 |
 |---|---|---|---|
 | `check_narration.py` | PASS (WARN keeps 0) | there is a FAIL | — |
@@ -409,5 +418,5 @@ Measure the first 30 frames (`--range 1-30`, `time`) on another machine before a
 - Contact sheets and crops are stills, not playback. `qa_final.py` measures the container, loudness, caption position, and (with `--sync`) the ASR word difference.
 - `colour` is regression detection, not a visual judgment; color remains the human's call.
 - `timing.json` only records stages run through `run.py`; an unrecorded stage does not mean zero work.
-- The judge score is an assessment from text/stills, not truth; the human decides to publish.
+- Pre-gate judge scores and confidence (`keyakinan_lanjut`) are assessments from text/stills, not truth; the judge is advisory and the human decides to publish.
 - GPL references are used only as patterns; code and text are rewritten.

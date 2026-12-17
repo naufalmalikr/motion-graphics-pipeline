@@ -37,6 +37,7 @@ The main agent keeps the human conversation, the plan, the gates, and the long j
 | Dispatch | Write a brief per deliverable (see 1.2); one subagent = one file scope | the brief |
 | Verify | Re-run the deciding command: `git diff --stat`, `check_*`, `qa_*`, `ffprobe`, frame count | command + exit code |
 | Integrate | Run stages 2–8; merge drafts into `report.md`/`history.md` | `timing.json`, `qa/`, gate record |
+| Pre-gate judge | Before Gates 0, 2, 3 (not Gate 1 or Gate 4: pure human listening/watching), dispatch matching fresh read-only `judge-gate<G>` subagent (`.opencode/agents/judge-gate<G>.md`); triage; owner fixes; re-run check; re-judge (max 5 rounds) | `06-output/judge/gate<G>-r<N>.json` |
 | Gate | Present evidence; human approves | `CHECKPOINTS.md` row + date |
 
 Never run two `run.py` processes at once (`06-output/timing.json` is shared). Report a subagent's claim as **claimed, not verified** until a command confirms it.
@@ -76,6 +77,16 @@ tail -n 20 production/<slug>/06-output/logs/stage4.log
 | 5 encode, 6 overlay, 8 finalize | foreground (short) |
 
 While stage 4 runs, the main agent can dispatch read-only work (QA triage, report draft, docs/tests) and review them. Do not start stage 5 before the render exits and `qa_frames.py` + `check_loop.py` pass.
+
+### 1.4 Pre-gate judge loop (Gates 0, 2, 3; max 5 rounds)
+
+Gate 1 has no judge (the human listens to the narration on a phone) and Gate 4 has no judge (the human watches the final film). Before pausing for Gates 0, 2, and 3, the main agent runs the judge loop:
+
+1. Run the gate's deciding checks and assemble its packet (`prompts/AI_JUDGE.md` → Pre-gate judge protocol).
+2. Dispatch the matching fresh read-only gate judge subagent (`judge-gate0`, `judge-gate2`, or `judge-gate3`) with the packet; it returns strict 6+5 rubric JSON with `konten`, `teknis`, `masalah`, `saran`, `putusan`, and `keyakinan_lanjut` (0–100% confidence to proceed on the evidence given).
+3. Save the answer as `06-output/judge/gate<G>-r<N>.json` (`N` = 1..5, never overwrite). Triage findings; delegate fixes to the file owner; never change facts/numbers/labels/caption style/thresholds/render architecture to satisfy the judge.
+4. Re-run the deciding command and re-judge. Stop early when there is no new actionable finding or no improvement; after round 5 stop and present open findings to the human.
+5. Present the latest judge JSON, `keyakinan_lanjut`, and open findings at the gate. The judge is advisory; the human still decides.
 
 ## 2. Prerequisites & installation
 
@@ -181,7 +192,7 @@ Flags:
 | `05-overlay/assets/plate.mp4` | encoded plate | no |
 | `05-overlay/assets/music/*`, `assets/sfx/*` | licensed assets | no |
 | `06-output/` | film, cover, caption, QA, `timing.json` | no |
-| `06-output/judge/*.json` | scoring results | yes |
+| `06-output/judge/gate<G>-r<N>.json` | pre-gate judge rounds | yes |
 | `job.env` | production numbers | yes |
 | `CHECKPOINTS.md`, `report.md`, `history.md` | contract + notes | yes |
 
@@ -222,7 +233,7 @@ Narration:
 
 Beats must be detailed, not placeholders. For each beat write: what object appears, how it moves, what the illustration looks like, which part moves, where the camera is and where it moves, and what objects surround it. The standard: a human at Gate 0 can already picture the frame without asking. `check_storyboard.py --strict` checks SIDs against the narration, coverage of all SIDs, beat order, the hook object coming back, and flags beats whose description is under 8 words or does not mention the camera. `loop_pose` (warning) requires the last beat to mention the camera/pose returning to the first frame — the same object alone is not enough for the seam. Those thresholds are rough markers, not a quality guarantee. This plan is the director's intent, not code: the shots in `02-three/shots/*.js` still translate it.
 
-Gate 0: the human approves the topic, facts, storyboard, labels, caption, spelling. Tools: `check_narration.py --strict` + `check_storyboard.py --strict`; the label plan is reviewed by the human, and `check_labels.py --strict` runs later before stage 6.
+Gate 0: the human approves the topic, facts, storyboard, labels, caption, spelling. Tools: `check_narration.py --strict` + `check_storyboard.py --strict`; the label plan is reviewed by the human, and `check_labels.py --strict` runs later before stage 6. Run the pre-gate judge loop (§1.4) before Gate 0; without `words.json`, tempo/word-sync/visual are not scored.
 
 Orchestration at stage 1: after the human approves the question, a writing subagent may draft the narration, facts audit, storyboard, or caption. The main agent re-runs the checks and merges; the subagent never approves a number and never invents a source. If a number has no source, stop and ask — do not let a subagent fill the gap.
 
@@ -265,7 +276,7 @@ A difference between the last word's `end` and the audio duration >0.3 s = align
 
 Main agent: run stage 2 and the checks above. A subagent may audit `words.json` structure or word count, but never re-run TTS or edit `words.json`. Gate 1 belongs to the human.
 
-Gate 1: the human listens on a phone and approves `words.json`.
+Gate 1: the human listens on a phone and approves `words.json`. No pre-gate judge — pure human listening.
 
 ## 7. Stage 3 — Author 3D
 
@@ -519,7 +530,9 @@ start — 17 on the proof production), builds `06-output/qa/preview/contact-shee
 `qa_frames.py`) as critical; `check_loop.py` reads the seam (`--range A-B` on a
 sample before the full render). Camera travel, camera
 jumps, flash peaks, and any HUD/child object are **checked by a human** here —
-no tool covers them. The human opens the contact sheet and 3–5 stills.
+no tool covers them. The human opens the contact sheet and 3–5 stills. Before
+Gate 2, run the pre-gate judge loop (§1.4) with `judge-gate2`; the visual score comes only from
+the contact sheet/stills.
 
 ## 8. Stage 4 — Render plate (WebGL)
 
@@ -699,7 +712,7 @@ npx hyperframes lint .
 npx hyperframes preview
 ```
 
-Gate 3: the human watches the preview, checks labels/anchors, caption not overlapping, 3-second test.
+Gate 3: the human watches the preview, checks labels/anchors, caption not overlapping, 3-second test. Run the pre-gate judge loop (§1.4) with `judge-gate3` before Gate 3.
 
 ## 11. Stage 7 — render HyperFrames
 
@@ -755,7 +768,7 @@ Gate 4:
 python scripts/qa_final.py --production production/<slug> --sync --colour
 ```
 
-Without `--sync`/`--colour`, the verdict is `PASS (partial)` — write "not checked", not pass. The human watches twice and approves. Optional judge: `prompts/AI_JUDGE.md` (6+5 rubric), save the result in `06-output/judge/judge-vN.json`.
+Without `--sync`/`--colour`, the verdict is `PASS (partial)` — write "not checked", not pass. Gate 4 has no pre-gate judge and no final AI score: the human watches twice and approves.
 
 ## 13. Gates & QA
 
