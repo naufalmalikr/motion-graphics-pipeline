@@ -84,12 +84,16 @@ Note: `check_narration.py` hard-fails words >165 and estimated duration >90 s; `
 
 Before presenting Gates 0, 2, and 3, the main agent runs the pre-gate judge
 loop (`judge-gate0`, `judge-gate2`, or `judge-gate3` subagent; protocol
-`prompts/AI_JUDGE.md`, max 5 rounds): fresh read-only judge subagent → triage →
-owner fix → re-run deciding check → re-judge. Rounds are saved as
-`06-output/judge/gate<G>-r<N>.json`; every judge JSON includes
-`keyakinan_lanjut` (0–100% confidence to proceed on the evidence given). The
-judge is advisory; Gate 1 (human listening) and Gate 4 (human watching) have no
-judge, there is no final AI score, and the human still decides every gate.
+`prompts/AI_JUDGE.md`, default max 5 rounds, more only with explicit human
+approval): fresh judge subagent writes the round JSON directly → main agent
+reads/validates and triages → owner fix → re-run deciding check → re-judge.
+Rounds are written to `06-output/judge/gate<G>-r<N>.json` (gitignored); every
+judge JSON includes `keyakinan_lanjut` (0–100% confidence to proceed on the
+evidence given). When the loop stops, the human decides: approve the gate,
+continue the next round based on the latest `saran`, or make a manual
+correction. The judge is advisory; Gate 1 (human listening) and Gate 4 (human
+watching) have no judge, there is no final AI score, and the human still
+decides every gate.
 
 | Tool | Exit 0 | Exit 1 | Exit 2 |
 |---|---|---|---|

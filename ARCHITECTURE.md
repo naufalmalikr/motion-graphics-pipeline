@@ -13,7 +13,7 @@ How the pipeline works, what each stage owns, and which files are contracts.
 |---|---|
 | **AI-first** | The agent runs every stage and produces the evidence. The human only approves. |
 | **Human gates** | Five checkpoints catch mistakes before the next expensive step. |
-| **Pre-gate judge** | Fresh read-only `judge-gate<G>` subagents review Gates 0, 2, and 3 first (max 5 rounds) and return `keyakinan_lanjut`; Gate 1 is pure human listening, Gate 4 pure human watching; the human still decides. |
+| **Pre-gate judge** | Fresh `judge-gate<G>` subagents review Gates 0, 2, and 3 first (default max 5 rounds; more only with explicit human approval), write the round JSON directly, and report `keyakinan_lanjut`; Gate 1 is pure human listening, Gate 4 pure human watching; the human still decides. |
 | **Deterministic** | Frames come from scene code + data, not a video generator. Same input → same frame. |
 | **Audio first** | Stage 2 runs before 3–5; plate duration comes from `words.json`, not a guess. |
 | **Plate/overlay split** | A wrong caption re-renders the overlay in seconds, not the plate in minutes. |
@@ -118,9 +118,9 @@ flowchart LR
 ### Gates and pre-gate judge
 
 - Gates 0–4 are human decision points; AI never skips Gate 1 or Gate 4.
-- Gate 1 is pure human listening and Gate 4 is pure human watching the final film; neither has a pre-gate judge. Before Gates 0, 2, and 3, the main agent assembles the gate packet (`prompts/AI_JUDGE.md`) and dispatches the matching fresh, read-only judge subagent: `judge-gate0` (`.opencode/agents/judge-gate0.md`), `judge-gate2` (`.opencode/agents/judge-gate2.md`), or `judge-gate3` (`.opencode/agents/judge-gate3.md`). The judge returns strict JSON with `konten`, `teknis`, `masalah`, `saran`, `putusan`, and `keyakinan_lanjut` (integer 0–100: confidence to proceed on the evidence given).
-- The main agent triages the judge JSON, delegates fixes to the file owner, re-runs the deciding check, then re-judges. Max **5 rounds** per gate, stopping early when there is no new finding or no improvement.
-- Each round is saved as `06-output/judge/gate<G>-r<N>.json`. There is no final AI score. The judge is advisory and never replaces the human decision.
+- Gate 1 is pure human listening and Gate 4 is pure human watching the final film; neither has a pre-gate judge. Before Gates 0, 2, and 3, the main agent assembles the gate packet (`prompts/AI_JUDGE.md`) and dispatches the matching fresh judge subagent: `judge-gate0` (`.opencode/agents/judge-gate0.md`), `judge-gate2` (`.opencode/agents/judge-gate2.md`), or `judge-gate3` (`.opencode/agents/judge-gate3.md`). Each judge may write only its own gate JSON file under `06-output/judge/` and replies briefly; the JSON has `konten`, `teknis`, `masalah`, `saran`, `putusan`, and `keyakinan_lanjut` (integer 0–100: confidence to proceed on the evidence given).
+- The main agent reads and validates the judge JSON, triages findings, delegates fixes to the file owner, re-runs the deciding check, then re-judges. Default max **5 rounds** per gate (more only with explicit human approval), stopping early when there is no new finding or no improvement. When the loop stops, the human decides: approve the gate, continue the next round based on the latest `saran`, or make a manual correction.
+- Each round is written by the judge to `06-output/judge/gate<G>-r<N>.json` (gitignored). There is no final AI score. The judge is advisory and never replaces the human decision.
 
 ## 4. Repository layout
 
@@ -135,7 +135,7 @@ flowchart LR
 | `template/` | new production skeleton |
 | `production/<slug>/` | one film: research, 3D, shots, overlay, output |
 | `scripts/` | shared pipeline engine (`three/`, QA, timeline, models) |
-| `.opencode/agents/` | read-only gate judge subagents (`judge-gate0`, `judge-gate2`, `judge-gate3`) |
+| `.opencode/agents/` | gate judge subagents (`judge-gate0`, `judge-gate2`, `judge-gate3`); each writes only its gate JSON |
 | `prompts/` | narration, style, judge protocol/index, references |
 | `docs/` | `RUNBOOK.md`, `MODEL3D.md`, `TRANSLATION-NOTES.md` |
 | `tests/` | unit tests + 2-second selftest |
@@ -153,7 +153,7 @@ python run.py --new "Kenapa kompas selalu menunjuk utara?"
 |---|---|---|
 | `01-research/` — narration, facts, storyboard, caption, spelling, labels, `models.json` | `04-audio/words.json`, `script.json` (stage 2) | `04-audio/narration*.wav` (stage 2) |
 | `02-blender/author.py` — geometry, materials, pivots | `05-overlay/index.html` (stage 6) | `02-blender/assets/models/` cache |
-| `02-three/scene.js`, `02-three/shots/*.js` — shots | `06-output/judge/gate<G>-r<N>.json` (pre-gate rounds) | `02-three/assets/scene.glb`, `parts.json`, `timeline.json` |
+| `02-three/scene.js`, `02-three/shots/*.js` — shots | | `02-three/assets/scene.glb`, `parts.json`, `timeline.json`; `06-output/judge/gate<G>-r<N>.json` (pre-gate rounds) |
 | `02-three/beats.json` — shot → SID map | | `03-plate/f_*.png` + `manifest.json` |
 | `05-overlay/build.py`, `05-overlay/hyperframes.json` | | `05-overlay/assets/plate.mp4`, music/SFX |
 | `job.env`, `CHECKPOINTS.md`, `report.md`, `history.md` | | `06-output/` film, cover, caption, timing, QA |

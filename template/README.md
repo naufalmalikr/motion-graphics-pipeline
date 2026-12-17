@@ -150,9 +150,8 @@ Per production, only sources are committed: narration, research, caption,
 `02-three/{scene.js,shots/*.js,beats.json}`, overlay content
 (`05-overlay/build.py`), the generated `05-overlay/index.html`,
 `CHECKPOINTS.md`, the report, and the production record. Audio, frames, the GLB, `parts.json`,
-`timeline.json`, video, cover, and `06-output/` are ignored because they can be
-regenerated; `06-output/judge/gate<G>-r<N>.json` is still committed as a
-decision artifact when it exists.
+`timeline.json`, video, cover, and `06-output/` (including local pre-gate judge
+rounds in `06-output/judge/`) are ignored.
 
 `CHECKPOINTS.md` is copied from the template and used by `run.py --pause` to
 show the Gate 0–4 checklist. Sign it after the human has really checked;
