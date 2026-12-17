@@ -117,7 +117,7 @@ FLOAT_KEYS = {"OFFSET", "TAIL", "TARGET_DUR"}
 # history.md columns (P2-1). This order is also the markdown table cell order.
 HISTORY_COLUMNS = (
     "version", "date", "duration", "words",
-    "changes", "score", "output", "notes",
+    "changes", "output", "notes",
 )
 
 # Used only when template/history.md.example does not exist.
@@ -127,8 +127,8 @@ One row = one finalization. Written by `scripts/06_finalize.sh`; do not
 delete old rows. The version is pinned through `VERSION` in `job.env`, or
 raised automatically from the last version.
 
-| Version | Date | Duration | Words | Changes | Judge score | Output | Notes |
-|---:|---|---:|---:|---|---|---|---|
+| Version | Date | Duration | Words | Changes | Output | Notes |
+|---:|---|---:|---:|---|---|---|
 """
 
 

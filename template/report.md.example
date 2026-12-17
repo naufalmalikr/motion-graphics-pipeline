@@ -138,26 +138,21 @@ one unit of work. If a stage was not run, write "not run", not 0. If
 - [ ] Cover has been checked at small size
 - [ ] The human has heard the narration and watched playback, not only stills
 
-### Judge score (6+5 rubric)
+### Pre-gate judge
 
-Source: latest `06-output/judge/judge-v{N}.json`. Rubric: `prompts/AI_JUDGE.md`
-version 4.
+Rubric: `judge-gate0`, `judge-gate2`, `judge-gate3` subagents
+(`.opencode/agents/judge-gate*.md`, protocol `prompts/AI_JUDGE.md`); latest
+results in `06-output/judge/gate<G>-r<N>.json`.
 
-| Content | Score | Technical | Score |
-|---|---:|---|---:|
-| hook |  | tempo |  |
-| satu_pertanyaan |  | kejelasan |  |
-| narator |  | akurasi |  |
-| kepadatan |  | loop |  |
-| gambar_mengikuti_kata |  | visual |  |
-| keterkaitan |  |  |  |
-| **Content average** | **{x,x}** | **Technical average** | **{x,x}** |
+| Gate | Rounds | `keyakinan_lanjut` | Open findings |
+|---|---:|---:|---|
+| Gate 0 (before stage 2) | {n}/5 | {0–100}% | {...} |
+| Gate 2 (after stage 3) | {n}/5 | {0–100}% | {...} |
+| Gate 3 (after stage 6) | {n}/5 | {0–100}% | {...} |
 
-Verdict: **PUBLISH / FIX / REJECT**.
-
-Note: `narator` cannot be scored from text. If there is no evidence of one
-voice/one recording, the judge gives a neutral 5 and writes it in `masalah`.
-A 5-dimension rubric score must not be converted into 6+5; write the rubric.
+Gate 1 and Gate 4 have no pre-gate judge: human listening/watching only.
+`narator` and other dimensions without evidence at a gate are marked neutral 5
+in `masalah` and excluded from the average; they are not passing scores.
 
 ## Deviations from the plan
 
