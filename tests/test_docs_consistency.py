@@ -80,6 +80,31 @@ class DocsConsistencyTest(unittest.TestCase):
             "script.json must be excluded from the audio ignore patterns",
         )
 
+    def test_template_gitignore_ignores_judge_output(self) -> None:
+        text = self._read(ROOT / "template" / ".gitignore")
+        self.assertIn("06-output/*", text)
+        self.assertNotIn("!06-output/judge", text)
+
+    def test_judge_agents_write_only_their_gate_json(self) -> None:
+        for gate in (0, 2, 3):
+            text = self._read(
+                ROOT / ".opencode" / "agents" / f"judge-gate{gate}.md"
+            )
+            with self.subTest(gate=gate):
+                self.assertEqual(text.count("action: edit"), 1)
+                self.assertIn(
+                    f'resource: "production/**/06-output/judge/gate{gate}-r*.json"',
+                    text,
+                )
+                self.assertIn("OUTPUT_FILE", text)
+
+    def test_judge_loop_allows_human_approved_extra_rounds(self) -> None:
+        protocol = self._read(ROOT / "prompts" / "AI_JUDGE.md")
+        self.assertIn("explicit human approval", protocol)
+        self.assertIn("manual correction", protocol)
+        self.assertIn("`saran`", protocol)
+        self.assertNotIn("No round 6.", protocol)
+
     def test_template_storyboard_requires_detail(self) -> None:
         text = self._read(ROOT / "template" / "01-research" / "storyboard.md.example")
         # The prose is English; the beat-table headers are English too because

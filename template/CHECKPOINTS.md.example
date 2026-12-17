@@ -14,6 +14,12 @@ HyperFrames) in the background. See `AGENTS.md` §1.1–1.3. A backgrounded
 `run.py` cannot answer a checkpoint prompt: use `--yes` or `--pause none`, then
 let the human decide at the gate.
 
+Before Gates 0, 2, and 3, the main agent runs the pre-gate judge loop
+(`prompts/AI_JUDGE.md`): default max 5 rounds per gate, more only with explicit
+human approval. When the loop stops, the human decides: approve the gate,
+continue the next round based on the latest `saran`, or make a manual
+correction.
+
 | Pause | Gate | When |
 |---|---|---|
 | — | Gate 0 | Before stage 2 (narration/facts/storyboard contract) |
