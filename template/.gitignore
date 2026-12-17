@@ -40,8 +40,8 @@
 
 06-output/*
 !06-output/.gitkeep
-# The judge score is a decision, not regenerable output. Keep it in the repo
-# so the report/history can be verified (P0-5).
+# Pre-gate judge rounds are decision artifacts, not regenerable output. Keep
+# them in the repo so the report can be verified (P0-5).
 !06-output/judge/
 !06-output/judge/*.json
 

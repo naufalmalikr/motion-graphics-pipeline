@@ -90,6 +90,17 @@ class TestStillPlan(unittest.TestCase):
         self.assertEqual(by_sid["S03"]["frame"], 91)   # 3.0 s
         self.assertEqual(by_sid["S04"]["frame"], 133)  # 4.4 s
 
+    def test_sid_start_between_frames_lands_inside_the_beat(self):
+        # A cut at 1.413 s: frame 43 is 1.4 s (before the beat), frame 44 is
+        # 1.4333 s (inside it). The still must not sample the previous shot.
+        data = timeline()
+        data["shots"][0]["sids"][1].update(start=1.413, offset=1.413)
+        items = qa_three.build_still_plan(data, 180, 181, 30)
+        by_sid = {item["sid"]: item for item in items if item["sid"]}
+
+        self.assertEqual(by_sid["S02"]["frame"], 44)
+        self.assertGreaterEqual(by_sid["S02"]["time"], 1.413)
+
     def test_sorted_and_deduplicated_within_one_frame(self):
         items = self.plan()
         frames = [item["frame"] for item in items]

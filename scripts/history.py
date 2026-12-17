@@ -11,8 +11,6 @@ What it fills in:
 - duration   : `--duration` (seconds, written as `60.13 s`);
 - words      : `--words`, or the word count from `04-audio/words.json`;
 - changes    : `--changes` (default "finalize");
-- judge score: `--score`, or the content/technical average from the latest
-               `06-output/judge/judge-v<N>.json` (empty when there is none);
 - output     : `--output`, the list of files created;
 - notes      : `--notes`.
 
@@ -28,7 +26,6 @@ Usage (from the repo root):
 
 import argparse
 import json
-import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -39,65 +36,6 @@ import jobcfg  # noqa: E402
 
 def _decimal(value: float, digit: int = 1) -> str:
     return f"{value:.{digit}f}"
-
-
-def _mean_number(data: dict | None) -> float | None:
-    """Average of the numeric values in one rubric block; None when empty."""
-    if not isinstance(data, dict):
-        return None
-    number = []
-    for value in data.values():
-        if isinstance(value, bool):
-            continue
-        try:
-            number.append(float(value))
-        except (TypeError, ValueError):
-            continue
-    if not number:
-        return None
-    return sum(number) / len(number)
-
-
-def _number_judge(path: Path) -> int | None:
-    match = re.fullmatch(r"judge-v(\d+)\.json", path.name)
-    return int(match.group(1)) if match else None
-
-
-def judge_score(production: Path) -> str:
-    """Summarize the latest judge-v<N>.json: `content / technical (VERDICT)`.
-
-    Empty when there is no judge result yet. Files that are not valid JSON
-    are skipped; if the newest file is broken, the previous one is used.
-    """
-    folder = Path(production) / "06-output" / "judge"
-    if not folder.is_dir():
-        return ""
-
-    candidates = []
-    for path in folder.glob("judge-v*.json"):
-        number_2 = _number_judge(path)
-        if number_2 is not None:
-            candidates.append((number_2, path))
-
-    for _, path in sorted(candidates, reverse=True):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-
-        content = _mean_number(data.get("konten"))
-        technical = _mean_number(data.get("teknis"))
-        if content is None and technical is None:
-            continue
-
-        left = _decimal(content) if content is not None else "-"
-        right = _decimal(technical) if technical is not None else "-"
-        text = f"{left} / {right}"
-        verdict = str(data.get("putusan", "")).strip()
-        if verdict:
-            text += f" ({verdict})"
-        return text
-    return ""
 
 
 def format_duration(raw) -> str:
@@ -117,7 +55,7 @@ def format_duration(raw) -> str:
 def write(production: Path, version: int | None = None,
           date: str | None = None, duration: str | None = None,
           words: int | None = None, changes: str = "finalize",
-          score: str | None = None, output: str = "",
+          output: str = "",
           notes: str = "", template: Path | None = None) -> tuple[Path, int]:
     """Write/update one row; return (path, version)."""
     root = Path(production).resolve()
@@ -128,8 +66,6 @@ def write(production: Path, version: int | None = None,
         date = datetime.now().astimezone().strftime("%Y-%m-%d")
     if words is None:
         words = jobcfg.word_count(root)
-    if score is None:
-        score = judge_score(root)
 
     entry = {
         "version": version,
@@ -137,7 +73,6 @@ def write(production: Path, version: int | None = None,
         "duration": format_duration(duration),
         "words": "" if words is None else words,
         "changes": changes or "finalize",
-        "score": score,
         "output": output,
         "notes": notes,
     }
@@ -163,8 +98,6 @@ def main() -> None:
                         help="word count (default: from words.json)")
     parser.add_argument("--changes", default="finalize",
                         help="summary of the changes (default: finalize)")
-    parser.add_argument("--score", default=None,
-                        help="judge score; default: read the latest judge-v*.json")
     parser.add_argument("--output", default="",
                         help="list of output files created")
     parser.add_argument("--notes", default="",
@@ -187,7 +120,6 @@ def main() -> None:
             duration=args.duration,
             words=args.words,
             changes=args.changes,
-            score=args.score,
             output=args.output,
             notes=args.notes,
             template=Path(args.template) if args.template else None,

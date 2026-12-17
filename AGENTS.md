@@ -25,6 +25,7 @@ Loop: **scope → dispatch → verify → integrate → gate.**
 - **Dispatch** — one subagent per bounded deliverable, with a written brief (repo, slug, files to read, write scope, forbidden commands, return format). Template in `TUTORIAL.md` §1.2.
 - **Verify** — re-run the deciding command yourself (`git diff`, `check_*`, `qa_*`, `ffprobe`, frame count). A subagent report is a claim, not evidence.
 - **Integrate** — only the main agent runs stages 2–8 and finalizes `report.md`, `history.md`, and the gate record. A subagent may draft in a scratch file; the main agent merges.
+- **Pre-gate judge** — before Gates 0, 2, and 3 (not Gate 1 or Gate 4: pure human listening/watching), dispatch the matching fresh read-only `judge-gate<G>` subagent (`.opencode/agents/judge-gate<G>.md`) with the gate packet (protocol: `prompts/AI_JUDGE.md`); triage its JSON, delegate fixes to the file owner, re-run the deciding command, re-judge. Max **5 rounds** per gate; stop early when no new finding or no improvement. Save each round as `06-output/judge/gate<G>-r<N>.json`. The judge returns `keyakinan_lanjut` (0–100% confidence to proceed); it is advisory, not a gate decision.
 - **Gate** — the main agent presents the evidence; the human decides. Never delegate Gate 0–4.
 
 ### 1.2 Delegation map
@@ -39,6 +40,7 @@ Loop: **scope → dispatch → verify → integrate → gate.**
 | `build.py` overlay implementation | coding subagent | `05-overlay/build.py` | `check_labels.py`, build, Gate 3 |
 | 3D model/license search | research subagent | a scratch note | `model_kit.py validate`; license decision with the human |
 | QA/log triage | read-only analyst | none | re-runs the deciding tool |
+| Pre-gate judge (Gates 0, 2, 3; not Gate 1 or Gate 4) | read-only `judge-gate<G>` subagent (`.opencode/agents/judge-gate<G>.md`, fresh context) | none (main agent saves JSON) | builds gate packet, runs deciding checks, triages findings, dispatches fixes, saves `06-output/judge/gate<G>-r<N>.json`, presents to human |
 | `report.md` draft | doc subagent | `06-output/report-draft.md` | measured numbers, merge, final report |
 | Tests/docs maintenance | coding/doc subagent | assigned files only | runs the suite, reviews the diff |
 
@@ -47,6 +49,7 @@ Rules:
 - One owner per file per wave. Parallel subagents may read anything, but never write the same file.
 - Subagents never run `run.py`, Blender authoring, the WebGL plate render, HyperFrames render, TTS, encode, or finalization. They may run text/JSON checks and tests that do not launch those tools.
 - A blocked subagent returns the blocker. It does not change facts, thresholds, labels, caption style, or the render architecture to get unblocked.
+- The judge subagent writes nothing and never decides a gate; it returns JSON only, including `keyakinan_lanjut` (0–100). Max 5 judge rounds per gate.
 - Do not delegate gate decisions, fact/number approval, license/attribution decisions, the font/color/caption contract, secrets, or publishing.
 
 ### 1.3 Slow jobs run in the background
@@ -175,6 +178,8 @@ Production narration is **150–158 words**. The normal pace is ~154 WPM (edge-t
 
 AI prepares the material and measurements; the human approves. AI must not skip Gate 1 and Gate 4.
 
+Before Gates 0, 2, and 3, run the pre-gate judge loop (`prompts/AI_JUDGE.md`): fresh read-only `judge-gate<G>` subagent (`judge-gate0`, `judge-gate2`, or `judge-gate3`, matching the gate) → main agent triage → owner fix → re-run deciding check → re-judge, max **5 rounds** per gate (`06-output/judge/gate<G>-r<N>.json`). Stop early when there is no new finding or no improvement; after round 5 present the open findings. Every judge JSON includes `keyakinan_lanjut` (0–100% confidence to proceed on the evidence given). Gate 1 has no pre-gate judge (pure human listening on a phone) and Gate 4 has no pre-gate judge (pure human watching the final film). There is no final AI score. The judge is advisory and never replaces the human gate.
+
 | Gate | When | What the human checks | Tools |
 |---|---|---|---|
 | **0** | Before stage 2 | Narration 150–158 words; facts/numbers; detailed storyboard (objects, motion, illustration, camera, surroundings; hook object returns in the last beat); label plan + anchors; caption; spelling; no CTA. | `check_narration.py`, `check_storyboard.py`, `CHECKPOINTS.md` |
@@ -248,7 +253,7 @@ One good question is cheaper than a full plate of ~1,800 wrong frames.
 
 1. **Result** — finished files, duration, resolution, fps, status.
 2. **Measured numbers** — duration, words, frames, loudness, true peak, time per stage from `06-output/timing.json`.
-3. **What was checked** — gates, tools, results.
+3. **What was checked** — gates, tools, results, pre-gate judge rounds and `keyakinan_lanjut`.
 4. **3D and audio assets** — model, author, license, source, and changes; match the credit block in the caption. For audio: the SFX/music files used, source, license (Mixkit/CC0), and a note that the assets are not committed.
 5. **What AI cannot check** — pace, feel, spelling, composition, label timing, loop; state that the human has listened/watched.
 6. **Deviations** — differences from the plan and why.
@@ -271,6 +276,7 @@ Write the numbers as they are. A QA `WARN` is not `PASS`; do not round or loosen
 - Claim to have listened/watched, or claim a gate passed without the tool.
 - Delegate a gate decision, a fact/number, a license decision, or a secret.
 - Let a subagent change a rule/threshold to unblock itself, or accept a subagent report without re-running the deciding command.
+- Run more than 5 pre-gate judge rounds per gate, let the judge subagent edit files, or change facts/numbers/labels/caption style/thresholds/render architecture to satisfy the judge.
 - Run two heavy jobs (WebGL plate render, Blender authoring, HyperFrames render, ffmpeg, TTS) at once, or two `run.py` processes.
 
 ## 11. License
