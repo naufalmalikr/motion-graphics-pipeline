@@ -70,6 +70,7 @@ flowchart LR
 - One narrator, one TTS request. Max two takes without human approval.
 - TTS settings come only from `.env`; there are no TTS CLI flags.
 - `narration.txt` is the single narration source and may carry inline HeyGen tags such as `[serious]`/`[pause]`. Tags are sent only to a HeyGen TTS request; `words.json`, captions, labels, and `script.json` use the tag-stripped text. There is no separate `narration-tts.txt`.
+- Default OpenRouter TTS is Fish Audio S3 Pro `:free` with voice Toren (`OPENROUTER_VOICE=248cf6d6ff744c2ba09d379de5c118ae`). Stage 2 applies `spelling.json` then `zyphra-textnorm` (locale `id`) to the spoken text before the request; inline tags stay untouched.
 - `words.json` holds per-word timestamps and sentence metadata. `script.json` holds the sentence/beat map.
 - Do not hand-edit `words.json`; re-run TTS/alignment instead.
 

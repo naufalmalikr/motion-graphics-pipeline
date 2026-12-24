@@ -10,8 +10,8 @@ Usage:
     `.env.example`); there are no TTS CLI flags:
         TTS_ENGINE=openrouter      # openrouter | edge | google | piper
         OPENROUTER_API_KEY=...     # required for TTS_ENGINE=openrouter
-        OPENROUTER_MODEL=heygen/heygen-voice-1-turbo
-        OPENROUTER_VOICE=bram
+        OPENROUTER_MODEL=fish-audio/s3-pro:free
+        OPENROUTER_VOICE=248cf6d6ff744c2ba09d379de5c118ae
         OPENROUTER_LANGUAGE=id
         PIPER_MODEL=id_ID-voice.onnx
         GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
@@ -81,9 +81,13 @@ Environment:
 
 OpenRouter:
     The API key is read only from OPENROUTER_API_KEY in `.env`.
-    Default model: heygen/heygen-voice-1-turbo (OPENROUTER_MODEL)
-    Voice: nadine, tabitha, bram, gareth, noelle, meredith, sabrina,
-           lucian, weston, vincent (OPENROUTER_VOICE)
+    Default model: fish-audio/s3-pro:free (OPENROUTER_MODEL)
+    Default voice: Toren, Indonesian
+           (OPENROUTER_VOICE=248cf6d6ff744c2ba09d379de5c118ae)
+    Spoken text is normalized with zyphra-textnorm (locale id) before the
+    request. HeyGen models (heygen/...) still accept inline tags; voices:
+    nadine, tabitha, bram, gareth, noelle, meredith, sabrina, lucian,
+    weston, vincent.
 
 Requires:
     pip install faster-whisper
@@ -361,6 +365,37 @@ def apply_spelling(text: str) -> str:
     return text
 
 
+def _normalize_segment(segment: str, language: str) -> str:
+    import zyphra_textnorm
+
+    lead = segment[:len(segment) - len(segment.lstrip())]
+    trail = segment[len(segment.rstrip()):] if segment.strip() else ""
+    core = segment.strip()
+    if not core:
+        return segment
+    # Fish S3 Pro says "et" for @ and "min" for " - "; fix the email and
+    # dash before the normalizer expands the rest to spoken Indonesian.
+    core = re.sub(r"(?<=\w)@(?=\w)", " at ", core)
+    core = zyphra_textnorm.normalize(core, language)
+    core = re.sub(r"\s+", " ", core)
+    core = core.replace(" - ", ", ")
+    core = re.sub(r"\s+([,.;:!?])", r"\1", core)
+    return lead + core + trail
+
+
+def normalize_tts_text(text: str, language: str = "id") -> str:
+    """Spoken-form normalization (zyphra-textnorm) with inline tags kept."""
+    try:
+        import zyphra_textnorm  # noqa: F401
+    except ImportError:
+        sys.exit("ERROR: pip install zyphra-textnorm (see requirements.txt)")
+
+    parts = re.split(f"({TAG_RE.pattern})", text)
+    for i in range(0, len(parts), 2):
+        parts[i] = _normalize_segment(parts[i], language)
+    return "".join(parts)
+
+
 # ------------------------------------------------------------
 # 1b. Audio backup
 # ------------------------------------------------------------
@@ -452,18 +487,19 @@ def _read_key_openrouter(cfg: dict) -> str:
 
 def tts_openrouter(text: str, model: str, voice: str, cfg: dict,
                    language: str | None = None) -> None:
-    """OpenRouter /api/v1/audio/speech — default HeyGen Voice Turbo (free)."""
+    """OpenRouter /api/v1/audio/speech — default Fish Audio S3 Pro (free)."""
     print(f"→ TTS: OpenRouter ({model}, voice={voice})")
     key = _read_key_openrouter(cfg)
+    is_heygen = model.lower().startswith("heygen/")
 
     payload = {
         "model": model,
         "input": text,
         "voice": voice,
-        # HeyGen only returns PCM. Other models may return mp3.
-        "response_format": "pcm",
+        # HeyGen only returns PCM; Fish S3 Pro returns mp3 like the test run.
+        "response_format": "pcm" if is_heygen else "mp3",
     }
-    if language:
+    if is_heygen and language:
         payload["provider"] = {"options": {"heygen": {"language": language}}}
 
     req = urllib.request.Request(
@@ -1032,16 +1068,20 @@ def main():
 
     script = read_script()
     tts_text = script["tts_text"]
+    engine = cfg["TTS_ENGINE"]
     heygen_model = (
-        cfg["TTS_ENGINE"] == "openrouter"
+        engine == "openrouter"
         and cfg["OPENROUTER_MODEL"].lower().startswith("heygen/")
     )
     if script["tags"] and not heygen_model:
         print("⚠️  Inline TTS tags are HeyGen-only; stripped for "
-              f"TTS_ENGINE={cfg['TTS_ENGINE']}, "
+              f"TTS_ENGINE={engine}, "
               f"model={cfg['OPENROUTER_MODEL']}.")
         tts_text = strip_tags(tts_text)
     text_ucap = apply_spelling(tts_text)
+    if engine == "openrouter" and not args.skip_tts:
+        text_ucap = normalize_tts_text(text_ucap)
+        print("→ Normalize: zyphra-textnorm (id)")
     if not args.no_script_json:
         write_script_json(script)
 
@@ -1054,7 +1094,6 @@ def main():
     target = kfg["TARGET_DUR"]
 
     if not args.skip_tts:
-        engine = cfg["TTS_ENGINE"]
         if engine not in VALID_TTS_ENGINES:
             sys.exit(
                 f"ERROR: TTS_ENGINE={engine!r} is not valid; set TTS_ENGINE "

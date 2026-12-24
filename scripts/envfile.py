@@ -41,8 +41,8 @@ MACHINE_KEYS = ("CHROME", "PORT")
 TTS_DEFAULTS = {
     "TTS_ENGINE": "openrouter",
     "OPENROUTER_API_KEY": "",
-    "OPENROUTER_MODEL": "heygen/heygen-voice-1-turbo",
-    "OPENROUTER_VOICE": "bram",
+    "OPENROUTER_MODEL": "fish-audio/s3-pro:free",
+    "OPENROUTER_VOICE": "248cf6d6ff744c2ba09d379de5c118ae",
     "OPENROUTER_LANGUAGE": "id",
     "PIPER_MODEL": "id_ID-voice.onnx",
     "GOOGLE_APPLICATION_CREDENTIALS": "",

@@ -129,12 +129,12 @@ TTS (`.env` at the repo root; copy `.env.example`; no TTS CLI flags):
 
 | Engine | `.env` | Note |
 |---|---|---|
-| OpenRouter (default) | `TTS_ENGINE=openrouter`, `OPENROUTER_API_KEY=...`, `OPENROUTER_VOICE=bram` | HeyGen; the key is read only from `.env`. |
+| OpenRouter (default) | `TTS_ENGINE=openrouter`, `OPENROUTER_API_KEY=...`, `OPENROUTER_VOICE=248cf6d6ff744c2ba09d379de5c118ae` | Fish Audio S3 Pro `:free`, voice Toren (ID); the key is read only from `.env`. |
 | Edge | `TTS_ENGINE=edge` | Free, needs internet. |
 | Google Cloud | `TTS_ENGINE=google`, `GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json` | Service account; `id-ID-Wavenet-A`. |
 | Piper | `TTS_ENGINE=piper`, `PIPER_MODEL=id_ID-voice.onnx` | Offline, lower quality. |
 
-OpenRouter voices: `nadine`, `tabitha`, `bram`, `gareth`, `noelle`, `meredith`, `sabrina`, `lucian`, `weston`, `vincent`. Default model `heygen/heygen-voice-1-turbo`; on `429` → wait for the reset or switch to a paid model.
+Default model `fish-audio/s3-pro:free` (winner of the 24 Dec 2026 TTS test), voice Toren (`248cf6d6ff744c2ba09d379de5c118ae`). Before the request, stage 2 applies `spelling.json` and then `zyphra-textnorm` (`id`) to the spoken text; ` - ` becomes a comma and spaces before punctuation are removed. HeyGen remains available by setting `OPENROUTER_MODEL=heygen/heygen-voice-1-turbo` (voices: `nadine`, `tabitha`, `bram`, `gareth`, `noelle`, `meredith`, `sabrina`, `lucian`, `weston`, `vincent`). On `429` → wait for the reset or switch to a paid model.
 
 ## 3. Starting a production
 
@@ -259,7 +259,7 @@ Output:
 
 `01-research/narration.txt` is the single narration source. Inline HeyGen tags (`[serious]`, `[calm]`, `[pause]`) sit on the same `S01|` lines as the spoken text. Stage 2 sends the tagged text only to a HeyGen request; `words.json`, captions, labels, and the sentence text in `script.json` use the same text with the tags removed. Tags are inline (no `[/tag]`), lowercase English, and need a space after the tag. They require `TTS_ENGINE=openrouter` with a `heygen/` model; other engines/models strip them with a warning. A malformed tag stops stage 2 before the TTS request.
 
-The OpenRouter/HeyGen request sends only `model`, `input`, `voice`, `response_format`, and `provider.options.heygen.language`. `pitch_shift`, `pitch_variance`, `expressiveness_boost`, and `seed` are not exposed; adding them is a pipeline change and needs a human decision.
+The OpenRouter request sends only `model`, `input`, `voice`, and `response_format` (`mp3` for Fish, `pcm` for HeyGen), plus `provider.options.heygen.language` for HeyGen. `pitch_shift`, `pitch_variance`, `expressiveness_boost`, and `seed` are not exposed; adding them is a pipeline change and needs a human decision.
 
 Before a new take is written, the previous `narration.wav` / `narration-clean.wav` are renamed to `*.backup-N.wav`. N is one higher than the highest existing backup, so the raw/clean pair of one take shares the same suffix; an existing backup is never overwritten. `--skip-tts` with `AUDIO_PREP=1` also backs up `narration-clean.wav`, because loudnorm rewrites it.
 

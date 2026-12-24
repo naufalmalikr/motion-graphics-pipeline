@@ -76,8 +76,8 @@ class EnvFileTest(unittest.TestCase):
     def test_tts_config_defaults(self) -> None:
         cfg = tts_config(self.dir)  # no .env at all
         self.assertEqual(cfg["TTS_ENGINE"], "openrouter")
-        self.assertEqual(cfg["OPENROUTER_MODEL"], "heygen/heygen-voice-1-turbo")
-        self.assertEqual(cfg["OPENROUTER_VOICE"], "bram")
+        self.assertEqual(cfg["OPENROUTER_MODEL"], "fish-audio/s3-pro:free")
+        self.assertEqual(cfg["OPENROUTER_VOICE"], "248cf6d6ff744c2ba09d379de5c118ae")
         self.assertEqual(cfg["OPENROUTER_LANGUAGE"], "id")
         self.assertEqual(cfg["PIPER_MODEL"], "id_ID-voice.onnx")
         self.assertEqual(cfg["OPENROUTER_API_KEY"], "")

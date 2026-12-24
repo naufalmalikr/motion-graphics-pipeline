@@ -3,6 +3,7 @@ faster-whisper>=1.2.1
 edge-tts>=7.0.0
 soundfile>=0.13.0
 numpy>=2.0
+zyphra-textnorm>=0.4.3
 
 # faster-whisper 1.2.1 calls av.open(metadata_errors=...), which was removed
 # in PyAV 19. Pin to 18.x until faster-whisper catches up.
