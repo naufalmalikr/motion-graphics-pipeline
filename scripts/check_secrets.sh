@@ -30,8 +30,9 @@
 # - Findings are printed as file:line + pattern name + first 8 masked
 #   characters. The full token is never shown.
 # - Allowlisted placeholders: sk-contoh, xxxx, {...}, <...>, example,
-#   dummy, test, heygen/..., values starting with `$` (env reference), and
-#   values that still contain an ellipsis (`...`) as in documentation.
+#   dummy, test, heygen/..., the public Fish Audio Toren voice ID, values
+#   starting with `$` (env reference), and values that still contain an
+#   ellipsis (`...`) as in documentation.
 # - Allowlist matching uses word boundaries, so `sk-dummy0000...` IS still
 #   reported; only standalone `dummy`/`example`/`test` are treated as
 #   placeholders.
@@ -193,6 +194,7 @@ is_placeholder() {
     *'...'*|*"…"*) return 0 ;;
     *'{'*|*'}'*|*'<'*|*'>'*) return 0 ;;
     *heygen/*) return 0 ;;
+    *248cf6d6ff744c2ba09d379de5c118ae*) return 0 ;;
     sk-contoh|sk-contoh[-_]*) return 0 ;;
   esac
 
