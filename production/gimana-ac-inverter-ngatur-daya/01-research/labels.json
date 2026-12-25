@@ -1,0 +1,90 @@
+{
+  "_catatan": [
+    "Label overlay mengikuti kata jangkar di words.json. Cek dengan check_labels.py --strict sebelum stage 6.",
+    "Satu label per konsep; tidak boleh dua label di area yang sama tumpang tindih.",
+    "Chip menulis kata utuh; tidak ada singkatan karangan."
+  ],
+  "labels": [
+    {
+      "text": "AC BIASA",
+      "anchor": "S04 biasa",
+      "duration": 2.2,
+      "offset": 0.0,
+      "style": "headline",
+      "area": "headline",
+      "top": 236,
+      "size": 62
+    },
+    {
+      "text": "MODUL INVERTER",
+      "anchor": "S05 modul",
+      "duration": 2.4,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "color": "#e8b923",
+      "ink": "#17181c",
+      "size": 32
+    },
+    {
+      "text": "PENYEARAH",
+      "anchor": "S06 penyearah",
+      "duration": 2.0,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "color": "#1a5ce6",
+      "ink": "#ffffff"
+    },
+    {
+      "text": "KAPASITOR",
+      "anchor": "S07 kapasitor",
+      "duration": 2.0,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "color": "#5aa8e0",
+      "ink": "#10202e"
+    },
+    {
+      "text": "IPM",
+      "anchor": "S08 IPM",
+      "duration": 2.4,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "color": "#c22a22",
+      "ink": "#ffffff"
+    },
+    {
+      "text": "FREKUENSI",
+      "anchor": "S10 Frekuensi",
+      "duration": 2.2,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "color": "#f08a26",
+      "ink": "#1a1a1a"
+    },
+    {
+      "text": "MOTOR BLDC",
+      "anchor": "S11 BLDC",
+      "duration": 2.4,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "color": "#15a04a",
+      "ink": "#ffffff"
+    },
+    {
+      "text": "TERMISTOR",
+      "anchor": "S12 Termistor",
+      "duration": 2.2,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "color": "#a97142",
+      "ink": "#ffffff"
+    }
+  ]
+}

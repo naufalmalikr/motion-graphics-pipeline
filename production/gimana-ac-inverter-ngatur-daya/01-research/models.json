@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "_catatan": "List of open-source 3D models for this production. Fill it via `python scripts/model_kit.py -p production/<slug> add-polyhaven <slug>`, or write it by hand. Model files are downloaded to 02-blender/assets/models/ and are not committed. Accepted licenses: CC0-1.0, CC-BY-4.0, CC-BY-3.0, CC-BY-2.5, PUBLIC-DOMAIN. See docs/MODEL3D.md.",
+  "models": [
+    {
+      "id": "ac_indoor",
+      "title": "Wall Air Conditioner",
+      "author": "Mint",
+      "license": "CC0-1.0",
+      "source": "https://mint.gg/free-3d-models/wall-air-conditioner",
+      "url": "https://mint.gg/free-3d-models/download/wall-air-conditioner",
+      "file": "wall-air-conditioner.glb",
+      "sha256": "ffa769928df7a0363842ceaac066fa540d60698c1645fac79414085daeff0f17",
+      "changes": "Diskalakan ke lebar 1,0 m, material dijadikan plastik putih, dipasang di dinding kamar; layar dan LED ditambahkan.",
+      "usage": "Unit dalam di kamar, shot s3, s6, dan s7; sumber sinyal termistor.",
+      "credit": true
+    },
+    {
+      "id": "ac_outdoor",
+      "title": "Exterior Aircon Unit",
+      "author": "Monsta3D",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/exterior_aircon_unit",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/exterior_aircon_unit/exterior_aircon_unit_1k.gltf",
+      "file": "exterior_aircon_unit_1k.gltf",
+      "md5": "10beccfb1bf0c973a0729be8970532a9",
+      "includes": {
+        "textures/exterior_aircon_unit_01_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_01_nor_gl_1k.jpg",
+        "textures/exterior_aircon_unit_01_opacity_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_01_opacity_1k.jpg",
+        "textures/exterior_aircon_unit_rusted_01_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_rusted_01_arm_1k.jpg",
+        "textures/exterior_aircon_unit_01_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_01_arm_1k.jpg",
+        "textures/exterior_aircon_unit_02_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_02_arm_1k.jpg",
+        "textures/exterior_aircon_unit_rusted_02_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_rusted_02_arm_1k.jpg",
+        "exterior_aircon_unit.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/exterior_aircon_unit/exterior_aircon_unit.bin",
+        "textures/exterior_aircon_unit_02_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_02_nor_gl_1k.jpg",
+        "textures/exterior_aircon_unit_rusted_01_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_rusted_01_nor_gl_1k.jpg",
+        "textures/exterior_aircon_unit_rusted_01_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_rusted_01_diff_1k.jpg",
+        "textures/exterior_aircon_unit_01_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_01_diff_1k.jpg",
+        "textures/exterior_aircon_unit_rusted_02_opacity_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_rusted_02_opacity_1k.jpg",
+        "textures/exterior_aircon_unit_rusted_02_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/exterior_aircon_unit/exterior_aircon_unit_rusted_02_nor_gl_1k.jpg"
+      },
+      "changes": "Varian berkarat dan selang drain dihapus, model diskalakan, braket bawaannya ditempel ke dinding luar.",
+      "usage": "Unit luar di shot s1, s2, dan s7; kisi kipas sebagai objek hook.",
+      "credit": true
+    },
+    {
+      "id": "bed",
+      "title": "Bed King",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "source": "https://poly.pizza/m/3kiLmRcb1o",
+      "url": "https://static.poly.pizza/11aecce8-a04f-4e56-8076-9ed2033ce5c8.glb",
+      "file": "bed-king.glb",
+      "changes": "Diskalakan dan ditempatkan di kamar sebagai tempat tidur; material asli dipertahankan.",
+      "usage": "Kamar tidur, shot s1 dan s3/s6.",
+      "sha256": "5ccbdf0b5aedd744bc28d2cce025052e029533bae4f486c7cc049cc308c81990"
+    },
+    {
+      "id": "curtains",
+      "title": "Curtains",
+      "author": "Poly by Google",
+      "license": "CC-BY-3.0",
+      "source": "https://poly.pizza/m/4pJvwcFDbNc",
+      "url": "https://static.poly.pizza/2536fe19-89d3-4d1d-905c-25202507ace1.glb",
+      "file": "curtains.glb",
+      "changes": "Diskalakan dan dipasang di dalam jendela kamar; batang dan panel dipertahankan.",
+      "usage": "Kamar tidur, jendela hangat di shot s1 dan s6.",
+      "sha256": "de4e40ebd1054f4ddc72c8954239efeccaa036f62a0669d3ef181e897a8fdd19"
+    },
+    {
+      "id": "lamp",
+      "title": "Lamp With Shade",
+      "author": "CreativeTrio",
+      "license": "CC0-1.0",
+      "source": "https://poly.pizza/m/1nKtMmYxLT",
+      "url": "https://static.poly.pizza/cc9fbab2-f93f-4dfc-947b-b91f10a7b6bb.glb",
+      "file": "lamp-with-shade.glb",
+      "changes": "Diskalakan dan ditempatkan di atas nakas; shade diberi material hangat.",
+      "usage": "Kamar tidur, cahaya lampu di shot s1 dan s6.",
+      "sha256": "e4a0e9677c1e8aeacf7d1be2c76124e9b325714fc250c35792888f6563b7290e"
+    },
+    {
+      "id": "nightstand",
+      "title": "Night Stand",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "source": "https://poly.pizza/m/7cobkfclNv",
+      "url": "https://static.poly.pizza/8d7ae21e-987a-4b13-af33-d46d0b3c404a.glb",
+      "file": "night-stand.glb",
+      "changes": "Diskalakan dan ditempatkan di samping tempat tidur.",
+      "usage": "Kamar tidur, shot s1 dan s3/s6.",
+      "sha256": "36d5adca9f50c10672094044cbe336addadd5a66c63e27be326a6f21edd9816b"
+    },
+    {
+      "id": "plant",
+      "title": "Potted Plant",
+      "author": "Kenney",
+      "license": "CC0-1.0",
+      "source": "https://poly.pizza/m/23Dx9CC95C",
+      "url": "https://static.poly.pizza/6482596c-6423-415d-bfd5-e66bcc546642.glb",
+      "file": "potted-plant.glb",
+      "changes": "Diskalakan dan ditempatkan di sudut kamar.",
+      "usage": "Kamar tidur, shot s1 dan s6.",
+      "sha256": "533b5588b34e57ec27c72dcfc6a4dc76b8b39b48fff808e745dbb201842d6643"
+    },
+    {
+      "id": "rug",
+      "title": "Rug",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "source": "https://poly.pizza/m/7H5qKjuxVY",
+      "url": "https://static.poly.pizza/93588780-3405-40b7-acb4-9a87c88569f6.glb",
+      "file": "rug.glb",
+      "changes": "Diskalakan dan ditempatkan di lantai kamar.",
+      "usage": "Kamar tidur, shot s1 dan s6.",
+      "sha256": "cda873c6fd6769727687002e8f04c449d3002671a4d4587fd3f842e3f47b4ae6"
+    }
+  ]
+}

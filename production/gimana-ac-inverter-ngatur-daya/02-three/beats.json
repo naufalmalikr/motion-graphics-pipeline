@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "beats": [
+    { "shot": "s1", "sids": ["S01", "S02"] },
+    { "shot": "s2", "sids": ["S03"] },
+    { "shot": "s3", "sids": ["S04", "S05"] },
+    { "shot": "s4", "sids": ["S06", "S07"] },
+    { "shot": "s5", "sids": ["S08", "S09", "S10", "S11"] },
+    { "shot": "s6", "sids": ["S12", "S13"] },
+    { "shot": "s7", "sids": ["S14"] },
+    { "shot": "s8", "sids": ["S15"] }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "sentences": [
+    {
+      "sid": "S01",
+      "text": "AC inverter lebih hemat listrik dibanding AC biasa yang kompresornya nyala-mati."
+    },
+    {
+      "sid": "S02",
+      "text": "Karena AC inverter bisa naik-turunin daya sesuai kebutuhan, tapi gimana caranya?"
+    },
+    {
+      "sid": "S03",
+      "text": "Jawabannya ada di papan unit luar."
+    },
+    {
+      "sid": "S04",
+      "text": "Kompresor AC biasa, digerakkan relai, saklar listrik, dan kapasitor."
+    },
+    {
+      "sid": "S05",
+      "text": "AC inverter menambahkan modul inverter. Papan yang mengatur listrik kompresor."
+    },
+    {
+      "sid": "S06",
+      "text": "Arus dari PLN disearahkan jadi arus searah oleh penyearah."
+    },
+    {
+      "sid": "S07",
+      "text": "Arus searah itu ditampung kapasitor, jadi tegangannya stabil."
+    },
+    {
+      "sid": "S08",
+      "text": "Di dalamnya ada IPM, saklar elektronik yang memotong arus searah jadi pulsa cepat."
+    },
+    {
+      "sid": "S09",
+      "text": "Pulsa itu disusun jadi tiga gelombang dengan frekuensi yang bisa diatur."
+    },
+    {
+      "sid": "S10",
+      "text": "Frekuensi, jumlah gelombang per detik, menentukan cepat atau lambatnya kompresor."
+    },
+    {
+      "sid": "S11",
+      "text": "Kompresornya juga beda, pakai motor BLDC, motor tanpa sikat dengan magnet permanen."
+    },
+    {
+      "sid": "S12",
+      "text": "Termistor, sensor suhu di unit dalam, terus mengirim kabar ke papan kontrol."
+    },
+    {
+      "sid": "S13",
+      "text": "Pas ruangan panas, frekuensi dinaikkan, kompresor berputar cepat, gas pendingin mengalir banyak."
+    },
+    {
+      "sid": "S14",
+      "text": "Pas suhu mendekati target, frekuensi diturunkan, kompresor melambat, daya listrik ikut turun."
+    },
+    {
+      "sid": "S15",
+      "text": "Jadi daya tidak dinyalakan-matikan, tapi disesuaikan terus-menerus. Itulah kenapa..."
+    }
+  ],
+  "text": "AC inverter lebih hemat listrik dibanding AC biasa yang kompresornya nyala-mati. Karena AC inverter bisa naik-turunin daya sesuai kebutuhan, tapi gimana caranya? Jawabannya ada di papan unit luar. Kompresor AC biasa, digerakkan relai, saklar listrik, dan kapasitor. AC inverter menambahkan modul inverter. Papan yang mengatur listrik kompresor. Arus dari PLN disearahkan jadi arus searah oleh penyearah. Arus searah itu ditampung kapasitor, jadi tegangannya stabil. Di dalamnya ada IPM, saklar elektronik yang memotong arus searah jadi pulsa cepat. Pulsa itu disusun jadi tiga gelombang dengan frekuensi yang bisa diatur. Frekuensi, jumlah gelombang per detik, menentukan cepat atau lambatnya kompresor. Kompresornya juga beda, pakai motor BLDC, motor tanpa sikat dengan magnet permanen. Termistor, sensor suhu di unit dalam, terus mengirim kabar ke papan kontrol. Pas ruangan panas, frekuensi dinaikkan, kompresor berputar cepat, gas pendingin mengalir banyak. Pas suhu mendekati target, frekuensi diturunkan, kompresor melambat, daya listrik ikut turun. Jadi daya tidak dinyalakan-matikan, tapi disesuaikan terus-menerus. Itulah kenapa..."
+}

@@ -1,0 +1,7 @@
+AC inverter lebih hemat listrik dibanding AC biasa yang kompresornya nyala-mati. Tapi gimana caranya?
+
+Jawabannya ada di papan unit luar. Arus dari PLN disearahkan jadi arus searah, lalu IPM memotongnya jadi pulsa tiga fase. Frekuensi pulsa itu yang menentukan kecepatan kompresor BLDC, jadi aliran gas pendingin dan daya listrik ikut menyesuaikan suhu ruangan.
+
+Jadi daya tidak dinyalakan-matikan, tapi disesuaikan terus-menerus.
+
+#acinverter #carakerjaac #teknologirumah #elektronika #pendingin #fyp

@@ -1,0 +1,24 @@
+# Narration is written in Bahasa Indonesia; only these comment lines are English.
+# Structure: sentence 1 = daily-life fact; sentence 2 = the one core question;
+# middle = material + answer; last = a hanging fragment completed by sentence 1.
+# Format: one sentence per line. The prefix S01|, S02|, ... is optional.
+# Without a prefix, the text is split per sentence (. ? !) and IDs are made automatically.
+# Comment lines starting with # are ignored. Paragraphs without an ID are also supported.
+# Inline TTS tags: none in this take (standard TTS first; add later only if needed).
+# Tags are not spoken; checks, words.json, captions, and labels use the clean text.
+
+S01|AC inverter lebih hemat listrik dibanding AC biasa yang kompresornya nyala-mati.
+S02|Karena AC inverter bisa naik-turunin daya sesuai kebutuhan, [pause] tapi gimana caranya?
+S03|Jawabannya ada di papan unit luar.
+S04|Kompresor AC biasa, digerakkan relai, saklar listrik, dan kapasitor.
+S05|AC inverter menambahkan modul inverter. Papan yang mengatur listrik kompresor.
+S06|Arus dari PLN disearahkan jadi arus searah oleh penyearah.
+S07|Arus searah itu ditampung kapasitor, jadi tegangannya stabil.
+S08|Di dalamnya ada IPM, saklar elektronik yang memotong arus searah jadi pulsa cepat.
+S09|Pulsa itu disusun jadi tiga gelombang dengan frekuensi yang bisa diatur.
+S10|Frekuensi, jumlah gelombang per detik, menentukan cepat atau lambatnya kompresor.
+S11|Kompresornya juga beda, pakai motor BLDC, motor tanpa sikat dengan magnet permanen.
+S12|Termistor, sensor suhu di unit dalam, terus mengirim kabar ke papan kontrol.
+S13|Pas ruangan panas, frekuensi dinaikkan, kompresor berputar cepat, gas pendingin mengalir banyak.
+S14|Pas suhu mendekati target, frekuensi diturunkan, kompresor melambat, daya listrik ikut turun.
+S15|Jadi daya tidak dinyalakan-matikan, tapi disesuaikan terus-menerus. Itulah kenapa...

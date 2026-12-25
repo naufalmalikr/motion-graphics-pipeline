@@ -1,0 +1,58 @@
+{
+  "sfx": [
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S04 biasa",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S05 modul",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S06 penyearah",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S07 kapasitor",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S08 IPM",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S10 Frekuensi",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S11 BLDC",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S12 Termistor",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/thump-punch.wav",
+      "anchor": "S15",
+      "offset": 0.02,
+      "gain_db": -14.0
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+# Thermistor probe — Sculta-Pipe source.
+# Regenerate: sculta eval --strict --scene --out 02-blender/assets/sculta/thermistor.glb <this file>
+# Reference: common NTC probe/thermistor construction (metal tube, bead, leads,
+# connector); no single photo copied. Display scale, metres.
+
+Thermistor_Bead = sphere(0.055, segs=24, segments=12, at=(0.34, 0.0, 0.0))
+  | mat("thermistor_glass", color=(0.12,0.14,0.16), metallic=0.25, roughness=0.22)
+Thermistor_Probe = cyl(0.035, 0.42, segs=28, axis=x, at=(0.11, 0.0, 0.0))
+  | mat("thermistor_steel", color=(0.72,0.75,0.80), metallic=0.95, roughness=0.18)
+Thermistor_Wire = tube([(-0.10, 0.0, 0.0),(-0.34, 0.02, 0.0),(-0.46, 0.06, 0.02)], r=0.018)
+  | add(tube([(-0.10, 0.0, 0.0),(-0.34, -0.02, 0.0),(-0.46, -0.06, 0.02)], r=0.018))
+  | mat("thermistor_wire", color=(0.08,0.08,0.09), metallic=0.1, roughness=0.6)
+Thermistor_Connector = box(0.12, 0.10, 0.08, at=(-0.53, 0.0, 0.02))
+  | mat("thermistor_connector", color=(0.86,0.86,0.82), metallic=0.05, roughness=0.55)
+Thermistor_Pin = cyl(0.012, 0.10, segs=12, axis=x, at=(-0.62, 0.02, 0.02))
+  | add(cyl(0.012, 0.10, segs=12, axis=x, at=(-0.62, -0.02, 0.02)))
+  | mat("thermistor_pin", color=(0.82,0.66,0.28), metallic=0.9, roughness=0.2)

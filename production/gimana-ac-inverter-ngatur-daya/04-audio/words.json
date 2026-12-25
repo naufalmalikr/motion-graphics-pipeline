@@ -1,0 +1,1029 @@
+{
+  "dur": 70.858,
+  "offset": 0.0,
+  "tail": 0.4,
+  "sentences": [
+    {
+      "sid": "S01",
+      "text": "AC inverter lebih hemat listrik dibanding AC biasa yang kompresornya nyala-mati.",
+      "start": 0.0,
+      "end": 3.96
+    },
+    {
+      "sid": "S02",
+      "text": "Karena AC inverter bisa naik-turunin daya sesuai kebutuhan, tapi gimana caranya?",
+      "start": 4.64,
+      "end": 8.78
+    },
+    {
+      "sid": "S03",
+      "text": "Jawabannya ada di papan unit luar.",
+      "start": 9.2,
+      "end": 10.84
+    },
+    {
+      "sid": "S04",
+      "text": "Kompresor AC biasa, digerakkan relai, saklar listrik, dan kapasitor.",
+      "start": 11.2,
+      "end": 15.62
+    },
+    {
+      "sid": "S05",
+      "text": "AC inverter menambahkan modul inverter. Papan yang mengatur listrik kompresor.",
+      "start": 16.02,
+      "end": 20.54
+    },
+    {
+      "sid": "S06",
+      "text": "Arus dari PLN disearahkan jadi arus searah oleh penyearah.",
+      "start": 20.88,
+      "end": 24.56
+    },
+    {
+      "sid": "S07",
+      "text": "Arus searah itu ditampung kapasitor, jadi tegangannya stabil.",
+      "start": 24.8,
+      "end": 28.08
+    },
+    {
+      "sid": "S08",
+      "text": "Di dalamnya ada IPM, saklar elektronik yang memotong arus searah jadi pulsa cepat.",
+      "start": 28.08,
+      "end": 33.42
+    },
+    {
+      "sid": "S09",
+      "text": "Pulsa itu disusun jadi tiga gelombang dengan frekuensi yang bisa diatur.",
+      "start": 33.82,
+      "end": 37.16
+    },
+    {
+      "sid": "S10",
+      "text": "Frekuensi, jumlah gelombang per detik, menentukan cepat atau lambatnya kompresor.",
+      "start": 37.62,
+      "end": 42.32
+    },
+    {
+      "sid": "S11",
+      "text": "Kompresornya juga beda, pakai motor BLDC, motor tanpa sikat dengan magnet permanen.",
+      "start": 42.62,
+      "end": 47.92
+    },
+    {
+      "sid": "S12",
+      "text": "Termistor, sensor suhu di unit dalam, terus mengirim kabar ke papan kontrol.",
+      "start": 48.2,
+      "end": 52.78
+    },
+    {
+      "sid": "S13",
+      "text": "Pas ruangan panas, frekuensi dinaikkan, kompresor berputar cepat, gas pendingin mengalir banyak.",
+      "start": 52.78,
+      "end": 59.06
+    },
+    {
+      "sid": "S14",
+      "text": "Pas suhu mendekati target, frekuensi diturunkan, kompresor melambat, daya listrik ikut turun.",
+      "start": 59.56,
+      "end": 65.36
+    },
+    {
+      "sid": "S15",
+      "text": "Jadi daya tidak dinyalakan-matikan, tapi disesuaikan terus-menerus. Itulah kenapa...",
+      "start": 65.54,
+      "end": 70.5
+    }
+  ],
+  "words": [
+    {
+      "sid": "S01",
+      "word": "AC",
+      "start": 0.0,
+      "end": 0.48
+    },
+    {
+      "sid": "S01",
+      "word": "inverter",
+      "start": 0.48,
+      "end": 0.88
+    },
+    {
+      "sid": "S01",
+      "word": "lebih",
+      "start": 0.88,
+      "end": 1.2
+    },
+    {
+      "sid": "S01",
+      "word": "hemat",
+      "start": 1.2,
+      "end": 1.54
+    },
+    {
+      "sid": "S01",
+      "word": "listrik",
+      "start": 1.54,
+      "end": 1.9
+    },
+    {
+      "sid": "S01",
+      "word": "dibanding",
+      "start": 1.9,
+      "end": 2.2
+    },
+    {
+      "sid": "S01",
+      "word": "AC",
+      "start": 2.2,
+      "end": 2.48
+    },
+    {
+      "sid": "S01",
+      "word": "biasa",
+      "start": 2.48,
+      "end": 2.94
+    },
+    {
+      "sid": "S01",
+      "word": "yang",
+      "start": 2.94,
+      "end": 3.14
+    },
+    {
+      "sid": "S01",
+      "word": "kompresornya",
+      "start": 3.14,
+      "end": 3.78
+    },
+    {
+      "sid": "S01",
+      "word": "nyala-mati.",
+      "start": 3.78,
+      "end": 3.96
+    },
+    {
+      "sid": "S02",
+      "word": "Karena",
+      "start": 4.64,
+      "end": 4.86
+    },
+    {
+      "sid": "S02",
+      "word": "AC",
+      "start": 4.86,
+      "end": 5.16
+    },
+    {
+      "sid": "S02",
+      "word": "inverter",
+      "start": 5.16,
+      "end": 5.6
+    },
+    {
+      "sid": "S02",
+      "word": "bisa",
+      "start": 5.6,
+      "end": 5.92
+    },
+    {
+      "sid": "S02",
+      "word": "naik-turunin",
+      "start": 5.92,
+      "end": 6.2
+    },
+    {
+      "sid": "S02",
+      "word": "daya",
+      "start": 6.56,
+      "end": 6.86
+    },
+    {
+      "sid": "S02",
+      "word": "sesuai",
+      "start": 6.86,
+      "end": 7.16
+    },
+    {
+      "sid": "S02",
+      "word": "kebutuhan,",
+      "start": 7.16,
+      "end": 7.62
+    },
+    {
+      "sid": "S02",
+      "word": "tapi",
+      "start": 7.88,
+      "end": 8.08
+    },
+    {
+      "sid": "S02",
+      "word": "gimana",
+      "start": 8.08,
+      "end": 8.42
+    },
+    {
+      "sid": "S02",
+      "word": "caranya?",
+      "start": 8.42,
+      "end": 8.78
+    },
+    {
+      "sid": "S03",
+      "word": "Jawabannya",
+      "start": 9.2,
+      "end": 9.72
+    },
+    {
+      "sid": "S03",
+      "word": "ada",
+      "start": 9.72,
+      "end": 9.92
+    },
+    {
+      "sid": "S03",
+      "word": "di",
+      "start": 9.92,
+      "end": 10.08
+    },
+    {
+      "sid": "S03",
+      "word": "papan",
+      "start": 10.08,
+      "end": 10.26
+    },
+    {
+      "sid": "S03",
+      "word": "unit",
+      "start": 10.26,
+      "end": 10.48
+    },
+    {
+      "sid": "S03",
+      "word": "luar.",
+      "start": 10.48,
+      "end": 10.84
+    },
+    {
+      "sid": "S04",
+      "word": "Kompresor",
+      "start": 11.2,
+      "end": 11.68
+    },
+    {
+      "sid": "S04",
+      "word": "AC",
+      "start": 11.68,
+      "end": 11.9
+    },
+    {
+      "sid": "S04",
+      "word": "biasa,",
+      "start": 11.9,
+      "end": 12.38
+    },
+    {
+      "sid": "S04",
+      "word": "digerakkan",
+      "start": 12.68,
+      "end": 13.12
+    },
+    {
+      "sid": "S04",
+      "word": "relai,",
+      "start": 13.12,
+      "end": 13.4
+    },
+    {
+      "sid": "S04",
+      "word": "saklar",
+      "start": 13.84,
+      "end": 14.24
+    },
+    {
+      "sid": "S04",
+      "word": "listrik,",
+      "start": 14.24,
+      "end": 14.7
+    },
+    {
+      "sid": "S04",
+      "word": "dan",
+      "start": 15.06,
+      "end": 15.12
+    },
+    {
+      "sid": "S04",
+      "word": "kapasitor.",
+      "start": 15.12,
+      "end": 15.62
+    },
+    {
+      "sid": "S05",
+      "word": "AC",
+      "start": 16.02,
+      "end": 16.34
+    },
+    {
+      "sid": "S05",
+      "word": "inverter",
+      "start": 16.34,
+      "end": 16.78
+    },
+    {
+      "sid": "S05",
+      "word": "menambahkan",
+      "start": 16.78,
+      "end": 17.42
+    },
+    {
+      "sid": "S05",
+      "word": "modul",
+      "start": 17.42,
+      "end": 17.74
+    },
+    {
+      "sid": "S05",
+      "word": "inverter.",
+      "start": 17.74,
+      "end": 18.18
+    },
+    {
+      "sid": "S05",
+      "word": "Papan",
+      "start": 18.6,
+      "end": 18.96
+    },
+    {
+      "sid": "S05",
+      "word": "yang",
+      "start": 18.96,
+      "end": 19.16
+    },
+    {
+      "sid": "S05",
+      "word": "mengatur",
+      "start": 19.16,
+      "end": 19.52
+    },
+    {
+      "sid": "S05",
+      "word": "listrik",
+      "start": 19.52,
+      "end": 19.92
+    },
+    {
+      "sid": "S05",
+      "word": "kompresor.",
+      "start": 19.92,
+      "end": 20.54
+    },
+    {
+      "sid": "S06",
+      "word": "Arus",
+      "start": 20.88,
+      "end": 21.16
+    },
+    {
+      "sid": "S06",
+      "word": "dari",
+      "start": 21.16,
+      "end": 21.34
+    },
+    {
+      "sid": "S06",
+      "word": "PLN",
+      "start": 21.34,
+      "end": 21.98
+    },
+    {
+      "sid": "S06",
+      "word": "disearahkan",
+      "start": 21.98,
+      "end": 22.68
+    },
+    {
+      "sid": "S06",
+      "word": "jadi",
+      "start": 22.68,
+      "end": 22.88
+    },
+    {
+      "sid": "S06",
+      "word": "arus",
+      "start": 22.88,
+      "end": 23.42
+    },
+    {
+      "sid": "S06",
+      "word": "searah",
+      "start": 23.42,
+      "end": 23.78
+    },
+    {
+      "sid": "S06",
+      "word": "oleh",
+      "start": 23.78,
+      "end": 24.0
+    },
+    {
+      "sid": "S06",
+      "word": "penyearah.",
+      "start": 24.0,
+      "end": 24.56
+    },
+    {
+      "sid": "S07",
+      "word": "Arus",
+      "start": 24.8,
+      "end": 25.14
+    },
+    {
+      "sid": "S07",
+      "word": "searah",
+      "start": 25.14,
+      "end": 25.44
+    },
+    {
+      "sid": "S07",
+      "word": "itu",
+      "start": 25.44,
+      "end": 25.66
+    },
+    {
+      "sid": "S07",
+      "word": "ditampung",
+      "start": 25.66,
+      "end": 26.12
+    },
+    {
+      "sid": "S07",
+      "word": "kapasitor,",
+      "start": 26.12,
+      "end": 26.7
+    },
+    {
+      "sid": "S07",
+      "word": "jadi",
+      "start": 27.06,
+      "end": 27.32
+    },
+    {
+      "sid": "S07",
+      "word": "tegangannya",
+      "start": 27.32,
+      "end": 27.74
+    },
+    {
+      "sid": "S07",
+      "word": "stabil.",
+      "start": 27.74,
+      "end": 28.08
+    },
+    {
+      "sid": "S08",
+      "word": "Di",
+      "start": 28.08,
+      "end": 28.58
+    },
+    {
+      "sid": "S08",
+      "word": "dalamnya",
+      "start": 28.58,
+      "end": 29.02
+    },
+    {
+      "sid": "S08",
+      "word": "ada",
+      "start": 29.02,
+      "end": 29.18
+    },
+    {
+      "sid": "S08",
+      "word": "IPM,",
+      "start": 29.18,
+      "end": 29.72
+    },
+    {
+      "sid": "S08",
+      "word": "saklar",
+      "start": 30.12,
+      "end": 30.56
+    },
+    {
+      "sid": "S08",
+      "word": "elektronik",
+      "start": 30.56,
+      "end": 31.2
+    },
+    {
+      "sid": "S08",
+      "word": "yang",
+      "start": 31.2,
+      "end": 31.32
+    },
+    {
+      "sid": "S08",
+      "word": "memotong",
+      "start": 31.32,
+      "end": 31.76
+    },
+    {
+      "sid": "S08",
+      "word": "arus",
+      "start": 31.76,
+      "end": 32.06
+    },
+    {
+      "sid": "S08",
+      "word": "searah",
+      "start": 32.06,
+      "end": 32.42
+    },
+    {
+      "sid": "S08",
+      "word": "jadi",
+      "start": 32.42,
+      "end": 32.7
+    },
+    {
+      "sid": "S08",
+      "word": "pulsa",
+      "start": 32.7,
+      "end": 33.06
+    },
+    {
+      "sid": "S08",
+      "word": "cepat.",
+      "start": 33.06,
+      "end": 33.42
+    },
+    {
+      "sid": "S09",
+      "word": "Pulsa",
+      "start": 33.82,
+      "end": 34.12
+    },
+    {
+      "sid": "S09",
+      "word": "itu",
+      "start": 34.12,
+      "end": 34.26
+    },
+    {
+      "sid": "S09",
+      "word": "disusun",
+      "start": 34.26,
+      "end": 34.68
+    },
+    {
+      "sid": "S09",
+      "word": "jadi",
+      "start": 34.68,
+      "end": 34.84
+    },
+    {
+      "sid": "S09",
+      "word": "tiga",
+      "start": 34.84,
+      "end": 35.16
+    },
+    {
+      "sid": "S09",
+      "word": "gelombang",
+      "start": 35.16,
+      "end": 35.66
+    },
+    {
+      "sid": "S09",
+      "word": "dengan",
+      "start": 35.66,
+      "end": 35.86
+    },
+    {
+      "sid": "S09",
+      "word": "frekuensi",
+      "start": 35.86,
+      "end": 36.5
+    },
+    {
+      "sid": "S09",
+      "word": "yang",
+      "start": 36.5,
+      "end": 36.6
+    },
+    {
+      "sid": "S09",
+      "word": "bisa",
+      "start": 36.6,
+      "end": 36.78
+    },
+    {
+      "sid": "S09",
+      "word": "diatur.",
+      "start": 36.78,
+      "end": 37.16
+    },
+    {
+      "sid": "S10",
+      "word": "Frekuensi,",
+      "start": 37.62,
+      "end": 38.26
+    },
+    {
+      "sid": "S10",
+      "word": "jumlah",
+      "start": 38.6,
+      "end": 38.92
+    },
+    {
+      "sid": "S10",
+      "word": "gelombang",
+      "start": 38.92,
+      "end": 39.34
+    },
+    {
+      "sid": "S10",
+      "word": "per",
+      "start": 39.34,
+      "end": 39.48
+    },
+    {
+      "sid": "S10",
+      "word": "detik,",
+      "start": 39.48,
+      "end": 39.84
+    },
+    {
+      "sid": "S10",
+      "word": "menentukan",
+      "start": 40.14,
+      "end": 40.56
+    },
+    {
+      "sid": "S10",
+      "word": "cepat",
+      "start": 40.56,
+      "end": 41.1
+    },
+    {
+      "sid": "S10",
+      "word": "atau",
+      "start": 41.1,
+      "end": 41.3
+    },
+    {
+      "sid": "S10",
+      "word": "lambatnya",
+      "start": 41.3,
+      "end": 41.78
+    },
+    {
+      "sid": "S10",
+      "word": "kompresor.",
+      "start": 41.78,
+      "end": 42.32
+    },
+    {
+      "sid": "S11",
+      "word": "Kompresornya",
+      "start": 42.62,
+      "end": 43.26
+    },
+    {
+      "sid": "S11",
+      "word": "juga",
+      "start": 43.26,
+      "end": 43.42
+    },
+    {
+      "sid": "S11",
+      "word": "beda,",
+      "start": 43.42,
+      "end": 43.86
+    },
+    {
+      "sid": "S11",
+      "word": "pakai",
+      "start": 44.08,
+      "end": 44.3
+    },
+    {
+      "sid": "S11",
+      "word": "motor",
+      "start": 44.3,
+      "end": 44.58
+    },
+    {
+      "sid": "S11",
+      "word": "BLDC,",
+      "start": 44.58,
+      "end": 45.34
+    },
+    {
+      "sid": "S11",
+      "word": "motor",
+      "start": 45.8,
+      "end": 46.0
+    },
+    {
+      "sid": "S11",
+      "word": "tanpa",
+      "start": 46.0,
+      "end": 46.34
+    },
+    {
+      "sid": "S11",
+      "word": "sikat",
+      "start": 46.34,
+      "end": 46.72
+    },
+    {
+      "sid": "S11",
+      "word": "dengan",
+      "start": 46.72,
+      "end": 46.96
+    },
+    {
+      "sid": "S11",
+      "word": "magnet",
+      "start": 46.96,
+      "end": 47.38
+    },
+    {
+      "sid": "S11",
+      "word": "permanen.",
+      "start": 47.38,
+      "end": 47.92
+    },
+    {
+      "sid": "S12",
+      "word": "Termistor,",
+      "start": 48.2,
+      "end": 48.64
+    },
+    {
+      "sid": "S12",
+      "word": "sensor",
+      "start": 49.14,
+      "end": 49.48
+    },
+    {
+      "sid": "S12",
+      "word": "suhu",
+      "start": 49.48,
+      "end": 49.86
+    },
+    {
+      "sid": "S12",
+      "word": "di",
+      "start": 49.86,
+      "end": 50.0
+    },
+    {
+      "sid": "S12",
+      "word": "unit",
+      "start": 50.0,
+      "end": 50.14
+    },
+    {
+      "sid": "S12",
+      "word": "dalam,",
+      "start": 50.14,
+      "end": 50.54
+    },
+    {
+      "sid": "S12",
+      "word": "terus",
+      "start": 50.96,
+      "end": 51.18
+    },
+    {
+      "sid": "S12",
+      "word": "mengirim",
+      "start": 51.18,
+      "end": 51.5
+    },
+    {
+      "sid": "S12",
+      "word": "kabar",
+      "start": 51.5,
+      "end": 51.92
+    },
+    {
+      "sid": "S12",
+      "word": "ke",
+      "start": 51.92,
+      "end": 51.96
+    },
+    {
+      "sid": "S12",
+      "word": "papan",
+      "start": 51.96,
+      "end": 52.24
+    },
+    {
+      "sid": "S12",
+      "word": "kontrol.",
+      "start": 52.24,
+      "end": 52.78
+    },
+    {
+      "sid": "S13",
+      "word": "Pas",
+      "start": 52.78,
+      "end": 53.3
+    },
+    {
+      "sid": "S13",
+      "word": "ruangan",
+      "start": 53.3,
+      "end": 53.62
+    },
+    {
+      "sid": "S13",
+      "word": "panas,",
+      "start": 53.62,
+      "end": 54.2
+    },
+    {
+      "sid": "S13",
+      "word": "frekuensi",
+      "start": 54.5,
+      "end": 55.02
+    },
+    {
+      "sid": "S13",
+      "word": "dinaikkan,",
+      "start": 55.02,
+      "end": 55.62
+    },
+    {
+      "sid": "S13",
+      "word": "kompresor",
+      "start": 56.0,
+      "end": 56.52
+    },
+    {
+      "sid": "S13",
+      "word": "berputar",
+      "start": 56.52,
+      "end": 56.96
+    },
+    {
+      "sid": "S13",
+      "word": "cepat,",
+      "start": 56.96,
+      "end": 57.46
+    },
+    {
+      "sid": "S13",
+      "word": "gas",
+      "start": 57.46,
+      "end": 57.76
+    },
+    {
+      "sid": "S13",
+      "word": "pendingin",
+      "start": 57.76,
+      "end": 58.46
+    },
+    {
+      "sid": "S13",
+      "word": "mengalir",
+      "start": 58.46,
+      "end": 58.82
+    },
+    {
+      "sid": "S13",
+      "word": "banyak.",
+      "start": 58.82,
+      "end": 59.06
+    },
+    {
+      "sid": "S14",
+      "word": "Pas",
+      "start": 59.56,
+      "end": 59.88
+    },
+    {
+      "sid": "S14",
+      "word": "suhu",
+      "start": 59.88,
+      "end": 60.16
+    },
+    {
+      "sid": "S14",
+      "word": "mendekati",
+      "start": 60.16,
+      "end": 60.58
+    },
+    {
+      "sid": "S14",
+      "word": "target,",
+      "start": 60.58,
+      "end": 60.9
+    },
+    {
+      "sid": "S14",
+      "word": "frekuensi",
+      "start": 61.36,
+      "end": 61.88
+    },
+    {
+      "sid": "S14",
+      "word": "diturunkan,",
+      "start": 61.88,
+      "end": 62.48
+    },
+    {
+      "sid": "S14",
+      "word": "kompresor",
+      "start": 62.7,
+      "end": 63.24
+    },
+    {
+      "sid": "S14",
+      "word": "melambat,",
+      "start": 63.24,
+      "end": 63.8
+    },
+    {
+      "sid": "S14",
+      "word": "daya",
+      "start": 63.8,
+      "end": 64.16
+    },
+    {
+      "sid": "S14",
+      "word": "listrik",
+      "start": 64.16,
+      "end": 64.8
+    },
+    {
+      "sid": "S14",
+      "word": "ikut",
+      "start": 64.8,
+      "end": 65.02
+    },
+    {
+      "sid": "S14",
+      "word": "turun.",
+      "start": 65.02,
+      "end": 65.36
+    },
+    {
+      "sid": "S15",
+      "word": "Jadi",
+      "start": 65.54,
+      "end": 66.0
+    },
+    {
+      "sid": "S15",
+      "word": "daya",
+      "start": 66.2,
+      "end": 66.56
+    },
+    {
+      "sid": "S15",
+      "word": "tidak",
+      "start": 66.56,
+      "end": 66.66
+    },
+    {
+      "sid": "S15",
+      "word": "dinyalakan-matikan,",
+      "start": 66.66,
+      "end": 67.12
+    },
+    {
+      "sid": "S15",
+      "word": "tapi",
+      "start": 67.8,
+      "end": 68.1
+    },
+    {
+      "sid": "S15",
+      "word": "disesuaikan",
+      "start": 68.1,
+      "end": 68.68
+    },
+    {
+      "sid": "S15",
+      "word": "terus-menerus.",
+      "start": 68.96,
+      "end": 69.32
+    },
+    {
+      "sid": "S15",
+      "word": "Itulah",
+      "start": 69.82,
+      "end": 70.18
+    },
+    {
+      "sid": "S15",
+      "word": "kenapa...",
+      "start": 70.18,
+      "end": 70.5
+    }
+  ]
+}
