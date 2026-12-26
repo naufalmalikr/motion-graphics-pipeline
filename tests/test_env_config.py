@@ -79,6 +79,7 @@ class EnvFileTest(unittest.TestCase):
         self.assertEqual(cfg["OPENROUTER_MODEL"], "fish-audio/s3-pro:free")
         self.assertEqual(cfg["OPENROUTER_VOICE"], "248cf6d6ff744c2ba09d379de5c118ae")
         self.assertEqual(cfg["OPENROUTER_LANGUAGE"], "id")
+        self.assertEqual(cfg["OPENROUTER_REFERENCE_AUDIO"], "")
         self.assertEqual(cfg["PIPER_MODEL"], "id_ID-voice.onnx")
         self.assertEqual(cfg["OPENROUTER_API_KEY"], "")
         self.assertEqual(set(cfg), set(TTS_KEYS))
@@ -134,6 +135,7 @@ class EnvExampleTest(unittest.TestCase):
             "OPENROUTER_MODEL",
             "OPENROUTER_VOICE",
             "OPENROUTER_LANGUAGE",
+            "OPENROUTER_REFERENCE_AUDIO",
             "PIPER_MODEL",
         ):
             with self.subTest(key=key):

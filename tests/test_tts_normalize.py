@@ -4,8 +4,10 @@ Run from the repo root:
     .venv/bin/python -m unittest tests.test_tts_normalize -v
 """
 
+import base64
 import importlib.util
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -60,6 +62,50 @@ class TestTtsNormalize(unittest.TestCase):
             self.module.normalize_tts_text("Titiknya cuma merah, hijau, biru."),
             "Titiknya cuma merah, hijau, biru.",
         )
+
+    def test_inline_tag_routing(self):
+        supports = self.module.inline_tags_supported
+        self.assertTrue(supports("openrouter", "fish-audio/s3-pro:free"))
+        self.assertTrue(supports("openrouter", "heygen/v2"))
+        self.assertFalse(supports("edge", "fish-audio/s3-pro:free"))
+        self.assertFalse(supports("openrouter", "openai/gpt-4o-mini-tts"))
+
+    def test_reference_audio_payload_replaces_voice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            audio = root / "sample.wav"
+            audio.write_bytes(b"RIFF-sample")
+            (root / "sample.txt").write_text(
+                "Halo, ini contoh.\n", encoding="utf-8"
+            )
+            refs = self.module.load_reference_audio(str(audio), root=root)
+            self.assertEqual(
+                refs[0]["input_audio"]["data"],
+                "data:audio/wav;base64,"
+                + base64.b64encode(b"RIFF-sample").decode("ascii"),
+            )
+            self.assertEqual(
+                refs[1], {"type": "text", "text": "Halo, ini contoh."}
+            )
+            payload = self.module.openrouter_payload(
+                "Teks baru", "fish-audio/s3-pro:free", "toren",
+                {"OPENROUTER_REFERENCE_AUDIO": str(audio)}, "id",
+            )
+            self.assertEqual(payload["input_references"], refs)
+            self.assertNotIn("voice", payload)
+            plain = self.module.openrouter_payload(
+                "Teks baru", "fish-audio/s3-pro:free", "toren",
+                {"OPENROUTER_REFERENCE_AUDIO": ""}, "id",
+            )
+            self.assertEqual(plain["voice"], "toren")
+            self.assertNotIn("input_references", plain)
+
+    def test_reference_audio_requires_sibling_transcript(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "sample.wav").write_bytes(b"RIFF-sample")
+            with self.assertRaises(SystemExit):
+                self.module.load_reference_audio("sample.wav", root=root)
 
 
 if __name__ == "__main__":

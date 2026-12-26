@@ -13,6 +13,7 @@ Usage:
         OPENROUTER_MODEL=fish-audio/s3-pro:free
         OPENROUTER_VOICE=248cf6d6ff744c2ba09d379de5c118ae
         OPENROUTER_LANGUAGE=id
+        OPENROUTER_REFERENCE_AUDIO=   # optional clone sample, sibling .txt
         PIPER_MODEL=id_ID-voice.onnx
         GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
 
@@ -25,13 +26,13 @@ Narration format (01-research/narration.txt):
     automatically. Comment lines starting with # are ignored. Paragraphs
     without IDs are also supported (split per sentence).
 
-    `narration.txt` is the single source. A line may carry inline HeyGen
-    delivery tags, e.g. "[serious] ... [pause] ...". The tags are sent only
-    to a HeyGen TTS request; alignment, words.json, captions, labels, and
-    script.json use the same text with the tags removed. Tags require
-    TTS_ENGINE=openrouter with a heygen/ model; other engines/models strip
-    them with a warning. HeyGen tags are inline (no [/tag] closing form),
-    lowercase English, and need a space after the tag.
+    `narration.txt` is the single source. A line may carry inline delivery
+    tags, e.g. "[serious] ... [pause] ...". The tags are sent only to
+    OpenRouter models that support them (HeyGen heygen/... and Fish Audio
+    fish-audio/...); alignment, words.json, captions, labels, and script.json
+    use the same text with the tags removed. Other engines/models strip them
+    with a warning. Tags are inline (no [/tag] closing form), lowercase
+    English, and need a space after the tag.
 
     The IDs and clean sentence text are written to 04-audio/script.json:
         {"sentences": [{"sid": "S01", "text": "..."}], "text": "..."}
@@ -85,9 +86,12 @@ OpenRouter:
     Default voice: Toren, Indonesian
            (OPENROUTER_VOICE=248cf6d6ff744c2ba09d379de5c118ae)
     Spoken text is normalized with zyphra-textnorm (locale id) before the
-    request. HeyGen models (heygen/...) still accept inline tags; voices:
-    nadine, tabitha, bram, gareth, noelle, meredith, sabrina, lucian,
-    weston, vincent.
+    request. HeyGen (heygen/...) and Fish Audio S3 Pro (fish-audio/...) accept
+    inline tags; HeyGen voices: nadine, tabitha, bram, gareth, noelle,
+    meredith, sabrina, lucian, weston, vincent.
+    Set OPENROUTER_REFERENCE_AUDIO (path relative to the repo root) for
+    stateless voice cloning; the transcript is read from <audio>.txt and
+    sent with the audio as input_references instead of OPENROUTER_VOICE.
 
 Requires:
     pip install faster-whisper
@@ -96,6 +100,7 @@ Requires:
 """
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -396,6 +401,14 @@ def normalize_tts_text(text: str, language: str = "id") -> str:
     return "".join(parts)
 
 
+def inline_tags_supported(engine: str, model: str) -> bool:
+    """True when the TTS model accepts inline [bracket] delivery tags."""
+    if engine != "openrouter":
+        return False
+    name = (model or "").lower()
+    return name.startswith("heygen/") or name.startswith("fish-audio/")
+
+
 # ------------------------------------------------------------
 # 1b. Audio backup
 # ------------------------------------------------------------
@@ -485,22 +498,82 @@ def _read_key_openrouter(cfg: dict) -> str:
     )
 
 
-def tts_openrouter(text: str, model: str, voice: str, cfg: dict,
-                   language: str | None = None) -> None:
-    """OpenRouter /api/v1/audio/speech — default Fish Audio S3 Pro (free)."""
-    print(f"→ TTS: OpenRouter ({model}, voice={voice})")
-    key = _read_key_openrouter(cfg)
-    is_heygen = model.lower().startswith("heygen/")
+MAX_REFERENCE_AUDIO_BYTES = 15 * 1024 * 1024  # OpenRouter decoded limit
 
+
+def load_reference_audio(ref: str, root: Path = REPO_ROOT) -> list[dict] | None:
+    """OpenRouter input_references parts for stateless voice cloning."""
+    value = (ref or "").strip()
+    if not value:
+        return None
+    audio_path = Path(value).expanduser()
+    if not audio_path.is_absolute():
+        audio_path = Path(root) / audio_path
+    if not audio_path.is_file():
+        sys.exit(f"ERROR: OPENROUTER_REFERENCE_AUDIO not found: {audio_path}")
+    raw = audio_path.read_bytes()
+    if not raw:
+        sys.exit(f"ERROR: OPENROUTER_REFERENCE_AUDIO is empty: {audio_path}")
+    if len(raw) > MAX_REFERENCE_AUDIO_BYTES:
+        sys.exit(
+            f"ERROR: OPENROUTER_REFERENCE_AUDIO is {len(raw)} bytes; "
+            f"the limit is {MAX_REFERENCE_AUDIO_BYTES} bytes."
+        )
+    transcript_path = audio_path.with_suffix(".txt")
+    if not transcript_path.is_file():
+        sys.exit(
+            f"ERROR: voice reference transcript not found: {transcript_path}\n"
+            "Put the exact sample transcript in <audio>.txt."
+        )
+    transcript = transcript_path.read_text(encoding="utf-8-sig").strip()
+    if not transcript:
+        sys.exit(f"ERROR: voice reference transcript is empty: {transcript_path}")
+
+    suffix = audio_path.suffix.lower().lstrip(".")
+    mime = {
+        "wav": "audio/wav",
+        "mp3": "audio/mpeg",
+        "m4a": "audio/mp4",
+        "ogg": "audio/ogg",
+        "opus": "audio/ogg",
+        "flac": "audio/flac",
+    }.get(suffix, "application/octet-stream")
+    data = base64.b64encode(raw).decode("ascii")
+    audio = {"data": f"data:{mime};base64,{data}"}
+    return [
+        {"type": "input_audio", "input_audio": audio},
+        {"type": "text", "text": transcript},
+    ]
+
+
+def openrouter_payload(text: str, model: str, voice: str, cfg: dict,
+                       language: str | None = None) -> dict:
+    """Build the /audio/speech body; reference audio replaces voice."""
+    is_heygen = model.lower().startswith("heygen/")
     payload = {
         "model": model,
         "input": text,
-        "voice": voice,
         # HeyGen only returns PCM; Fish S3 Pro returns mp3 like the test run.
         "response_format": "pcm" if is_heygen else "mp3",
     }
+    reference = load_reference_audio(cfg.get("OPENROUTER_REFERENCE_AUDIO", ""))
+    if reference:
+        payload["input_references"] = reference
+    else:
+        payload["voice"] = voice
     if is_heygen and language:
         payload["provider"] = {"options": {"heygen": {"language": language}}}
+    return payload
+
+
+def tts_openrouter(text: str, model: str, voice: str, cfg: dict,
+                   language: str | None = None) -> None:
+    """OpenRouter /api/v1/audio/speech — default Fish Audio S3 Pro (free)."""
+    reference = cfg.get("OPENROUTER_REFERENCE_AUDIO", "").strip()
+    source = f"cloned from {reference}" if reference else f"voice={voice}"
+    print(f"→ TTS: OpenRouter ({model}, {source})")
+    key = _read_key_openrouter(cfg)
+    payload = openrouter_payload(text, model, voice, cfg, language)
 
     req = urllib.request.Request(
         "https://openrouter.ai/api/v1/audio/speech",
@@ -1073,9 +1146,11 @@ def main():
         engine == "openrouter"
         and cfg["OPENROUTER_MODEL"].lower().startswith("heygen/")
     )
-    if script["tags"] and not heygen_model:
-        print("⚠️  Inline TTS tags are HeyGen-only; stripped for "
-              f"TTS_ENGINE={engine}, "
+    if script["tags"] and not inline_tags_supported(
+        engine, cfg["OPENROUTER_MODEL"]
+    ):
+        print("⚠️  Inline TTS tags are not supported by this model; stripped "
+              f"for TTS_ENGINE={engine}, "
               f"model={cfg['OPENROUTER_MODEL']}.")
         tts_text = strip_tags(tts_text)
     text_ucap = apply_spelling(tts_text)
