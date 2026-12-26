@@ -19,6 +19,10 @@ tts/openrouter/api-key
 # Node
 node_modules/
 
+# Local TTS voice-cloning reference (not committed)
+assets/sample-voice.wav
+assets/sample-voice.txt
+
 # Development
 improvement-plan.md
 improvement-plan-review.md
