@@ -1,0 +1,46 @@
+{
+  "_catatan": [
+    "Example music.json schema (P2-3). Copy to production/<slug>/05-overlay/music.json",
+    "A new production (SFX_DEFAULT=1) gets a music.json automatically containing",
+    "a label tick + punchline thump. This example is for adding/replacing cues;",
+    "without this file and with SFX_DEFAULT=0, the film is narration only.",
+    "",
+    "ASSET RULE: audio files must NOT be committed to the repo. Keep them in",
+    "05-overlay/assets/music/ and 05-overlay/assets/sfx/ (ignored), use assets",
+    "with a clear license, and record title + source + license in report.md.",
+    "Do not download assets without a license.",
+    "",
+    "music.file is relative to 05-overlay/. gain_db max -18 dB (narration must",
+    "stay dominant); ducking_db is negative = how many dB the music drops while",
+    "the narration speaks. SFX uses exactly one of 'at' (absolute seconds) or",
+    "'anchor' (\"SID\" for the start of a sentence, or \"SID word\"; resolved via",
+    "scripts/cues.py; a missing anchor = hard fail).",
+    "",
+    "Schema test without assets: python scripts/music.py validate \\",
+    "  --production production/<slug> --allow-missing"
+  ],
+  "music": {
+    "file": "assets/music/bed.mp3",
+    "gain_db": -18,
+    "ducking_db": -8,
+    "fade_in": 0.5,
+    "fade_out": 1.0,
+    "loop": true,
+    "_catatan": "One music bed, looped to the film duration, dropped -8 dB while the narration speaks."
+  },
+  "sfx": [
+    {
+      "file": "assets/sfx/click-soft.wav",
+      "at": 0.4,
+      "gain_db": -6,
+      "_catatan": "Hook: a click right after the first word. 'at' = absolute seconds."
+    },
+    {
+      "file": "assets/sfx/type-tick.wav",
+      "anchor": "S01 printer",
+      "offset": 0.0,
+      "gain_db": -8,
+      "_catatan": "Word anchor: follows words.json, shifts when the audio is re-aligned."
+    }
+  ]
+}

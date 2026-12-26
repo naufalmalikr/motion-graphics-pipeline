@@ -1,0 +1,70 @@
+{
+  "sfx": [
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S01 Margo City",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S02 2006",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S02 hektar",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S04 40",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S08 2021",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S09 Margo",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S10 Parkiran",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S10 lift",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S10 mushola",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/tick-label.wav",
+      "anchor": "S12 Detos",
+      "offset": 0.0,
+      "gain_db": -16.0
+    },
+    {
+      "file": "assets/sfx/thump-punch.wav",
+      "anchor": "S16",
+      "offset": 0.02,
+      "gain_db": -14.0
+    }
+  ]
+}

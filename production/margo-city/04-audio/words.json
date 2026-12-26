@@ -1,0 +1,1089 @@
+{
+  "dur": 74.854,
+  "offset": 0.0,
+  "tail": 0.4,
+  "sentences": [
+    {
+      "sid": "S01",
+      "text": "Margo City! Orang Depok siapa sih yang gak kenal mall paling mewah ini?",
+      "start": 0.0,
+      "end": 4.34
+    },
+    {
+      "sid": "S02",
+      "text": "Mall ini diresmikan tahun 2006, luas kompleksnya 9 hektar lebih.",
+      "start": 4.82,
+      "end": 9.68
+    },
+    {
+      "sid": "S03",
+      "text": "Paling ikonik tentu aja \"Mahkota Eskrim\"nya, hahaha!",
+      "start": 10.08,
+      "end": 13.58
+    },
+    {
+      "sid": "S04",
+      "text": "Mahkota ini terbuat dari pipa baja setinggi 40 meter.",
+      "start": 13.76,
+      "end": 17.18
+    },
+    {
+      "sid": "S05",
+      "text": "Yang menariknya, dulu jaman aku SMP-SMA, mall ini super crowded!",
+      "start": 17.64,
+      "end": 22.46
+    },
+    {
+      "sid": "S06",
+      "text": "Parkiran susah, lift ngantri, food court selalu penuh.",
+      "start": 22.86,
+      "end": 26.44
+    },
+    {
+      "sid": "S07",
+      "text": "Yang paling gong-nya, Sholat Maghrib susahnya minta ampun, apalagi weekend!",
+      "start": 26.44,
+      "end": 31.44
+    },
+    {
+      "sid": "S08",
+      "text": "Untungnya, manajemen mall berbenah. Jadi sejak 2021 diperluas dan direnovasi besar-besaran.",
+      "start": 31.84,
+      "end": 38.42
+    },
+    {
+      "sid": "S09",
+      "text": "Akhirnya jadilah Margo City yang kita lihat sekarang.",
+      "start": 38.84,
+      "end": 41.68
+    },
+    {
+      "sid": "S10",
+      "text": "Parkiran banyak, lift banyak, mushola banyak, gak salah jadi favorit Depok Timur, hahaha!",
+      "start": 42.06,
+      "end": 48.16
+    },
+    {
+      "sid": "S11",
+      "text": "Cuma tetep aja gak ada mall sempurna.",
+      "start": 48.48,
+      "end": 50.52
+    },
+    {
+      "sid": "S12",
+      "text": "Paling males hari Jumat, gak ada sholat jumat, harus nyebrang ke Mall Detos!",
+      "start": 50.84,
+      "end": 55.42
+    },
+    {
+      "sid": "S13",
+      "text": "Well, dulu kayaknya ada deh sholat jumat deket basement parkiran motor, tapi sekarang gak ada.",
+      "start": 55.42,
+      "end": 61.32
+    },
+    {
+      "sid": "S14",
+      "text": "Trus Mall kurang fair buat warga Depok Selatan, muternya jauh di ujung Margonda, macet, hahaha!",
+      "start": 61.68,
+      "end": 68.24
+    },
+    {
+      "sid": "S15",
+      "text": "Apalagi warga Depok Barat, mending ke Jakarta daripada Margo City.",
+      "start": 68.32,
+      "end": 72.14
+    },
+    {
+      "sid": "S16",
+      "text": "Jadi begitulah sedikit info tentang...",
+      "start": 72.54,
+      "end": 74.36
+    }
+  ],
+  "words": [
+    {
+      "sid": "S01",
+      "word": "Margo",
+      "start": 0.0,
+      "end": 0.38
+    },
+    {
+      "sid": "S01",
+      "word": "City!",
+      "start": 0.38,
+      "end": 0.82
+    },
+    {
+      "sid": "S01",
+      "word": "Orang",
+      "start": 1.22,
+      "end": 1.56
+    },
+    {
+      "sid": "S01",
+      "word": "Depok",
+      "start": 1.56,
+      "end": 1.94
+    },
+    {
+      "sid": "S01",
+      "word": "siapa",
+      "start": 1.94,
+      "end": 2.28
+    },
+    {
+      "sid": "S01",
+      "word": "sih",
+      "start": 2.28,
+      "end": 2.52
+    },
+    {
+      "sid": "S01",
+      "word": "yang",
+      "start": 2.52,
+      "end": 2.68
+    },
+    {
+      "sid": "S01",
+      "word": "gak",
+      "start": 2.68,
+      "end": 2.82
+    },
+    {
+      "sid": "S01",
+      "word": "kenal",
+      "start": 2.82,
+      "end": 3.18
+    },
+    {
+      "sid": "S01",
+      "word": "mall",
+      "start": 3.18,
+      "end": 3.38
+    },
+    {
+      "sid": "S01",
+      "word": "paling",
+      "start": 3.38,
+      "end": 3.74
+    },
+    {
+      "sid": "S01",
+      "word": "mewah",
+      "start": 3.74,
+      "end": 4.06
+    },
+    {
+      "sid": "S01",
+      "word": "ini?",
+      "start": 4.06,
+      "end": 4.34
+    },
+    {
+      "sid": "S02",
+      "word": "Mall",
+      "start": 4.82,
+      "end": 5.04
+    },
+    {
+      "sid": "S02",
+      "word": "ini",
+      "start": 5.04,
+      "end": 5.26
+    },
+    {
+      "sid": "S02",
+      "word": "diresmikan",
+      "start": 5.44,
+      "end": 5.9
+    },
+    {
+      "sid": "S02",
+      "word": "tahun",
+      "start": 5.9,
+      "end": 6.24
+    },
+    {
+      "sid": "S02",
+      "word": "2006,",
+      "start": 6.24,
+      "end": 7.06
+    },
+    {
+      "sid": "S02",
+      "word": "luas",
+      "start": 7.52,
+      "end": 7.86
+    },
+    {
+      "sid": "S02",
+      "word": "kompleksnya",
+      "start": 7.86,
+      "end": 8.46
+    },
+    {
+      "sid": "S02",
+      "word": "9",
+      "start": 8.46,
+      "end": 8.86
+    },
+    {
+      "sid": "S02",
+      "word": "hektar",
+      "start": 8.86,
+      "end": 9.36
+    },
+    {
+      "sid": "S02",
+      "word": "lebih.",
+      "start": 9.36,
+      "end": 9.68
+    },
+    {
+      "sid": "S03",
+      "word": "Paling",
+      "start": 10.08,
+      "end": 10.32
+    },
+    {
+      "sid": "S03",
+      "word": "ikonik",
+      "start": 10.32,
+      "end": 10.86
+    },
+    {
+      "sid": "S03",
+      "word": "tentu",
+      "start": 10.86,
+      "end": 11.22
+    },
+    {
+      "sid": "S03",
+      "word": "aja",
+      "start": 11.22,
+      "end": 11.42
+    },
+    {
+      "sid": "S03",
+      "word": "\"Mahkota",
+      "start": 11.42,
+      "end": 12.0
+    },
+    {
+      "sid": "S03",
+      "word": "Eskrim\"nya,",
+      "start": 12.0,
+      "end": 12.78
+    },
+    {
+      "sid": "S03",
+      "word": "hahaha!",
+      "start": 12.96,
+      "end": 13.58
+    },
+    {
+      "sid": "S04",
+      "word": "Mahkota",
+      "start": 13.76,
+      "end": 14.12
+    },
+    {
+      "sid": "S04",
+      "word": "ini",
+      "start": 14.12,
+      "end": 14.38
+    },
+    {
+      "sid": "S04",
+      "word": "terbuat",
+      "start": 14.38,
+      "end": 14.8
+    },
+    {
+      "sid": "S04",
+      "word": "dari",
+      "start": 14.8,
+      "end": 15.08
+    },
+    {
+      "sid": "S04",
+      "word": "pipa",
+      "start": 15.08,
+      "end": 15.46
+    },
+    {
+      "sid": "S04",
+      "word": "baja",
+      "start": 15.46,
+      "end": 15.78
+    },
+    {
+      "sid": "S04",
+      "word": "setinggi",
+      "start": 15.78,
+      "end": 16.3
+    },
+    {
+      "sid": "S04",
+      "word": "40",
+      "start": 16.3,
+      "end": 16.66
+    },
+    {
+      "sid": "S04",
+      "word": "meter.",
+      "start": 16.66,
+      "end": 17.18
+    },
+    {
+      "sid": "S05",
+      "word": "Yang",
+      "start": 17.64,
+      "end": 17.78
+    },
+    {
+      "sid": "S05",
+      "word": "menariknya,",
+      "start": 17.78,
+      "end": 18.4
+    },
+    {
+      "sid": "S05",
+      "word": "dulu",
+      "start": 18.78,
+      "end": 18.94
+    },
+    {
+      "sid": "S05",
+      "word": "jaman",
+      "start": 18.94,
+      "end": 19.24
+    },
+    {
+      "sid": "S05",
+      "word": "aku",
+      "start": 19.24,
+      "end": 19.54
+    },
+    {
+      "sid": "S05",
+      "word": "SMP-SMA,",
+      "start": 19.54,
+      "end": 20.08
+    },
+    {
+      "sid": "S05",
+      "word": "mall",
+      "start": 21.02,
+      "end": 21.26
+    },
+    {
+      "sid": "S05",
+      "word": "ini",
+      "start": 21.26,
+      "end": 21.48
+    },
+    {
+      "sid": "S05",
+      "word": "super",
+      "start": 21.48,
+      "end": 21.9
+    },
+    {
+      "sid": "S05",
+      "word": "crowded!",
+      "start": 21.9,
+      "end": 22.46
+    },
+    {
+      "sid": "S06",
+      "word": "Parkiran",
+      "start": 22.86,
+      "end": 23.3
+    },
+    {
+      "sid": "S06",
+      "word": "susah,",
+      "start": 23.3,
+      "end": 23.88
+    },
+    {
+      "sid": "S06",
+      "word": "lift",
+      "start": 24.18,
+      "end": 24.3
+    },
+    {
+      "sid": "S06",
+      "word": "ngantri,",
+      "start": 24.3,
+      "end": 24.84
+    },
+    {
+      "sid": "S06",
+      "word": "food",
+      "start": 25.26,
+      "end": 25.44
+    },
+    {
+      "sid": "S06",
+      "word": "court",
+      "start": 25.44,
+      "end": 25.68
+    },
+    {
+      "sid": "S06",
+      "word": "selalu",
+      "start": 25.68,
+      "end": 26.08
+    },
+    {
+      "sid": "S06",
+      "word": "penuh.",
+      "start": 26.08,
+      "end": 26.44
+    },
+    {
+      "sid": "S07",
+      "word": "Yang",
+      "start": 26.44,
+      "end": 26.94
+    },
+    {
+      "sid": "S07",
+      "word": "paling",
+      "start": 26.94,
+      "end": 27.24
+    },
+    {
+      "sid": "S07",
+      "word": "gong-nya,",
+      "start": 27.24,
+      "end": 27.76
+    },
+    {
+      "sid": "S07",
+      "word": "Sholat",
+      "start": 28.06,
+      "end": 28.42
+    },
+    {
+      "sid": "S07",
+      "word": "Maghrib",
+      "start": 28.42,
+      "end": 28.82
+    },
+    {
+      "sid": "S07",
+      "word": "susahnya",
+      "start": 28.82,
+      "end": 29.36
+    },
+    {
+      "sid": "S07",
+      "word": "minta",
+      "start": 29.36,
+      "end": 29.72
+    },
+    {
+      "sid": "S07",
+      "word": "ampun,",
+      "start": 29.72,
+      "end": 30.2
+    },
+    {
+      "sid": "S07",
+      "word": "apalagi",
+      "start": 30.4,
+      "end": 30.98
+    },
+    {
+      "sid": "S07",
+      "word": "weekend!",
+      "start": 30.98,
+      "end": 31.44
+    },
+    {
+      "sid": "S08",
+      "word": "Untungnya,",
+      "start": 31.84,
+      "end": 32.42
+    },
+    {
+      "sid": "S08",
+      "word": "manajemen",
+      "start": 32.8,
+      "end": 33.1
+    },
+    {
+      "sid": "S08",
+      "word": "mall",
+      "start": 33.1,
+      "end": 33.48
+    },
+    {
+      "sid": "S08",
+      "word": "berbenah.",
+      "start": 33.48,
+      "end": 34.18
+    },
+    {
+      "sid": "S08",
+      "word": "Jadi",
+      "start": 34.38,
+      "end": 34.58
+    },
+    {
+      "sid": "S08",
+      "word": "sejak",
+      "start": 34.58,
+      "end": 34.94
+    },
+    {
+      "sid": "S08",
+      "word": "2021",
+      "start": 34.94,
+      "end": 35.62
+    },
+    {
+      "sid": "S08",
+      "word": "diperluas",
+      "start": 35.62,
+      "end": 36.82
+    },
+    {
+      "sid": "S08",
+      "word": "dan",
+      "start": 36.82,
+      "end": 37.02
+    },
+    {
+      "sid": "S08",
+      "word": "direnovasi",
+      "start": 37.18,
+      "end": 37.72
+    },
+    {
+      "sid": "S08",
+      "word": "besar-besaran.",
+      "start": 37.98,
+      "end": 38.42
+    },
+    {
+      "sid": "S09",
+      "word": "Akhirnya",
+      "start": 38.84,
+      "end": 39.34
+    },
+    {
+      "sid": "S09",
+      "word": "jadilah",
+      "start": 39.34,
+      "end": 39.78
+    },
+    {
+      "sid": "S09",
+      "word": "Margo",
+      "start": 39.78,
+      "end": 40.2
+    },
+    {
+      "sid": "S09",
+      "word": "City",
+      "start": 40.2,
+      "end": 40.54
+    },
+    {
+      "sid": "S09",
+      "word": "yang",
+      "start": 40.54,
+      "end": 40.74
+    },
+    {
+      "sid": "S09",
+      "word": "kita",
+      "start": 40.74,
+      "end": 40.98
+    },
+    {
+      "sid": "S09",
+      "word": "lihat",
+      "start": 40.98,
+      "end": 41.22
+    },
+    {
+      "sid": "S09",
+      "word": "sekarang.",
+      "start": 41.22,
+      "end": 41.68
+    },
+    {
+      "sid": "S10",
+      "word": "Parkiran",
+      "start": 42.06,
+      "end": 42.42
+    },
+    {
+      "sid": "S10",
+      "word": "banyak,",
+      "start": 42.42,
+      "end": 42.86
+    },
+    {
+      "sid": "S10",
+      "word": "lift",
+      "start": 43.36,
+      "end": 43.52
+    },
+    {
+      "sid": "S10",
+      "word": "banyak,",
+      "start": 43.52,
+      "end": 43.98
+    },
+    {
+      "sid": "S10",
+      "word": "mushola",
+      "start": 44.42,
+      "end": 44.82
+    },
+    {
+      "sid": "S10",
+      "word": "banyak,",
+      "start": 44.82,
+      "end": 45.18
+    },
+    {
+      "sid": "S10",
+      "word": "gak",
+      "start": 45.58,
+      "end": 45.74
+    },
+    {
+      "sid": "S10",
+      "word": "salah",
+      "start": 45.74,
+      "end": 46.02
+    },
+    {
+      "sid": "S10",
+      "word": "jadi",
+      "start": 46.02,
+      "end": 46.3
+    },
+    {
+      "sid": "S10",
+      "word": "favorit",
+      "start": 46.3,
+      "end": 46.8
+    },
+    {
+      "sid": "S10",
+      "word": "Depok",
+      "start": 46.8,
+      "end": 47.12
+    },
+    {
+      "sid": "S10",
+      "word": "Timur,",
+      "start": 47.12,
+      "end": 47.54
+    },
+    {
+      "sid": "S10",
+      "word": "hahaha!",
+      "start": 47.7,
+      "end": 48.16
+    },
+    {
+      "sid": "S11",
+      "word": "Cuma",
+      "start": 48.48,
+      "end": 48.72
+    },
+    {
+      "sid": "S11",
+      "word": "tetep",
+      "start": 48.72,
+      "end": 49.08
+    },
+    {
+      "sid": "S11",
+      "word": "aja",
+      "start": 49.08,
+      "end": 49.32
+    },
+    {
+      "sid": "S11",
+      "word": "gak",
+      "start": 49.32,
+      "end": 49.54
+    },
+    {
+      "sid": "S11",
+      "word": "ada",
+      "start": 49.54,
+      "end": 49.76
+    },
+    {
+      "sid": "S11",
+      "word": "mall",
+      "start": 49.76,
+      "end": 49.94
+    },
+    {
+      "sid": "S11",
+      "word": "sempurna.",
+      "start": 49.94,
+      "end": 50.52
+    },
+    {
+      "sid": "S12",
+      "word": "Paling",
+      "start": 50.84,
+      "end": 51.14
+    },
+    {
+      "sid": "S12",
+      "word": "males",
+      "start": 51.14,
+      "end": 51.42
+    },
+    {
+      "sid": "S12",
+      "word": "hari",
+      "start": 51.42,
+      "end": 51.68
+    },
+    {
+      "sid": "S12",
+      "word": "Jumat,",
+      "start": 51.68,
+      "end": 52.08
+    },
+    {
+      "sid": "S12",
+      "word": "gak",
+      "start": 52.42,
+      "end": 52.64
+    },
+    {
+      "sid": "S12",
+      "word": "ada",
+      "start": 52.64,
+      "end": 52.82
+    },
+    {
+      "sid": "S12",
+      "word": "sholat",
+      "start": 52.82,
+      "end": 53.12
+    },
+    {
+      "sid": "S12",
+      "word": "jumat,",
+      "start": 53.12,
+      "end": 53.54
+    },
+    {
+      "sid": "S12",
+      "word": "harus",
+      "start": 53.84,
+      "end": 54.1
+    },
+    {
+      "sid": "S12",
+      "word": "nyebrang",
+      "start": 54.1,
+      "end": 54.56
+    },
+    {
+      "sid": "S12",
+      "word": "ke",
+      "start": 54.56,
+      "end": 54.72
+    },
+    {
+      "sid": "S12",
+      "word": "Mall",
+      "start": 54.72,
+      "end": 54.92
+    },
+    {
+      "sid": "S12",
+      "word": "Detos!",
+      "start": 54.92,
+      "end": 55.42
+    },
+    {
+      "sid": "S13",
+      "word": "Well,",
+      "start": 55.42,
+      "end": 55.92
+    },
+    {
+      "sid": "S13",
+      "word": "dulu",
+      "start": 56.26,
+      "end": 56.52
+    },
+    {
+      "sid": "S13",
+      "word": "kayaknya",
+      "start": 56.52,
+      "end": 56.98
+    },
+    {
+      "sid": "S13",
+      "word": "ada",
+      "start": 56.98,
+      "end": 57.3
+    },
+    {
+      "sid": "S13",
+      "word": "deh",
+      "start": 57.3,
+      "end": 57.52
+    },
+    {
+      "sid": "S13",
+      "word": "sholat",
+      "start": 57.52,
+      "end": 57.9
+    },
+    {
+      "sid": "S13",
+      "word": "jumat",
+      "start": 57.9,
+      "end": 58.26
+    },
+    {
+      "sid": "S13",
+      "word": "deket",
+      "start": 58.26,
+      "end": 58.58
+    },
+    {
+      "sid": "S13",
+      "word": "basement",
+      "start": 58.58,
+      "end": 58.98
+    },
+    {
+      "sid": "S13",
+      "word": "parkiran",
+      "start": 58.98,
+      "end": 59.42
+    },
+    {
+      "sid": "S13",
+      "word": "motor,",
+      "start": 59.42,
+      "end": 59.8
+    },
+    {
+      "sid": "S13",
+      "word": "tapi",
+      "start": 60.14,
+      "end": 60.42
+    },
+    {
+      "sid": "S13",
+      "word": "sekarang",
+      "start": 60.42,
+      "end": 60.8
+    },
+    {
+      "sid": "S13",
+      "word": "gak",
+      "start": 60.8,
+      "end": 61.0
+    },
+    {
+      "sid": "S13",
+      "word": "ada.",
+      "start": 61.0,
+      "end": 61.32
+    },
+    {
+      "sid": "S14",
+      "word": "Trus",
+      "start": 61.68,
+      "end": 61.98
+    },
+    {
+      "sid": "S14",
+      "word": "Mall",
+      "start": 61.98,
+      "end": 62.24
+    },
+    {
+      "sid": "S14",
+      "word": "kurang",
+      "start": 62.24,
+      "end": 62.6
+    },
+    {
+      "sid": "S14",
+      "word": "fair",
+      "start": 62.6,
+      "end": 62.84
+    },
+    {
+      "sid": "S14",
+      "word": "buat",
+      "start": 62.84,
+      "end": 63.14
+    },
+    {
+      "sid": "S14",
+      "word": "warga",
+      "start": 63.14,
+      "end": 63.5
+    },
+    {
+      "sid": "S14",
+      "word": "Depok",
+      "start": 63.5,
+      "end": 63.76
+    },
+    {
+      "sid": "S14",
+      "word": "Selatan,",
+      "start": 63.76,
+      "end": 64.22
+    },
+    {
+      "sid": "S14",
+      "word": "muternya",
+      "start": 64.6,
+      "end": 65.1
+    },
+    {
+      "sid": "S14",
+      "word": "jauh",
+      "start": 65.1,
+      "end": 65.52
+    },
+    {
+      "sid": "S14",
+      "word": "di",
+      "start": 65.52,
+      "end": 65.62
+    },
+    {
+      "sid": "S14",
+      "word": "ujung",
+      "start": 65.62,
+      "end": 65.9
+    },
+    {
+      "sid": "S14",
+      "word": "Margonda,",
+      "start": 65.9,
+      "end": 66.44
+    },
+    {
+      "sid": "S14",
+      "word": "macet,",
+      "start": 66.86,
+      "end": 67.38
+    },
+    {
+      "sid": "S14",
+      "word": "hahaha!",
+      "start": 67.52,
+      "end": 68.24
+    },
+    {
+      "sid": "S15",
+      "word": "Apalagi",
+      "start": 68.32,
+      "end": 68.74
+    },
+    {
+      "sid": "S15",
+      "word": "warga",
+      "start": 68.74,
+      "end": 69.08
+    },
+    {
+      "sid": "S15",
+      "word": "Depok",
+      "start": 69.08,
+      "end": 69.38
+    },
+    {
+      "sid": "S15",
+      "word": "Barat,",
+      "start": 69.38,
+      "end": 69.82
+    },
+    {
+      "sid": "S15",
+      "word": "mending",
+      "start": 70.12,
+      "end": 70.34
+    },
+    {
+      "sid": "S15",
+      "word": "ke",
+      "start": 70.34,
+      "end": 70.52
+    },
+    {
+      "sid": "S15",
+      "word": "Jakarta",
+      "start": 70.52,
+      "end": 71.0
+    },
+    {
+      "sid": "S15",
+      "word": "daripada",
+      "start": 71.0,
+      "end": 71.46
+    },
+    {
+      "sid": "S15",
+      "word": "Margo",
+      "start": 71.46,
+      "end": 71.82
+    },
+    {
+      "sid": "S15",
+      "word": "City.",
+      "start": 71.82,
+      "end": 72.14
+    },
+    {
+      "sid": "S16",
+      "word": "Jadi",
+      "start": 72.54,
+      "end": 72.72
+    },
+    {
+      "sid": "S16",
+      "word": "begitulah",
+      "start": 72.72,
+      "end": 73.32
+    },
+    {
+      "sid": "S16",
+      "word": "sedikit",
+      "start": 73.32,
+      "end": 73.72
+    },
+    {
+      "sid": "S16",
+      "word": "info",
+      "start": 73.72,
+      "end": 74.02
+    },
+    {
+      "sid": "S16",
+      "word": "tentang...",
+      "start": 74.02,
+      "end": 74.36
+    }
+  ]
+}

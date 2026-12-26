@@ -1,0 +1,132 @@
+{
+  "_catatan": [
+    "Label overlay mengikuti kata jangkar di words.json. Cek dengan check_labels.py --strict sebelum stage 6.",
+    "Chip menulis kata/frasa utuh; tidak ada singkatan karangan. Semua angka ada di facts.md.",
+    "Anchor_end dipakai untuk label berurutan supaya tidak tumpang tindih di area chip."
+  ],
+  "labels": [
+    {
+      "text": "MARGO CITY",
+      "anchor": "S01 Margo City",
+      "anchor_end": "S02",
+      "offset": 0.0,
+      "style": "headline",
+      "area": "headline",
+      "top": 302,
+      "size": 72
+    },
+    {
+      "text": "SEJAK 2006",
+      "anchor": "S02 2006",
+      "anchor_end": "S02 hektar",
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "top": 330,
+      "color": "#a97142",
+      "ink": "#ffffff",
+      "left": 120
+    },
+    {
+      "text": "9,2 HEKTAR",
+      "anchor": "S02 hektar",
+      "duration": 1.8,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "top": 330,
+      "color": "#e8b923",
+      "ink": "#17181c",
+      "left": 120
+    },
+    {
+      "text": "MAHKOTA 40 METER",
+      "anchor": "S04 40",
+      "duration": 2.4,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "top": 330,
+      "color": "#e8b923",
+      "ink": "#17181c",
+      "left": 120,
+      "size": 30
+    },
+    {
+      "text": "PERLUASAN 2021",
+      "anchor": "S08 2021",
+      "duration": 2.2,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "top": 330,
+      "color": "#1a5ce6",
+      "ink": "#ffffff",
+      "left": 120,
+      "size": 30
+    },
+    {
+      "text": "200+ TENANT · 41.000 M²",
+      "anchor": "S09 Margo",
+      "anchor_end": "S10 Parkiran",
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "top": 330,
+      "color": "#a97142",
+      "ink": "#ffffff",
+      "left": 120,
+      "size": 30
+    },
+    {
+      "text": "2.200+ SLOT MOBIL",
+      "anchor": "S10 Parkiran",
+      "anchor_end": "S10 lift",
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "top": 330,
+      "color": "#15a04a",
+      "ink": "#ffffff",
+      "left": 120,
+      "size": 30
+    },
+    {
+      "text": "1.000+ SLOT MOTOR",
+      "anchor": "S10 lift",
+      "anchor_end": "S10 mushola",
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "top": 330,
+      "color": "#5aa8e0",
+      "ink": "#10202e",
+      "left": 120,
+      "size": 30
+    },
+    {
+      "text": "3 MUSHOLLA",
+      "anchor": "S10 mushola",
+      "anchor_end": "S10 gak",
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "top": 330,
+      "color": "#f08a26",
+      "ink": "#1a1a1a",
+      "left": 120
+    },
+    {
+      "text": "DETOS",
+      "anchor": "S12 Detos",
+      "duration": 2.4,
+      "offset": 0.0,
+      "style": "chip",
+      "area": "chip",
+      "top": 330,
+      "color": "#a97142",
+      "ink": "#ffffff",
+      "left": 120
+    }
+  ]
+}

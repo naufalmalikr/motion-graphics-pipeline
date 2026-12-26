@@ -1,0 +1,21 @@
+# Narration — Margo City (cerita / drone tour)
+# Basis: narasi asli penulis (narration-draft-asli.txt), diedit seperlunya (trim filler + koreksi fakta/tag), gaya cerita dipertahankan.
+# Format: S01|... satu kalimat per baris. Tag inline HeyGen saja (lowercase, tanpa tag penutup).
+# Catatan: tag inline hanya dikirim ke model heygen/...; model default Fish Audio menghapus tag dengan peringatan.
+
+S01|[excited] Margo City! Orang Depok siapa sih yang gak kenal mall paling mewah ini?
+S02|Mall ini diresmikan tahun 2006, luas kompleksnya 9 hektar lebih.
+S03|Paling ikonik tentu aja "Mahkota Eskrim"nya, hahaha!
+S04|Mahkota ini terbuat dari pipa baja setinggi 40 meter.
+S05|Yang menariknya, dulu jaman aku SMP-SMA, mall ini super crowded!
+S06|Parkiran susah, lift ngantri, food court selalu penuh.
+S07|Yang paling gong-nya, Sholat Maghrib susahnya minta ampun, apalagi weekend!
+S08|Untungnya, manajemen mall berbenah. Jadi sejak 2021 diperluas dan direnovasi besar-besaran.
+S09|Akhirnya jadilah Margo City yang kita lihat sekarang.
+S10|Parkiran banyak, lift banyak, mushola banyak, gak salah jadi favorit Depok Timur, hahaha!
+S11|Cuma tetep aja gak ada mall sempurna.
+S12|Paling males hari Jumat, gak ada sholat jumat, harus nyebrang ke Mall Detos!
+S13|Well, dulu kayaknya ada deh sholat jumat deket basement parkiran motor, tapi sekarang gak ada.
+S14|Trus Mall kurang fair buat warga Depok Selatan, muternya jauh di ujung Margonda, macet, hahaha!
+S15|Apalagi warga Depok Barat, mending ke Jakarta daripada Margo City.
+S16|Jadi begitulah sedikit info tentang...
